@@ -181,7 +181,7 @@ jobs:
         run: >-
           cargo build --release --locked --manifest-path apps/reman-worker/Cargo.toml -p reman-typeport-worker
           --target ${{ matrix.target }}
-      - name: Collect
+      - name: Collect worker binary
         run: |
           mkdir -p worker
           cp apps/reman-worker/target/${{ matrix.target }}/release/reman-typeport-worker* worker/
@@ -192,9 +192,8 @@ jobs:
           path: worker
           if-no-files-found: error
 
-  # `node scripts/release.mjs publish` attaches the files of this artifact to the GitHub release.
   reman-plugin:
-    name: reman plugin manifest
+    name: reman plugin
     needs: reman-worker-binaries
     runs-on: ubuntu-24.04
     steps:
@@ -312,8 +311,7 @@ jobs:
           dotnet nuget push "packages/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
           --source https://api.nuget.org/v3/index.json --skip-duplicate
 
-  # Like `node scripts/release.mjs publish`, it creates the release when absent and uploads only the assets it lacks:
-  # replacing a binary would break the SHA-256 that repositories pin in their reman.lock.
+  # Existing assets must not be replaced: repositories pin their SHA-256 in reman.lock.
   publish-reman-plugin:
     name: Attach the reman plugin to the GitHub release
     needs: [publish-nuget, reman-plugin]
@@ -327,7 +325,7 @@ jobs:
         with:
           name: reman-plugin
           path: assets
-      - name: Attach
+      - name: Attach release assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -337,9 +335,9 @@ jobs:
           if ! gh release view "$tag" > /dev/null 2>&1; then
             gh release create "$tag" --verify-tag --title "typeport $version" --notes "typeport $version"
           fi
-          present=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          releaseAssetNames=$(gh release view "$tag" --json assets --jq '.assets[].name')
           for asset in assets/*; do
-            if grep --quiet --line-regexp --fixed-strings "$(basename "$asset")" <<< "$present"; then
+            if grep --quiet --line-regexp --fixed-strings "$(basename "$asset")" <<< "$releaseAssetNames"; then
               echo "the release has $(basename "$asset") already"
             else
               gh release upload "$tag" "$asset"

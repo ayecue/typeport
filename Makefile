@@ -4,7 +4,6 @@ CARGO ?= cargo
 PNPM ?= pnpm
 DOTNET ?= dotnet
 OP_LINT_ROOT ?= ../op-lint
-# The reman worker and its ecosystems are a Cargo workspace of their own (apps/reman-worker/README.md).
 REMAN_WORKER = --manifest-path apps/reman-worker/Cargo.toml
 
 HISTORIES = libs/duplex/core libs/duplex/fixtures/*/ libs/duplex/ts/duplex-driver-worker/test/support/*/ \

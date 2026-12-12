@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { listMissingCrates, parseRetryTime } from './release.mjs';
+import { listAbsentCrates, parseRetryTime } from './release.mjs';
 
 const releaseScript = resolve(dirname(fileURLToPath(import.meta.url)), 'release.mjs');
 const TOKEN_NAMES = ['CARGO_REGISTRY_TOKEN', 'NPM_TOKEN', 'NUGET_API_KEY', 'GITHUB_TOKEN'];
@@ -115,7 +115,7 @@ test('lists the publishable crates whose version the index lacks', async () => {
   ];
   const index = new Set(['typedef@0.1.0', 'duplex-protocol@0.0.9']);
 
-  assert.deepEqual(await listMissingCrates(crates, async (name, version) => index.has(`${name}@${version}`)), [
+  assert.deepEqual(await listAbsentCrates(crates, async (name, version) => index.has(`${name}@${version}`)), [
     'duplex-protocol',
     'duplex-rs'
   ]);

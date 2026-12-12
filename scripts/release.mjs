@@ -135,20 +135,20 @@ function packPackages(outputFolder) {
   ]);
 }
 
-export async function listMissingCrates(crates, hasVersion) {
-  const missingCrates = [];
+export async function listAbsentCrates(crates, hasVersion) {
+  const absentCrates = [];
 
   for (const crate of crates.filter((crate) => crate.isPublishable)) {
     if (!(await hasVersion(crate.name, crate.version))) {
-      missingCrates.push(crate.name);
+      absentCrates.push(crate.name);
     }
   }
 
-  return missingCrates;
+  return absentCrates;
 }
 
 async function listCratesToPublish() {
-  for (const name of await listMissingCrates(listCrates(), hasCrateVersion)) {
+  for (const name of await listAbsentCrates(listCrates(), hasCrateVersion)) {
     console.log(name);
   }
 }
@@ -159,12 +159,11 @@ export function parseRetryTime(stderr) {
   const match = /429 Too Many Requests[\s\S]*?try again after (\w{3}, \d{1,2} \w{3} \d{4} \d{2}:\d{2}:\d{2} GMT)/.exec(
     stderr.replace(/\s+/g, ' ')
   );
-  const time = match ? Date.parse(match[1]) : NaN;
+  const retryTime = match ? Date.parse(match[1]) : NaN;
 
-  return Number.isNaN(time) ? undefined : new Date(time);
+  return Number.isNaN(retryTime) ? undefined : new Date(retryTime);
 }
 
-// stderr reaches the terminal as it arrives and is also returned for `parseRetryTime`.
 function runCargoPublish(args, env) {
   return new Promise((resolvePublish, rejectPublish) => {
     const child = spawn('cargo', args, { cwd: repository, env, stdio: ['ignore', 'inherit', 'pipe'], shell });
@@ -180,19 +179,18 @@ function runCargoPublish(args, env) {
   });
 }
 
-// `cargo publish` verifies the crates against a local registry, so it needs the protection `packPackages` has. After
-// a rate limit it waits for the time crates.io names and publishes the crates the index still lacks.
+// `cargo publish` verification requires fresh registry sources and build output for the same version.
 async function publishCrates(cratesToPublish, token) {
   const target = join(repository, 'target', 'publish');
   const env = { ...process.env, CARGO_REGISTRY_TOKEN: token, CARGO_TARGET_DIR: target };
-  let missingCrates = cratesToPublish;
+  let absentCrates = cratesToPublish;
 
   removeUnpackedCrates();
   rmSync(target, { recursive: true, force: true });
 
-  while (missingCrates.length > 0) {
+  while (absentCrates.length > 0) {
     const { status, stderr } = await runCargoPublish(
-      ['publish', '--locked', ...missingCrates.flatMap((name) => ['--package', name])],
+      ['publish', '--locked', ...absentCrates.flatMap((name) => ['--package', name])],
       env
     );
 
@@ -206,9 +204,9 @@ async function publishCrates(cratesToPublish, token) {
       throw new Error(`cargo publish failed with exit status ${status}`);
     }
 
-    missingCrates = await listMissingCrates(listCrates(), hasCrateVersion);
+    absentCrates = await listAbsentCrates(listCrates(), hasCrateVersion);
     console.log(
-      `crates.io limits new crates: waiting until ${retryTime.toISOString()} to publish the ${missingCrates.length} crates it lacks`
+      `crates.io limits new crates: waiting until ${retryTime.toISOString()} to publish the ${absentCrates.length} crates it lacks`
     );
     await setTimeout(Math.max(0, retryTime.getTime() - Date.now()) + RETRY_MARGIN_MS);
   }
@@ -476,7 +474,7 @@ async function publish({ artifactFolder, envFile, isDryRun }) {
 
   console.log(`typeport ${version}${isDryRun ? ' (dry run: nothing is uploaded)' : ''}`);
 
-  const cratesToPublish = await listMissingCrates(listCrates(), hasCrateVersion);
+  const cratesToPublish = await listAbsentCrates(listCrates(), hasCrateVersion);
 
   console.log(`\n1. crates.io: ${cratesToPublish.length} crates it lacks`);
 
