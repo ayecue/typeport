@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { listAbsentCrates, parseRetryTime } from './release.mjs';
+import { listAbsentCrates, orderByDependencies, parseRetryTime } from './release.mjs';
 
 const releaseScript = resolve(dirname(fileURLToPath(import.meta.url)), 'release.mjs');
 const TOKEN_NAMES = ['CARGO_REGISTRY_TOKEN', 'NPM_TOKEN', 'NUGET_API_KEY', 'GITHUB_TOKEN'];
@@ -119,4 +119,31 @@ test('lists the publishable crates whose version the index lacks', async () => {
     'duplex-protocol',
     'duplex-rs'
   ]);
+});
+
+test('orders packages after the packages of the release they depend on', () => {
+  const order = orderByDependencies([
+    {
+      name: 'Typeport.Duplex.Core.Sources',
+      dependencies: ['Typeport.Typecast.Binary.Sources', 'Typeport.Typedef.Core.Sources']
+    },
+    { name: 'Typeport.Typecast.Binary.Sources', dependencies: ['Typeport.Typedef.Core.Sources'] },
+    { name: 'Typeport.Typedef.Core.Sources', dependencies: [] },
+    { name: 'Typeport.Tools', dependencies: ['Microsoft.Build'] }
+  ]).map(({ name }) => name);
+
+  assert.deepEqual(order, [
+    'Typeport.Typedef.Core.Sources',
+    'Typeport.Tools',
+    'Typeport.Typecast.Binary.Sources',
+    'Typeport.Duplex.Core.Sources'
+  ]);
+  assert.throws(
+    () =>
+      orderByDependencies([
+        { name: 'a', dependencies: ['b'] },
+        { name: 'b', dependencies: ['a'] }
+      ]),
+    /the packages a, b depend on each other/
+  );
 });

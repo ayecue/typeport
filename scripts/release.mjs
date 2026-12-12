@@ -244,6 +244,54 @@ function orderNpmPackages(packageFolder) {
   return publishOrder;
 }
 
+// Each package follows the packages of the same release it depends on, so a publication that stops part of the way
+// leaves no package whose dependencies are absent.
+export function orderByDependencies(packages) {
+  const names = new Set(packages.map(({ name }) => name));
+  const publishOrder = [];
+  let remainingPackages = packages;
+
+  while (remainingPackages.length > 0) {
+    const orderedNames = new Set(publishOrder.map(({ name }) => name));
+    const nextPackages = remainingPackages.filter(({ dependencies }) =>
+      dependencies.every((name) => !names.has(name) || orderedNames.has(name))
+    );
+
+    if (nextPackages.length === 0) {
+      throw new Error(`the packages ${remainingPackages.map(({ name }) => name).join(', ')} depend on each other`);
+    }
+
+    publishOrder.push(...nextPackages);
+    remainingPackages = remainingPackages.filter((remainingPackage) => !nextPackages.includes(remainingPackage));
+  }
+
+  return publishOrder;
+}
+
+function readNuspec(packagePath) {
+  const nuspec = readCommandOutput('unzip', ['-p', packagePath, '*.nuspec']);
+
+  return {
+    name: /<id>([^<]+)<\/id>/.exec(nuspec)[1],
+    dependencies: [...nuspec.matchAll(/<dependency id="([^"]+)"/g)].map((match) => match[1]),
+    path: packagePath
+  };
+}
+
+function orderNugetPackages(packagePaths) {
+  return orderByDependencies(packagePaths.map(readNuspec)).map(({ path }) => path);
+}
+
+function listNugetPublishOrder(packageFolder) {
+  const packagePaths = readdirSync(packageFolder)
+    .filter((name) => name.endsWith('.nupkg'))
+    .map((name) => join(packageFolder, name));
+
+  for (const packagePath of orderNugetPackages(packagePaths)) {
+    console.log(packagePath);
+  }
+}
+
 function listNpmPublishOrder(packageFolder) {
   for (const { tarball, manifest } of orderNpmPackages(packageFolder)) {
     if (!hasNpmVersion(manifest.name, manifest.version)) {
@@ -523,7 +571,7 @@ async function publish({ artifactFolder, envFile, isDryRun }) {
 
   const nugetPackages = [];
 
-  for (const packagePath of artifacts.nugetPackages) {
+  for (const packagePath of orderNugetPackages(artifacts.nugetPackages)) {
     const id = basename(packagePath).slice(0, -`.${version}.nupkg`.length);
 
     if (!(await hasNugetVersion(id, version))) {
@@ -531,7 +579,7 @@ async function publish({ artifactFolder, envFile, isDryRun }) {
     }
   }
 
-  console.log(`\n3. NuGet: ${nugetPackages.length} packages it lacks`);
+  console.log(`\n3. NuGet: ${nugetPackages.length} packages it lacks, each after the packages it depends on`);
 
   for (const packagePath of nugetPackages) {
     logAction(`push: ${basename(packagePath)} to https://www.nuget.org/api/v2/package`);
@@ -578,6 +626,9 @@ async function runRelease() {
     case 'npm-order':
       listNpmPublishOrder(resolve(positionals[1]));
       break;
+    case 'nuget-order':
+      listNugetPublishOrder(resolve(positionals[1]));
+      break;
     case 'publish':
       if (!options.artifacts) {
         throw new Error('--artifacts <folder> is required: the artifacts of a release workflow run');
@@ -591,7 +642,7 @@ async function runRelease() {
       break;
     default:
       console.error(
-        'usage: node scripts/release.mjs pack --out <folder> | crates-to-publish | npm-order <folder> | publish --artifacts <folder> [--env-file <file>] [--dry-run]'
+        'usage: node scripts/release.mjs pack --out <folder> | crates-to-publish | npm-order <folder> | nuget-order <folder> | publish --artifacts <folder> [--env-file <file>] [--dry-run]'
       );
       process.exit(2);
   }

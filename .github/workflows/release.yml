@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish the packages to crates.io, npm and NuGet, and attach the reman plugin to the GitHub release, after building them
+        description: Publish the packages to crates.io, npm and NuGet, and attach the binaries and the reman plugin to the GitHub release, after building them
         type: boolean
         default: false
 
@@ -221,6 +221,41 @@ jobs:
           path: assets
           if-no-files-found: error
 
+  # The files of the GitHub release: the binaries as typeport-<target>[.exe], the reman worker binaries and their
+  # manifest reman-plugin.json.
+  release-assets:
+    name: Release assets
+    needs: [binaries, reman-plugin]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: binary-*
+          path: binaries
+      - uses: actions/download-artifact@v8
+        with:
+          name: reman-plugin
+          path: assets
+      - name: Binaries
+        run: |
+          for platform in $(node -p "require('./apps/cli/npm/platforms.json').map((platform) => platform.name + ':' + platform.target).join(' ')"); do
+            binary=$(find "binaries/binary-${platform%%:*}" -name 'typeport*' -type f | head -n 1)
+            extension=""
+            if [[ "$binary" == *.exe ]]; then
+              extension=".exe"
+            fi
+            cp "$binary" "assets/typeport-${platform#*:}$extension"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-assets
+          path: assets
+          if-no-files-found: error
+
   # crates.io publishes from the source of the same commit; `cargo publish` orders the crates by their dependencies
   # and waits for each to appear in the index.
   publish-crates:
@@ -295,6 +330,10 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
@@ -307,14 +346,19 @@ jobs:
         with:
           user: ${{ vars.NUGET_USER }}
       - name: Publish
-        run: >-
-          dotnet nuget push "packages/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
-          --source https://api.nuget.org/v3/index.json --skip-duplicate
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          mapfile -t packages < <(node scripts/release.mjs nuget-order packages)
+          for package in "${packages[@]}"; do
+            dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json \
+              --skip-duplicate
+          done
 
-  # Existing assets must not be replaced: repositories pin their SHA-256 in reman.lock.
-  publish-reman-plugin:
-    name: Attach the reman plugin to the GitHub release
-    needs: [publish-nuget, reman-plugin]
+  # Existing assets must not be replaced: repositories pin the SHA-256 of the reman plugin's files in reman.lock.
+  publish-release-assets:
+    name: Attach the release assets to the GitHub release
+    needs: [publish-nuget, release-assets]
     if: github.event_name == 'workflow_dispatch' && inputs.publish
     runs-on: ubuntu-24.04
     environment: release
@@ -323,7 +367,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: reman-plugin
+          name: release-assets
           path: assets
       - name: Attach release assets
         env:
