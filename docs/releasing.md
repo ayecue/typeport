@@ -146,7 +146,7 @@ key and the GitHub personal access token) and empty `.env`.
 crates.io's trusted publishing publishes versions of existing crates only: for a crate it lacks, `cargo publish` in the
 workflow stops with `403 Forbidden: Trusted Publishing tokens do not support creating new crates`, and the crates after
 it in the order stay unpublished. A release with new crates therefore publishes every crate locally, with the
-crates.io token in `.env`, before the workflow publishes the rest:
+crates.io token in `.env`, before the workflow publishes npm, NuGet and the GitHub release:
 
 1. Merge the release commit and push it. On that commit, create the tag without pushing it: `git tag v<version>`.
 2. Publish the crates from the tagged commit:
@@ -167,10 +167,10 @@ crates.io token in `.env`, before the workflow publishes the rest:
 4. Configure trusted publishing for the new crates.
 
 The script publishes only from the commit of the release tag, crates included; the tag is created first and pushed
-only after the crates are on crates.io. That order keeps that single check, so the crates come from exactly the commit
-the tag names, and the tag reaches GitHub, which starts the release workflow, only once crates.io has the version. Until
-the tag is pushed, a failed local run can be fixed with a new commit and the tag moved to it, as long as crates.io has
-none of the crates yet.
+only after the crates are on crates.io. With that order the script needs no other check: the crates come from exactly
+the commit the tag names, and the tag reaches GitHub, which starts the release workflow, only once crates.io has the
+version. Until the tag is pushed, a failed local run can be fixed with a new commit and the tag moved to it, as long as
+crates.io has none of the crates yet.
 
 npm's trusted publishing has the same limit for new packages. nuget.org's trusted publishing policies push new package
 IDs when their scope allows new packages.
