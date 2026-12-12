@@ -153,8 +153,9 @@ async function listCratesToPublish() {
   }
 }
 
-// crates.io accepts a burst of new crates, then one per period (https://crates.io/docs/rate-limits); past it,
-// `cargo publish` stops with `429 Too Many Requests … Please try again after <RFC 1123 date> GMT`.
+// crates.io accepts a burst of new crates and of new versions of existing crates, then one per period
+// (https://crates.io/docs/rate-limits); past either, `cargo publish` stops with `429 Too Many Requests … Please try
+// again after <RFC 1123 date> GMT`.
 export function parseRetryTime(stderr) {
   const match = /429 Too Many Requests[\s\S]*?try again after (\w{3}, \d{1,2} \w{3} \d{4} \d{2}:\d{2}:\d{2} GMT)/.exec(
     stderr.replace(/\s+/g, ' ')
@@ -162,6 +163,20 @@ export function parseRetryTime(stderr) {
   const retryTime = match ? Date.parse(match[1]) : NaN;
 
   return Number.isNaN(retryTime) ? undefined : new Date(retryTime);
+}
+
+export function describeRateLimit(stderr) {
+  const text = stderr.replace(/\s+/g, ' ');
+
+  if (text.includes('too many new crates')) {
+    return 'crates.io limits new crates';
+  }
+
+  if (text.includes('too many updates to existing crates')) {
+    return 'crates.io limits updates to existing crates';
+  }
+
+  return 'crates.io limits publishing';
 }
 
 function runCargoPublish(args, env) {
@@ -206,7 +221,7 @@ async function publishCrates(cratesToPublish, token) {
 
     absentCrates = await listAbsentCrates(listCrates(), hasCrateVersion);
     console.log(
-      `crates.io limits new crates: waiting until ${retryTime.toISOString()} to publish the ${absentCrates.length} crates it lacks`
+      `${describeRateLimit(stderr)}: waiting until ${retryTime.toISOString()} to publish the ${absentCrates.length} crates it lacks`
     );
     await setTimeout(Math.max(0, retryTime.getTime() - Date.now()) + RETRY_MARGIN_MS);
   }

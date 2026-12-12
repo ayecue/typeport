@@ -6,7 +6,13 @@ import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { listAbsentCrates, orderByDependencies, parsePublishSteps, parseRetryTime } from './release.mjs';
+import {
+  describeRateLimit,
+  listAbsentCrates,
+  orderByDependencies,
+  parsePublishSteps,
+  parseRetryTime
+} from './release.mjs';
 
 const releaseScript = resolve(dirname(fileURLToPath(import.meta.url)), 'release.mjs');
 const TOKEN_NAMES = ['CARGO_REGISTRY_TOKEN', 'NPM_TOKEN', 'NUGET_API_KEY', 'GITHUB_TOKEN'];
@@ -91,6 +97,25 @@ test('reads the retry time of a crates.io rate limit', () => {
   ].join('\n');
 
   assert.deepEqual(parseRetryTime(stderr), new Date(Date.UTC(2026, 11, 12, 14, 5, 9)));
+});
+
+test('names the crates.io rate limit from its response', () => {
+  const newCrates = [
+    '  the remote server responded with an error (status 429 Too Many Requests): You have published too many new',
+    '  crates in a short period of time. Please try again after Sat, 12 Dec 2026 14:05:09 GMT and see'
+  ].join('\n');
+  const updates = [
+    '  the remote server responded with an error (status 429 Too Many Requests): You have published too many updates',
+    '  to existing crates in a short period of time. Please try again after Sat, 12 Dec 2026 14:05:09 GMT and see'
+  ].join('\n');
+
+  assert.equal(describeRateLimit(newCrates), 'crates.io limits new crates');
+  assert.equal(describeRateLimit(updates), 'crates.io limits updates to existing crates');
+  assert.deepEqual(parseRetryTime(updates), new Date(Date.UTC(2026, 11, 12, 14, 5, 9)));
+  assert.equal(
+    describeRateLimit('status 429 Too Many Requests: Please try again after Sat, 12 Dec 2026 14:05:09 GMT'),
+    'crates.io limits publishing'
+  );
 });
 
 test('reads no retry time from other failures', () => {

@@ -108,8 +108,9 @@ typeport's steps:
      verification doesn't reuse stale sources or builds of the same version. crates.io
      [limits new crates](https://crates.io/docs/rate-limits) to a burst of 5, then 1 per 10 minutes: past the burst,
      `cargo publish` stops with `429 Too Many Requests … Please try again after <date> GMT`, and the script waits
-     until that time (plus 5 seconds) and runs `cargo publish` again for the crates the index lacks. Any other failure
-     stops it. A first publish of N new crates takes about (N − 5) × 10 minutes: about 7 hours for typeport's 47.
+     until that time (plus 5 seconds) and runs `cargo publish` again for the crates the index lacks. Its message names
+     the limit of the response: new crates or updates to existing crates. Any other failure stops it. A first publish
+     of N new crates takes about (N − 5) × 10 minutes: about 7 hours for typeport's 47.
    - **npm:** `npm publish --provenance=false`. The packages' `publishConfig.provenance` is `true` for the workflow,
      and provenance needs the OIDC token of a CI job, so a local `npm publish` fails without the flag (an environment
      variable doesn't override `publishConfig`). These first versions carry no provenance; it arrives with publishing
