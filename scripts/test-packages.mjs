@@ -14,6 +14,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
+import { checkTarballs } from './package-files.mjs';
+
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { values } = parseArgs({
   options: { packages: { type: 'string' }, retain: { type: 'boolean', default: false } }
@@ -95,6 +97,9 @@ const tarballs = [join(packages, 'npm'), join(folder, 'cli-npm')].flatMap((tarba
     .filter((name) => name.endsWith('.tgz'))
     .map((name) => join(tarballFolder, name))
 );
+
+checkTarballs(tarballs);
+console.log(`every file the package.json of the ${tarballs.length} npm packages names is in its tarball`);
 
 mkdirSync(join(typescript, 'src'), { recursive: true });
 copyFixtures(typescript, FIXTURES);
