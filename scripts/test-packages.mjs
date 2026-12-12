@@ -226,16 +226,16 @@ System.Console.WriteLine($"C# round trip: {json.GetText()}");
 run('dotnet', ['run', '--nologo'], csharp);
 
 // Unity plugins compile their dependencies into one assembly rather than referencing runtime DLLs.
-const sourcePackageTest = join(folder, 'sources');
-const plugin = join(sourcePackageTest, 'Plugin');
-const pluginApp = join(sourcePackageTest, 'App');
+const sourcePackageFolder = join(folder, 'sources');
+const plugin = join(sourcePackageFolder, 'Plugin');
+const pluginApp = join(sourcePackageFolder, 'App');
 
 mkdirSync(plugin, { recursive: true });
 mkdirSync(pluginApp, { recursive: true });
 copyFixtures(plugin, [...FIXTURES, ['libs/typecast/rs/typecast-termbase/tests/fixtures/minors', 'schemas/minors']]);
 // netstandard2.1 builds need NETStandard.Library.Ref from nuget.org; the Typeport packages come from the local feed alone.
 writeFileSync(
-  join(sourcePackageTest, 'nuget.config'),
+  join(sourcePackageFolder, 'nuget.config'),
   `<?xml version="1.0" encoding="utf-8"?>
 <configuration>
   <packageSources>
