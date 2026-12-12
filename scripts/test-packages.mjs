@@ -414,7 +414,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use duplex_test_support::binary::{decode, encode_bytes};
-    use duplex_test_support::generated::GeneratedFolder;
+    use duplex_test_support::generation::OutputFolder;
 
     #[test]
     fn should_use_duplex_test_support_outside_the_repository() {
@@ -424,7 +424,7 @@ mod tests {
 
         assert_eq!(decode::<super::generated::gauge::Gauge>(&encode_bytes(&gauge)).expect("decodes"), gauge);
         assert!(codec.contains("\\nexport MINOR = 1\\n"));
-        GeneratedFolder::create_greyscript(codecs, "app").assert_up_to_date("minors.src", codec);
+        OutputFolder::create_greyscript(codecs, "app").assert_up_to_date("minors.src", codec);
     }
 }
 `
