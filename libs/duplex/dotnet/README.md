@@ -10,7 +10,7 @@ The C# implementation of [`libs/duplex/SPEC.md`](../SPEC.md), split like the Rus
 
 The libraries target `netstandard2.1` so Unity's Mono can load them. `duplex-core/sources` and
 `duplex-driver-stream/sources` pack `Typeport.Duplex.Core.Sources` and `Typeport.Duplex.Driver.Stream.Sources`, their
-project's `.cs` files for projects that compile them into their own assembly
+projects' `.cs` files for projects that compile them into their own assembly
 ([docs/releasing.md](../../../docs/releasing.md#source-packages)).
 
 ## Provider-only scope

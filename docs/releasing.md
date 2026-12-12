@@ -21,7 +21,7 @@ change files become the change logs.
    - **packages:** `node scripts/release.mjs pack` packs the 50 crates (`cargo package --workspace`, which also
      builds each from its package), the 12 npm runtime packages (`pnpm pack`, which writes the exact versions of
      `workspace:*` dependencies and replaces `exports` with `publishConfig.exports`: the packages ship `dist/` alone,
-     so their published `exports` leave out the `source` condition that this repository's tests and tools resolve to
+     so their published `exports` omit the `source` condition that this repository's tests and tools resolve to
      `src/`), the 8 NuGet runtime packages and the 8 source packages `Typeport.*.Sources`
      (see [Source packages](#source-packages));
      [`apps/cli/npm/scripts/pack.mjs`](../apps/cli/npm/scripts/pack.mjs) packs `@typeport/cli` and its eight platform
