@@ -106,7 +106,7 @@ jobs:
           cache: pnpm
       - uses: actions/setup-dotnet@v6
         with:
-          global-json-file: global.json
+          dotnet-version: 10.0.x
       - name: Packages of the workspaces
         run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@v8
