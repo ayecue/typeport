@@ -54,8 +54,9 @@ impl DefinitionGenerator for TestGenerator {
         Ok(vec![OutputFile::new(
             self.name_file(&module.module, options),
             format!(
-                "schema {} codecs={:?} imports={imports:?} revision={:?}",
+                "schema {} minor={} codecs={:?} imports={imports:?} revision={:?}",
                 module.source,
+                module.minor,
                 module.codecs.iter().collect::<Vec<_>>(),
                 module.encoding_revision
             ),
@@ -264,7 +265,8 @@ fn should_pass_a_schema_folder_with_its_imports_and_codecs() {
         generate(&target),
         [(
             "x-gauge.txt".to_owned(),
-            "schema gauge 1.1 codecs=[\"binary\"] imports=[\"ruler\"] revision=Some(0)".to_owned()
+            "schema gauge 1.1 minor=1 codecs=[\"binary\"] imports=[\"ruler\"] revision=Some(0)"
+                .to_owned()
         )]
     );
 }

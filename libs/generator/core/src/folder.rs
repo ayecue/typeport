@@ -187,6 +187,7 @@ impl<G: DefinitionGenerator> LanguageFolderGenerator<G> {
                     format!("{} {}", name.as_str(), version.version),
                 )
                 .with_codecs(target.codecs.clone())
+                .with_minor(version.version.minor)
                 .with_encoding_revision(version.encoding_revision),
             )
         };

@@ -35,6 +35,8 @@ pub struct SchemaModule<'a> {
     pub source: String,
     pub schema: &'a Schema,
     pub additions: &'a AdditionTable,
+    /// The minor of the schema's version: the newest minor of its major, or 0 for a schema without history.
+    pub minor: u16,
     pub encoding_revision: Option<u32>,
     pub codecs: CodecSet,
     /// The schemas the schema imports, by the names its `use` lines give them.
@@ -54,6 +56,7 @@ impl<'a> SchemaModule<'a> {
             source: source.into(),
             schema,
             additions,
+            minor: 0,
             encoding_revision: None,
             codecs: CodecSet::default(),
             imports: Self::list_imports(schema),
@@ -71,6 +74,13 @@ impl<'a> SchemaModule<'a> {
     #[must_use]
     pub fn with_codecs(mut self, codecs: CodecSet) -> Self {
         self.codecs = codecs;
+
+        self
+    }
+
+    #[must_use]
+    pub fn with_minor(mut self, minor: u16) -> Self {
+        self.minor = minor;
 
         self
     }
