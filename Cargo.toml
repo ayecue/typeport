@@ -3,7 +3,7 @@ resolver = "3"
 members = ["apps/cli", "examples/*", "libs/generator/*", "libs/typedef/rs/*", "libs/typecast/rs/*", "libs/duplex/rs/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 rust-version = "1.93"
@@ -16,57 +16,57 @@ include = ["/src/**/*", "/CHANGELOG.md", "/LICENSE"]
 # Path dependencies carry the workspace version, which `cargo package` writes into the packages. Crates name
 # typeport-generator-* in their dev-dependencies by path alone: a versioned dev-dependency on a crate that depends on
 # them would make a cycle that `cargo package --workspace` can't order.
-duplex-core = { version = "0.1.0", path = "libs/duplex/rs/duplex-core" }
-duplex-cs = { version = "0.1.0", path = "libs/duplex/rs/duplex-cs" }
-duplex-driver-http = { version = "0.1.0", path = "libs/duplex/rs/duplex-driver-http" }
-duplex-driver-memory = { version = "0.1.0", path = "libs/duplex/rs/duplex-driver-memory" }
-duplex-driver-stream = { version = "0.1.0", path = "libs/duplex/rs/duplex-driver-stream" }
-duplex-driver-web = { version = "0.1.0", path = "libs/duplex/rs/duplex-driver-web" }
-duplex-driver-websocket = { version = "0.1.0", path = "libs/duplex/rs/duplex-driver-websocket" }
-duplex-protocol = { version = "0.1.0", path = "libs/duplex/rs/duplex-protocol" }
-duplex-rs = { version = "0.1.0", path = "libs/duplex/rs/duplex-rs" }
-duplex-scheduler = { version = "0.1.0", path = "libs/duplex/rs/duplex-scheduler" }
+duplex-core = { version = "0.1.1", path = "libs/duplex/rs/duplex-core" }
+duplex-cs = { version = "0.1.1", path = "libs/duplex/rs/duplex-cs" }
+duplex-driver-http = { version = "0.1.1", path = "libs/duplex/rs/duplex-driver-http" }
+duplex-driver-memory = { version = "0.1.1", path = "libs/duplex/rs/duplex-driver-memory" }
+duplex-driver-stream = { version = "0.1.1", path = "libs/duplex/rs/duplex-driver-stream" }
+duplex-driver-web = { version = "0.1.1", path = "libs/duplex/rs/duplex-driver-web" }
+duplex-driver-websocket = { version = "0.1.1", path = "libs/duplex/rs/duplex-driver-websocket" }
+duplex-protocol = { version = "0.1.1", path = "libs/duplex/rs/duplex-protocol" }
+duplex-rs = { version = "0.1.1", path = "libs/duplex/rs/duplex-rs" }
+duplex-scheduler = { version = "0.1.1", path = "libs/duplex/rs/duplex-scheduler" }
 duplex-test-support = { path = "libs/duplex/rs/duplex-test-support" }
-duplex-tokio = { version = "0.1.0", path = "libs/duplex/rs/duplex-tokio" }
-duplex-ts = { version = "0.1.0", path = "libs/duplex/rs/duplex-ts" }
-typecast-binary = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary" }
-typecast-binary-cs = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary-cs" }
-typecast-binary-layout = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary-layout" }
-typecast-binary-layout-cs = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary-layout-cs" }
-typecast-binary-layout-rs = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary-layout-rs" }
-typecast-binary-layout-ts = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary-layout-ts" }
-typecast-binary-rs = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary-rs" }
-typecast-binary-ts = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary-ts" }
-typecast-core = { version = "0.1.0", path = "libs/typecast/rs/typecast-core" }
-typecast-cs = { version = "0.1.0", path = "libs/typecast/rs/typecast-cs" }
-typecast-json = { version = "0.1.0", path = "libs/typecast/rs/typecast-json" }
-typecast-json-cs = { version = "0.1.0", path = "libs/typecast/rs/typecast-json-cs" }
-typecast-json-rs = { version = "0.1.0", path = "libs/typecast/rs/typecast-json-rs" }
-typecast-json-ts = { version = "0.1.0", path = "libs/typecast/rs/typecast-json-ts" }
-typecast-module-rs = { version = "0.1.0", path = "libs/typecast/rs/typecast-module-rs" }
-typecast-rs = { version = "0.1.0", path = "libs/typecast/rs/typecast-rs" }
-typecast-stream = { version = "0.1.0", path = "libs/typecast/rs/typecast-stream" }
-typecast-termbase = { version = "0.1.0", path = "libs/typecast/rs/typecast-termbase" }
-typecast-termbase-cs = { version = "0.1.0", path = "libs/typecast/rs/typecast-termbase-cs" }
-typecast-termbase-greyscript = { version = "0.1.0", path = "libs/typecast/rs/typecast-termbase-greyscript" }
-typecast-termbase-layout = { version = "0.1.0", path = "libs/typecast/rs/typecast-termbase-layout" }
-typecast-termbase-rs = { version = "0.1.0", path = "libs/typecast/rs/typecast-termbase-rs" }
-typecast-ts = { version = "0.1.0", path = "libs/typecast/rs/typecast-ts" }
-typedef-commands = { version = "0.1.0", path = "libs/typedef/rs/typedef-commands" }
-typedef-core = { version = "0.1.0", path = "libs/typedef/rs/typedef-core" }
-typedef-cs = { version = "0.1.0", path = "libs/typedef/rs/typedef-cs" }
-typedef-rs = { version = "0.1.0", path = "libs/typedef/rs/typedef-rs" }
-typedef-schema = { version = "0.1.0", path = "libs/typedef/rs/typedef-schema" }
-typedef-schema-definition = { version = "0.1.0", path = "libs/typedef/rs/typedef-schema-definition" }
-typedef-schema-history = { version = "0.1.0", path = "libs/typedef/rs/typedef-schema-history" }
+duplex-tokio = { version = "0.1.1", path = "libs/duplex/rs/duplex-tokio" }
+duplex-ts = { version = "0.1.1", path = "libs/duplex/rs/duplex-ts" }
+typecast-binary = { version = "0.1.1", path = "libs/typecast/rs/typecast-binary" }
+typecast-binary-cs = { version = "0.1.1", path = "libs/typecast/rs/typecast-binary-cs" }
+typecast-binary-layout = { version = "0.1.1", path = "libs/typecast/rs/typecast-binary-layout" }
+typecast-binary-layout-cs = { version = "0.1.1", path = "libs/typecast/rs/typecast-binary-layout-cs" }
+typecast-binary-layout-rs = { version = "0.1.1", path = "libs/typecast/rs/typecast-binary-layout-rs" }
+typecast-binary-layout-ts = { version = "0.1.1", path = "libs/typecast/rs/typecast-binary-layout-ts" }
+typecast-binary-rs = { version = "0.1.1", path = "libs/typecast/rs/typecast-binary-rs" }
+typecast-binary-ts = { version = "0.1.1", path = "libs/typecast/rs/typecast-binary-ts" }
+typecast-core = { version = "0.1.1", path = "libs/typecast/rs/typecast-core" }
+typecast-cs = { version = "0.1.1", path = "libs/typecast/rs/typecast-cs" }
+typecast-json = { version = "0.1.1", path = "libs/typecast/rs/typecast-json" }
+typecast-json-cs = { version = "0.1.1", path = "libs/typecast/rs/typecast-json-cs" }
+typecast-json-rs = { version = "0.1.1", path = "libs/typecast/rs/typecast-json-rs" }
+typecast-json-ts = { version = "0.1.1", path = "libs/typecast/rs/typecast-json-ts" }
+typecast-module-rs = { version = "0.1.1", path = "libs/typecast/rs/typecast-module-rs" }
+typecast-rs = { version = "0.1.1", path = "libs/typecast/rs/typecast-rs" }
+typecast-stream = { version = "0.1.1", path = "libs/typecast/rs/typecast-stream" }
+typecast-termbase = { version = "0.1.1", path = "libs/typecast/rs/typecast-termbase" }
+typecast-termbase-cs = { version = "0.1.1", path = "libs/typecast/rs/typecast-termbase-cs" }
+typecast-termbase-greyscript = { version = "0.1.1", path = "libs/typecast/rs/typecast-termbase-greyscript" }
+typecast-termbase-layout = { version = "0.1.1", path = "libs/typecast/rs/typecast-termbase-layout" }
+typecast-termbase-rs = { version = "0.1.1", path = "libs/typecast/rs/typecast-termbase-rs" }
+typecast-ts = { version = "0.1.1", path = "libs/typecast/rs/typecast-ts" }
+typedef-commands = { version = "0.1.1", path = "libs/typedef/rs/typedef-commands" }
+typedef-core = { version = "0.1.1", path = "libs/typedef/rs/typedef-core" }
+typedef-cs = { version = "0.1.1", path = "libs/typedef/rs/typedef-cs" }
+typedef-rs = { version = "0.1.1", path = "libs/typedef/rs/typedef-rs" }
+typedef-schema = { version = "0.1.1", path = "libs/typedef/rs/typedef-schema" }
+typedef-schema-definition = { version = "0.1.1", path = "libs/typedef/rs/typedef-schema-definition" }
+typedef-schema-history = { version = "0.1.1", path = "libs/typedef/rs/typedef-schema-history" }
 typedef-test-support = { path = "libs/typedef/rs/typedef-test-support" }
-typedef-ts = { version = "0.1.0", path = "libs/typedef/rs/typedef-ts" }
-typeport-cli = { version = "0.1.0", path = "apps/cli", default-features = false }
-typeport-generator-core = { version = "0.1.0", path = "libs/generator/core" }
-typeport-generator-cs = { version = "0.1.0", path = "libs/generator/cs" }
-typeport-generator-greyscript = { version = "0.1.0", path = "libs/generator/greyscript" }
-typeport-generator-rs = { version = "0.1.0", path = "libs/generator/rs" }
-typeport-generator-ts = { version = "0.1.0", path = "libs/generator/ts" }
+typedef-ts = { version = "0.1.1", path = "libs/typedef/rs/typedef-ts" }
+typeport-cli = { version = "0.1.1", path = "apps/cli", default-features = false }
+typeport-generator-core = { version = "0.1.1", path = "libs/generator/core" }
+typeport-generator-cs = { version = "0.1.1", path = "libs/generator/cs" }
+typeport-generator-greyscript = { version = "0.1.1", path = "libs/generator/greyscript" }
+typeport-generator-rs = { version = "0.1.1", path = "libs/generator/rs" }
+typeport-generator-ts = { version = "0.1.1", path = "libs/generator/ts" }
 
 base64 = "0.22"
 bytes = "1"

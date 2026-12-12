@@ -1,6 +1,6 @@
 {
   "name": "@typeport/typecast-stream",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Records of byte streams for typecast codecs: incremental reads and chunk assembly",
   "license": "MIT",
   "repository": {

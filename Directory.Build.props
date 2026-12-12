@@ -5,7 +5,7 @@
 
   <!-- The version follows the Cargo workspace's. -->
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>ayecue</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/ayecue/typeport</RepositoryUrl>

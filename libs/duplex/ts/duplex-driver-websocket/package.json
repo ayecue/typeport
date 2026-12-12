@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-driver-websocket",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Channels of duplex protocols as the client of a WebSocket server: each batch one binary message, in browsers and on Node",
   "license": "MIT",
   "repository": {

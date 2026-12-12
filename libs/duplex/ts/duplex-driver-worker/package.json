@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-driver-worker",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The host of a worker speaking duplex protocols, opening the channels it declares, relaying channels of other transports to it and closing them when the worker fails or is terminated; and the worker's scope, taking the ports its host hands it",
   "license": "MIT",
   "repository": {

@@ -1,6 +1,6 @@
 {
   "name": "@typeport/typedef-core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Runtime of TypeScript code generated from typedef types: tag tables, the body of generated classes, and pattern tables",
   "license": "MIT",
   "repository": {

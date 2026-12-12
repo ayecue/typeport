@@ -1,6 +1,6 @@
 {
   "name": "@typeport/typecast-core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The contracts of typecast codecs: record envelopes of byte streams and their errors",
   "license": "MIT",
   "repository": {

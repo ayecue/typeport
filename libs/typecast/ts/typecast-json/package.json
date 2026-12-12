@@ -1,6 +1,6 @@
 {
   "name": "@typeport/typecast-json",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "JSON encoding of typedef values: camelCase fields, reads that report the path, line and column of a failure",
   "license": "MIT",
   "repository": {

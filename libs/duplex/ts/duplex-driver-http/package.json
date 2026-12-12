@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-driver-http",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Channels of duplex protocols as the client of an HTTP server: batches up in POSTs, down in long-polled GETs, a stream of server-sent events or a streamed binary body, in browsers and on Node",
   "license": "MIT",
   "repository": {

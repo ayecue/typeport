@@ -1,6 +1,6 @@
 {
   "name": "@typeport/emitter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Callbacks emitted in the order they were added, with disposables to remove them",
   "license": "MIT",
   "repository": {

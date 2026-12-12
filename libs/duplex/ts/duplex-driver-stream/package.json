@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-driver-stream",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Channels of duplex protocols over a byte stream on Node: standard input and output, a child process or a TCP connection, with their batches delimited by their lengths",
   "license": "MIT",
   "repository": {
