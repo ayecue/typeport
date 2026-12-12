@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use duplex_test_support::generated::GeneratedFolder;
+use duplex_test_support::generation::OutputFolder;
 use typecast_termbase_greyscript::{GreyScriptCodec, UnsupportedItem};
 use typecast_termbase_layout::TermbaseLayout;
 use typedef_schema::{Schema, VersionHistory};
@@ -28,8 +28,8 @@ fn generate(
         .generate(encoders, decoders)
 }
 
-fn create_generated_folder() -> GeneratedFolder {
-    GeneratedFolder::create_greyscript(
+fn create_output_folder() -> OutputFolder {
+    OutputFolder::create_greyscript(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/generated"),
         "typecast-termbase-greyscript",
     )
@@ -37,14 +37,14 @@ fn create_generated_folder() -> GeneratedFolder {
 
 #[test]
 fn should_generate_the_encoders_and_decoders_of_each_minor() {
-    let generated_folder = create_generated_folder();
+    let output_folder = create_output_folder();
 
     for minor in [0, 1] {
         let code = generate("minors", Some(minor), &["Shape"], &["Report"])
             .expect("the fixture has only GreyScript-encodable items");
 
         assert!(code.contains(&format!("\nexport MINOR = {minor}\n")));
-        generated_folder.assert_up_to_date(format!("minors.minor{minor}.src"), code);
+        output_folder.assert_up_to_date(format!("minors.minor{minor}.src"), code);
     }
 }
 
@@ -53,7 +53,7 @@ fn should_generate_the_encoders_of_every_layout_part() {
     let code = generate("scene", None, &["Shape"], &[])
         .expect("the fixture's unions are GreyScript-encodable");
 
-    create_generated_folder().assert_up_to_date("scene.src", code);
+    create_output_folder().assert_up_to_date("scene.src", code);
 }
 
 #[test]

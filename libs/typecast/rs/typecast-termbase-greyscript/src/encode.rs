@@ -6,11 +6,11 @@ use typedef_schema::TypeShape;
 use crate::code::GreyScriptCode;
 use crate::codec::{GreyScriptCodec, UnsupportedItem};
 
-enum ValueRun {
-    Values(Vec<String>),
-    Items(String),
-    Entries(String),
-    Lengths(String),
+enum NumberRun {
+    ScalarExpressions(Vec<String>),
+    ScalarJoin(String),
+    StructJoins(String),
+    StringLengths(String),
 }
 
 impl<'a> GreyScriptCodec<'a> {
@@ -24,7 +24,7 @@ impl<'a> GreyScriptCodec<'a> {
             unreachable!("find_union returns unions");
         };
         let name = plan.name();
-        let mut names = Vec::new();
+        let mut variant_names = Vec::new();
 
         code.write_comment(plan.declaration.docs.lines());
         code.write_block(&format!("enum {name}"), "end enum", |code| {
@@ -36,7 +36,7 @@ impl<'a> GreyScriptCodec<'a> {
         code.write_line(&format!("export {name} = {name}"));
 
         for variant in self.select_variants(variants) {
-            names.push(format!(
+            variant_names.push(format!(
                 "{}: \"{}\"",
                 variant.index,
                 Self::to_snake(&variant.variant.name)?
@@ -46,7 +46,7 @@ impl<'a> GreyScriptCodec<'a> {
         code.write_line(&format!(
             "export {}_NAMES = {{{}}}",
             Self::to_constant(name),
-            names.join(", ")
+            variant_names.join(", ")
         ));
 
         for variant in self.select_variants(variants) {
@@ -70,15 +70,23 @@ impl<'a> GreyScriptCodec<'a> {
     ) -> Result<(), UnsupportedItem> {
         let name = format!("{prefix}{}", Self::to_snake(&variant.variant.name)?);
         let mut parameters = Vec::new();
-        let mut parts = vec![ValueRun::Values(vec![variant.index.to_string()])];
-        let mut buffer = Vec::new();
-        let mut statements = Vec::new();
+        let mut runs = vec![NumberRun::ScalarExpressions(vec![
+            variant.index.to_string(),
+        ])];
+        let mut text_parts = Vec::new();
+        let mut prefix_statements = Vec::new();
 
         for field in self.select_fields(&variant.fields) {
             let field_name = Self::to_snake(&field.field.name)?;
 
             self.collect_parameters(field, &field_name, &mut parameters)?;
-            self.collect_field(field, &field_name, &mut parts, &mut buffer, &mut statements)?;
+            self.collect_field(
+                field,
+                &field_name,
+                &mut runs,
+                &mut text_parts,
+                &mut prefix_statements,
+            )?;
         }
 
         code.write_line("");
@@ -90,19 +98,23 @@ impl<'a> GreyScriptCodec<'a> {
             ),
             "end function",
             |code| {
-                for statement in &statements {
+                for statement in &prefix_statements {
                     code.write_line(statement);
                 }
 
-                let buffer = if buffer.is_empty() {
+                let text_parts = if text_parts.is_empty() {
                     "\"\"".to_owned()
                 } else {
-                    buffer.join(" + ")
+                    text_parts.join(" + ")
                 };
 
-                match Self::create_number_expression(code, &parts) {
-                    Some(values) => code.write_line(&format!("return [{values}, {buffer}]")),
-                    None => code.write_line(&format!("return [_values.join(\",\"), {buffer}]")),
+                match Self::create_number_expression(code, &runs) {
+                    Some(number_expression) => {
+                        code.write_line(&format!("return [{number_expression}, {text_parts}]"));
+                    }
+                    None => {
+                        code.write_line(&format!("return [_numbers.join(\",\"), {text_parts}]"));
+                    }
                 }
             },
         );
@@ -114,44 +126,44 @@ impl<'a> GreyScriptCodec<'a> {
         &self,
         field: &FieldPlan<'a>,
         name: &str,
-        parts: &mut Vec<ValueRun>,
-        buffer: &mut Vec<String>,
-        statements: &mut Vec<String>,
+        runs: &mut Vec<NumberRun>,
+        text_parts: &mut Vec<String>,
+        prefix_statements: &mut Vec<String>,
     ) -> Result<(), UnsupportedItem> {
         if field.is_unit_list {
             let units = format!("_{name}");
 
-            statements.push(format!("{units} = _units({name})"));
-            Self::push_value(parts, format!("{units}.len"));
-            buffer.push(units);
+            prefix_statements.push(format!("{units} = _units({name})"));
+            Self::push_scalar(runs, format!("{units}.len"));
+            text_parts.push(units);
 
             return Ok(());
         }
 
         match &field.ty {
             TypeShape::String(_) => {
-                statements.push(format!(
+                prefix_statements.push(format!(
                     "if {name}.is_match(_ESCAPE_PATTERN) then {name} = _escape({name})"
                 ));
-                Self::push_value(parts, format!("{name}.len"));
-                buffer.push(name.to_owned());
+                Self::push_scalar(runs, format!("{name}.len"));
+                text_parts.push(name.to_owned());
             }
             TypeShape::List(item, _) => {
-                Self::push_value(parts, format!("{name}.len"));
+                Self::push_scalar(runs, format!("{name}.len"));
 
                 match &**item {
                     TypeShape::Bool | TypeShape::Number(..) | TypeShape::Enumeration(_) => {
-                        parts.push(ValueRun::Items(name.to_owned()));
+                        runs.push(NumberRun::ScalarJoin(name.to_owned()));
                     }
                     TypeShape::Struct(struct_name) if self.has_scalar_fields(struct_name) => {
-                        parts.push(ValueRun::Entries(name.to_owned()));
+                        runs.push(NumberRun::StructJoins(name.to_owned()));
                     }
                     TypeShape::String(_) => {
-                        let texts = format!("_{name}");
+                        let text_elements = format!("_{name}");
 
-                        statements.push(format!("{texts} = _escape_list({name})"));
-                        parts.push(ValueRun::Lengths(texts.clone()));
-                        buffer.push(format!("{texts}.join(\"\")"));
+                        prefix_statements.push(format!("{text_elements} = _escape_list({name})"));
+                        runs.push(NumberRun::StringLengths(text_elements.clone()));
+                        text_parts.push(format!("{text_elements}.join(\"\")"));
                     }
                     shape => {
                         return Err(UnsupportedItem(format!(
@@ -161,8 +173,8 @@ impl<'a> GreyScriptCodec<'a> {
                 }
             }
             shape => {
-                for value in self.create_values(shape, name)? {
-                    Self::push_value(parts, value);
+                for expression in self.create_scalar_expressions(shape, name)? {
+                    Self::push_scalar(runs, expression);
                 }
             }
         }
@@ -170,48 +182,53 @@ impl<'a> GreyScriptCodec<'a> {
         Ok(())
     }
 
-    fn create_number_expression(code: &mut GreyScriptCode, parts: &[ValueRun]) -> Option<String> {
-        if !parts
+    fn create_number_expression(code: &mut GreyScriptCode, runs: &[NumberRun]) -> Option<String> {
+        if !runs
             .iter()
-            .any(|part| matches!(part, ValueRun::Entries(_) | ValueRun::Lengths(_)))
+            .any(|run| matches!(run, NumberRun::StructJoins(_) | NumberRun::StringLengths(_)))
         {
-            let lists: Vec<String> = parts
+            let number_sources: Vec<String> = runs
                 .iter()
-                .map(|part| match part {
-                    ValueRun::Values(values) => format!("[{}]", values.join(", ")),
-                    ValueRun::Items(name) | ValueRun::Entries(name) | ValueRun::Lengths(name) => {
-                        name.clone()
+                .map(|run| match run {
+                    NumberRun::ScalarExpressions(expressions) => {
+                        format!("[{}]", expressions.join(", "))
                     }
+                    NumberRun::ScalarJoin(source)
+                    | NumberRun::StructJoins(source)
+                    | NumberRun::StringLengths(source) => source.clone(),
                 })
                 .collect();
 
-            return Some(match &lists[..] {
-                [list] => format!("{list}.join(\",\")"),
-                lists => format!("({}).join(\",\")", lists.join(" + ")),
+            return Some(match &number_sources[..] {
+                [source] => format!("{source}.join(\",\")"),
+                number_sources => format!("({}).join(\",\")", number_sources.join(" + ")),
             });
         }
 
-        for (position, part) in parts.iter().enumerate() {
-            match part {
-                ValueRun::Values(values) if position == 0 => {
-                    code.write_line(&format!("_values = [{}]", values.join(", ")));
+        for (position, run) in runs.iter().enumerate() {
+            match run {
+                NumberRun::ScalarExpressions(expressions) if position == 0 => {
+                    code.write_line(&format!("_numbers = [{}]", expressions.join(", ")));
                 }
-                ValueRun::Values(values) => {
-                    code.write_line(&format!("_values = _values + [{}]", values.join(", ")));
-                }
-                ValueRun::Items(name) => {
+                NumberRun::ScalarExpressions(expressions) => {
                     code.write_line(&format!(
-                        "if {name}.len > 0 then _values.push({name}.join(\",\"))"
+                        "_numbers = _numbers + [{}]",
+                        expressions.join(", ")
                     ));
                 }
-                ValueRun::Entries(name) => {
-                    code.write_block(&format!("for _entry in {name}"), "end for", |code| {
-                        code.write_line("_values.push(_entry.join(\",\"))");
+                NumberRun::ScalarJoin(source) => {
+                    code.write_line(&format!(
+                        "if {source}.len > 0 then _numbers.push({source}.join(\",\"))"
+                    ));
+                }
+                NumberRun::StructJoins(source) => {
+                    code.write_block(&format!("for _entry in {source}"), "end for", |code| {
+                        code.write_line("_numbers.push(_entry.join(\",\"))");
                     });
                 }
-                ValueRun::Lengths(name) => {
-                    code.write_block(&format!("for _entry in {name}"), "end for", |code| {
-                        code.write_line("_values.push(_entry.len)");
+                NumberRun::StringLengths(source) => {
+                    code.write_block(&format!("for _entry in {source}"), "end for", |code| {
+                        code.write_line("_numbers.push(_entry.len)");
                     });
                 }
             }
@@ -220,14 +237,14 @@ impl<'a> GreyScriptCodec<'a> {
         None
     }
 
-    fn push_value(parts: &mut Vec<ValueRun>, value: String) {
-        match parts.last_mut() {
-            Some(ValueRun::Values(values)) => values.push(value),
-            _ => parts.push(ValueRun::Values(vec![value])),
+    fn push_scalar(runs: &mut Vec<NumberRun>, expression: String) {
+        match runs.last_mut() {
+            Some(NumberRun::ScalarExpressions(expressions)) => expressions.push(expression),
+            _ => runs.push(NumberRun::ScalarExpressions(vec![expression])),
         }
     }
 
-    fn create_values(
+    fn create_scalar_expressions(
         &self,
         shape: &TypeShape<'a>,
         name: &str,
@@ -237,16 +254,16 @@ impl<'a> GreyScriptCodec<'a> {
                 Ok(vec![name.to_owned()])
             }
             TypeShape::Struct(struct_name) => {
-                let mut values = Vec::new();
+                let mut expressions = Vec::new();
 
                 for field in self.select_fields(self.find_struct_fields(struct_name)) {
-                    values.extend(self.create_values(
+                    expressions.extend(self.create_scalar_expressions(
                         &field.ty,
                         &format!("{name}_{}", Self::to_snake(&field.field.name)?),
                     )?);
                 }
 
-                Ok(values)
+                Ok(expressions)
             }
             shape => Err(UnsupportedItem(format!(
                 "encoding `{name}` of the shape {shape:?} inside a struct"

@@ -8,9 +8,7 @@ use typedef_schema::{Name, TypeShape};
 
 use crate::code::GreyScriptCode;
 
-/// The codec of one minor, `MINOR` in the generated code: it encodes and decodes the fields, members and variants of
-/// that minor and decodes only lines of that minor, at which Greybel's terminals respond to a program. Generated functions
-/// never read `self`, so callers may bind them.
+/// Generated functions never read `self`, so callers may bind them.
 pub struct GreyScriptCodec<'a> {
     pub(crate) layout: &'a TermbaseLayout<'a>,
     minor: u16,
@@ -100,18 +98,18 @@ impl<'a> GreyScriptCodec<'a> {
 
     fn find_duplicate_variants(
         &self,
-        unions: &[&str],
+        union_names: &[&str],
     ) -> Result<BTreeSet<String>, UnsupportedItem> {
-        let mut names = BTreeSet::new();
+        let mut variant_names = BTreeSet::new();
         let mut duplicates = BTreeSet::new();
 
-        for name in unions {
+        for name in union_names {
             let TypeContent::Union(variants) = &self.find_union(name)?.content else {
                 unreachable!("find_union returns unions");
             };
 
             for variant in self.select_variants(variants) {
-                if !names.insert(variant.variant.name.clone()) {
+                if !variant_names.insert(variant.variant.name.clone()) {
                     duplicates.insert(variant.variant.name.clone());
                 }
             }
@@ -131,7 +129,6 @@ impl<'a> GreyScriptCodec<'a> {
         self.layout.find_struct_fields(name)
     }
 
-    /// The fields of the codec's minor: those a later minor adds are neither written nor read.
     pub(crate) fn select_fields<'p>(
         &self,
         fields: &'p FieldsPlan<'a>,
@@ -162,37 +159,41 @@ impl<'a> GreyScriptCodec<'a> {
     }
 
     pub(crate) fn to_snake(name: &str) -> Result<String, UnsupportedItem> {
-        let snake = if name.chars().next().is_some_and(char::is_uppercase) {
+        let identifier = if name.chars().next().is_some_and(char::is_uppercase) {
             Name::from_pascal(name).to_snake()
         } else {
             name.to_owned()
         };
 
-        if Self::RESERVED_NAMES.contains(&snake.as_str()) {
+        if Self::RESERVED_NAMES.contains(&identifier.as_str()) {
             return Err(UnsupportedItem(format!(
-                "the name `{snake}`, which GreyScript reserves"
+                "the name `{identifier}`, which GreyScript reserves"
             )));
         }
 
-        Ok(snake)
+        Ok(identifier)
     }
 
     pub(crate) fn to_constant(name: &str) -> String {
         Name::from_pascal(name).to_snake().to_ascii_uppercase()
     }
 
-    fn collect_declarations(&self, shape: &TypeShape<'a>, names: &mut BTreeSet<String>) {
+    fn collect_declarations(
+        &self,
+        shape: &TypeShape<'a>,
+        declaration_names: &mut BTreeSet<String>,
+    ) {
         match shape {
             TypeShape::List(item, _) | TypeShape::Nullable(item) => {
-                self.collect_declarations(item, names);
+                self.collect_declarations(item, declaration_names);
             }
             TypeShape::Enumeration(name) => {
-                names.insert((*name).to_owned());
+                declaration_names.insert((*name).to_owned());
             }
             TypeShape::Struct(name) => {
-                if names.insert((*name).to_owned()) {
+                if declaration_names.insert((*name).to_owned()) {
                     for field in self.select_fields(self.find_struct_fields(name)) {
-                        self.collect_declarations(&field.ty, names);
+                        self.collect_declarations(&field.ty, declaration_names);
                     }
                 }
             }
@@ -207,7 +208,7 @@ impl<'a> GreyScriptCodec<'a> {
                     .select_variants(variants)
                     .flat_map(|variant| self.select_fields(&variant.fields))
                 {
-                    self.collect_declarations(&field.ty, names);
+                    self.collect_declarations(&field.ty, declaration_names);
                 }
             }
             _ => {}
@@ -238,7 +239,7 @@ impl<'a> GreyScriptCodec<'a> {
             code.write_line(&format!("export {name} = {name}"));
 
             if decoder_declarations.contains(name) {
-                let names: Vec<String> = self
+                let member_names: Vec<String> = self
                     .select_members(members)
                     .map(|member| format!("{}: \"{}\"", member.value, member.member.name))
                     .collect();
@@ -246,7 +247,7 @@ impl<'a> GreyScriptCodec<'a> {
                 code.write_line(&format!(
                     "{}_NAMES = {{{}}}",
                     Self::to_constant(name),
-                    names.join(", ")
+                    member_names.join(", ")
                 ));
             }
         }

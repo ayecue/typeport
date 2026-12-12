@@ -58,73 +58,73 @@ type StatusReport
 	level: Side
 end type
 
-decode_status = function(_values: list<string>, _texts: string, _cursor: list<number>): StatusReport|null
+decode_status = function(_numbers: list<string>, _text_buffer: string, _cursor: list<number>): StatusReport|null
 	_value = {"kind": "status"}
 	_i = _cursor[0]
 	_position = _cursor[1]
-	if _i + 10 > _values.len then return null
+	if _i + 10 > _numbers.len then return null
 	_value0 = {}
-	if _i + 8 > _values.len then return null
-	_length = val(_values[_i])
-	if _length < 0 or _position + _length > _texts.len then return null
-	_text = _texts[_position : _position + _length]
+	if _i + 8 > _numbers.len then return null
+	_length = val(_numbers[_i])
+	if _length < 0 or _position + _length > _text_buffer.len then return null
+	_text = _text_buffer[_position : _position + _length]
 	if _text.indexOf("~") != null then _text = _unescape(_text)
 	_value0.title = _text
 	_position = _position + _length
-	_member = val(_values[_i + 1])
+	_member = val(_numbers[_i + 1])
 	if not SIDE_NAMES.hasIndex(_member) then return null
 	_value0.side = _member
-	_value0.is_wide = val(_values[_i + 2]) == 1
-	_length = val(_values[_i + 3])
-	if _length < 0 or _position + _length > _texts.len then return null
-	_text = _texts[_position : _position + _length]
+	_value0.is_wide = val(_numbers[_i + 2]) == 1
+	_length = val(_numbers[_i + 3])
+	if _length < 0 or _position + _length > _text_buffer.len then return null
+	_text = _text_buffer[_position : _position + _length]
 	if _text.indexOf("~") != null then _text = _unescape(_text)
 	_value0.heading = _text
 	_position = _position + _length
-	_value0.rank = val(_values[_i + 4])
-	_value0.count = val(_values[_i + 5])
-	_count1 = val(_values[_i + 6])
+	_value0.rank = val(_numbers[_i + 4])
+	_value0.count = val(_numbers[_i + 5])
+	_count1 = val(_numbers[_i + 6])
 	_i = _i + 7
-	if _count1 < 0 or _i + _count1 * 1 > _values.len then return null
-	_items1 = []
-	while _items1.len < _count1
-		_length = val(_values[_i])
-		if _length < 0 or _position + _length > _texts.len then return null
-		_text = _texts[_position : _position + _length]
+	if _count1 < 0 or _i + _count1 * 1 > _numbers.len then return null
+	_elements1 = []
+	while _elements1.len < _count1
+		_length = val(_numbers[_i])
+		if _length < 0 or _position + _length > _text_buffer.len then return null
+		_text = _text_buffer[_position : _position + _length]
 		if _text.indexOf("~") != null then _text = _unescape(_text)
-		_items1.push(_text)
+		_elements1.push(_text)
 		_position = _position + _length
 		_i = _i + 1
 	end while
-	_value0.tags = _items1
-	if _i + 1 > _values.len then return null
-	_present = val(_values[_i])
+	_value0.tags = _elements1
+	if _i + 1 > _numbers.len then return null
+	_present = val(_numbers[_i])
 	_i = _i + 1
 	if _present == 1 then
-		if _i + 1 > _values.len then return null
-		_value0.limit = val(_values[_i])
+		if _i + 1 > _numbers.len then return null
+		_value0.limit = val(_numbers[_i])
 		_i = _i + 1
 	else
 		if _present != 0 then return null
 		_value0.limit = null
 	end if
 	_value.note = _value0
-	if _i + 2 > _values.len then return null
-	_count0 = val(_values[_i])
+	if _i + 2 > _numbers.len then return null
+	_count0 = val(_numbers[_i])
 	_i = _i + 1
-	if _count0 < 0 or _i + _count0 * 3 > _values.len then return null
-	_items0 = []
-	while _items0.len < _count0
+	if _count0 < 0 or _i + _count0 * 3 > _numbers.len then return null
+	_elements0 = []
+	while _elements0.len < _count0
 		_value1 = {}
-		_value1.x = val(_values[_i])
-		_value1.y = val(_values[_i + 1])
-		_value1.z = val(_values[_i + 2])
-		_items0.push(_value1)
+		_value1.x = val(_numbers[_i])
+		_value1.y = val(_numbers[_i + 1])
+		_value1.z = val(_numbers[_i + 2])
+		_elements0.push(_value1)
 		_i = _i + 3
 	end while
-	_value.points = _items0
-	if _i + 1 > _values.len then return null
-	_member = val(_values[_i])
+	_value.points = _elements0
+	if _i + 1 > _numbers.len then return null
+	_member = val(_numbers[_i])
 	if not SIDE_NAMES.hasIndex(_member) then return null
 	_value.level = _member
 	_i = _i + 1
@@ -138,14 +138,14 @@ type AlertReport
 	message: string
 end type
 
-decode_alert = function(_values: list<string>, _texts: string, _cursor: list<number>): AlertReport|null
+decode_alert = function(_numbers: list<string>, _text_buffer: string, _cursor: list<number>): AlertReport|null
 	_value = {"kind": "alert"}
 	_i = _cursor[0]
 	_position = _cursor[1]
-	if _i + 1 > _values.len then return null
-	_length = val(_values[_i])
-	if _length < 0 or _position + _length > _texts.len then return null
-	_text = _texts[_position : _position + _length]
+	if _i + 1 > _numbers.len then return null
+	_length = val(_numbers[_i])
+	if _length < 0 or _position + _length > _text_buffer.len then return null
+	_text = _text_buffer[_position : _position + _length]
 	if _text.indexOf("~") != null then _text = _unescape(_text)
 	_value.message = _text
 	_position = _position + _length
@@ -158,40 +158,37 @@ end function
 type Report = StatusReport|AlertReport
 REPORT_DECODERS = {0: @decode_status, 1: @decode_alert}
 
-// The `Report` at `_cursor`: its variant index, then the variant's fields.
-read_report = function(_values: list<string>, _texts: string, _cursor: list<number>): Report|null
-	if _cursor[0] >= _values.len then return null
-	_variant = val(_values[_cursor[0]])
+read_report = function(_numbers: list<string>, _text_buffer: string, _cursor: list<number>): Report|null
+	if _cursor[0] >= _numbers.len then return null
+	_variant = val(_numbers[_cursor[0]])
 	if not REPORT_DECODERS.hasIndex(_variant) then return null
 	_cursor[0] = _cursor[0] + 1
 	_decode = @REPORT_DECODERS[_variant]
-	return _decode(_values, _texts, _cursor)
+	return _decode(_numbers, _text_buffer, _cursor)
 end function
 
-// The `Report` values of a line, in order, from the text between its prefix and its end: exactly the
-// header's count of them, an empty list for count 0; null when the text isn't such a line.
 export decode_report = function(text: string): list<Report>|null
 	_end = text.indexOf("|")
 	if _end == null then return null
 	_header = text[:_end].split(",")
-	_texts = text[_end + 1:]
-	_end = _texts.indexOf("|")
+	_text_buffer = text[_end + 1:]
+	_end = _text_buffer.indexOf("|")
 	if _end == null then return null
-	_values = _texts[:_end].split(",")
-	_texts = _texts[_end + 1:]
+	_numbers = _text_buffer[:_end].split(",")
+	_text_buffer = _text_buffer[_end + 1:]
 	if _header.len != 3 or val(_header[0]) != MINOR or _header[1] != "0" then return null
 	_count = val(_header[2])
 	if _count == 0 then
-		if _texts == "" and _values == [""] then return []
+		if _text_buffer == "" and _numbers == [""] then return []
 		return null
 	end if
 	_cursor = [0, 0]
 	_batch = []
 	while _batch.len < _count
-		_value = read_report(_values, _texts, _cursor)
+		_value = read_report(_numbers, _text_buffer, _cursor)
 		if _value == null then return null
 		_batch.push(_value)
 	end while
-	if _cursor[0] != _values.len or _cursor[1] != _texts.len then return null
+	if _cursor[0] != _numbers.len or _cursor[1] != _text_buffer.len then return null
 	return _batch
 end function
