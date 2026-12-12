@@ -40,7 +40,9 @@ decode code to the declarations that typedef generates; `typeport generate --cod
 | [`Typeport.Typecast.Stream`](dotnet/typecast-stream) | Record streams and chunk assembly |
 | [`Typeport.Typecast.Termbase`](dotnet/typecast-termbase) | The termbase reader, writer and escapes |
 
-The libraries target `netstandard2.1`.
+The libraries target `netstandard2.1`. The `sources/` project beside each `src/` packs `Typeport.Typecast.*.Sources`, the
+project's `.cs` files for projects that compile them into their own assembly
+([docs/releasing.md](../../docs/releasing.md#source-packages)).
 
 ## Tests and generated files
 

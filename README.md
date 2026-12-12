@@ -43,11 +43,14 @@ typeport generate rs schemas/settings --codec json --out src/generated
 | Stream driver | `duplex-driver-stream` | `@typeport/duplex-driver-stream` | `Typeport.Duplex.Driver.Stream` |
 | Other drivers | `duplex-driver-http`, `-websocket`, `-web`, `-memory` | `@typeport/duplex-driver-http`, `-websocket`, `-worker` | |
 | The `typeport` command | `typeport-cli` | `@typeport/cli` | `Typeport.Tools` (with MSBuild targets) |
-| Generation | `typeport-generator-core`, `-ts`, `-cs`, `-rs` | | |
+| Generation | `typeport-generator-core`, `-ts`, `-cs`, `-rs`, `-greyscript` | | |
+| Test support | `duplex-test-support` | | |
 
-The C# libraries target `netstandard2.1`. The generator crates of each language (`typedef-{rs,ts,cs}`,
-`typecast-*-{rs,ts,cs}`, `duplex-{rs,ts,cs}`) write the code, and `typeport-generator-{ts,cs,rs}` compose them for
-`typeport generate`. Nothing is published yet.
+The C# libraries target `netstandard2.1`; `Typeport.*.Sources` packages carry the sources of `Typeport.Typedef.Core`,
+the five `Typeport.Typecast.*` libraries and `Typeport.Duplex.Core` for projects that compile them into their own
+assembly, such as Unity plugins ([docs/releasing.md](docs/releasing.md#source-packages)). The generator crates of each
+language (`typedef-{rs,ts,cs}`, `typecast-*-{rs,ts,cs}`, `typecast-termbase-greyscript`, `duplex-{rs,ts,cs}`) write
+the code, and `typeport-generator-{ts,cs,rs,greyscript}` compose them for `typeport generate`.
 
 ## The `typeport` command
 
@@ -57,7 +60,7 @@ them:
 ```sh
 cargo install --path apps/cli
 typeport status|commit|lock|check|show|diff <folders>
-typeport generate [ts|cs|rs] [folders] [--check]
+typeport generate [ts|cs|rs|greyscript] [folders] [--check]
 ```
 
 [docs/history.md](docs/history.md) describes the workflow and the history format, [docs/generation.md](docs/generation.md)

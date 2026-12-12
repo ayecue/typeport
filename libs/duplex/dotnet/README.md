@@ -8,7 +8,9 @@ The C# implementation of [`libs/duplex/SPEC.md`](../SPEC.md), split like the Rus
 | [`duplex-driver-stream`](duplex-driver-stream/) | `Typeport.Duplex.Driver.Stream` | `StreamDriver` for batches with length headers over a `System.IO.Stream`, and `TcpProvider` |
 | [`duplex-test-support`](duplex-test-support/) | `Typeport.Duplex.TestSupport`, not packed | The generated test protocols, scenarios, fixtures and frame helpers the test projects share |
 
-The libraries target `netstandard2.1` so Unity's Mono can load them.
+The libraries target `netstandard2.1` so Unity's Mono can load them. `duplex-core/sources` packs
+`Typeport.Duplex.Core.Sources`, the project's `.cs` files for projects that compile them into their own assembly
+([docs/releasing.md](../../../docs/releasing.md#source-packages)).
 
 ## Provider-only scope
 

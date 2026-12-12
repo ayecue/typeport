@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The sources of Typeport.Duplex.Core as content files that a project compiles into its own assembly,
+       as Unity plugins do. The package has no assembly; it depends on the source packages of the
+       projects that Typeport.Duplex.Core references. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <PackageId>Typeport.Duplex.Core.Sources</PackageId>
+    <Description>The C# sources of Typeport.Duplex.Core, compiled into the project that references the package</Description>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <!-- No lib/ folder matches the dependencies' target framework, by design. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content
+      Include="../src/**/*.cs"
+      Exclude="../src/obj/**;../src/bin/**"
+      Pack="true"
+      PackagePath="contentFiles/cs/any/Typeport.Duplex.Core/"
+      BuildAction="Compile"
+      PackageCopyToOutput="false"
+    />
+  </ItemGroup>
+
+  <!-- NuGet passes on the content files of a transitive package only for a dependency with include="All", which
+       PrivateAssets="none" writes. -->
+  <ItemGroup>
+    <ProjectReference
+      Include="$(Typeport)libs/typecast/dotnet/typecast-binary/sources/Typeport.Typecast.Binary.Sources.csproj"
+      PrivateAssets="none"
+    />
+    <ProjectReference
+      Include="$(Typeport)libs/typecast/dotnet/typecast-core/sources/Typeport.Typecast.Core.Sources.csproj"
+      PrivateAssets="none"
+    />
+    <ProjectReference
+      Include="$(Typeport)libs/typecast/dotnet/typecast-stream/sources/Typeport.Typecast.Stream.Sources.csproj"
+      PrivateAssets="none"
+    />
+    <ProjectReference
+      Include="$(Typeport)libs/typedef/dotnet/typedef-core/sources/Typeport.Typedef.Core.Sources.csproj"
+      PrivateAssets="none"
+    />
+  </ItemGroup>
+</Project>

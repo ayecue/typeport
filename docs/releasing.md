@@ -4,7 +4,8 @@ Every crate, npm package and NuGet package has the same version, the Cargo works
 and they are released together. [`scripts/versions.mjs`](../scripts/versions.mjs) checks this (`make lint` and CI run
 `node scripts/versions.mjs check`) and sets a new version everywhere (`node scripts/versions.mjs set 0.2.0`): the
 workspace version and the versions of the crates' dependencies on each other, every public `package.json`, and
-`<Version>` in [`Directory.Build.props`](../Directory.Build.props). [`.changes/`](../.changes/README.md) describes how
+`<Version>` in [`Directory.Build.props`](../Directory.Build.props) and in the `Directory.Build.props` of each .NET
+project folder, which sets the version of its packages. [`.changes/`](../.changes/README.md) describes how
 change files become the change logs.
 
 ## A release
@@ -15,9 +16,10 @@ change files become the change logs.
    - **versions:** the version check, and that the tag names the workspace version;
    - **binaries:** `typeport-cli` with the `dist` profile (stripped, fat LTO, one codegen unit) for the eight targets of
      [`apps/cli/npm/platforms.json`](../apps/cli/npm/platforms.json), each on a runner of its platform;
-   - **packages:** `node scripts/release.mjs pack` packs the 47 crates (`cargo package --workspace`, which also
+   - **packages:** `node scripts/release.mjs pack` packs the 50 crates (`cargo package --workspace`, which also
      builds each from its package), the 12 npm runtime packages (`pnpm pack`, which writes the exact versions of
-     `workspace:*` dependencies) and the 8 NuGet runtime packages;
+     `workspace:*` dependencies), the 8 NuGet runtime packages and the 7 source packages `Typeport.*.Sources`
+     (see [Source packages](#source-packages));
      [`apps/cli/npm/scripts/pack.mjs`](../apps/cli/npm/scripts/pack.mjs) packs `@typeport/cli` and its eight platform
      packages; `dotnet pack` of [`Typeport.Tools.csproj`](../apps/cli/nuget/Typeport.Tools.csproj) places each binary
      in `tools/<rid>/`. The artifacts are `crates`, `npm-packages` and `nuget-packages`.
@@ -25,6 +27,8 @@ change files become the change logs.
      workspace of its own) with the release profile for the same eight targets; the artifact `reman-plugin` has the
      binaries as `reman-typeport-worker-<target>[.exe]` and their manifest `reman-plugin.json`, which
      [`apps/reman-worker/scripts/reman-plugin.mjs`](../apps/reman-worker/scripts/reman-plugin.mjs) writes.
+   - **release assets:** the artifact `release-assets` has the files of `reman-plugin` and the binaries as
+     `typeport-<target>[.exe]`, the files of the GitHub release.
 3. To publish, start the workflow by hand on the tag with the input `publish` set (it defaults to off). After the
    reviewers of the `release` environment approve, the publish jobs run one after the other:
    1. **crates.io:** `rust-lang/crates-io-auth-action` exchanges the job's OIDC token for a short-lived token;
@@ -33,10 +37,12 @@ change files become the change logs.
    2. **npm:** the platform packages, then the runtime packages after the packages they depend on, then
       `@typeport/cli`, each with `npm publish --provenance --access public` and npm's trusted publishing; versions npm
       already has are skipped.
-   3. **NuGet:** `NuGet/login` exchanges the OIDC token for a short-lived API key; `dotnet nuget push --skip-duplicate`
+   3. **NuGet:** `NuGet/login` exchanges the OIDC token for a short-lived API key; `dotnet nuget push --skip-duplicate`,
+      in the order of `node scripts/release.mjs nuget-order` (each package after the packages it depends on),
       pushes the runtime packages and `Typeport.Tools`.
-   4. **GitHub:** the files of `reman-plugin` are attached to the release `v<version>`, which is created when absent;
-      assets the release has are not replaced, since repositories pin their SHA-256 in `reman.lock`.
+   4. **GitHub:** the files of `release-assets` are attached to the release `v<version>`, which is created when absent;
+      assets the release has are not replaced, since repositories pin the SHA-256 of the reman plugin's files in
+      `reman.lock`.
 
    A run that stops part of the way can be started again: each job skips what its registry already has.
 
@@ -118,7 +124,7 @@ Once every package exists, the workflow publishes with short-lived tokens:
 - **GitHub:** an environment `release` (Settings, Environments) with required reviewers and, optionally, a rule that
   allows only `v*` tags to deploy to it. A repository variable `NUGET_USER` with the nuget.org account name that owns
   the packages.
-- **crates.io:** for each of the 47 crates, Settings, Trusted Publishing: the repository `ayecue/typeport`, the
+- **crates.io:** for each of the 50 crates, Settings, Trusted Publishing: the repository `ayecue/typeport`, the
   workflow `release.yml` and the environment `release`.
 - **npm:** for each of the 21 packages, Settings, Trusted Publisher: GitHub Actions, `ayecue/typeport`, `release.yml`,
   environment `release`; and set publishing access to require two-factor authentication and disallow tokens.
@@ -132,6 +138,48 @@ the repository is public.
 
 Then **revoke the tokens** of the first publish (the crates.io API token, the npm granular token, the nuget.org API
 key and the GitHub personal access token) and empty `.env`.
+
+## New packages
+
+crates.io's trusted publishing publishes versions of existing crates only: for a crate it lacks, `cargo publish` in the
+workflow stops with `403 Forbidden: Trusted Publishing tokens do not support creating new crates`, and the crates after
+it in the order stay unpublished. The first version of a new crate is published with an API token, after the crates it
+depends on:
+
+1. Start the workflow with `publish`; the crates.io job publishes the crates that exist and stops at the first new one.
+2. With a crates.io token of the scope `publish-new` for the new crates, publish the crates crates.io lacks:
+   `cargo publish --locked` with a `--package` per name of `node scripts/release.mjs crates-to-publish`, at the commit of
+   the tag.
+3. Start the workflow again with `publish`: the crates.io job finds every crate, and npm, NuGet and GitHub follow.
+4. Configure trusted publishing for the new crates and revoke the token.
+
+npm has the same limit for new packages. nuget.org's trusted publishing policies push new package IDs when their
+scope allows new packages.
+
+## Source packages
+
+Unity loads one assembly per plugin, so a plugin compiles the runtimes into its own assembly instead of referencing
+their DLLs. `Typeport.Typedef.Core.Sources`, `Typeport.Typecast.{Core,Binary,Json,Stream,Termbase}.Sources` and
+`Typeport.Duplex.Core.Sources` carry the `.cs` files of their projects as content files with the build action
+`Compile`, under `contentFiles/cs/any/<project>/`, and no assembly; each depends on the source packages of the
+projects its project references, with `include="All"` so that their content files reach the project too. Their projects
+are `libs/*/dotnet/<project>/sources/*.Sources.csproj`, beside each `src/`. A plugin references the source packages it
+uses and sets `LangVersion` to `latest`, as the runtimes' projects do:
+
+```xml
+<PropertyGroup>
+  <TargetFramework>netstandard2.1</TargetFramework>
+  <LangVersion>latest</LangVersion>
+</PropertyGroup>
+
+<ItemGroup>
+  <PackageReference Include="Typeport.Duplex.Core.Sources" Version="0.1.1" />
+  <PackageReference Include="Typeport.Typecast.Json.Sources" Version="0.1.1" />
+</ItemGroup>
+```
+
+`make test-packages` builds such a netstandard2.1 library with generated code and runs it from an application that has
+no Typeport assembly.
 
 ## Signing
 

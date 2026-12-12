@@ -28,7 +28,9 @@ and field metadata (`Tag.find`, `FieldMetadata.findByTag`), validation and patte
 ## .NET project (`dotnet/`)
 
 [`Typeport.Typedef.Core`](dotnet/typedef-core) (namespace `Typeport.Typedef.Core`) is the runtime of generated C#: tags,
-validation, values and overlays. It targets `netstandard2.1`.
+validation, values and overlays. It targets `netstandard2.1`. `dotnet/typedef-core/sources` packs
+`Typeport.Typedef.Core.Sources`, its `.cs` files for projects that compile them into their own assembly
+([docs/releasing.md](../../docs/releasing.md#source-packages)).
 
 ## Fixtures
 

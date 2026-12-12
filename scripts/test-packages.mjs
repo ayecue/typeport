@@ -225,6 +225,126 @@ System.Console.WriteLine($"C# round trip: {json.GetText()}");
 );
 run('dotnet', ['run', '--nologo'], csharp);
 
+// Unity loads one assembly per plugin: a netstandard2.1 library compiles the runtimes in from the source packages, and
+// an application runs it with no Typeport assembly next to it.
+const sources = join(folder, 'sources');
+const plugin = join(sources, 'Plugin');
+const pluginApp = join(sources, 'App');
+
+mkdirSync(plugin, { recursive: true });
+mkdirSync(pluginApp, { recursive: true });
+copyFixtures(plugin, [...FIXTURES, ['libs/typecast/rs/typecast-termbase/tests/fixtures/minors', 'schemas/minors']]);
+// netstandard2.1 builds need NETStandard.Library.Ref from nuget.org; the Typeport packages come from the local feed alone.
+writeFileSync(
+  join(sources, 'nuget.config'),
+  `<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="packages" value="${join(packages, 'nuget')}" />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="packages">
+      <package pattern="Typeport.*" />
+    </packageSource>
+    <packageSource key="nuget.org">
+      <package pattern="*" />
+    </packageSource>
+  </packageSourceMapping>
+</configuration>
+`
+);
+writeFileSync(
+  join(plugin, 'Plugin.csproj'),
+  `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>Plugin</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Typeport.Tools" Version="${version}" PrivateAssets="all" />
+    <PackageReference Include="Typeport.Duplex.Core.Sources" Version="${version}" />
+    <PackageReference Include="Typeport.Typecast.Json.Sources" Version="${version}" />
+    <PackageReference Include="Typeport.Typecast.Termbase.Sources" Version="${version}" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <TypeportSchema Include="schemas/gauge" Codecs="binary;json" />
+    <TypeportSchema Include="schemas/ruler" Codecs="binary;json" />
+    <TypeportSchema Include="schemas/minors" Codecs="termbase" Namespace="Plugin.Minors" />
+    <TypeportProtocol Include="protocols/calculator" Role="provider" Namespace="Plugin.Calculator" />
+  </ItemGroup>
+</Project>
+`
+);
+writeFileSync(
+  join(plugin, 'RoundTrip.cs'),
+  `using Plugin.Generated;
+using Typeport.Typecast.Binary.Read;
+using Typeport.Typecast.Binary.Write;
+using Typeport.Typecast.Json.Read;
+using Typeport.Typecast.Json.Write;
+
+namespace Plugin;
+
+public static class RoundTrip
+{
+    public static string Run()
+    {
+        var gauge = new Gauge(ruler: new Ruler(length: 3, marks: 7), unit: Unit.Inch);
+        var binary = new BinaryWriter();
+        var json = new JsonWriter();
+
+        GaugeCodec.Write(binary, gauge);
+        GaugeCodec.Write(json, gauge);
+
+        var fromBinary = GaugeCodec.Read(new BinaryReader(binary.ToArray()));
+        var fromJson = GaugeCodec.Read(JsonReader.Parse(json.GetText()));
+
+        if (fromBinary.Ruler.Marks != 7 || fromJson.Unit != Unit.Inch)
+        {
+            throw new System.Exception("the round trip changed the gauge");
+        }
+
+        return json.GetText();
+    }
+}
+`
+);
+writeFileSync(
+  join(pluginApp, 'App.csproj'),
+  `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Plugin/Plugin.csproj" />
+  </ItemGroup>
+</Project>
+`
+);
+writeFileSync(
+  join(pluginApp, 'Program.cs'),
+  'System.Console.WriteLine($"C# round trip from the source packages: {Plugin.RoundTrip.Run()}");\n'
+);
+run('dotnet', ['run', '--nologo'], pluginApp);
+
+for (const output of [join(plugin, 'bin/Debug/netstandard2.1'), join(pluginApp, 'bin/Debug/net10.0')]) {
+  const typeportAssemblies = readdirSync(output).filter((name) => name.startsWith('Typeport.'));
+
+  if (typeportAssemblies.length > 0) {
+    throw new Error(`${output} has the Typeport assemblies ${typeportAssemblies.join(', ')}`);
+  }
+}
+
 const rust = join(folder, 'rust');
 const crates = readdirSync(join(packages, 'crates')).filter((name) => name.endsWith('.crate'));
 
@@ -237,7 +357,7 @@ const app = join(rust, 'app');
 const crateFolders = crates.map((crate) => crate.replace(/\.crate$/, ''));
 
 mkdirSync(join(app, 'src/generated'), { recursive: true });
-copyFixtures(app, FIXTURES);
+copyFixtures(app, [...FIXTURES, ['libs/typecast/rs/typecast-termbase/tests/fixtures/minors', 'schemas/minors']]);
 writeFileSync(
   join(rust, 'Cargo.toml'),
   `[workspace]
@@ -261,6 +381,9 @@ typecast-binary = "${version}"
 typecast-core = "${version}"
 typecast-json = "${version}"
 typedef-core = "${version}"
+
+[dev-dependencies]
+duplex-test-support = "${version}"
 `
 );
 writeFileSync(
@@ -288,6 +411,23 @@ fn main() {
     assert_eq!(Json::from_bytes::<generated::gauge::Gauge>(&json).expect("decodes"), gauge);
     println!("Rust round trip: {}", String::from_utf8(json).expect("JSON text"));
 }
+
+#[cfg(test)]
+mod tests {
+    use duplex_test_support::binary::{decode, encode_bytes};
+    use duplex_test_support::generated::GeneratedFolder;
+
+    #[test]
+    fn should_use_duplex_test_support_outside_the_repository() {
+        let gauge = super::generated::gauge::Gauge::default();
+        let codecs = concat!(env!("CARGO_MANIFEST_DIR"), "/codecs");
+        let codec = std::fs::read_to_string(format!("{codecs}/minors.src")).expect("the GreyScript codec");
+
+        assert_eq!(decode::<super::generated::gauge::Gauge>(&encode_bytes(&gauge)).expect("decodes"), gauge);
+        assert!(codec.contains("\\nexport MINOR = 1\\n"));
+        GeneratedFolder::create_greyscript(codecs, "app").assert_up_to_date("minors.src", codec);
+    }
+}
 `
 );
 writeFileSync(
@@ -303,6 +443,16 @@ language = "rs"
 folders = ["protocols/calculator"]
 output = "src/generated"
 role = "provider"
+
+[[target]]
+language = "greyscript"
+folders = ["schemas/minors"]
+output = "codecs"
+codecs = ["termbase"]
+
+[target.options]
+encoders = ["Shape"]
+decoders = ["Report"]
 `
 );
 // Isolate the sample's build output from this repository.
@@ -314,6 +464,7 @@ run(
   rust
 );
 run('cargo', ['run', '--quiet', '-p', 'app'], rust);
+run('cargo', ['test', '--quiet', '-p', 'app'], rust);
 
 if (!values.retain) {
   rmSync(folder, { recursive: true, force: true });

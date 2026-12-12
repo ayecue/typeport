@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The sources of Typeport.Typedef.Core as content files that a project compiles into its own assembly,
+       as Unity plugins do. The package has no assembly; it depends on the source packages of the
+       projects that Typeport.Typedef.Core references. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <PackageId>Typeport.Typedef.Core.Sources</PackageId>
+    <Description>The C# sources of Typeport.Typedef.Core, compiled into the project that references the package</Description>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <!-- No lib/ folder matches the dependencies' target framework, by design. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content
+      Include="../src/**/*.cs"
+      Exclude="../src/obj/**;../src/bin/**"
+      Pack="true"
+      PackagePath="contentFiles/cs/any/Typeport.Typedef.Core/"
+      BuildAction="Compile"
+      PackageCopyToOutput="false"
+    />
+  </ItemGroup>
+</Project>

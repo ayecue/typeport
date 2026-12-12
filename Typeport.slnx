@@ -1,22 +1,29 @@
 <Solution>
   <Folder Name="/typedef/">
     <Project Path="libs/typedef/dotnet/typedef-core/src/Typeport.Typedef.Core.csproj" />
+    <Project Path="libs/typedef/dotnet/typedef-core/sources/Typeport.Typedef.Core.Sources.csproj" />
     <Project Path="libs/typedef/dotnet/typedef-core/tests/Typeport.Typedef.Core.Tests.csproj" />
   </Folder>
   <Folder Name="/typecast/">
     <Project Path="libs/typecast/dotnet/typecast-binary/src/Typeport.Typecast.Binary.csproj" />
+    <Project Path="libs/typecast/dotnet/typecast-binary/sources/Typeport.Typecast.Binary.Sources.csproj" />
     <Project Path="libs/typecast/dotnet/typecast-binary/tests/Typeport.Typecast.Binary.Tests.csproj" />
     <Project Path="libs/typecast/dotnet/typecast-core/src/Typeport.Typecast.Core.csproj" />
+    <Project Path="libs/typecast/dotnet/typecast-core/sources/Typeport.Typecast.Core.Sources.csproj" />
     <Project Path="libs/typecast/dotnet/typecast-core/tests/Typeport.Typecast.Core.Tests.csproj" />
     <Project Path="libs/typecast/dotnet/typecast-json/src/Typeport.Typecast.Json.csproj" />
+    <Project Path="libs/typecast/dotnet/typecast-json/sources/Typeport.Typecast.Json.Sources.csproj" />
     <Project Path="libs/typecast/dotnet/typecast-json/tests/Typeport.Typecast.Json.Tests.csproj" />
     <Project Path="libs/typecast/dotnet/typecast-stream/src/Typeport.Typecast.Stream.csproj" />
+    <Project Path="libs/typecast/dotnet/typecast-stream/sources/Typeport.Typecast.Stream.Sources.csproj" />
     <Project Path="libs/typecast/dotnet/typecast-stream/tests/Typeport.Typecast.Stream.Tests.csproj" />
     <Project Path="libs/typecast/dotnet/typecast-termbase/src/Typeport.Typecast.Termbase.csproj" />
+    <Project Path="libs/typecast/dotnet/typecast-termbase/sources/Typeport.Typecast.Termbase.Sources.csproj" />
     <Project Path="libs/typecast/dotnet/typecast-termbase/tests/Typeport.Typecast.Termbase.Tests.csproj" />
   </Folder>
   <Folder Name="/duplex/">
     <Project Path="libs/duplex/dotnet/duplex-core/src/Typeport.Duplex.Core.csproj" />
+    <Project Path="libs/duplex/dotnet/duplex-core/sources/Typeport.Duplex.Core.Sources.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-core/tests/Typeport.Duplex.Core.Tests.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-driver-stream/src/Typeport.Duplex.Driver.Stream.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-driver-stream/tests/Typeport.Duplex.Driver.Stream.Tests.csproj" />
