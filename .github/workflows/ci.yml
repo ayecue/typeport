@@ -61,8 +61,8 @@ jobs:
           libs/typecast/rs/typecast-termbase/tests/fixtures/*/
       - name: Generated files
         run: |
-          UPDATE_RS=1 UPDATE_TS=1 UPDATE_CS=1 cargo nextest run --workspace --no-tests=pass --test '*' \
-            -E 'test(/^(rs|ts|cs)::/)'
+          UPDATE_RS=1 UPDATE_TS=1 UPDATE_CS=1 UPDATE_GREYSCRIPT=1 cargo nextest run --workspace --no-tests=pass --test '*' \
+            -E 'test(/^(rs|ts|cs|greyscript)::/)'
           git diff --exit-code
           test -z "$(git status --porcelain)"
 
