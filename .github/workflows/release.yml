@@ -31,8 +31,8 @@ jobs:
     name: Versions
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: One version everywhere
@@ -63,7 +63,7 @@ jobs:
           - { name: win32-arm64, target: aarch64-pc-windows-msvc, os: windows-11-arm }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Toolchain
         run: |
           rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
@@ -83,7 +83,7 @@ jobs:
           mkdir -p binaries/${{ matrix.name }}
           cp target/${{ matrix.target }}/dist/typeport* binaries/${{ matrix.name }}/
           rm -f binaries/${{ matrix.name }}/*.d binaries/${{ matrix.name }}/*.pdb
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binary-${{ matrix.name }}
           path: binaries/${{ matrix.name }}
@@ -94,22 +94,22 @@ jobs:
     needs: binaries
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Rust
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - name: Packages of the workspaces
         run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: binary-*
           path: binaries
@@ -132,17 +132,17 @@ jobs:
             chmod +x "tools/${name#*:}"/typeport*
           done
           dotnet pack apps/cli/nuget/Typeport.Tools.csproj -p:TypeportBinaries="$PWD/tools" -o packages/nuget
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: crates
           path: packages/crates/*.crate
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: npm-packages
           path: packages/npm/*.tgz
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nuget-packages
           path: packages/nuget/*.nupkg
@@ -160,12 +160,12 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Rust
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - uses: rust-lang/crates-io-auth-action@v1
@@ -195,14 +195,14 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - name: npm with trusted publishing
         run: npm install --global npm@latest
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: npm-packages
           path: packages
@@ -222,10 +222,10 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: nuget-packages
           path: packages
