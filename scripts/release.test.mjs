@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   describeRateLimit,
+  isPublishedVersionConflict,
   listAbsentCrates,
   orderByDependencies,
   parsePublishSteps,
@@ -129,6 +130,24 @@ test('reads no retry time from other failures', () => {
   assert.equal(
     parseRetryTime('status 429 Too Many Requests: Please try again after Xyz, 99 Abc 2026 99:99:99 GMT'),
     undefined
+  );
+});
+
+test('counts an E409 of the same version as published', () => {
+  const staged = [
+    'npm error code E409',
+    'npm error 409 Conflict - PUT https://registry.npmjs.org/@typeport%2fduplex-core - Cannot publish over previously staged version "0.1.1"'
+  ].join('\n');
+  const published = 'npm error code E409\nnpm error Cannot publish over previously published version "0.1.1"';
+
+  assert.equal(isPublishedVersionConflict(staged, '0.1.1'), true);
+  assert.equal(isPublishedVersionConflict(published, '0.1.1'), true);
+  assert.equal(isPublishedVersionConflict(staged, '0.1.2'), false);
+  assert.equal(isPublishedVersionConflict(staged.replace('"0.1.1"', '"0.1.10"'), '0.1.1'), false);
+  assert.equal(isPublishedVersionConflict(staged.replace(/E409/, 'E403'), '0.1.1'), false);
+  assert.equal(
+    isPublishedVersionConflict('npm error code E403\nnpm error 403 Forbidden - OIDC permission denied', '0.1.1'),
+    false
   );
 });
 

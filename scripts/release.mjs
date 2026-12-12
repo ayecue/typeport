@@ -51,10 +51,46 @@ function readTarballManifest(tarball) {
   return JSON.parse(readCommandOutput('tar', ['-xzOf', tarball, 'package/package.json']));
 }
 
+// `--prefer-online` revalidates npm's cache, which can still lack a version published moments before.
 function hasNpmVersion(name, version) {
   return (
-    spawnSync('npm', ['view', `${name}@${version}`, 'version'], { encoding: 'utf8', shell }).stdout.trim() === version
+    spawnSync('npm', ['view', `${name}@${version}`, 'version', '--prefer-online'], {
+      encoding: 'utf8',
+      shell
+    }).stdout.trim() === version
   );
+}
+
+// The registry can still answer a lookup without a version it has just accepted; publishing that version again then
+// fails with E409.
+export function isPublishedVersionConflict(stderr, version) {
+  const text = stderr.replace(/\s+/g, ' ');
+  const conflict = new RegExp(`Cannot publish over previously (published|staged) version "${RegExp.escape(version)}"`);
+
+  return text.includes('E409') && conflict.test(text);
+}
+
+function publishNpmTarball(tarball, manifest, args, env = process.env) {
+  const result = spawnSync('npm', ['publish', tarball, ...args], {
+    cwd: repository,
+    env,
+    encoding: 'utf8',
+    stdio: ['ignore', 'inherit', 'pipe'],
+    shell
+  });
+
+  process.stderr.write(result.stderr ?? '');
+
+  if (result.status === 0) {
+    return;
+  }
+
+  if (isPublishedVersionConflict(result.stderr ?? '', manifest.version)) {
+    console.log(`npm has ${manifest.name}@${manifest.version} already`);
+    return;
+  }
+
+  throw new Error(`npm publish of ${manifest.name}@${manifest.version} failed with exit status ${result.status}`);
 }
 
 async function hasCrateVersion(name, version) {
@@ -567,15 +603,10 @@ function publishToNpm({ tokens, artifacts, logAction, isDryRun }) {
       );
 
       if (!isDryRun) {
-        runCommand(
-          'npm',
-          ['publish', tarball, '--access', 'public', '--provenance=false', '--userconfig', npmConfig],
-          repository,
-          {
-            ...process.env,
-            NPM_TOKEN: tokens.NPM_TOKEN
-          }
-        );
+        publishNpmTarball(tarball, manifest, ['--access', 'public', '--provenance=false', '--userconfig', npmConfig], {
+          ...process.env,
+          NPM_TOKEN: tokens.NPM_TOKEN
+        });
       }
     }
   } finally {
@@ -694,6 +725,9 @@ async function runRelease() {
     case 'npm-order':
       listNpmPublishOrder(resolve(positionals[1]));
       break;
+    case 'npm-publish':
+      publishNpmTarball(resolve(positionals[1]), readTarballManifest(resolve(positionals[1])), positionals.slice(2));
+      break;
     case 'nuget-order':
       listNugetPublishOrder(resolve(positionals[1]));
       break;
@@ -707,7 +741,7 @@ async function runRelease() {
       break;
     default:
       console.error(
-        'usage: node scripts/release.mjs pack --out <folder> | crates-to-publish | npm-order <folder> | nuget-order <folder> | publish [--artifacts <folder>] [--only crates,npm,nuget,github] [--env-file <file>] [--dry-run]'
+        'usage: node scripts/release.mjs pack --out <folder> | crates-to-publish | npm-order <folder> | npm-publish <tarball> [-- <npm publish options>] | nuget-order <folder> | publish [--artifacts <folder>] [--only crates,npm,nuget,github] [--env-file <file>] [--dry-run]'
       );
       process.exit(2);
   }

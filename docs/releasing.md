@@ -38,7 +38,10 @@ change files become the change logs.
       dependencies, waiting for each to reach the index.
    2. **npm:** the platform packages, then the runtime packages after the packages they depend on, then
       `@typeport/cli`, each with `npm publish --provenance --access public` and npm's trusted publishing; versions npm
-      already has are skipped.
+      already has are skipped. The lookup (`npm view <package>@<version> version --prefer-online`) can miss a version
+      published moments before, as on a rerun right after an attempt that published it; `npm publish` then fails with
+      `E409 Conflict … Cannot publish over previously staged version "<version>"` (or `previously published`), and
+      `node scripts/release.mjs npm-publish` counts that version as published. Any other failure stops the job.
    3. **NuGet:** `NuGet/login` exchanges the OIDC token for a short-lived API key; `dotnet nuget push --skip-duplicate`,
       in the order of `node scripts/release.mjs nuget-order` (each package after the packages it depends on),
       pushes the runtime packages and `Typeport.Tools`.

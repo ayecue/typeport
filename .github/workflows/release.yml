@@ -291,7 +291,9 @@ jobs:
           done
           cargo publish --locked "${arguments[@]}"
 
-  # The platform packages first, then the runtime packages after their dependencies, then @typeport/cli.
+  # The platform packages first, then the runtime packages after their dependencies, then @typeport/cli. npm-order
+  # lists the versions npm lacks; a version that a previous attempt published but the lookup missed fails `npm publish`
+  # with E409, which npm-publish counts as published.
   publish-npm:
     name: Publish to npm
     needs: publish-crates
@@ -316,7 +318,7 @@ jobs:
         run: |
           mapfile -t tarballs < <(node scripts/release.mjs npm-order packages)
           for tarball in "${tarballs[@]}"; do
-            npm publish "$tarball" --provenance --access public
+            node scripts/release.mjs npm-publish "$tarball" -- --provenance --access public
           done
 
   publish-nuget:
