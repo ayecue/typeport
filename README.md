@@ -64,18 +64,26 @@ typeport generate [ts|cs|rs] [folders] [--check]
 `typeport.toml`, the npm and MSBuild packages, generated Rust modules, the version marker of generated code and how to
 add a language.
 
+## reman plugin
+
+[reman](https://github.com/ayecue/reman) versions and releases schema and protocol folders through
+`reman-typeport-worker`, which the release workflow builds for the eight platforms of `typeport` and attaches to the
+GitHub release with the manifest `reman-plugin.json`. [apps/reman-worker/README.md](apps/reman-worker/README.md)
+describes the configuration and the release assets.
+
 ## Repository
 
 One Cargo workspace (`Cargo.toml`), one pnpm workspace (`package.json`, `pnpm-workspace.yaml`) and one .NET solution
 (`Typeport.slnx`) span the three parts; `.cargo/config.toml` gives the crates the `TYPEDEF`, `TYPECAST`, `DUPLEX`,
 `DUPLEX_TS` and `DUPLEX_DOTNET` folders. The libraries are in `libs/` (`typedef`, `typecast`, `duplex` and
 `generator`), the `typeport` command and the VS Code highlighter in `apps/`, and the example of adding a language in
-`examples/`. The [Makefile](Makefile) runs the checks:
+`examples/`. The reman worker (`apps/reman-worker`) and its ecosystems (`libs/reman-plugins`) form a Cargo workspace of
+their own, on the published typeport and reman crates. The [Makefile](Makefile) runs the checks:
 
 ```sh
 make install    # pnpm packages, Playwright's Chromium, .NET tools and packages
-make lint       # clippy, nightly rustfmt, ESLint, Prettier, CSharpier, the history checks
-make test       # nextest, TypeScript typecheck and Vitest, dotnet test
+make lint       # clippy, nightly rustfmt (both Cargo workspaces), ESLint, Prettier, CSharpier, the history checks
+make test       # nextest (both Cargo workspaces), TypeScript typecheck and Vitest, dotnet test
 make generate   # rewrites the generated files the generator tests check
 make lint-op    # op-lint, locally, from a checkout next to this repository
 make test-npm   # packs @typeport/cli and builds a TypeScript project with it (also test-nuget, test-cargo)

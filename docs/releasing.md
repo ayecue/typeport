@@ -21,6 +21,10 @@ change files become the change logs.
      [`apps/cli/npm/scripts/pack.mjs`](../apps/cli/npm/scripts/pack.mjs) packs `@typeport/cli` and its eight platform
      packages; `dotnet pack` of [`Typeport.Tools.csproj`](../apps/cli/nuget/Typeport.Tools.csproj) places each binary
      in `tools/<rid>/`. The artifacts are `crates`, `npm-packages` and `nuget-packages`.
+   - **reman worker:** `reman-typeport-worker` ([`apps/reman-worker`](../apps/reman-worker/README.md), a Cargo
+     workspace of its own) with the release profile for the same eight targets; the artifact `reman-plugin` has the
+     binaries as `reman-typeport-worker-<target>[.exe]` and their manifest `reman-plugin.json`, which
+     [`apps/reman-worker/scripts/reman-plugin.mjs`](../apps/reman-worker/scripts/reman-plugin.mjs) writes.
 3. To publish, start the workflow by hand on the tag with the input `publish` set (it defaults to off). After the
    reviewers of the `release` environment approve, the publish jobs run one after the other:
    1. **crates.io:** `rust-lang/crates-io-auth-action` exchanges the job's OIDC token for a short-lived token;
@@ -31,6 +35,8 @@ change files become the change logs.
       already has are skipped.
    3. **NuGet:** `NuGet/login` exchanges the OIDC token for a short-lived API key; `dotnet nuget push --skip-duplicate`
       pushes the runtime packages and `Typeport.Tools`.
+   4. **GitHub:** the files of `reman-plugin` are attached to the release `v<version>`, which is created when absent;
+      assets the release has are not replaced, since repositories pin their SHA-256 in `reman.lock`.
 
    A run that stops part of the way can be started again: each job skips what its registry already has.
 
@@ -55,7 +61,7 @@ order is:
 1. **typeport**, below: reman's crates depend on typeport's crates.
 2. **reman**, following reman's `docs/releasing.md` ("First publish (local)"): it deletes its `[patch.crates-io]` of
    typeport's crates, then publishes its 19 crates and the GitHub release of `reman-cli`.
-3. **typeport's `reman-plugins` branch** switches to the published reman (the last step below).
+3. **typeport's reman worker** builds on the published reman (the last step below).
 
 typeport's steps:
 
@@ -101,11 +107,9 @@ typeport's steps:
      variable doesn't override `publishConfig`). These first versions carry no provenance; it arrives with publishing
      from the workflow.
 5. **reman** follows (reman's `docs/releasing.md`).
-6. **Switch `reman-plugins` to the published reman.** On the `reman-plugins` branch, delete the `reman-*` entries of
-   `[patch.crates-io]` in `tools/reman-plugins/Cargo.toml`, run `cargo update -p reman-core -p reman-es-core -p
-   reman-test-support -p reman-worker` there, check (`cargo nextest run --workspace`, `cargo clippy --workspace
-   --all-targets -- -D warnings`) and commit. The release workflow's reman worker job builds against the published
-   crates from then on: it checks out no reman and needs no `REMAN_TOKEN`.
+6. **The reman worker.** `apps/reman-worker` depends on reman's crates from crates.io, with no `[patch]`; its
+   `Cargo.lock` pins them. The release workflow's reman worker job builds it from them: it checks out no reman and
+   needs no token. A typeport release made before reman's crates were published has no `reman-plugin/`.
 
 ## Trusted publishing afterwards
 
