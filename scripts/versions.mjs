@@ -49,6 +49,11 @@ function listDotnetProjects() {
   }));
 }
 
+// The root Directory.Build.props and those of the .NET projects that set their own version.
+function listVersionProps() {
+  return listTrackedFiles('*Directory.Build.props').filter((path) => /<Version>[^<]+<\/Version>/.test(readText(path)));
+}
+
 function listVersionReferences() {
   const references = [];
   const cargo = readText('Cargo.toml');
@@ -65,10 +70,12 @@ function listVersionReferences() {
     references.push({ location: `${path}: ${manifest.name}`, version: manifest.version });
   }
 
-  references.push({
-    location: 'Directory.Build.props: Version',
-    version: readText('Directory.Build.props').match(/<Version>([^<]+)<\/Version>/)[1]
-  });
+  for (const path of listVersionProps()) {
+    references.push({
+      location: `${path}: Version`,
+      version: readText(path).match(/<Version>([^<]+)<\/Version>/)[1]
+    });
+  }
 
   for (const { path } of listDotnetProjects()) {
     const version = readText(path).match(/<Version>([^<]+)<\/Version>/)?.[1];
@@ -154,9 +161,13 @@ function set(version) {
     writeFileSync(join(repository, path), `${JSON.stringify(manifest, null, 2)}\n`);
   }
 
-  const props = readText('Directory.Build.props').replace(/<Version>[^<]+<\/Version>/, `<Version>${version}</Version>`);
+  for (const path of listVersionProps()) {
+    writeFileSync(
+      join(repository, path),
+      readText(path).replace(/<Version>[^<]+<\/Version>/, `<Version>${version}</Version>`)
+    );
+  }
 
-  writeFileSync(join(repository, 'Directory.Build.props'), props);
   execFileSync('cargo', ['update', '--workspace', '--offline'], { cwd: repository, stdio: 'inherit' });
   console.log(`every package is ${version}`);
 }
