@@ -91,6 +91,19 @@ run(
   repository
 );
 
+const nugetPackages = readdirSync(join(packages, 'nuget')).filter((name) => name.endsWith('.nupkg'));
+
+for (const name of nugetPackages) {
+  const nugetPackage = join(packages, 'nuget', name);
+  const nuspec = execFileSync('unzip', ['-p', nugetPackage, '*.nuspec'], { encoding: 'utf8' });
+  const entries = execFileSync('unzip', ['-Z1', nugetPackage], { encoding: 'utf8' }).split('\n');
+
+  if (!nuspec.includes('<readme>README.md</readme>') || !entries.includes('README.md')) {
+    throw new Error(`${name} has no README.md`);
+  }
+}
+console.log(`each of the ${nugetPackages.length} NuGet packages has its README.md`);
+
 const typescript = join(folder, 'typescript');
 const tarballs = [join(packages, 'npm'), join(folder, 'cli-npm')].flatMap((tarballFolder) =>
   readdirSync(tarballFolder)

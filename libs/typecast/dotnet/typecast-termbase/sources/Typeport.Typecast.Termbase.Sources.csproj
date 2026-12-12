@@ -5,6 +5,7 @@
     <Description>The C# sources of Typeport.Typecast.Termbase, compiled into the project that references the package</Description>
     <EnableDefaultItems>false</EnableDefaultItems>
     <IncludeBuildOutput>false</IncludeBuildOutput>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <!-- Source-only packages intentionally have no lib/ folder. -->
     <NoWarn>$(NoWarn);NU5128</NoWarn>
   </PropertyGroup>
@@ -27,5 +28,9 @@
       Include="$(Typeport)libs/typecast/dotnet/typecast-binary/sources/Typeport.Typecast.Binary.Sources.csproj"
       PrivateAssets="none"
     />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="" Visible="false" />
   </ItemGroup>
 </Project>

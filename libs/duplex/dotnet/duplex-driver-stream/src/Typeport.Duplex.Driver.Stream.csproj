@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,5 +14,9 @@
     <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-binary/src/Typeport.Typecast.Binary.csproj" />
     <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-core/src/Typeport.Typecast.Core.csproj" />
     <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-stream/src/Typeport.Typecast.Stream.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="" Visible="false" />
   </ItemGroup>
 </Project>

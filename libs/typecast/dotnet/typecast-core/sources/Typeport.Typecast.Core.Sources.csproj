@@ -5,6 +5,7 @@
     <Description>The C# sources of Typeport.Typecast.Core, compiled into the project that references the package</Description>
     <EnableDefaultItems>false</EnableDefaultItems>
     <IncludeBuildOutput>false</IncludeBuildOutput>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <!-- Source-only packages intentionally have no lib/ folder. -->
     <NoWarn>$(NoWarn);NU5128</NoWarn>
   </PropertyGroup>
@@ -18,5 +19,9 @@
       BuildAction="Compile"
       PackageCopyToOutput="false"
     />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="" Visible="false" />
   </ItemGroup>
 </Project>
