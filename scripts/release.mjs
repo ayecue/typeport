@@ -244,8 +244,8 @@ function orderNpmPackages(packageFolder) {
   return publishOrder;
 }
 
-// Each package follows the packages of the same release it depends on, so a publication that stops part of the way
-// leaves no package whose dependencies are absent.
+// Each package follows the packages of the same release it depends on: when a publication stops part of the way, every
+// published package has its dependencies.
 export function orderByDependencies(packages) {
   const names = new Set(packages.map(({ name }) => name));
   const publishOrder = [];
