@@ -2271,6 +2271,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "typecast-termbase-greyscript"
+version = "0.1.0"
+dependencies = [
+ "duplex-test-support",
+ "typecast-termbase-layout",
+ "typedef-schema",
+]
+
+[[package]]
 name = "typecast-termbase-layout"
 version = "0.1.0"
 dependencies = [
@@ -2409,6 +2418,7 @@ dependencies = [
  "typedef-schema",
  "typeport-generator-core",
  "typeport-generator-cs",
+ "typeport-generator-greyscript",
  "typeport-generator-rs",
  "typeport-generator-ts",
 ]
@@ -2448,6 +2458,18 @@ dependencies = [
  "typecast-termbase-cs",
  "typecast-termbase-layout",
  "typedef-cs",
+ "typedef-schema",
+ "typeport-generator-core",
+]
+
+[[package]]
+name = "typeport-generator-greyscript"
+version = "0.1.0"
+dependencies = [
+ "duplex-test-support",
+ "serde",
+ "typecast-termbase-greyscript",
+ "typecast-termbase-layout",
  "typedef-schema",
  "typeport-generator-core",
 ]

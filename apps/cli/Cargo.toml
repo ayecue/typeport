@@ -16,10 +16,11 @@ name = "typeport"
 path = "src/main.rs"
 
 [features]
-default = ["ts", "cs", "rs"]
+default = ["ts", "cs", "rs", "greyscript"]
 ts = ["dep:typeport-generator-ts"]
 cs = ["dep:typeport-generator-cs"]
 rs = ["dep:typeport-generator-rs"]
+greyscript = ["dep:typeport-generator-greyscript"]
 
 [dependencies]
 clap.workspace = true
@@ -28,6 +29,7 @@ typedef-commands.workspace = true
 typedef-schema.workspace = true
 typeport-generator-core.workspace = true
 typeport-generator-cs = { workspace = true, optional = true }
+typeport-generator-greyscript = { workspace = true, optional = true }
 typeport-generator-rs = { workspace = true, optional = true }
 typeport-generator-ts = { workspace = true, optional = true }
 

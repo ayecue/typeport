@@ -48,6 +48,7 @@ typecast-rs = { version = "0.1.0", path = "libs/typecast/rs/typecast-rs" }
 typecast-stream = { version = "0.1.0", path = "libs/typecast/rs/typecast-stream" }
 typecast-termbase = { version = "0.1.0", path = "libs/typecast/rs/typecast-termbase" }
 typecast-termbase-cs = { version = "0.1.0", path = "libs/typecast/rs/typecast-termbase-cs" }
+typecast-termbase-greyscript = { version = "0.1.0", path = "libs/typecast/rs/typecast-termbase-greyscript" }
 typecast-termbase-layout = { version = "0.1.0", path = "libs/typecast/rs/typecast-termbase-layout" }
 typecast-termbase-rs = { version = "0.1.0", path = "libs/typecast/rs/typecast-termbase-rs" }
 typecast-ts = { version = "0.1.0", path = "libs/typecast/rs/typecast-ts" }
@@ -63,6 +64,7 @@ typedef-ts = { version = "0.1.0", path = "libs/typedef/rs/typedef-ts" }
 typeport-cli = { version = "0.1.0", path = "apps/cli", default-features = false }
 typeport-generator-core = { version = "0.1.0", path = "libs/generator/core" }
 typeport-generator-cs = { version = "0.1.0", path = "libs/generator/cs" }
+typeport-generator-greyscript = { version = "0.1.0", path = "libs/generator/greyscript" }
 typeport-generator-rs = { version = "0.1.0", path = "libs/generator/rs" }
 typeport-generator-ts = { version = "0.1.0", path = "libs/generator/ts" }
 

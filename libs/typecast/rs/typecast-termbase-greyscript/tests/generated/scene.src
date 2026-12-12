@@ -1,0 +1,40 @@
+const { units as _units, escape as _escape, escape_list as _escape_list, unescape as _unescape, ESCAPE_PATTERN as _ESCAPE_PATTERN } = termbase
+export MINOR = 0
+
+// The numbers and the strings of a termbase value.
+type TermbaseValue = [string, string]
+
+enum Side
+	Top = 1
+	Bottom = 4
+end enum
+// @ignore self-assignment
+export Side = Side
+
+enum Shape
+	Empty = 0
+	Dot = 1
+	Label = 2
+	Bitmap = 3
+end enum
+// @ignore self-assignment
+export Shape = Shape
+export SHAPE_NAMES = {0: "empty", 1: "dot", 2: "label", 3: "bitmap"}
+
+export encode_empty = function(): TermbaseValue
+	return [[0].join(","), ""]
+end function
+
+export encode_dot = function(at_x: number, at_y: number, color: number): TermbaseValue
+	return [[1, at_x, at_y, color].join(","), ""]
+end function
+
+export encode_label = function(at_x: number, at_y: number, text: string): TermbaseValue
+	if text.is_match(_ESCAPE_PATTERN) then text = _escape(text)
+	return [[2, at_x, at_y, text.len].join(","), text]
+end function
+
+export encode_bitmap = function(width: number, pixels: list<number>|string): TermbaseValue
+	_pixels = _units(pixels)
+	return [[3, width, _pixels.len].join(","), _pixels]
+end function

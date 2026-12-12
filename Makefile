@@ -115,5 +115,5 @@ test-packages:
 
 .PHONY: generate
 generate:
-	UPDATE_RS=1 UPDATE_TS=1 UPDATE_CS=1 $(CARGO) nextest run --workspace --no-tests=pass --test '*' \
-		-E 'test(/^(rs|ts|cs)::/)'
+	UPDATE_RS=1 UPDATE_TS=1 UPDATE_CS=1 UPDATE_GREYSCRIPT=1 $(CARGO) nextest run --workspace --no-tests=pass --test '*' \
+		-E 'test(/^(rs|ts|cs|greyscript)::/)'

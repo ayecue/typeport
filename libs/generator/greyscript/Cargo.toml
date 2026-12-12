@@ -1,0 +1,31 @@
+[package]
+name = "typeport-generator-greyscript"
+description = "The GreyScript language of typeport's code generation: the termbase encoders and decoders of schema unions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+serde.workspace = true
+typecast-termbase-greyscript.workspace = true
+typecast-termbase-layout.workspace = true
+typedef-schema.workspace = true
+typeport-generator-core.workspace = true
+
+[dev-dependencies]
+duplex-test-support.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

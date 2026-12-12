@@ -49,6 +49,8 @@ impl TypeportApp {
         let registry = registry.with_language(typeport_generator_cs::CsGenerator);
         #[cfg(feature = "rs")]
         let registry = registry.with_language(typeport_generator_rs::RsGenerator);
+        #[cfg(feature = "greyscript")]
+        let registry = registry.with_language(typeport_generator_greyscript::GreyScriptGenerator);
 
         registry
     }

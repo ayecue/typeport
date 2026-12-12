@@ -19,6 +19,7 @@ decode code to the declarations that typedef generates; `typeport generate --cod
 | [`typecast-rs`](rs/typecast-rs), [`typecast-ts`](rs/typecast-ts), [`typecast-cs`](rs/typecast-cs) | The codec-neutral parts of the generators of each language: requirement arguments and patterns |
 | `typecast-binary-layout-{rs,ts,cs}` | The code generation the binary-layout codecs (binary, termbase) share, per language |
 | `typecast-{binary,json,termbase}-{rs,ts,cs}` | The generator of each codec in each language (termbase in Rust and C#) |
+| [`typecast-termbase-greyscript`](rs/typecast-termbase-greyscript) | The GreyScript encoders and decoders of termbase unions, and the GreyScript termbase runtime (`GreyScriptCodec::RUNTIME`) |
 
 ## TypeScript packages (`ts/`)
 
@@ -55,5 +56,7 @@ make generate                                 # rewrites every generated file th
 The generator crates' tests write the codecs of typedef's [fixtures](../typedef/fixtures) and of the termbase fixtures
 (`rs/typecast-termbase/tests/fixtures`) to `rs/typecast-{binary,json}/tests/support/*.generated.rs`,
 `ts/typecast-{binary,json}/test/*.generated.ts` and `dotnet/typecast-*/tests/Generated/*.g.cs`; each runtime's tests
-compile them and read and write the same values. The termbase fixtures in
+compile them and read and write the same values. The GreyScript codecs of the termbase fixtures are written to
+`rs/typecast-termbase-greyscript/tests/generated/*.src` (`UPDATE_GREYSCRIPT=1`); this repository has no GreyScript
+interpreter, so Greybel's tests run them. The termbase fixtures in
 `dotnet/typecast-termbase/tests/Fixtures` (texts, floats, a scene and minors) are read by both the Rust and the C# tests.
