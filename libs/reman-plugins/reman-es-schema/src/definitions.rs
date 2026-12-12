@@ -31,7 +31,7 @@ impl DefinitionLayout {
 
     pub fn find_workspaces(&self, files: &[PathBuf]) -> Vec<PathBuf> {
         let parent = |path: &Path| path.parent().map(Path::to_path_buf).unwrap_or_default();
-        let histories = files
+        let folders_with_history = files
             .iter()
             .filter(|file| {
                 file.parent()
@@ -50,7 +50,8 @@ impl DefinitionLayout {
             let extension = extension.to_string_lossy().into_owned();
 
             if stem == Self::MODEL
-                && (histories.contains(&folder) || self.extensions.contains(&extension.as_str()))
+                && (folders_with_history.contains(&folder)
+                    || self.extensions.contains(&extension.as_str()))
             {
                 models.entry(folder).or_default().insert(extension);
             }
@@ -60,11 +61,11 @@ impl DefinitionLayout {
 
         for (folder, extensions) in &models {
             let parent_folder = parent(folder);
-            let siblings = models
+            let adjacent_model_count = models
                 .keys()
                 .filter(|other| parent(other) == parent_folder)
                 .count();
-            let workspace = if siblings > 1 {
+            let workspace = if adjacent_model_count > 1 {
                 parent_folder
             } else {
                 folder.clone()
@@ -90,26 +91,26 @@ impl DefinitionLayout {
 
     pub fn read_packages(&self, tree: &FileTree<'_>, workspace: &Path) -> Result<Vec<Package>> {
         let root = tree.root();
-        let folders = if Self::read_version(root, workspace)?.is_some() {
+        let package_folders = if Self::read_version(root, workspace)?.is_some() {
             vec![workspace.to_owned()]
         } else {
-            let mut folders = Vec::new();
+            let mut package_folders = Vec::new();
 
             for entry in std::fs::read_dir(root.join(workspace))? {
                 let entry = entry?;
 
                 if entry.file_type()?.is_dir() {
-                    folders.push(workspace.join(entry.file_name()));
+                    package_folders.push(workspace.join(entry.file_name()));
                 }
             }
 
-            folders.sort();
+            package_folders.sort();
 
-            folders
+            package_folders
         };
         let mut packages = Vec::new();
 
-        for folder in folders {
+        for folder in package_folders {
             let Some(version) = Self::read_version(root, &folder)? else {
                 continue;
             };
