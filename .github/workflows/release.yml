@@ -291,9 +291,8 @@ jobs:
           done
           cargo publish --locked "${arguments[@]}"
 
-  # The platform packages first, then the runtime packages after their dependencies, then @typeport/cli. npm-order
-  # lists the versions npm lacks; a version that a previous attempt published but the lookup missed fails `npm publish`
-  # with E409, which npm-publish counts as published.
+  # Publish platform packages first, runtime packages after their dependencies, then @typeport/cli. A prior attempt can
+  # publish a version before npm-order observes it; npm-publish treats the resulting same-version E409 as published.
   publish-npm:
     name: Publish to npm
     needs: publish-crates

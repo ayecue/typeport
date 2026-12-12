@@ -1,8 +1,11 @@
-// Packages with no library to compile into a plugin: Typeport.Tools has the typeport binaries and MSBuild targets.
+// Typeport.Tools contains the typeport binaries and MSBuild targets, not a plugin library.
 export const PACKAGES_WITHOUT_SOURCES = ['Typeport.Tools'];
 
-export function listMissingSourcePackages(ids) {
-  return ids.filter(
-    (id) => !id.endsWith('.Sources') && !PACKAGES_WITHOUT_SOURCES.includes(id) && !ids.includes(`${id}.Sources`)
+export function listLibrariesWithoutSources(packageIds) {
+  return packageIds.filter(
+    (packageId) =>
+      !packageId.endsWith('.Sources') &&
+      !PACKAGES_WITHOUT_SOURCES.includes(packageId) &&
+      !packageIds.includes(`${packageId}.Sources`)
   );
 }

@@ -1,72 +1,73 @@
 import { execFileSync } from 'node:child_process';
 import { basename } from 'node:path';
 
-function listTargets(value, fieldPath) {
-  if (typeof value === 'string') {
-    return [{ fieldPath, target: value }];
+function listFileTargets(manifestValue, fieldPath) {
+  if (typeof manifestValue === 'string') {
+    return [{ fieldPath, target: manifestValue }];
   }
 
-  if (Array.isArray(value)) {
-    return value.flatMap((item, index) => listTargets(item, `${fieldPath}[${index}]`));
+  if (Array.isArray(manifestValue)) {
+    return manifestValue.flatMap((nestedValue, index) => listFileTargets(nestedValue, `${fieldPath}[${index}]`));
   }
 
-  if (value && typeof value === 'object') {
-    return Object.entries(value).flatMap(([key, item]) => listTargets(item, `${fieldPath}[${JSON.stringify(key)}]`));
+  if (manifestValue && typeof manifestValue === 'object') {
+    return Object.entries(manifestValue).flatMap(([field, nestedValue]) =>
+      listFileTargets(nestedValue, `${fieldPath}[${JSON.stringify(field)}]`)
+    );
   }
 
   return [];
 }
 
-function hasTarget(target, files) {
-  const path = target.replace(/^\.\//, '');
+function hasFileTarget(target, packageFilePaths) {
+  const targetPath = target.replace(/^\.\//, '');
 
-  if (path.includes('*')) {
-    const pattern = new RegExp(`^${path.split('*').map(RegExp.escape).join('.+')}$`);
+  if (targetPath.includes('*')) {
+    const pattern = new RegExp(`^${targetPath.split('*').map(RegExp.escape).join('.+')}$`);
 
-    return files.some((file) => pattern.test(file));
+    return packageFilePaths.some((filePath) => pattern.test(filePath));
   }
 
-  if (path.endsWith('/')) {
-    return files.some((file) => file.startsWith(path));
+  if (targetPath.endsWith('/')) {
+    return packageFilePaths.some((filePath) => filePath.startsWith(targetPath));
   }
 
-  return files.includes(path);
+  return packageFilePaths.includes(targetPath);
 }
 
-// `files` are the package's file paths relative to its root, as `package/` holds them in an npm tarball.
-export function listMissingFiles(manifest, files) {
+export function listAbsentFileTargets(manifest, packageFilePaths) {
   const targets = [
-    ...listTargets(manifest.exports, 'exports'),
-    ...listTargets(manifest.main, 'main'),
-    ...listTargets(manifest.types, 'types'),
-    ...listTargets(manifest.typings, 'typings'),
-    ...listTargets(manifest.bin, 'bin')
+    ...listFileTargets(manifest.exports, 'exports'),
+    ...listFileTargets(manifest.main, 'main'),
+    ...listFileTargets(manifest.types, 'types'),
+    ...listFileTargets(manifest.typings, 'typings'),
+    ...listFileTargets(manifest.bin, 'bin')
   ];
 
-  return targets.filter(({ target }) => !hasTarget(target, files));
+  return targets.filter(({ target }) => !hasFileTarget(target, packageFilePaths));
 }
 
 function readTarball(tarball) {
-  const files = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' })
+  const packageFilePaths = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' })
     .split('\n')
-    .filter((entry) => entry.startsWith('package/') && !entry.endsWith('/'))
-    .map((entry) => entry.slice('package/'.length));
+    .filter((archivePath) => archivePath.startsWith('package/') && !archivePath.endsWith('/'))
+    .map((archivePath) => archivePath.slice('package/'.length));
   const manifest = JSON.parse(execFileSync('tar', ['-xzOf', tarball, 'package/package.json'], { encoding: 'utf8' }));
 
-  return { manifest, files };
+  return { manifest, packageFilePaths };
 }
 
 export function checkTarballs(tarballs) {
-  const problems = tarballs.flatMap((tarball) => {
-    const { manifest, files } = readTarball(tarball);
+  const diagnostics = tarballs.flatMap((tarball) => {
+    const { manifest, packageFilePaths } = readTarball(tarball);
 
-    return listMissingFiles(manifest, files).map(
+    return listAbsentFileTargets(manifest, packageFilePaths).map(
       ({ fieldPath, target }) =>
         `${manifest.name} (${basename(tarball)}): ${fieldPath} names ${target}, which the tarball lacks`
     );
   });
 
-  if (problems.length > 0) {
-    throw new Error(`package.json names files its package lacks:\n${problems.join('\n')}`);
+  if (diagnostics.length > 0) {
+    throw new Error(`package.json names files its package lacks:\n${diagnostics.join('\n')}`);
   }
 }

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   describeRateLimit,
-  isPublishedVersionConflict,
+  isDuplicateVersionConflict,
   listAbsentCrates,
   orderByDependencies,
   parsePublishSteps,
@@ -101,18 +101,18 @@ test('reads the retry time of a crates.io rate limit', () => {
 });
 
 test('names the crates.io rate limit from its response', () => {
-  const newCrates = [
+  const newCrateError = [
     '  the remote server responded with an error (status 429 Too Many Requests): You have published too many new',
     '  crates in a short period of time. Please try again after Sat, 12 Dec 2026 14:05:09 GMT and see'
   ].join('\n');
-  const updates = [
+  const crateUpdateError = [
     '  the remote server responded with an error (status 429 Too Many Requests): You have published too many updates',
     '  to existing crates in a short period of time. Please try again after Sat, 12 Dec 2026 14:05:09 GMT and see'
   ].join('\n');
 
-  assert.equal(describeRateLimit(newCrates), 'crates.io limits new crates');
-  assert.equal(describeRateLimit(updates), 'crates.io limits updates to existing crates');
-  assert.deepEqual(parseRetryTime(updates), new Date(Date.UTC(2026, 11, 12, 14, 5, 9)));
+  assert.equal(describeRateLimit(newCrateError), 'crates.io limits new crates');
+  assert.equal(describeRateLimit(crateUpdateError), 'crates.io limits updates to existing crates');
+  assert.deepEqual(parseRetryTime(crateUpdateError), new Date(Date.UTC(2026, 11, 12, 14, 5, 9)));
   assert.equal(
     describeRateLimit('status 429 Too Many Requests: Please try again after Sat, 12 Dec 2026 14:05:09 GMT'),
     'crates.io limits publishing'
@@ -134,19 +134,20 @@ test('reads no retry time from other failures', () => {
 });
 
 test('counts an E409 of the same version as published', () => {
-  const staged = [
+  const stageConflictError = [
     'npm error code E409',
     'npm error 409 Conflict - PUT https://registry.npmjs.org/@typeport%2fduplex-core - Cannot publish over previously staged version "0.1.1"'
   ].join('\n');
-  const published = 'npm error code E409\nnpm error Cannot publish over previously published version "0.1.1"';
+  const publishConflictError =
+    'npm error code E409\nnpm error Cannot publish over previously published version "0.1.1"';
 
-  assert.equal(isPublishedVersionConflict(staged, '0.1.1'), true);
-  assert.equal(isPublishedVersionConflict(published, '0.1.1'), true);
-  assert.equal(isPublishedVersionConflict(staged, '0.1.2'), false);
-  assert.equal(isPublishedVersionConflict(staged.replace('"0.1.1"', '"0.1.10"'), '0.1.1'), false);
-  assert.equal(isPublishedVersionConflict(staged.replace(/E409/, 'E403'), '0.1.1'), false);
+  assert.equal(isDuplicateVersionConflict(stageConflictError, '0.1.1'), true);
+  assert.equal(isDuplicateVersionConflict(publishConflictError, '0.1.1'), true);
+  assert.equal(isDuplicateVersionConflict(stageConflictError, '0.1.2'), false);
+  assert.equal(isDuplicateVersionConflict(stageConflictError.replace('"0.1.1"', '"0.1.10"'), '0.1.1'), false);
+  assert.equal(isDuplicateVersionConflict(stageConflictError.replace(/E409/, 'E403'), '0.1.1'), false);
   assert.equal(
-    isPublishedVersionConflict('npm error code E403\nnpm error 403 Forbidden - OIDC permission denied', '0.1.1'),
+    isDuplicateVersionConflict('npm error code E403\nnpm error 403 Forbidden - OIDC permission denied', '0.1.1'),
     false
   );
 });

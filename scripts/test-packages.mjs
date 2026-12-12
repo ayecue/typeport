@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { checkTarballs } from './package-files.mjs';
-import { listMissingSourcePackages } from './source-packages.mjs';
+import { listLibrariesWithoutSources } from './source-packages.mjs';
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { values } = parseArgs({
@@ -92,21 +92,21 @@ run(
   repository
 );
 
-const nugetPackages = readdirSync(join(packages, 'nuget')).filter((name) => name.endsWith('.nupkg'));
+const nugetPackageFileNames = readdirSync(join(packages, 'nuget')).filter((fileName) => fileName.endsWith('.nupkg'));
 
-for (const name of nugetPackages) {
-  const nugetPackage = join(packages, 'nuget', name);
-  const nuspec = execFileSync('unzip', ['-p', nugetPackage, '*.nuspec'], { encoding: 'utf8' });
-  const entries = execFileSync('unzip', ['-Z1', nugetPackage], { encoding: 'utf8' }).split('\n');
+for (const fileName of nugetPackageFileNames) {
+  const nugetPackagePath = join(packages, 'nuget', fileName);
+  const nuspec = execFileSync('unzip', ['-p', nugetPackagePath, '*.nuspec'], { encoding: 'utf8' });
+  const archiveFilePaths = execFileSync('unzip', ['-Z1', nugetPackagePath], { encoding: 'utf8' }).split('\n');
 
-  if (!nuspec.includes('<readme>README.md</readme>') || !entries.includes('README.md')) {
-    throw new Error(`${name} has no README.md`);
+  if (!nuspec.includes('<readme>README.md</readme>') || !archiveFilePaths.includes('README.md')) {
+    throw new Error(`${fileName} has no README.md`);
   }
 }
-console.log(`each of the ${nugetPackages.length} NuGet packages has its README.md`);
+console.log(`each of the ${nugetPackageFileNames.length} NuGet packages has its README.md`);
 
-const nugetIds = nugetPackages.map((name) => name.slice(0, -`.${version}.nupkg`.length));
-const librariesWithoutSources = listMissingSourcePackages(nugetIds);
+const nugetPackageIds = nugetPackageFileNames.map((fileName) => fileName.slice(0, -`.${version}.nupkg`.length));
+const librariesWithoutSources = listLibrariesWithoutSources(nugetPackageIds);
 
 if (librariesWithoutSources.length > 0) {
   throw new Error(`the NuGet packages ${librariesWithoutSources.join(', ')} have no .Sources package`);
@@ -342,8 +342,7 @@ public static class RoundTrip
 }
 `
 );
-// Of the duplex source packages the plugin references Typeport.Duplex.Driver.Stream.Sources alone: it brings
-// Typeport.Duplex.Core.Sources, which the calculator provider needs.
+// Typeport.Duplex.Driver.Stream.Sources depends on Typeport.Duplex.Core.Sources, required by the calculator provider.
 writeFileSync(
   join(plugin, 'TcpServer.cs'),
   `using System;
@@ -360,8 +359,8 @@ public static class TcpServer
     public static string Run()
     {
         var hub = new Hub();
-        StreamDriver? accepted = null;
-        using var provider = new TcpProvider(hub, new IPEndPoint(IPAddress.Loopback, 0), driver => accepted = driver);
+        StreamDriver? tcpDriver = null;
+        using var provider = new TcpProvider(hub, new IPEndPoint(IPAddress.Loopback, 0), driver => tcpDriver = driver);
 
         provider.Start();
         using var client = new TcpClient();
@@ -369,19 +368,19 @@ public static class TcpServer
 
         var deadline = DateTime.UtcNow.AddSeconds(10);
 
-        while (accepted == null && DateTime.UtcNow < deadline)
+        while (tcpDriver == null && DateTime.UtcNow < deadline)
         {
             hub.RunReadyWork();
             Thread.Sleep(10);
         }
 
-        if (accepted == null)
+        if (tcpDriver == null)
         {
             throw new Exception("the TCP provider accepted no connection");
         }
 
-        accepted.Dispose();
-        return accepted.Name;
+        tcpDriver.Dispose();
+        return tcpDriver.Name;
     }
 }
 `

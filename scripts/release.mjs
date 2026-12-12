@@ -61,17 +61,18 @@ function hasNpmVersion(name, version) {
   );
 }
 
-// The registry can still answer a lookup without a version it has just accepted; publishing that version again then
-// fails with E409.
-export function isPublishedVersionConflict(stderr, version) {
-  const text = stderr.replace(/\s+/g, ' ');
-  const conflict = new RegExp(`Cannot publish over previously (published|staged) version "${RegExp.escape(version)}"`);
+// npm lookups can omit a version immediately after publication; publishing that version again fails with E409.
+export function isDuplicateVersionConflict(stderr, version) {
+  const errorOutput = stderr.replace(/\s+/g, ' ');
+  const conflictPattern = new RegExp(
+    `Cannot publish over previously (published|staged) version "${RegExp.escape(version)}"`
+  );
 
-  return text.includes('E409') && conflict.test(text);
+  return errorOutput.includes('E409') && conflictPattern.test(errorOutput);
 }
 
-function publishNpmTarball(tarball, manifest, args, env = process.env) {
-  const result = spawnSync('npm', ['publish', tarball, ...args], {
+function publishNpmTarball(tarball, manifest, npmOptions, env = process.env) {
+  const publishResult = spawnSync('npm', ['publish', tarball, ...npmOptions], {
     cwd: repository,
     env,
     encoding: 'utf8',
@@ -79,18 +80,20 @@ function publishNpmTarball(tarball, manifest, args, env = process.env) {
     shell
   });
 
-  process.stderr.write(result.stderr ?? '');
+  process.stderr.write(publishResult.stderr ?? '');
 
-  if (result.status === 0) {
+  if (publishResult.status === 0) {
     return;
   }
 
-  if (isPublishedVersionConflict(result.stderr ?? '', manifest.version)) {
+  if (isDuplicateVersionConflict(publishResult.stderr ?? '', manifest.version)) {
     console.log(`npm has ${manifest.name}@${manifest.version} already`);
     return;
   }
 
-  throw new Error(`npm publish of ${manifest.name}@${manifest.version} failed with exit status ${result.status}`);
+  throw new Error(
+    `npm publish of ${manifest.name}@${manifest.version} failed with exit status ${publishResult.status}`
+  );
 }
 
 async function hasCrateVersion(name, version) {
@@ -202,13 +205,13 @@ export function parseRetryTime(stderr) {
 }
 
 export function describeRateLimit(stderr) {
-  const text = stderr.replace(/\s+/g, ' ');
+  const errorOutput = stderr.replace(/\s+/g, ' ');
 
-  if (text.includes('too many new crates')) {
+  if (errorOutput.includes('too many new crates')) {
     return 'crates.io limits new crates';
   }
 
-  if (text.includes('too many updates to existing crates')) {
+  if (errorOutput.includes('too many updates to existing crates')) {
     return 'crates.io limits updates to existing crates';
   }
 

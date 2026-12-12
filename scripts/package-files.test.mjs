@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { listMissingFiles } from './package-files.mjs';
+import { listAbsentFileTargets } from './package-files.mjs';
 
 test('names the field path of every target the package lacks', () => {
   const manifest = {
@@ -17,7 +17,7 @@ test('names the field path of every target the package lacks', () => {
   };
 
   assert.deepEqual(
-    listMissingFiles(manifest, ['package.json', 'dist/index.js', 'dist/index.d.ts', 'dist/codecs/json.js']),
+    listAbsentFileTargets(manifest, ['package.json', 'dist/index.js', 'dist/index.d.ts', 'dist/codecs/json.js']),
     [
       { fieldPath: 'exports["."]["source"]', target: './src/index.ts' },
       { fieldPath: 'exports["./codecs/*"]["import"][1]', target: './dist/fallback.js' },
@@ -27,12 +27,18 @@ test('names the field path of every target the package lacks', () => {
 });
 
 test('checks string forms of exports, bin and typings', () => {
-  assert.deepEqual(listMissingFiles({ exports: './index.js', bin: './cli.js', typings: 'index.d.ts' }, ['index.js']), [
-    { fieldPath: 'typings', target: 'index.d.ts' },
-    { fieldPath: 'bin', target: './cli.js' }
-  ]);
+  assert.deepEqual(
+    listAbsentFileTargets({ exports: './index.js', bin: './cli.js', typings: 'index.d.ts' }, ['index.js']),
+    [
+      { fieldPath: 'typings', target: 'index.d.ts' },
+      { fieldPath: 'bin', target: './cli.js' }
+    ]
+  );
 });
 
 test('finds nothing missing in a manifest without targets', () => {
-  assert.deepEqual(listMissingFiles({ name: '@typeport/cli-linux-x64-gnu', files: ['bin'] }, ['bin/typeport']), []);
+  assert.deepEqual(
+    listAbsentFileTargets({ name: '@typeport/cli-linux-x64-gnu', files: ['bin'] }, ['bin/typeport']),
+    []
+  );
 });
