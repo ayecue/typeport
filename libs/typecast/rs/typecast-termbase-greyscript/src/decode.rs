@@ -55,7 +55,7 @@ impl<'a> GreyScriptCodec<'a> {
             code.write_line("");
             code.write_block(
                 &format!(
-                    "decode_{variant_key} = function(_numbers: list<string>, _text_buffer: string, _cursor: list<number>): {type_name}|null"
+                    "decode_{variant_key} = function(_values: list<string>, _texts: string, _cursor: list<number>): {type_name}|null"
                 ),
                 "end function",
                 |code| {
@@ -90,16 +90,16 @@ impl<'a> GreyScriptCodec<'a> {
         code.write_line("");
         code.write_block(
             &format!(
-                "read_{union_key} = function(_numbers: list<string>, _text_buffer: string, _cursor: list<number>): {union_name}|null"
+                "read_{union_key} = function(_values: list<string>, _texts: string, _cursor: list<number>): {union_name}|null"
             ),
             "end function",
             |code| {
-                code.write_line("if _cursor[0] >= _numbers.len then return null");
-                code.write_line("_variant = val(_numbers[_cursor[0]])");
+                code.write_line("if _cursor[0] >= _values.len then return null");
+                code.write_line("_variant = val(_values[_cursor[0]])");
                 code.write_line(&format!("if not {decoder_table}.hasIndex(_variant) then return null"));
                 code.write_line("_cursor[0] = _cursor[0] + 1");
                 code.write_line(&format!("_decode = @{decoder_table}[_variant]"));
-                code.write_line("return _decode(_numbers, _text_buffer, _cursor)");
+                code.write_line("return _decode(_values, _texts, _cursor)");
             },
         );
         code.write_line("");
@@ -113,18 +113,18 @@ impl<'a> GreyScriptCodec<'a> {
                 );
                 code.write_line("_count = val(_header[2])");
                 code.write_block("if _count == 0 then", "end if", |code| {
-                    code.write_line("if _text_buffer == \"\" and _numbers == [\"\"] then return []");
+                    code.write_line("if _texts == \"\" and _values == [\"\"] then return []");
                     code.write_line("return null");
                 });
                 code.write_line("_cursor = [0, 0]");
                 code.write_line("_batch = []");
                 code.write_block("while _batch.len < _count", "end while", |code| {
-                    code.write_line(&format!("_value = read_{union_key}(_numbers, _text_buffer, _cursor)"));
+                    code.write_line(&format!("_value = read_{union_key}(_values, _texts, _cursor)"));
                     code.write_line("if _value == null then return null");
                     code.write_line("_batch.push(_value)");
                 });
                 code.write_line(
-                    "if _cursor[0] != _numbers.len or _cursor[1] != _text_buffer.len then return null",
+                    "if _cursor[0] != _values.len or _cursor[1] != _texts.len then return null",
                 );
                 code.write_line("return _batch");
             },
@@ -137,11 +137,11 @@ impl<'a> GreyScriptCodec<'a> {
         code.write_line("_end = text.indexOf(\"|\")");
         code.write_line("if _end == null then return null");
         code.write_line("_header = text[:_end].split(\",\")");
-        code.write_line("_text_buffer = text[_end + 1:]");
-        code.write_line("_end = _text_buffer.indexOf(\"|\")");
+        code.write_line("_texts = text[_end + 1:]");
+        code.write_line("_end = _texts.indexOf(\"|\")");
         code.write_line("if _end == null then return null");
-        code.write_line("_numbers = _text_buffer[:_end].split(\",\")");
-        code.write_line("_text_buffer = _text_buffer[_end + 1:]");
+        code.write_line("_values = _texts[:_end].split(\",\")");
+        code.write_line("_texts = _texts[_end + 1:]");
     }
 
     fn write_type(
@@ -203,7 +203,7 @@ impl<'a> GreyScriptCodec<'a> {
                     .sum();
 
                 code.write_line(&format!(
-                    "if _i + {} > _numbers.len then return null",
+                    "if _i + {} > _values.len then return null",
                     offset + count
                 ));
                 has_count_check = true;
@@ -265,9 +265,9 @@ impl<'a> GreyScriptCodec<'a> {
         offset: &mut usize,
     ) -> Result<(), UnsupportedItem> {
         let number = if *offset == 0 {
-            "_numbers[_i]".to_owned()
+            "_values[_i]".to_owned()
         } else {
-            format!("_numbers[_i + {offset}]")
+            format!("_values[_i + {offset}]")
         };
 
         match shape {
@@ -284,9 +284,9 @@ impl<'a> GreyScriptCodec<'a> {
             TypeShape::String(_) => {
                 code.write_line(&format!("_length = val({number})"));
                 code.write_line(
-                    "if _length < 0 or _position + _length > _text_buffer.len then return null",
+                    "if _length < 0 or _position + _length > _texts.len then return null",
                 );
-                code.write_line("_text = _text_buffer[_position : _position + _length]");
+                code.write_line("_text = _texts[_position : _position + _length]");
                 code.write_line(&format!(
                     "if _text.indexOf(\"{}\") != null then _text = _unescape(_text)",
                     Self::ESCAPE
@@ -330,7 +330,7 @@ impl<'a> GreyScriptCodec<'a> {
             }
             TypeShape::List(item, _) => {
                 let count = format!("_count{depth}");
-                let elements = format!("_elements{depth}");
+                let elements = format!("_items{depth}");
 
                 code.write_line(&format!("{count} = val({number})"));
                 *offset += 1;
@@ -338,9 +338,9 @@ impl<'a> GreyScriptCodec<'a> {
 
                 if matches!(**item, TypeShape::Number(..)) {
                     code.write_line(&format!(
-                        "if {count} < 0 or _i + {count} > _numbers.len then return null"
+                        "if {count} < 0 or _i + {count} > _values.len then return null"
                     ));
-                    code.write_line(&format!("{elements} = _numbers[_i : _i + {count}]"));
+                    code.write_line(&format!("{elements} = _values[_i : _i + {count}]"));
                     code.write_block(
                         &format!("for _index in {elements}.indexes"),
                         "end for",
@@ -359,7 +359,7 @@ impl<'a> GreyScriptCodec<'a> {
                 let width = self.count_numbers(item);
 
                 code.write_line(&format!(
-                    "if {count} < 0 or _i + {count} * {width} > _numbers.len then return null"
+                    "if {count} < 0 or _i + {count} * {width} > _values.len then return null"
                 ));
                 code.write_line(&format!("{elements} = []"));
                 code.write_block(
@@ -410,7 +410,7 @@ impl<'a> GreyScriptCodec<'a> {
 
                     if !matches!(**inner, TypeShape::Struct(_)) || !self.has_variable_width(inner) {
                         code.write_line(&format!(
-                            "if _i + {} > _numbers.len then return null",
+                            "if _i + {} > _values.len then return null",
                             self.count_numbers(inner)
                         ));
                     }

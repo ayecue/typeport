@@ -113,7 +113,7 @@ impl<'a> GreyScriptCodec<'a> {
                         code.write_line(&format!("return [{number_expression}, {text_parts}]"));
                     }
                     None => {
-                        code.write_line(&format!("return [_numbers.join(\",\"), {text_parts}]"));
+                        code.write_line(&format!("return [_values.join(\",\"), {text_parts}]"));
                     }
                 }
             },
@@ -208,27 +208,24 @@ impl<'a> GreyScriptCodec<'a> {
         for (position, run) in runs.iter().enumerate() {
             match run {
                 NumberRun::ScalarExpressions(expressions) if position == 0 => {
-                    code.write_line(&format!("_numbers = [{}]", expressions.join(", ")));
+                    code.write_line(&format!("_values = [{}]", expressions.join(", ")));
                 }
                 NumberRun::ScalarExpressions(expressions) => {
-                    code.write_line(&format!(
-                        "_numbers = _numbers + [{}]",
-                        expressions.join(", ")
-                    ));
+                    code.write_line(&format!("_values = _values + [{}]", expressions.join(", ")));
                 }
                 NumberRun::ScalarJoin(source) => {
                     code.write_line(&format!(
-                        "if {source}.len > 0 then _numbers.push({source}.join(\",\"))"
+                        "if {source}.len > 0 then _values.push({source}.join(\",\"))"
                     ));
                 }
                 NumberRun::StructJoins(source) => {
                     code.write_block(&format!("for _entry in {source}"), "end for", |code| {
-                        code.write_line("_numbers.push(_entry.join(\",\"))");
+                        code.write_line("_values.push(_entry.join(\",\"))");
                     });
                 }
                 NumberRun::StringLengths(source) => {
                     code.write_block(&format!("for _entry in {source}"), "end for", |code| {
-                        code.write_line("_numbers.push(_entry.len)");
+                        code.write_line("_values.push(_entry.len)");
                     });
                 }
             }
