@@ -6,6 +6,8 @@ import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { listMissingCrates, parseRetryTime } from './release.mjs';
+
 const releaseScript = resolve(dirname(fileURLToPath(import.meta.url)), 'release.mjs');
 const TOKEN_NAMES = ['CARGO_REGISTRY_TOKEN', 'NPM_TOKEN', 'NUGET_API_KEY', 'GITHUB_TOKEN'];
 
@@ -74,4 +76,47 @@ test('names the line of a malformed env file without its value', (t) => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /line 3 of the env file is not `NAME=value`/);
   assert.doesNotMatch(result.stderr, /secret-value/);
+});
+
+test('reads the retry time of a crates.io rate limit', () => {
+  const stderr = [
+    '   Uploading duplex-rs v0.1.0 (/typeport/libs/duplex/rs)',
+    'error: failed to publish duplex-rs v0.1.0 to registry at https://crates.io',
+    '',
+    'Caused by:',
+    '  the remote server responded with an error (status 429 Too Many Requests): You have published too many new',
+    '  crates in a short period of time. Please try again after Sat, 12 Dec 2026 14:05:09 GMT and see',
+    '  https://crates.io/docs/rate-limits for more information on our rate limits.'
+  ].join('\n');
+
+  assert.deepEqual(parseRetryTime(stderr), new Date(Date.UTC(2026, 11, 12, 14, 5, 9)));
+});
+
+test('reads no retry time from other failures', () => {
+  assert.equal(parseRetryTime('error: failed to verify package tarball'), undefined);
+  assert.equal(
+    parseRetryTime(
+      'the remote server responded with an error (status 403 Forbidden): try again after Sat, 12 Dec 2026 14:05:09 GMT'
+    ),
+    undefined
+  );
+  assert.equal(
+    parseRetryTime('status 429 Too Many Requests: Please try again after Xyz, 99 Abc 2026 99:99:99 GMT'),
+    undefined
+  );
+});
+
+test('lists the publishable crates whose version the index lacks', async () => {
+  const crates = [
+    { name: 'typedef', version: '0.1.0', isPublishable: true },
+    { name: 'typedef-test-support', version: '0.1.0', isPublishable: false },
+    { name: 'duplex-protocol', version: '0.1.0', isPublishable: true },
+    { name: 'duplex-rs', version: '0.1.0', isPublishable: true }
+  ];
+  const index = new Set(['typedef@0.1.0', 'duplex-protocol@0.0.9']);
+
+  assert.deepEqual(await listMissingCrates(crates, async (name, version) => index.has(`${name}@${version}`)), [
+    'duplex-protocol',
+    'duplex-rs'
+  ]);
 });

@@ -88,9 +88,18 @@ typeport's steps:
    `@typeport/cli`), each NuGet package to push, and the assets of the GitHub release `v0.1.0`: the binaries as
    `typeport-<target>[.exe]` and the files of `reman-plugin/`.
 4. **Publish:** `make publish`, at the commit of the tag (the script refuses another commit). The steps run in that
-   order and each skips what its registry has, so a run that stops part of the way can run again. npm provenance
-   needs the OIDC token of a CI job, so these first versions carry none; provenance arrives with publishing from the
-   workflow.
+   order and each skips what its registry has, so a run that stops part of the way can run again.
+   - **crates.io:** like `pack`, `cargo publish` first deletes the unpacked copies of the workspace's crates in
+     `$CARGO_HOME/registry/src/-<hash>` and builds in a target folder of its own, `target/publish`, so its
+     verification doesn't reuse stale sources or builds of the same version. crates.io
+     [limits new crates](https://crates.io/docs/rate-limits) to a burst of 5, then 1 per 10 minutes: past the burst,
+     `cargo publish` stops with `429 Too Many Requests … Please try again after <date> GMT`, and the script waits
+     until that time (plus 5 seconds) and runs `cargo publish` again for the crates the index lacks. Any other failure
+     stops it. A first publish of N new crates takes about (N − 5) × 10 minutes: about 7 hours for typeport's 47.
+   - **npm:** `npm publish --provenance=false`. The packages' `publishConfig.provenance` is `true` for the workflow,
+     and provenance needs the OIDC token of a CI job, so a local `npm publish` fails without the flag (an environment
+     variable doesn't override `publishConfig`). These first versions carry no provenance; it arrives with publishing
+     from the workflow.
 5. **reman** follows (reman's `docs/releasing.md`).
 6. **Switch `reman-plugins` to the published reman.** On the `reman-plugins` branch, delete the `reman-*` entries of
    `[patch.crates-io]` in `tools/reman-plugins/Cargo.toml`, run `cargo update -p reman-core -p reman-es-core -p

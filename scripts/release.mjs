@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
@@ -11,11 +11,13 @@ import {
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const shell = process.platform === 'win32';
+const RETRY_MARGIN_MS = 5000;
 
 function runCommand(command, args, cwd = repository, env = process.env) {
   execFileSync(command, args, { cwd, env, stdio: ['ignore', 'inherit', 'inherit'], shell });
@@ -133,11 +135,82 @@ function packPackages(outputFolder) {
   ]);
 }
 
-async function listCratesToPublish() {
-  for (const crate of listCrates().filter((crate) => crate.isPublishable)) {
-    if (!(await hasCrateVersion(crate.name, crate.version))) {
-      console.log(crate.name);
+export async function listMissingCrates(crates, hasVersion) {
+  const missingCrates = [];
+
+  for (const crate of crates.filter((crate) => crate.isPublishable)) {
+    if (!(await hasVersion(crate.name, crate.version))) {
+      missingCrates.push(crate.name);
     }
+  }
+
+  return missingCrates;
+}
+
+async function listCratesToPublish() {
+  for (const name of await listMissingCrates(listCrates(), hasCrateVersion)) {
+    console.log(name);
+  }
+}
+
+// crates.io accepts a burst of new crates, then one per period (https://crates.io/docs/rate-limits); past it,
+// `cargo publish` stops with `429 Too Many Requests … Please try again after <RFC 1123 date> GMT`.
+export function parseRetryTime(stderr) {
+  const match = /429 Too Many Requests[\s\S]*?try again after (\w{3}, \d{1,2} \w{3} \d{4} \d{2}:\d{2}:\d{2} GMT)/.exec(
+    stderr.replace(/\s+/g, ' ')
+  );
+  const time = match ? Date.parse(match[1]) : NaN;
+
+  return Number.isNaN(time) ? undefined : new Date(time);
+}
+
+// stderr reaches the terminal as it arrives and is also returned for `parseRetryTime`.
+function runCargoPublish(args, env) {
+  return new Promise((resolvePublish, rejectPublish) => {
+    const child = spawn('cargo', args, { cwd: repository, env, stdio: ['ignore', 'inherit', 'pipe'], shell });
+    let stderr = '';
+
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk) => {
+      process.stderr.write(chunk);
+      stderr += chunk;
+    });
+    child.on('error', rejectPublish);
+    child.on('close', (status) => resolvePublish({ status, stderr }));
+  });
+}
+
+// `cargo publish` verifies the crates against a local registry, so it needs the protection `packPackages` has. After
+// a rate limit it waits for the time crates.io names and publishes the crates the index still lacks.
+async function publishCrates(cratesToPublish, token) {
+  const target = join(repository, 'target', 'publish');
+  const env = { ...process.env, CARGO_REGISTRY_TOKEN: token, CARGO_TARGET_DIR: target };
+  let missingCrates = cratesToPublish;
+
+  removeUnpackedCrates();
+  rmSync(target, { recursive: true, force: true });
+
+  while (missingCrates.length > 0) {
+    const { status, stderr } = await runCargoPublish(
+      ['publish', '--locked', ...missingCrates.flatMap((name) => ['--package', name])],
+      env
+    );
+
+    if (status === 0) {
+      return;
+    }
+
+    const retryTime = parseRetryTime(stderr);
+
+    if (!retryTime) {
+      throw new Error(`cargo publish failed with exit status ${status}`);
+    }
+
+    missingCrates = await listMissingCrates(listCrates(), hasCrateVersion);
+    console.log(
+      `crates.io limits new crates: waiting until ${retryTime.toISOString()} to publish the ${missingCrates.length} crates it lacks`
+    );
+    await setTimeout(Math.max(0, retryTime.getTime() - Date.now()) + RETRY_MARGIN_MS);
   }
 }
 
@@ -403,23 +476,15 @@ async function publish({ artifactFolder, envFile, isDryRun }) {
 
   console.log(`typeport ${version}${isDryRun ? ' (dry run: nothing is uploaded)' : ''}`);
 
-  const cratesToPublish = [];
-
-  for (const crate of listCrates().filter((crate) => crate.isPublishable)) {
-    if (!(await hasCrateVersion(crate.name, crate.version))) {
-      cratesToPublish.push(crate.name);
-    }
-  }
+  const cratesToPublish = await listMissingCrates(listCrates(), hasCrateVersion);
 
   console.log(`\n1. crates.io: ${cratesToPublish.length} crates it lacks`);
 
   if (cratesToPublish.length > 0) {
-    const args = ['publish', '--locked', ...cratesToPublish.flatMap((name) => ['--package', name])];
-
-    logAction(`run: cargo ${args.join(' ')}`);
+    logAction(`run: cargo publish --locked ${cratesToPublish.map((name) => `--package ${name}`).join(' ')}`);
 
     if (!isDryRun) {
-      runCommand('cargo', args, repository, { ...process.env, CARGO_REGISTRY_TOKEN: tokens.CARGO_REGISTRY_TOKEN });
+      await publishCrates(cratesToPublish, tokens.CARGO_REGISTRY_TOKEN);
     }
   }
 
@@ -437,13 +502,20 @@ async function publish({ artifactFolder, envFile, isDryRun }) {
       writeFileSync(npmConfig, '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n', { mode: 0o600 });
 
       for (const { tarball, manifest } of tarballs) {
-        logAction(`run: npm publish ${basename(tarball)} --access public  (${manifest.name}@${manifest.version})`);
+        logAction(
+          `run: npm publish ${basename(tarball)} --access public --provenance=false  (${manifest.name}@${manifest.version})`
+        );
 
         if (!isDryRun) {
-          runCommand('npm', ['publish', tarball, '--access', 'public', '--userconfig', npmConfig], repository, {
-            ...process.env,
-            NPM_TOKEN: tokens.NPM_TOKEN
-          });
+          runCommand(
+            'npm',
+            ['publish', tarball, '--access', 'public', '--provenance=false', '--userconfig', npmConfig],
+            repository,
+            {
+              ...process.env,
+              NPM_TOKEN: tokens.NPM_TOKEN
+            }
+          );
         }
       }
     } finally {
@@ -487,40 +559,47 @@ async function publish({ artifactFolder, envFile, isDryRun }) {
   }
 }
 
-const { positionals, values: options } = parseArgs({
-  allowPositionals: true,
-  options: {
-    out: { type: 'string' },
-    artifacts: { type: 'string' },
-    'env-file': { type: 'string' },
-    'dry-run': { type: 'boolean', default: false }
-  }
-});
-
-switch (positionals[0]) {
-  case 'pack':
-    packPackages(resolve(options.out ?? join(repository, 'target/release-packages')));
-    break;
-  case 'crates-to-publish':
-    await listCratesToPublish();
-    break;
-  case 'npm-order':
-    listNpmPublishOrder(resolve(positionals[1]));
-    break;
-  case 'publish':
-    if (!options.artifacts) {
-      throw new Error('--artifacts <folder> is required: the artifacts of a release workflow run');
+async function runRelease() {
+  const { positionals, values: options } = parseArgs({
+    allowPositionals: true,
+    options: {
+      out: { type: 'string' },
+      artifacts: { type: 'string' },
+      'env-file': { type: 'string' },
+      'dry-run': { type: 'boolean', default: false }
     }
+  });
 
-    await publish({
-      artifactFolder: resolve(options.artifacts),
-      envFile: resolve(options['env-file'] ?? join(repository, '.env')),
-      isDryRun: options['dry-run']
-    });
-    break;
-  default:
-    console.error(
-      'usage: node scripts/release.mjs pack --out <folder> | crates-to-publish | npm-order <folder> | publish --artifacts <folder> [--env-file <file>] [--dry-run]'
-    );
-    process.exit(2);
+  switch (positionals[0]) {
+    case 'pack':
+      packPackages(resolve(options.out ?? join(repository, 'target/release-packages')));
+      break;
+    case 'crates-to-publish':
+      await listCratesToPublish();
+      break;
+    case 'npm-order':
+      listNpmPublishOrder(resolve(positionals[1]));
+      break;
+    case 'publish':
+      if (!options.artifacts) {
+        throw new Error('--artifacts <folder> is required: the artifacts of a release workflow run');
+      }
+
+      await publish({
+        artifactFolder: resolve(options.artifacts),
+        envFile: resolve(options['env-file'] ?? join(repository, '.env')),
+        isDryRun: options['dry-run']
+      });
+      break;
+    default:
+      console.error(
+        'usage: node scripts/release.mjs pack --out <folder> | crates-to-publish | npm-order <folder> | publish --artifacts <folder> [--env-file <file>] [--dry-run]'
+      );
+      process.exit(2);
+  }
+}
+
+// The tests import this module for its pure functions.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await runRelease();
 }
