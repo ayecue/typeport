@@ -1,5 +1,5 @@
 use duplex_test_support::fixtures::resolve_definition_path;
-use duplex_test_support::generated::load_major;
+use duplex_test_support::generation::load_major;
 
 use crate::support::cs::{
     assert_file, generate_core, generate_layouts, generate_protocol, generate_units,

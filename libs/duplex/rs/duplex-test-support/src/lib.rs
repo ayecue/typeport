@@ -3,7 +3,7 @@ pub mod fixtures;
 mod folder;
 pub mod frames;
 pub mod future;
-pub mod generated;
+pub mod generation;
 #[cfg(feature = "tokio")]
 pub mod local;
 mod memory;

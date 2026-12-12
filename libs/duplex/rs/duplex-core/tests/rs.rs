@@ -3,7 +3,7 @@ use std::path::Path;
 use duplex_protocol::{Definition, Role};
 use duplex_rs::BindingError;
 use duplex_test_support::fixtures::resolve_definition_path;
-use duplex_test_support::generated::{GeneratedFolder, load_major};
+use duplex_test_support::generation::{OutputFolder, load_major};
 use typedef_schema::{MinorVersionTable, Schema, SchemaLibrary, Version, VersionHistory};
 use typedef_test_support::GeneratedFixture;
 use typeport_generator_core::{
@@ -42,8 +42,7 @@ fn create_protocol_module<'a>(
 }
 
 fn assert_fixture(module: &str, text: &str) {
-    GeneratedFolder::create_rust_fixtures()
-        .assert_up_to_date(format!("{module}.generated.rs"), text);
+    OutputFolder::create_rust_fixtures().assert_up_to_date(format!("{module}.generated.rs"), text);
 }
 
 fn assert_protocol(module: &str, folder: &str, major: u16, role: Role) {

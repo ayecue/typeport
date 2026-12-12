@@ -2,15 +2,15 @@ use std::path::Path;
 
 use duplex_protocol::{Definition, Role};
 use duplex_test_support::fixtures::resolve_definition_path;
-use duplex_test_support::generated::GeneratedFolder;
+use duplex_test_support::generation::OutputFolder;
 use typedef_schema::{MinorVersionTable, Schema, VersionHistory};
 use typeport_generator_core::{
     CodecSet, DefinitionGenerator, ModuleName, OutputFile, ProtocolModule, SchemaModule,
 };
 use typeport_generator_ts::{DUPLEX_CORE, TsGenerator, TsOptions};
 
-pub fn create_typescript_folder(folder: &str) -> GeneratedFolder {
-    GeneratedFolder::create_typescript_package("duplex-core", folder)
+pub fn create_typescript_folder(folder: &str) -> OutputFolder {
+    OutputFolder::create_typescript_package("duplex-core", folder)
 }
 
 pub fn create_options() -> TsOptions {

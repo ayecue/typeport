@@ -57,13 +57,13 @@ impl Language {
     }
 }
 
-pub struct GeneratedFolder {
+pub struct OutputFolder {
     language: Language,
     folder: PathBuf,
     package: &'static str,
 }
 
-impl GeneratedFolder {
+impl OutputFolder {
     #[must_use]
     pub fn create_typescript(folder: impl Into<PathBuf>, package: &'static str) -> Self {
         Self {
@@ -73,7 +73,6 @@ impl GeneratedFolder {
         }
     }
 
-    /// A folder of a TypeScript package of the typeport repository's `libs/duplex/ts`.
     #[must_use]
     pub fn create_typescript_package(package: &'static str, folder: &str) -> Self {
         Self::create_typescript(
@@ -100,7 +99,6 @@ impl GeneratedFolder {
         }
     }
 
-    /// duplex-test-support's generated fixture modules, inside the typeport repository.
     #[must_use]
     pub fn create_rust_fixtures() -> Self {
         Self {
@@ -110,9 +108,9 @@ impl GeneratedFolder {
         }
     }
 
-    pub fn assert_up_to_date(&self, file: impl AsRef<Path>, contents: impl Display) {
+    pub fn assert_up_to_date(&self, file: impl AsRef<Path>, text: impl Display) {
         let path = self.folder.join(file);
-        let contents = contents.to_string();
+        let text = text.to_string();
         let variable = self.language.variable();
 
         if std::env::var_os(variable).is_some() {
@@ -120,13 +118,13 @@ impl GeneratedFolder {
                 std::fs::create_dir_all(folder).expect("the generated file's folder is created");
             }
 
-            std::fs::write(&path, &contents).expect("the generated file is written");
+            std::fs::write(&path, &text).expect("the generated file is written");
         }
 
-        let stored_contents = std::fs::read_to_string(&path).unwrap_or_default();
+        let on_disk_text = std::fs::read_to_string(&path).unwrap_or_default();
 
         assert!(
-            stored_contents == contents,
+            on_disk_text == text,
             "{} is out of date; run `{variable}=1 cargo test -p {}`",
             path.display(),
             self.package

@@ -2,15 +2,15 @@ use std::path::Path;
 
 use duplex_protocol::{Definition, Role};
 use duplex_test_support::fixtures::resolve_definition_path;
-use duplex_test_support::generated::GeneratedFolder;
+use duplex_test_support::generation::OutputFolder;
 use typedef_schema::{MinorVersionTable, Schema, VersionHistory};
 use typeport_generator_core::{
     CodecSet, DefinitionGenerator, ModuleName, OutputFile, ProtocolModule, SchemaModule,
 };
 use typeport_generator_cs::{CsGenerator, CsOptions};
 
-pub fn create_csharp_folder() -> GeneratedFolder {
-    GeneratedFolder::create_csharp(Path::new(env!("DUPLEX_DOTNET")), "duplex-core")
+pub fn create_csharp_folder() -> OutputFolder {
+    OutputFolder::create_csharp(Path::new(env!("DUPLEX_DOTNET")), "duplex-core")
 }
 
 pub fn assert_file(folder: &str, file: &OutputFile) {
