@@ -5,13 +5,17 @@ import { fileURLToPath } from 'node:url';
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BUMPS = ['major', 'minor', 'patch', 'none'];
+// The Cargo workspace of the reman worker and its ecosystems; its crates aren't published, but the worker is released
+// with each version.
+const REMAN_WORKER = 'apps/reman-worker/Cargo.toml';
+const WORKSPACE_VERSION = /(\[workspace\.package\][^[]*?^version = ")([^"]+)(")/ms;
 
 function readText(path) {
   return readFileSync(join(repository, path), 'utf8');
 }
 
 function getWorkspaceVersion() {
-  return readText('Cargo.toml').match(/\[workspace\.package\][^[]*?^version = "([^"]+)"/ms)[1];
+  return readText('Cargo.toml').match(WORKSPACE_VERSION)[2];
 }
 
 function listTrackedFiles(pattern) {
@@ -69,6 +73,11 @@ function listVersionReferences() {
   for (const { path, manifest } of listNpmPackages()) {
     references.push({ location: `${path}: ${manifest.name}`, version: manifest.version });
   }
+
+  references.push({
+    location: `${REMAN_WORKER}: workspace version`,
+    version: readText(REMAN_WORKER).match(WORKSPACE_VERSION)[2]
+  });
 
   for (const path of listVersionProps()) {
     references.push({
@@ -151,7 +160,7 @@ function set(version) {
   }
 
   const cargo = readText('Cargo.toml')
-    .replace(/(\[workspace\.package\][^[]*?^version = ")[^"]+(")/ms, `$1${version}$2`)
+    .replace(WORKSPACE_VERSION, `$1${version}$3`)
     .replace(/^([a-z0-9-]+ = \{ version = ")[^"]+(", path = )/gm, `$1${version}$2`);
 
   writeFileSync(join(repository, 'Cargo.toml'), cargo);
@@ -168,7 +177,12 @@ function set(version) {
     );
   }
 
+  writeFileSync(join(repository, REMAN_WORKER), readText(REMAN_WORKER).replace(WORKSPACE_VERSION, `$1${version}$3`));
   execFileSync('cargo', ['update', '--workspace', '--offline'], { cwd: repository, stdio: 'inherit' });
+  execFileSync('cargo', ['update', '--workspace', '--offline', '--manifest-path', REMAN_WORKER], {
+    cwd: repository,
+    stdio: 'inherit'
+  });
   console.log(`every package is ${version}`);
 }
 

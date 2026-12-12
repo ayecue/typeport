@@ -48,8 +48,9 @@ duplex-core` would be ambiguous, and a `--workspace` build would unify reman's f
 `serde_json` and `toml`) into typeport's own crates. No duplex type crosses between reman's worker API and typeport's
 crates.
 
-None of the crates is published (`publish = false`): the worker ships as release assets. The root
-`scripts/versions.mjs` and `scripts/release.mjs` read the root workspace only. `make lint` and `make test` include the
+None of the crates is published (`publish = false`): the worker ships as release assets. Its workspace version follows
+typeport's: the root `scripts/versions.mjs` checks it and sets it with the others, then updates the workspace's
+`Cargo.lock`. `scripts/release.mjs` reads the root workspace only. `make lint` and `make test` include the
 workspace (`make lint-reman-worker`, `make test-reman-worker`), and CI runs its build, clippy, rustfmt and tests on
 Linux, macOS and Windows.
 
@@ -64,6 +65,6 @@ uploading only the assets it lacks; `node scripts/release.mjs publish` uploads t
 
 ```sh
 cargo build --release --manifest-path apps/reman-worker/Cargo.toml -p reman-typeport-worker
-node apps/reman-worker/scripts/reman-plugin.mjs --version 0.1.0 --base-url http://127.0.0.1:8000 --out assets \
+node apps/reman-worker/scripts/reman-plugin.mjs --version 0.1.1 --base-url http://127.0.0.1:8000 --out assets \
   --binary "$(rustc --print host-tuple)=apps/reman-worker/target/release/reman-typeport-worker"
 ```

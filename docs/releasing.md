@@ -5,7 +5,8 @@ and they are released together. [`scripts/versions.mjs`](../scripts/versions.mjs
 `node scripts/versions.mjs check`) and sets a new version everywhere (`node scripts/versions.mjs set 0.2.0`): the
 workspace version and the versions of the crates' dependencies on each other, every public `package.json`, and
 `<Version>` in [`Directory.Build.props`](../Directory.Build.props) and in the `Directory.Build.props` of each .NET
-project folder, which sets the version of its packages. [`.changes/`](../.changes/README.md) describes how
+project folder, which sets the version of its packages; and the workspace version of the reman worker in
+[`apps/reman-worker/Cargo.toml`](../apps/reman-worker/Cargo.toml), with its `Cargo.lock`. [`.changes/`](../.changes/README.md) describes how
 change files become the change logs.
 
 ## A release

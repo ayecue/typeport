@@ -756,7 +756,7 @@ dependencies = [
 
 [[package]]
 name = "reman-es-duplex"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "reman-core",
@@ -783,7 +783,7 @@ dependencies = [
 
 [[package]]
 name = "reman-es-schema"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "reman-core",
@@ -911,7 +911,7 @@ dependencies = [
 
 [[package]]
 name = "reman-typeport-worker"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "reman-es-duplex",
  "reman-es-schema",
