@@ -6,8 +6,8 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "format": "eslint --fix \"**/*.{ts,tsx,mts,cts}\" && prettier --write \"**/*.{ts,tsx,mts,cts}\" \"{apps/cli/npm,apps/cli/nuget,apps/cli/rust,scripts}/**/*.{js,mjs,json}\"",
-    "format:check": "eslint \"**/*.{ts,tsx,mts,cts}\" && prettier --check \"**/*.{ts,tsx,mts,cts}\" \"{apps/cli/npm,apps/cli/nuget,apps/cli/rust,scripts}/**/*.{js,mjs,json}\""
+    "format": "eslint --fix \"**/*.{ts,tsx,mts,cts}\" && prettier --write \"**/*.{ts,tsx,mts,cts}\" \"{apps/cli/npm,apps/cli/nuget,apps/cli/rust,apps/reman-worker,scripts}/**/*.{js,mjs,json}\"",
+    "format:check": "eslint \"**/*.{ts,tsx,mts,cts}\" && prettier --check \"**/*.{ts,tsx,mts,cts}\" \"{apps/cli/npm,apps/cli/nuget,apps/cli/rust,apps/reman-worker,scripts}/**/*.{js,mjs,json}\""
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

@@ -1,0 +1,61 @@
+[package]
+name = "reman-typeport-worker"
+description = "The reman worker of the duplex and schema ecosystems"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+reman-es-duplex.workspace = true
+reman-es-schema.workspace = true
+reman-worker.workspace = true
+
+[lints]
+workspace = true
+
+# A workspace apart from typeport's root workspace: reman's crates depend on typeport's crates from crates.io, which
+# would sit next to their path copies in the root workspace and unify features such as serde_json's preserve_order into
+# typeport's own crates.
+[workspace]
+resolver = "3"
+members = [".", "../../libs/reman-plugins/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.93"
+repository = "https://github.com/ayecue/typeport"
+
+[workspace.dependencies]
+reman-es-duplex = { path = "../../libs/reman-plugins/reman-es-duplex" }
+reman-es-schema = { path = "../../libs/reman-plugins/reman-es-schema" }
+
+reman-core = "0.1.0"
+reman-es-core = "0.1.0"
+reman-test-support = "0.1.0"
+reman-worker = "0.1.0"
+
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+toml = { version = "1", features = ["preserve_order"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

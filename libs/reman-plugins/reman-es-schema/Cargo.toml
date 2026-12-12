@@ -1,0 +1,31 @@
+[package]
+name = "reman-es-schema"
+description = "typedef schemas, versioned by their history, and the definition folders duplex shares"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+workspace = "../../../apps/reman-worker"
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+reman-es-core.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+reman-core.workspace = true
+reman-test-support.workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

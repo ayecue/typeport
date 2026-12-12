@@ -1,0 +1,32 @@
+[package]
+name = "reman-es-duplex"
+description = "duplex protocols, versioned by their history"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+workspace = "../../../apps/reman-worker"
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+reman-es-core.workspace = true
+reman-es-schema.workspace = true
+anyhow.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+reman-core.workspace = true
+reman-es-core.workspace = true
+reman-test-support.workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

@@ -4,6 +4,8 @@ CARGO ?= cargo
 PNPM ?= pnpm
 DOTNET ?= dotnet
 OP_LINT_ROOT ?= ../op-lint
+# The reman worker and its ecosystems are a Cargo workspace of their own (apps/reman-worker/README.md).
+REMAN_WORKER = --manifest-path apps/reman-worker/Cargo.toml
 
 HISTORIES = libs/duplex/core libs/duplex/fixtures/*/ libs/duplex/ts/duplex-driver-worker/test/support/*/ \
 	libs/typedef/fixtures/*/ libs/typecast/rs/typecast-termbase/tests/fixtures/*/
@@ -19,12 +21,17 @@ install:
 	$(DOTNET) restore Typeport.slnx
 
 .PHONY: lint
-lint: lint-rust lint-ts lint-cs lint-histories lint-versions
+lint: lint-rust lint-reman-worker lint-ts lint-cs lint-histories lint-versions
 
 .PHONY: lint-rust
 lint-rust:
 	$(CARGO) clippy --workspace --all-targets -- -D warnings
 	$(CARGO) +nightly fmt --all --check
+
+.PHONY: lint-reman-worker
+lint-reman-worker:
+	$(CARGO) clippy $(REMAN_WORKER) --workspace --all-targets -- -D warnings
+	$(CARGO) +nightly fmt $(REMAN_WORKER) --all --check
 
 .PHONY: lint-ts
 lint-ts:
@@ -51,16 +58,21 @@ lint-op:
 .PHONY: format
 format:
 	$(CARGO) +nightly fmt --all
+	$(CARGO) +nightly fmt $(REMAN_WORKER) --all
 	$(PNPM) format
 	$(DOTNET) csharpier format .
 
 .PHONY: test
-test: test-rust test-ts test-cs
+test: test-rust test-reman-worker test-ts test-cs
 
 .PHONY: test-rust
 test-rust:
 	$(CARGO) nextest run --workspace --no-tests=warn
 	$(CARGO) test --workspace --doc
+
+.PHONY: test-reman-worker
+test-reman-worker:
+	$(CARGO) nextest run $(REMAN_WORKER) --workspace
 
 .PHONY: test-ts
 test-ts:
