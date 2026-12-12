@@ -1,5 +1,9 @@
 # Typeport.Tools
 
+## 0.1.2 · 2026-12-12
+
+The package has a README, which nuget.org shows on its page.
+
 ## 0.1.1 · 2026-12-12
 
 `typeport generate` writes GreyScript: the `greyscript` language (the feature `greyscript` of `typeport-cli`, on by
