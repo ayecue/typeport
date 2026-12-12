@@ -148,6 +148,8 @@ jobs:
         run: pnpm -r typecheck
       - name: Tests
         run: pnpm -r test
+      - name: Script tests
+        run: node --test scripts/*.test.mjs
 
   dotnet:
     name: .NET (${{ matrix.os }})

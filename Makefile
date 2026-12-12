@@ -62,7 +62,7 @@ format:
 	$(DOTNET) csharpier format .
 
 .PHONY: test
-test: test-rust test-reman-worker test-ts test-cs
+test: test-rust test-reman-worker test-ts test-cs test-scripts
 
 .PHONY: test-rust
 test-rust:
@@ -105,9 +105,9 @@ ARTIFACTS ?= target/release-artifacts
 publish:
 	node scripts/release.mjs publish --artifacts "$(ARTIFACTS)" $(PUBLISH_FLAGS)
 
-.PHONY: test-release-script
-test-release-script:
-	node --test scripts/release.test.mjs
+.PHONY: test-scripts
+test-scripts:
+	node --test scripts/*.test.mjs
 
 .PHONY: test-packages
 test-packages:
