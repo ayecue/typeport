@@ -295,7 +295,7 @@ impl<G: DefinitionGenerator> FolderGenerator for LanguageFolderGenerator<G> {
         self.verify(target)?;
 
         let options = self.parse_options(target)?;
-        let mut files = Vec::new();
+        let mut files = self.generator.generate_target_files(&options)?;
 
         for folder in &target.folders {
             files.extend(match Self::find_kind(folder)? {

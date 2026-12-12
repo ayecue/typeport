@@ -199,6 +199,15 @@ pub trait DefinitionGenerator: Send + Sync + 'static {
         options: &Self::Options,
     ) -> Result<Vec<OutputFile>, GenerationError>;
 
+    /// The files a target writes once, beside the modules of its folders, such as a runtime module the modules
+    /// import; none by default.
+    fn generate_target_files(
+        &self,
+        _options: &Self::Options,
+    ) -> Result<Vec<OutputFile>, GenerationError> {
+        Ok(Vec::new())
+    }
+
     fn generate_schema_migration(
         &self,
         _migration: &SchemaMigrationModule<'_>,

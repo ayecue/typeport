@@ -10,7 +10,7 @@ use typeport_generator_core::{
     Support,
 };
 
-pub use crate::options::{GreyScriptOptions, VariantSet};
+pub use crate::options::{GreyScriptOptions, RuntimeModule, VariantSet};
 
 /// One module per schema with the termbase codec: its enumerations, the encoders and decoders of the unions the
 /// options name, at the minor of the schema's version.
@@ -82,6 +82,27 @@ impl DefinitionGenerator for GreyScriptGenerator {
 
     fn name_file(&self, module: &ModuleName, options: &GreyScriptOptions) -> String {
         options.create_file_name(module)
+    }
+
+    fn generate_target_files(
+        &self,
+        options: &GreyScriptOptions,
+    ) -> Result<Vec<OutputFile>, GenerationError> {
+        Ok(options
+            .runtime
+            .iter()
+            .map(|runtime| {
+                OutputFile::new(
+                    &runtime.file,
+                    format!(
+                        "{}{}{}",
+                        runtime.header,
+                        GreyScriptCodec::RUNTIME,
+                        runtime.footer
+                    ),
+                )
+            })
+            .collect())
     }
 
     fn generate_schema(
