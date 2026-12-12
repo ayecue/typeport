@@ -225,18 +225,17 @@ System.Console.WriteLine($"C# round trip: {json.GetText()}");
 );
 run('dotnet', ['run', '--nologo'], csharp);
 
-// Unity loads one assembly per plugin: a netstandard2.1 library compiles the runtimes in from the source packages, and
-// an application runs it with no Typeport assembly next to it.
-const sources = join(folder, 'sources');
-const plugin = join(sources, 'Plugin');
-const pluginApp = join(sources, 'App');
+// Unity plugins compile their dependencies into one assembly rather than referencing runtime DLLs.
+const sourcePackageTest = join(folder, 'sources');
+const plugin = join(sourcePackageTest, 'Plugin');
+const pluginApp = join(sourcePackageTest, 'App');
 
 mkdirSync(plugin, { recursive: true });
 mkdirSync(pluginApp, { recursive: true });
 copyFixtures(plugin, [...FIXTURES, ['libs/typecast/rs/typecast-termbase/tests/fixtures/minors', 'schemas/minors']]);
 // netstandard2.1 builds need NETStandard.Library.Ref from nuget.org; the Typeport packages come from the local feed alone.
 writeFileSync(
-  join(sources, 'nuget.config'),
+  join(sourcePackageTest, 'nuget.config'),
   `<?xml version="1.0" encoding="utf-8"?>
 <configuration>
   <packageSources>
@@ -337,11 +336,11 @@ writeFileSync(
 );
 run('dotnet', ['run', '--nologo'], pluginApp);
 
-for (const output of [join(plugin, 'bin/Debug/netstandard2.1'), join(pluginApp, 'bin/Debug/net10.0')]) {
-  const typeportAssemblies = readdirSync(output).filter((name) => name.startsWith('Typeport.'));
+for (const buildOutput of [join(plugin, 'bin/Debug/netstandard2.1'), join(pluginApp, 'bin/Debug/net10.0')]) {
+  const typeportAssemblies = readdirSync(buildOutput).filter((name) => name.startsWith('Typeport.'));
 
   if (typeportAssemblies.length > 0) {
-    throw new Error(`${output} has the Typeport assemblies ${typeportAssemblies.join(', ')}`);
+    throw new Error(`${buildOutput} has the Typeport assemblies ${typeportAssemblies.join(', ')}`);
   }
 }
 

@@ -221,8 +221,6 @@ jobs:
           path: assets
           if-no-files-found: error
 
-  # The files of the GitHub release: the binaries as typeport-<target>[.exe], the reman worker binaries and their
-  # manifest reman-plugin.json.
   release-assets:
     name: Release assets
     needs: [binaries, reman-plugin]

@@ -5,8 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BUMPS = ['major', 'minor', 'patch', 'none'];
-// The Cargo workspace of the reman worker and its ecosystems; its crates aren't published, but the worker is released
-// with each version.
+// The reman worker is released with each typeport version, but its crates are not published.
 const REMAN_WORKER = 'apps/reman-worker/Cargo.toml';
 const WORKSPACE_VERSION = /(\[workspace\.package\][^[]*?^version = ")([^"]+)(")/ms;
 
@@ -53,7 +52,6 @@ function listDotnetProjects() {
   }));
 }
 
-// The root Directory.Build.props and those of the .NET projects that set their own version.
 function listVersionProps() {
   return listTrackedFiles('*Directory.Build.props').filter((path) => /<Version>[^<]+<\/Version>/.test(readText(path)));
 }

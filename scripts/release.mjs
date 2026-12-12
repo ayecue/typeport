@@ -244,17 +244,16 @@ function orderNpmPackages(packageFolder) {
   return publishOrder;
 }
 
-// Each package follows the packages of the same release it depends on: when a publication stops part of the way, every
-// published package has its dependencies.
+// A partially published release still has the dependencies of every published package.
 export function orderByDependencies(packages) {
-  const names = new Set(packages.map(({ name }) => name));
+  const packageNames = new Set(packages.map(({ name }) => name));
   const publishOrder = [];
   let remainingPackages = packages;
 
   while (remainingPackages.length > 0) {
-    const orderedNames = new Set(publishOrder.map(({ name }) => name));
+    const orderedPackageNames = new Set(publishOrder.map(({ name }) => name));
     const nextPackages = remainingPackages.filter(({ dependencies }) =>
-      dependencies.every((name) => !names.has(name) || orderedNames.has(name))
+      dependencies.every((name) => !packageNames.has(name) || orderedPackageNames.has(name))
     );
 
     if (nextPackages.length === 0) {
@@ -274,12 +273,12 @@ function readNuspec(packagePath) {
   return {
     name: /<id>([^<]+)<\/id>/.exec(nuspec)[1],
     dependencies: [...nuspec.matchAll(/<dependency id="([^"]+)"/g)].map((match) => match[1]),
-    path: packagePath
+    packagePath
   };
 }
 
 function orderNugetPackages(packagePaths) {
-  return orderByDependencies(packagePaths.map(readNuspec)).map(({ path }) => path);
+  return orderByDependencies(packagePaths.map(readNuspec)).map(({ packagePath }) => packagePath);
 }
 
 function listNugetPublishOrder(packageFolder) {
@@ -500,7 +499,6 @@ async function releaseOnGitHub(token, tag, version, assets) {
 
 export const PUBLISH_STEPS = ['crates', 'npm', 'nuget', 'github'];
 
-// `--only crates,npm` selects steps; the order stays that of PUBLISH_STEPS.
 export function parsePublishSteps(only) {
   if (only === undefined) {
     return new Set(PUBLISH_STEPS);
@@ -609,8 +607,6 @@ async function publishToGitHub({ tokens, artifacts, version, tag, logAction, isD
   }
 }
 
-// Every step publishes from the commit of the release tag, the crates from its source. crates.io's step needs no
-// artifacts, so `--only crates` runs without them.
 async function publish({ artifactFolder, envFile, steps, isDryRun }) {
   const tokens = readTokens(envFile, steps);
   const hasArtifactSteps = PUBLISH_STEPS.some((step) => step !== 'crates' && steps.has(step));
@@ -642,22 +638,22 @@ async function publish({ artifactFolder, envFile, steps, isDryRun }) {
 
   console.log(`typeport ${version}: ${[...steps].join(', ')}${isDryRun ? ' (dry run: nothing is uploaded)' : ''}`);
 
-  const context = { tokens, artifacts, version, tag, logAction, isDryRun };
+  const publishContext = { tokens, artifacts, version, tag, logAction, isDryRun };
 
   if (steps.has('crates')) {
-    await publishToCrates(context);
+    await publishToCrates(publishContext);
   }
 
   if (steps.has('npm')) {
-    publishToNpm(context);
+    publishToNpm(publishContext);
   }
 
   if (steps.has('nuget')) {
-    await publishToNuget(context);
+    await publishToNuget(publishContext);
   }
 
   if (steps.has('github')) {
-    await publishToGitHub(context);
+    await publishToGitHub(publishContext);
   }
 }
 
