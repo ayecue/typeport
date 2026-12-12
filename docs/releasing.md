@@ -49,7 +49,8 @@ change files become the change logs.
       assets the release has are not replaced, since repositories pin the SHA-256 of the reman plugin's files in
       `reman.lock`.
 
-   A run that stops part of the way can be started again: each job skips what its registry already has.
+   A run that stops part of the way can be started again: each job skips what its registry already has. Each rerun
+   of a job waits for the reviewers of the `release` environment to approve it again.
 
 Before a release, `make package` packs the crates, npm runtimes and NuGet runtimes into `target/release-packages`, and
 the local tests use this host's binary:
@@ -133,7 +134,9 @@ Once every package exists, the workflow publishes with short-lived tokens:
 - **crates.io:** for each of the 50 crates, Settings, Trusted Publishing: the repository `ayecue/typeport`, the
   workflow `release.yml` and the environment `release`.
 - **npm:** for each of the 21 packages, Settings, Trusted Publisher: GitHub Actions, `ayecue/typeport`, `release.yml`,
-  environment `release`; and set publishing access to require two-factor authentication and disallow tokens.
+  environment `release`, with "npm publish" checked under **Allowed actions**; and set publishing access to require
+  two-factor authentication and disallow tokens. Without the allowed action, provenance signing succeeds and the
+  registry then refuses the upload with `403 … OIDC permission denied for this action`.
 - **NuGet:** on nuget.org, Trusted Publishing: a policy for the owner `NUGET_USER`, the repository owner `ayecue`, the
   repository `typeport`, the workflow `release.yml` and the environment `release`. Optionally, reserve the ID prefix
   `Typeport.` for the account.
