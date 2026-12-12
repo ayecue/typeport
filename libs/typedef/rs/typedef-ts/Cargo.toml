@@ -1,0 +1,32 @@
+[package]
+name = "typedef-ts"
+description = "TypeScript declarations of typedef types: classes, enums and constants with defaults, field interfaces and tag tables, to which codecs such as typecast's binary codec add their members"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+oxc_allocator.workspace = true
+oxc_ast.workspace = true
+oxc_codegen.workspace = true
+oxc_span.workspace = true
+typedef-schema.workspace = true
+
+[dev-dependencies]
+typedef-test-support.workspace = true
+typeport-generator-core = { path = "../../../generator/core" }
+typeport-generator-ts = { path = "../../../generator/ts" }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

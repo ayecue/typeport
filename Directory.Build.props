@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <Typeport>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)'))</Typeport>
+  </PropertyGroup>
+
+  <!-- The version follows the Cargo workspace's. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Authors>ayecue</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/ayecue/typeport</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/ayecue/typeport</PackageProjectUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(Typeport)LICENSE" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+</Project>

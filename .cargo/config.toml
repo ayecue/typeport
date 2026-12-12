@@ -1,0 +1,12 @@
+# macOS defaults to unpacked, whose object files rustc ≥ 1.88 never removes (rust-lang/rust#161824): packed
+# builds a .dSYM per binary instead. Overrides the workspace's Cargo.toml.
+[profile.dev]
+split-debuginfo = "packed"
+
+# Repository-relative paths of the fixtures and generated files that tests, benches and examples read.
+[env]
+TYPEDEF = { value = "libs/typedef", relative = true, force = true }
+TYPECAST = { value = "libs/typecast", relative = true, force = true }
+DUPLEX = { value = "libs/duplex", relative = true, force = true }
+DUPLEX_TS = { value = "libs/duplex/ts", relative = true, force = true }
+DUPLEX_DOTNET = { value = "libs/duplex/dotnet", relative = true, force = true }

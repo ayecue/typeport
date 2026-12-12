@@ -1,0 +1,7 @@
+# 1.0
+
++ enum Channel
++ struct Limits
++ union Output
++ struct World
++ struct Pair

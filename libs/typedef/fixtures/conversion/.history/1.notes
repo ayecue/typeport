@@ -1,0 +1,6 @@
+# 1.0
+
++ enum Level
++ struct Task
++ union Event
++ struct Secret

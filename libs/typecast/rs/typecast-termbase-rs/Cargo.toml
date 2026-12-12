@@ -1,0 +1,35 @@
+[package]
+name = "typecast-termbase-rs"
+description = "Rust code generator of typecast's termbase codec (typecast-termbase) for typedef declarations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true
+typecast-rs.workspace = true
+typecast-termbase-layout.workspace = true
+typedef-rs.workspace = true
+typedef-schema.workspace = true
+
+[dev-dependencies]
+typecast-module-rs = { path = "../typecast-module-rs" }
+typedef-test-support.workspace = true
+typeport-generator-core = { path = "../../../generator/core" }
+typeport-generator-rs = { path = "../../../generator/rs" }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

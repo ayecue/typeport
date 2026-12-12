@@ -1,0 +1,115 @@
+use std::path::{Path, PathBuf};
+
+use typedef_schema::{EntryKind, Rename, Schema, VersionHistory, VersionMigration};
+
+/// `Account.login` was `user_name`, so JSON readers also accept `userName`.
+pub const DECLARATION_RENAMES: &[(EntryKind, &str, &str)] =
+    &[(EntryKind::FIELD, "Account.login", "user_name")];
+
+pub struct GeneratedFixture {
+    source: PathBuf,
+    output: PathBuf,
+    variable: &'static str,
+    package: &'static str,
+}
+
+impl GeneratedFixture {
+    #[must_use]
+    pub fn new(name: &str, output: &str, variable: &'static str, package: &'static str) -> Self {
+        let typedef_root = Path::new(env!("TYPEDEF"));
+
+        Self {
+            source: typedef_root.join("fixtures").join(format!("{name}.schema")),
+            output: typedef_root.join(output),
+            variable,
+            package,
+        }
+    }
+
+    #[must_use]
+    pub fn with_path(
+        name: &str,
+        output: PathBuf,
+        variable: &'static str,
+        package: &'static str,
+    ) -> Self {
+        Self {
+            output,
+            ..Self::new(name, "", variable, package)
+        }
+    }
+
+    #[must_use]
+    pub fn with_source(self, source: PathBuf) -> Self {
+        Self { source, ..self }
+    }
+
+    #[must_use]
+    pub fn read_major(folder: &str, major: u16) -> Schema {
+        let versions = VersionHistory::<Schema>::load(
+            &Path::new(env!("TYPEDEF")).join("fixtures").join(folder),
+        )
+        .expect("the fixture folder loads");
+
+        versions
+            .find_major(major)
+            .expect("the fixture folder has the major")
+            .latest()
+            .definition
+            .clone()
+    }
+
+    /// How values of the major before `major` convert to and from it.
+    #[must_use]
+    pub fn read_migration(folder: &str, major: u16) -> VersionMigration {
+        VersionHistory::<Schema>::load(&Path::new(env!("TYPEDEF")).join("fixtures").join(folder))
+            .expect("the fixture folder loads")
+            .find_migration(major)
+            .expect("the fixture folder has the major's migration")
+            .clone()
+    }
+
+    #[must_use]
+    pub fn read_source(&self) -> String {
+        std::fs::read_to_string(&self.source).expect("the fixture is read")
+    }
+
+    /// The fixture's schema with the previous names a later major's migration gives its renamed items.
+    #[must_use]
+    pub fn read_schema(&self, renames: &[(EntryKind, &str, &str)]) -> Schema {
+        let mut schema = Schema::parse(&self.read_source()).expect("the fixture parses");
+        let rules = VersionMigration {
+            renames: renames
+                .iter()
+                .map(|(kind, path, previous_name)| Rename {
+                    kind: *kind,
+                    path: (*path).to_owned(),
+                    previous_name: (*previous_name).to_owned(),
+                })
+                .collect(),
+            ..VersionMigration::default()
+        };
+
+        rules
+            .apply_renames(&mut schema)
+            .expect("the renames name items of the fixture");
+
+        schema
+    }
+
+    pub fn assert_up_to_date(&self, contents: &str) {
+        if std::env::var_os(self.variable).is_some() {
+            std::fs::write(&self.output, contents).expect("the generated file is written");
+        }
+
+        let current_contents = std::fs::read_to_string(&self.output).unwrap_or_default();
+
+        assert!(
+            current_contents == contents,
+            "{} is out of date; run `{}=1 cargo nextest run -p {}`",
+            self.output.display(),
+            self.variable,
+            self.package
+        );
+    }
+}

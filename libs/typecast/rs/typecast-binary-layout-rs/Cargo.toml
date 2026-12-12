@@ -1,0 +1,24 @@
+[package]
+name = "typecast-binary-layout-rs"
+description = "Rust code generation shared by typecast's binary-layout codecs (binary, termbase) for typedef declarations, generic over their reader, writer and flag units"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true
+typecast-binary-layout.workspace = true
+typecast-rs.workspace = true
+typedef-rs.workspace = true
+typedef-schema.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,29 @@
+[package]
+name = "typedef-cs"
+description = "C# declarations of typedef types: classes, enums and constants with their properties, defaults and type metadata, to which codecs such as typecast's binary codec add their members"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+typedef-schema.workspace = true
+
+[dev-dependencies]
+typedef-schema.workspace = true
+typedef-test-support.workspace = true
+typeport-generator-core = { path = "../../../generator/core" }
+typeport-generator-cs = { path = "../../../generator/cs" }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

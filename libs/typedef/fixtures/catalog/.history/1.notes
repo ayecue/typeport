@@ -1,0 +1,15 @@
+# 1.0 (open)
+
++ tag origin
++ tag internal
++ tag code
++ struct Catalog
++ tag value Catalog
++ struct Entry
++ struct Section
++ struct Owner
++ struct Point
++ enum Feature
++ enum Level
++ enum Format
++ union Key

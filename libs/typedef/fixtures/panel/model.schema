@@ -1,0 +1,6 @@
+use limits as l;
+
+struct Panel {
+    limits: l.Limits = {},
+    level: l.Level = Info,
+}

@@ -1,0 +1,14 @@
+# 1.0 (open)
+
++ core core
++ protocol protocol
++ protocol settings protocol
++ peer provider
++ peer client
++ tag pid
++ tag message_id
++ struct Owner
++ struct Overview
++ struct Section
++ struct Mark
++ enum Failure

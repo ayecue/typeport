@@ -1,0 +1,11 @@
+use core 1.0;
+
+protocol Vault = "vault" {
+    security authenticated;
+
+    provider Keeper {
+        message Reveal { name: string } -> string
+    }
+
+    client Asker {}
+}

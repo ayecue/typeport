@@ -1,0 +1,31 @@
+[package]
+name = "typecast-binary-ts"
+description = "TypeScript code generator of typecast's binary codec (typecast-binary) for typedef declarations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+typecast-binary-layout.workspace = true
+typecast-binary-layout-ts.workspace = true
+
+[dev-dependencies]
+typedef-schema.workspace = true
+typedef-test-support.workspace = true
+typeport-generator-core = { path = "../../../generator/core" }
+typeport-generator-ts = { path = "../../../generator/ts" }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

@@ -1,0 +1,32 @@
+[package]
+name = "typecast-termbase-cs"
+description = "C# code generator of typecast's termbase codec (Typeport.Typecast.Termbase) for typedef declarations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+typecast-termbase-layout.workspace = true
+typedef-cs.workspace = true
+typedef-schema.workspace = true
+
+[dev-dependencies]
+typedef-schema.workspace = true
+typedef-test-support.workspace = true
+typeport-generator-core = { path = "../../../generator/core" }
+typeport-generator-cs = { path = "../../../generator/cs" }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

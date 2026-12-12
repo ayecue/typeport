@@ -1,0 +1,26 @@
+[package]
+name = "typecast-stream"
+description = "Records of byte streams for typecast codecs: incremental reads, shared buffers, outbound records and chunk assembly"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+typecast-core.workspace = true
+
+[dev-dependencies]
+typecast-binary.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

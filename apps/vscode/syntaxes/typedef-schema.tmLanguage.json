@@ -1,0 +1,220 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Typedef Schema",
+  "scopeName": "source.typedef-schema",
+  "patterns": [{ "include": "#items" }],
+  "repository": {
+    "items": {
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#annotations" },
+        { "include": "#tag-declarations" },
+        { "include": "#imports" },
+        { "include": "#constants" },
+        { "include": "#declarations" },
+        { "include": "#fields" },
+        { "include": "#values" }
+      ]
+    },
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.documentation.typedef",
+          "begin": "///(?!/)",
+          "beginCaptures": { "0": { "name": "punctuation.definition.comment.typedef" } },
+          "end": "$",
+          "patterns": [
+            {
+              "name": "markup.inline.raw.typedef",
+              "match": "`[^`]*`"
+            }
+          ]
+        },
+        {
+          "name": "comment.line.double-slash.typedef",
+          "begin": "//",
+          "beginCaptures": { "0": { "name": "punctuation.definition.comment.typedef" } },
+          "end": "$"
+        }
+      ]
+    },
+    "annotations": {
+      "patterns": [
+        {
+          "name": "meta.annotation.typedef",
+          "begin": "(@)\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*(\\()",
+          "beginCaptures": {
+            "1": { "name": "punctuation.definition.annotation.typedef" },
+            "2": { "name": "entity.name.function.decorator.typedef" },
+            "3": { "name": "punctuation.definition.arguments.begin.typedef" }
+          },
+          "end": "\\)",
+          "endCaptures": { "0": { "name": "punctuation.definition.arguments.end.typedef" } },
+          "patterns": [
+            {
+              "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(=)",
+              "captures": {
+                "1": { "name": "variable.parameter.typedef" },
+                "2": { "name": "keyword.operator.assignment.typedef" }
+              }
+            },
+            { "include": "#values" }
+          ]
+        },
+        {
+          "name": "meta.annotation.typedef",
+          "match": "(@)\\s*([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "punctuation.definition.annotation.typedef" },
+            "2": { "name": "entity.name.function.decorator.typedef" }
+          }
+        }
+      ]
+    },
+    "tag-declarations": {
+      "name": "meta.tag-declaration.typedef",
+      "begin": "\\b(?:(const)\\s+)?(tag)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "beginCaptures": {
+        "1": { "name": "storage.modifier.const.typedef" },
+        "2": { "name": "storage.type.tag.typedef" },
+        "3": { "name": "entity.name.tag.typedef" }
+      },
+      "end": ";",
+      "endCaptures": { "0": { "name": "punctuation.terminator.typedef" } },
+      "patterns": [
+        { "include": "#comments" },
+        { "match": "\\bon\\b", "name": "keyword.other.on.typedef" },
+        { "match": "\\brepeated\\b", "name": "storage.modifier.repeated.typedef" },
+        {
+          "match": "\\b(?:field|struct|union|variant|enum|member|protocol|message)\\b",
+          "name": "constant.language.tag-place.typedef"
+        },
+        { "include": "#values" }
+      ]
+    },
+    "imports": {
+      "patterns": [
+        {
+          "match": "\\b(use)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.control.import.typedef" },
+            "2": { "name": "entity.name.namespace.typedef" }
+          }
+        },
+        {
+          "match": "\\b(as)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.control.import.typedef" },
+            "2": { "name": "entity.name.namespace.typedef" }
+          }
+        }
+      ]
+    },
+    "constants": {
+      "match": "\\b(const)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "1": { "name": "storage.modifier.const.typedef" },
+        "2": { "name": "variable.other.constant.typedef" }
+      }
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(struct|union|enum)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.$1.typedef" },
+            "2": { "name": "entity.name.type.typedef" }
+          }
+        },
+        {
+          "match": "\\b(extends)\\s+(?:([A-Za-z_][A-Za-z0-9_]*)(\\.))?([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.modifier.extends.typedef" },
+            "2": { "name": "entity.name.namespace.typedef" },
+            "3": { "name": "punctuation.accessor.typedef" },
+            "4": { "name": "entity.other.inherited-class.typedef" }
+          }
+        }
+      ]
+    },
+    "fields": {
+      "patterns": [
+        {
+          "match": "\\bflatten(?=\\s+[A-Za-z_])",
+          "name": "storage.modifier.flatten.typedef"
+        },
+        {
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(\\?)?\\s*(?=:)",
+          "captures": {
+            "1": { "name": "variable.other.property.typedef" },
+            "2": { "name": "keyword.operator.optional.typedef" }
+          }
+        }
+      ]
+    },
+    "values": {
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#strings" },
+        { "include": "#numbers" },
+        { "include": "#types" },
+        { "include": "#punctuation" }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.typedef",
+      "begin": "\"",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.typedef" } },
+      "end": "(\")|$",
+      "endCaptures": { "1": { "name": "punctuation.definition.string.end.typedef" } },
+      "patterns": [
+        { "match": "\\\\[\"\\\\]", "name": "constant.character.escape.typedef" },
+        { "match": "\\\\.", "name": "invalid.illegal.escape.typedef" }
+      ]
+    },
+    "numbers": {
+      "match": "(-?\\b[0-9]+(?:\\.[0-9]+)?)([A-Za-z][A-Za-z0-9]*)?\\b",
+      "captures": {
+        "1": { "name": "constant.numeric.typedef" },
+        "2": { "name": "keyword.other.unit.typedef" }
+      }
+    },
+    "types": {
+      "patterns": [
+        { "match": "\\b(?:true|false|null)\\b", "name": "constant.language.typedef" },
+        {
+          "match": "\\b(?:u8|u16|u32|u64|i8|i16|i32|i64|f32|f64|fixed32|fixed64|bool|char|string|bytes)\\b",
+          "name": "support.type.primitive.typedef"
+        },
+        { "match": "\\b(?:list|record)\\b", "name": "support.type.builtin.typedef" },
+        { "match": "\\bmatch\\b", "name": "keyword.other.match.typedef" },
+        {
+          "match": "\\b([a-z_][A-Za-z0-9_]*)(\\.)(?=[A-Za-z_])",
+          "captures": {
+            "1": { "name": "entity.name.namespace.typedef" },
+            "2": { "name": "punctuation.accessor.typedef" }
+          }
+        },
+        { "match": "\\b[A-Z][A-Za-z0-9_]*\\b", "name": "entity.name.type.typedef" },
+        { "match": "\\b[a-z_][A-Za-z0-9_]*\\b", "name": "variable.other.typedef" }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        { "match": "->", "name": "keyword.operator.arrow.typedef" },
+        { "match": "\\.\\.=?", "name": "keyword.operator.range.typedef" },
+        { "match": "=", "name": "keyword.operator.assignment.typedef" },
+        { "match": "\\?", "name": "keyword.operator.optional.typedef" },
+        { "match": ":", "name": "punctuation.separator.key-value.typedef" },
+        { "match": ",", "name": "punctuation.separator.comma.typedef" },
+        { "match": ";", "name": "punctuation.terminator.typedef" },
+        { "match": "\\.", "name": "punctuation.accessor.typedef" },
+        { "match": "[{}]", "name": "punctuation.definition.block.typedef" },
+        { "match": "[()]", "name": "punctuation.definition.parameters.typedef" },
+        { "match": "[<>]", "name": "punctuation.definition.typeparameters.typedef" },
+        { "match": "[\\[\\]]", "name": "punctuation.definition.array.typedef" },
+        { "match": "-", "name": "keyword.operator.arithmetic.typedef" }
+      ]
+    }
+  }
+}

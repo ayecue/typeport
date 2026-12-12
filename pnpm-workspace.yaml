@@ -1,0 +1,9 @@
+packages:
+  - presets
+  - libs/typedef/ts/*
+  - libs/typecast/ts/*
+  - libs/duplex/ts/*
+
+allowBuilds:
+  '@playwright/browser-chromium': true
+  esbuild: true

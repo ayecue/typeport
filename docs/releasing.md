@@ -1,0 +1,136 @@
+# Releases
+
+Every crate, npm package and NuGet package has the same version, the Cargo workspace's `[workspace.package] version`,
+and they are released together. [`scripts/versions.mjs`](../scripts/versions.mjs) checks this (`make lint` and CI run
+`node scripts/versions.mjs check`) and sets a new version everywhere (`node scripts/versions.mjs set 0.2.0`): the
+workspace version and the versions of the crates' dependencies on each other, every public `package.json`, and
+`<Version>` in [`Directory.Build.props`](../Directory.Build.props). [`.changes/`](../.changes/README.md) describes how
+change files become the change logs.
+
+## A release
+
+1. Set the version, collect the change files, commit, and tag the commit `v<version>`.
+2. The tag runs [`.github/workflows/release.yml`](../.github/workflows/release.yml), which builds and uploads
+   everything without publishing:
+   - **versions:** the version check, and that the tag names the workspace version;
+   - **binaries:** `typeport-cli` with the `dist` profile (stripped, fat LTO, one codegen unit) for the eight targets of
+     [`apps/cli/npm/platforms.json`](../apps/cli/npm/platforms.json), each on a runner of its platform;
+   - **packages:** `node scripts/release.mjs pack` packs the 47 crates (`cargo package --workspace`, which also
+     builds each from its package), the 12 npm runtime packages (`pnpm pack`, which writes the exact versions of
+     `workspace:*` dependencies) and the 8 NuGet runtime packages;
+     [`apps/cli/npm/scripts/pack.mjs`](../apps/cli/npm/scripts/pack.mjs) packs `@typeport/cli` and its eight platform
+     packages; `dotnet pack` of [`Typeport.Tools.csproj`](../apps/cli/nuget/Typeport.Tools.csproj) places each binary
+     in `tools/<rid>/`. The artifacts are `crates`, `npm-packages` and `nuget-packages`.
+3. To publish, start the workflow by hand on the tag with the input `publish` set (it defaults to off). After the
+   reviewers of the `release` environment approve, the publish jobs run one after the other:
+   1. **crates.io:** `rust-lang/crates-io-auth-action` exchanges the job's OIDC token for a short-lived token;
+      `cargo publish --locked` publishes the crates whose version crates.io lacks, in the order of their
+      dependencies, waiting for each to reach the index.
+   2. **npm:** the platform packages, then the runtime packages after the packages they depend on, then
+      `@typeport/cli`, each with `npm publish --provenance --access public` and npm's trusted publishing; versions npm
+      already has are skipped.
+   3. **NuGet:** `NuGet/login` exchanges the OIDC token for a short-lived API key; `dotnet nuget push --skip-duplicate`
+      pushes the runtime packages and `Typeport.Tools`.
+
+   A run that stops part of the way can be started again: each job skips what its registry already has.
+
+Before a release, `make package` packs the crates, npm runtimes and NuGet runtimes into `target/release-packages`, and
+the local tests use this host's binary:
+
+```sh
+make test-npm       # @typeport/cli, a TypeScript project, tsc, a round trip, the missing-binary error and the marker
+make test-nuget     # Typeport.Tools from a local feed, incremental builds, TypeportOutput and the marker
+make test-cargo     # typeport generate rs, the summary language outside the workspace and the marker
+make test-packages  # TypeScript, C# and Rust projects built from the packed artifacts alone
+```
+
+CI runs them on Linux.
+
+## First publish (local)
+
+The first version of every package is published from the owner's machine with his tokens: crates.io and npm trust a
+workflow only for packages that exist. Trusted publishing from the workflow follows. Across the repositories the
+order is:
+
+1. **typeport**, below: reman's crates depend on typeport's crates.
+2. **reman**, following reman's `docs/releasing.md` ("First publish (local)"): it deletes its `[patch.crates-io]` of
+   typeport's crates, then publishes its 19 crates and the GitHub release of `reman-cli`.
+3. **typeport's `reman-plugins` branch** switches to the published reman (the last step below).
+
+typeport's steps:
+
+1. **Build the artifacts.** Set the version (`node scripts/versions.mjs set 0.1.0` if it changes), commit, tag the
+   commit `v0.1.0` and push both. The tag runs the release workflow, which builds everything without publishing (the
+   `publish` input stays off). Download its artifacts:
+
+   ```sh
+   gh run download <run id> --dir target/release-artifacts
+   ```
+
+   The folder then has `binary-<platform>/` for the eight platforms, `npm-packages/`, `nuget-packages/`, `crates/`
+   and, from a run with reman's worker, `reman-plugin/`.
+2. **Tokens.** `.env` (ignored by git) lists the variables of [`.env.example`](../.env.example); fill in:
+   - `CARGO_REGISTRY_TOKEN`: a crates.io API token with the scopes `publish-new` and `publish-update`;
+   - `NPM_TOKEN`: an npm granular access token with read and write permission for the `@typeport` scope (the
+     organisation `typeport` must exist);
+   - `NUGET_API_KEY`: a nuget.org API key with the scope "Push new packages and package versions" for the glob
+     `Typeport.*`;
+   - `GITHUB_TOKEN`: a fine-grained personal access token for `ayecue/typeport` with Contents: read and write.
+
+   `node scripts/release.mjs publish` refuses a `.env` that git tracks and names every token unset in `.env` and the
+   environment. It passes the tokens without printing them or putting them on a command line: cargo reads
+   `CARGO_REGISTRY_TOKEN` from its environment, npm a temporary `.npmrc` of `${NPM_TOKEN}` that is deleted
+   afterwards, and NuGet's key and the GitHub token travel in HTTP headers of the script's own requests.
+3. **Dry run:** `make publish PUBLISH_FLAGS=--dry-run` (or `node scripts/release.mjs publish --artifacts
+   target/release-artifacts --dry-run`). It checks the tokens and the artifacts, looks every version up in the
+   registries, and prints each step: the `cargo publish --locked --package …` of the crates crates.io lacks, the
+   `npm publish` of each tarball npm lacks (the platform packages, then the runtimes after their dependencies, then
+   `@typeport/cli`), each NuGet package to push, and the assets of the GitHub release `v0.1.0`: the binaries as
+   `typeport-<target>[.exe]` and the files of `reman-plugin/`.
+4. **Publish:** `make publish`, at the commit of the tag (the script refuses another commit). The steps run in that
+   order and each skips what its registry has, so a run that stops part of the way can run again. npm provenance
+   needs the OIDC token of a CI job, so these first versions carry none; provenance arrives with publishing from the
+   workflow.
+5. **reman** follows (reman's `docs/releasing.md`).
+6. **Switch `reman-plugins` to the published reman.** On the `reman-plugins` branch, delete the `reman-*` entries of
+   `[patch.crates-io]` in `tools/reman-plugins/Cargo.toml`, run `cargo update -p reman-core -p reman-es-core -p
+   reman-test-support -p reman-worker` there, check (`cargo nextest run --workspace`, `cargo clippy --workspace
+   --all-targets -- -D warnings`) and commit. The release workflow's reman worker job builds against the published
+   crates from then on: it checks out no reman and needs no `REMAN_TOKEN`.
+
+## Trusted publishing afterwards
+
+Once every package exists, the workflow publishes with short-lived tokens:
+
+- **GitHub:** an environment `release` (Settings, Environments) with required reviewers and, optionally, a rule that
+  allows only `v*` tags to deploy to it. A repository variable `NUGET_USER` with the nuget.org account name that owns
+  the packages.
+- **crates.io:** for each of the 47 crates, Settings, Trusted Publishing: the repository `ayecue/typeport`, the
+  workflow `release.yml` and the environment `release`.
+- **npm:** for each of the 21 packages, Settings, Trusted Publisher: GitHub Actions, `ayecue/typeport`, `release.yml`,
+  environment `release`; and set publishing access to require two-factor authentication and disallow tokens.
+- **NuGet:** on nuget.org, Trusted Publishing: a policy for the owner `NUGET_USER`, the repository owner `ayecue`, the
+  repository `typeport`, the workflow `release.yml` and the environment `release`. Optionally, reserve the ID prefix
+  `Typeport.` for the account.
+
+While the repository is private, nuget.org activates a policy for it only for a limited time, and the arm64 runners of
+the binaries job (`ubuntu-24.04-arm`, `windows-11-arm`) are free only for public repositories; the setup is done once
+the repository is public.
+
+Then **revoke the tokens** of the first publish (the crates.io API token, the npm granular token, the nuget.org API
+key and the GitHub personal access token) and empty `.env`.
+
+## Signing
+
+Nothing is signed yet.
+
+- **macOS:** binaries that npm or NuGet extracts carry no quarantine attribute, so Gatekeeper doesn't check them, but a
+  binary downloaded by a browser would be blocked. Signing needs an Apple Developer ID Application certificate in the
+  runner's keychain, `codesign --options runtime --timestamp` on each binary, and notarization with
+  `xcrun notarytool submit` (a bare binary can't be stapled; Gatekeeper looks the ticket up online).
+- **Windows:** unsigned binaries run, but SmartScreen and Defender may warn about new, unknown files. Authenticode
+  signing needs a code-signing certificate (an OV or EV certificate in a hardware token or cloud HSM, or Azure Trusted
+  Signing) and `signtool sign /fd sha256 /tr <timestamp server> /td sha256` on each `typeport.exe`, before packing.
+- **Packages:** npm provenance (`npm publish --provenance`, with the job's `id-token: write`) records the workflow that
+  built each package. nuget.org signs every package it accepts; an author signature additionally needs a code-signing
+  certificate and `dotnet nuget sign`.

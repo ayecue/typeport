@@ -1,0 +1,36 @@
+# 2.0
+
+- member Level.Verbose
+- struct Task
+- field Task.client
+- field Task.level
+- field Task.legacy
+- field Task.quiet
+- variant Event.Start
+- field Event.Start.at
++ member Level.Debug
++ struct Job
++ field Job.client
++ field Job.owner
++ field Job.level
++ field Job.priority
++ field Job.quiet
++ variant Event.Begin
++ field Event.Begin.at
++ field Secret.salt
+
+migration
+rename struct Job from Task
+rename variant Event.Begin from Start
+up
+  map Level.Verbose to Debug
+  drop Task.legacy
+  fill Job.owner copy client
+  fill Job.priority map level Info=1,Verbose=2,Error=3
+  unavailable Secret
+down
+  map Level.Debug to Verbose
+  drop Job.owner
+  drop Job.priority
+  fill Task.legacy constant 0
+  drop Secret.salt

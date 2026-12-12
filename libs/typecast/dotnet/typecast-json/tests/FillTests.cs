@@ -1,0 +1,20 @@
+using Typeport.Typecast.Json.Read;
+using Typeport.Typecast.Json.Tests.FillSchema;
+using FillTask = Typeport.Typecast.Json.Tests.FillSchema.Task;
+
+namespace Typeport.Typecast.Json.Tests;
+
+public class FillTest
+{
+    [Fact]
+    public void ShouldFillMandatoryFieldsAbsentFromJson()
+    {
+        var result = TaskCodec.Read(JsonReader.Parse("{\"client\":\"root\",\"level\":\"High\"}"));
+
+        Assert.Equal("root", result.Client);
+        Assert.Equal(Level.High, result.Level);
+        Assert.Equal("root", result.Owner);
+        Assert.Equal(2, result.Priority);
+        Assert.Equal(3, result.Retries);
+    }
+}

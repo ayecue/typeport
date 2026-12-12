@@ -1,0 +1,119 @@
+{
+  "$schema": "../schema/scenario.schema.json",
+  "description": "A client settles a message whose response arrives between the fragments of a notification sent before it on another channel, as a sender splits a notification past a batch while other channels share its batches, only after that notification's handler ran.",
+  "peer": "client",
+  "requires": ["responses", "fragments"],
+  "neighbour": true,
+  "connected": true,
+  "steps": [
+    {
+      "send": {
+        "Add": {
+          "a": 1,
+          "b": 2
+        }
+      },
+      "as": "sum"
+    },
+    {
+      "expect": {
+        "sent": [
+          {
+            "connection": 1,
+            "frames": [
+              {
+                "Message": {
+                  "id": 0,
+                  "Add": {
+                    "a": 1,
+                    "b": 2
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "settled": {
+          "sum": "pending"
+        }
+      }
+    },
+    {
+      "receive": {
+        "connection": 1,
+        "from": "client",
+        "frames": [
+          {
+            "Fragment": {
+              "of": {
+                "Message": {
+                  "Log": {
+                    "text": "sent before the sum"
+                  }
+                }
+              },
+              "to": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "receive": {
+        "connection": 1,
+        "frames": [
+          {
+            "ResponseEnd": {
+              "id": 0,
+              "Add": 3
+            }
+          }
+        ]
+      }
+    },
+    {
+      "expect": {
+        "received": [],
+        "settled": {
+          "sum": "pending"
+        }
+      }
+    },
+    {
+      "receive": {
+        "connection": 1,
+        "from": "client",
+        "frames": [
+          {
+            "Fragment": {
+              "of": {
+                "Message": {
+                  "Log": {
+                    "text": "sent before the sum"
+                  }
+                }
+              },
+              "from": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "expect": {
+        "received": [
+          {
+            "Log": {
+              "text": "sent before the sum"
+            }
+          }
+        ],
+        "settled": {
+          "sum": {
+            "response": 3
+          }
+        }
+      }
+    }
+  ]
+}

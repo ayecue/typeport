@@ -1,0 +1,9 @@
+# 1.0
+
++ struct Ruler
++ enum Unit
+
+# 1.1
+
++ field Ruler.marks
++ member Unit.Inch

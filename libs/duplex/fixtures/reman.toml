@@ -1,0 +1,3 @@
+[workspace]
+language = "duplex"
+development = true

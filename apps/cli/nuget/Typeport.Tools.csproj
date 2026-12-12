@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <PackageId>Typeport.Tools</PackageId>
+    <Description>The typeport command and MSBuild targets that generate C# from typeport schema and protocol folders before compiling.</Description>
+    <PackageTags>typeport;codegen;msbuild</PackageTags>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="build/**" Pack="true" PackagePath="build/" />
+    <None
+      Include="$(TypeportBinaries)/**"
+      Pack="true"
+      PackagePath="tools/"
+      Condition="'$(TypeportBinaries)' != ''"
+    />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,25 @@
+[package]
+name = "typedef-schema-history"
+description = "Version history folders, records and generated notes of typedef definitions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true
+typedef-schema-definition.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

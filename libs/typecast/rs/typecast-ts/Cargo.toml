@@ -1,0 +1,20 @@
+[package]
+name = "typecast-ts"
+description = "Codec-neutral parts of typecast's TypeScript code generators for typedef declarations: requirement arguments and patterns"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+oxc_ast.workspace = true
+typedef-schema.workspace = true
+typedef-ts.workspace = true
+
+[lints]
+workspace = true

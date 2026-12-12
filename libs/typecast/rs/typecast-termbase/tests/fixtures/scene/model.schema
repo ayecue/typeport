@@ -1,0 +1,52 @@
+// Every part of the termbase layout, for the Rust and C# tests of typecast-termbase.
+
+const tag unit_list on field;
+
+enum Side {
+    Top = 1,
+    Bottom = 4,
+}
+
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+struct Turn {
+    x: f64,
+    angle: f64,
+    scale: f64,
+}
+
+struct Note {
+    author: string,
+    lines: list<string>,
+}
+
+union Shape {
+    Empty,
+    Dot { at: Point, color: u32 },
+    Label { at: Point, text: string },
+    Bitmap { width: u32, @unit_list pixels: list<u32> },
+}
+
+struct Scene {
+    id: u64,
+    small: i8,
+    count: u16,
+    offset: i64,
+    is_visible: bool,
+    side: Side,
+    origin: Point,
+    path: list<Point>,
+    grid: list<list<i16>>,
+    title: string,
+    notes: list<Note>,
+    shapes: list<Shape>,
+    @unit_list pixels: list<u16>,
+    @unit_list levels: list<u8>,
+    turns: list<Turn>,
+    caption: Note?,
+    anchor: Point?,
+    limits: list<u32?>,
+}

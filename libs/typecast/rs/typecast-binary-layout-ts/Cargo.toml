@@ -1,0 +1,23 @@
+[package]
+name = "typecast-binary-layout-ts"
+description = "TypeScript code generation of typecast's binary-layout codecs for typedef declarations, generic over their reader, writer and flag units"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+oxc_ast.workspace = true
+oxc_span.workspace = true
+typecast-binary-layout.workspace = true
+typecast-ts.workspace = true
+typedef-schema.workspace = true
+typedef-ts.workspace = true
+
+[lints]
+workspace = true

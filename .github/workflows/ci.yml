@@ -1,0 +1,195 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+  NEXTEST_FAILURE_OUTPUT: immediate-final
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchains
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+          rustup toolchain install nightly --profile minimal --component rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust
+          cache-on-failure: true
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - name: Build
+        run: cargo build --workspace --all-targets
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: rustfmt
+        run: cargo +nightly fmt --all --check
+      - name: Tests
+        run: cargo nextest run --workspace --no-tests=warn
+      - name: Histories
+        run: >-
+          cargo run --quiet -p typeport-cli -- check libs/duplex/core libs/duplex/fixtures/*/
+          libs/duplex/ts/duplex-driver-worker/test/support/*/ libs/typedef/fixtures/*/
+          libs/typecast/rs/typecast-termbase/tests/fixtures/*/
+      - name: Generated files
+        run: |
+          UPDATE_RS=1 UPDATE_TS=1 UPDATE_CS=1 cargo nextest run --workspace --no-tests=pass --test '*' \
+            -E 'test(/^(rs|ts|cs)::/)'
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+
+  typescript:
+    name: TypeScript (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      # TypeScript driver tests require Rust example clients.
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: typescript
+          cache-on-failure: true
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Packages
+        run: pnpm install --frozen-lockfile
+      - name: Playwright version
+        id: playwright
+        run: |
+          echo "version=$(pnpm --filter @typeport/duplex-driver-http exec playwright --version | awk '{print $2}')" \
+            >> "$GITHUB_OUTPUT"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/ms-playwright" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        id: browsers
+        with:
+          path: ${{ runner.temp }}/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Chromium for the HTTP and WebSocket driver tests
+        run: |
+          playwright() { pnpm --filter @typeport/duplex-driver-http exec playwright "$@"; }
+          if [ "${{ steps.browsers.outputs.cache-hit }}" != true ]; then
+            playwright install chromium
+          fi
+          if [ "$RUNNER_OS" = Linux ]; then
+            playwright install-deps chromium
+          fi
+      - name: ESLint and Prettier
+        run: pnpm format:check
+      - name: Typecheck
+        run: pnpm -r typecheck
+      - name: Tests
+        run: pnpm -r test
+
+  dotnet:
+    name: .NET (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      # RustClientTests builds and runs a Rust client.
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: dotnet
+          cache-on-failure: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', 'dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - name: Tools
+        run: dotnet tool restore
+      - name: CSharpier
+        run: dotnet csharpier check .
+      - name: Build
+        run: dotnet build Typeport.slnx
+      - name: Tests
+        run: dotnet test --solution Typeport.slnx --no-build
+
+  versions:
+    name: Versions
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: One version everywhere
+        run: node scripts/versions.mjs check
+
+  packages:
+    name: Packages (${{ matrix.test }})
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [test-npm, test-nuget, test-cargo, test-packages]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: packages
+          cache-on-failure: true
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Packages of the workspaces
+        run: pnpm install --frozen-lockfile
+      - name: ${{ matrix.test }}
+        run: make ${{ matrix.test }}

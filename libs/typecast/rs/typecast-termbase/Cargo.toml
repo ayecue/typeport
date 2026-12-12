@@ -1,0 +1,31 @@
+[package]
+name = "typecast-termbase"
+description = "Text encoding of typedef values for channels that carry only printable text: decimal numbers separated by commas, concatenated strings, unit lists in 15-bit characters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+itoa.workspace = true
+thiserror.workspace = true
+typecast-binary.workspace = true
+typecast-core.workspace = true
+typedef-core.workspace = true
+
+[dev-dependencies]
+typedef-schema.workspace = true
+typedef-test-support.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

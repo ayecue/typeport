@@ -1,0 +1,19 @@
+[package]
+name = "typecast-cs"
+description = "Codec-neutral parts of typecast's C# code generators for typedef declarations: requirement arguments and patterns"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+typedef-cs.workspace = true
+typedef-schema.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,62 @@
+using Typeport.Duplex.TestSupport.Calculator;
+using Typeport.Duplex.TestSupport.Sensor;
+using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
+
+namespace Typeport.Duplex.TestSupport;
+
+internal static class FragmentSetup
+{
+    public const uint Connection = 1;
+    public const int FirstFragmentLength = 5;
+
+    public static void Open(Transport transport, ProtocolDefinition definition) =>
+        transport.Receive(
+            TestFrames.Encode(
+                definition.ChannelId,
+                Role.Client,
+                0,
+                (_, encoder) =>
+                    encoder.WriteControl(
+                        new Control(FrameKind.Open)
+                        {
+                            Core = new VersionNumber(1, 0),
+                            Protocol = definition.Version,
+                            Fingerprint = definition
+                                .GetVersion(definition.Version.Minor)!
+                                .Fingerprint,
+                        }
+                    )
+            )
+        );
+
+    public static byte[] EncodeFrame(Action<FrameEncoder> write)
+    {
+        var writer = new BinaryWriter();
+        write(new FrameEncoder(writer));
+        return writer.ToArray();
+    }
+
+    public static byte[] EncodeFragment(byte[] frame, int start, int end) =>
+        TestFrames.Encode(
+            Calculation.Definition.ChannelId,
+            Role.Client,
+            Connection,
+            (writer, encoder) =>
+            {
+                var payload = new byte[end - start + 1];
+                payload[0] = end == frame.Length ? FrameLayout.LastPiece : (byte)0;
+                Array.Copy(frame, start, payload, 1, end - start);
+                TestFrames.WriteRawFrame(writer, encoder, (uint)FrameKind.Fragment, payload);
+            }
+        );
+
+    internal sealed class LogRecorder(List<string> names) : CalculatorRouter
+    {
+        public override void HandleLog(Log message) => names.Add("log");
+    }
+
+    internal sealed class SilenceRecorder(List<string> names) : StationRouter
+    {
+        public override void HandleSilence(Silence message) => names.Add("silence");
+    }
+}

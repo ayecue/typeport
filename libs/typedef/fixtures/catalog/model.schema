@@ -1,0 +1,77 @@
+// The shapes of application schemas that the other fixtures don't record: const tags, records with defaults and
+// key patterns, nullable lists and scalars, bounded strings, lists and integers, and variants of a char or a list.
+
+const tag origin: string on field;
+const tag internal on field;
+const tag code: u32 on struct;
+
+@code(7)
+struct Catalog {
+    version: u32(1..=1),
+    kind: string(match "catalog"),
+    @origin("index") entries: record<string(1..=255, match "[a-z][a-z0-9-]*"), Entry>(1..=500),
+    sections: record<Section> = {},
+    assets: record<Section>,
+    paths: record<string(1..=255, match "[a-z][a-z0-9/]*"), string>(1..=500),
+    flags: record<Feature, bool> = {},
+    levels: record<Feature, Level> = {},
+    aliases: record<string, string> = {},
+    extensions: list<string> = ["src", "txt", "md"],
+    features: list<Feature> = [Search],
+    files: list<string> = [],
+    env_files: list<string> = [".env"],
+    @internal indentation: u32(1..=16) = 2,
+    max_chars: u32(1000..=160000) = 160000,
+    port: u16? = null,
+    format: Format? = null,
+    repeat_keys: list<u16>?,
+    owners: list<Owner>?,
+    services: list<string>?,
+    spans: list<list<u32>(4..=4)> = [],
+}
+
+struct Entry {
+    name: string,
+    level: u8(1..=6),
+    content: string(..=60KiB),
+    arguments: list<string(..=4KiB)>(..=64),
+    projection: list<f32>(16..=16),
+    samples: list<Point>(1..=8),
+    data: bytes?,
+}
+
+struct Section {
+    title: string,
+}
+
+struct Owner {
+    name: string,
+}
+
+struct Point {
+    x: f32,
+    @origin("y") y: f32,
+}
+
+enum Feature {
+    Search,
+    Preview,
+}
+
+enum Level {
+    Off,
+    Warn,
+    Error,
+}
+
+enum Format {
+    Plain,
+    Compact,
+}
+
+union Key {
+    Char(char),
+    Names(list<string>),
+    Owners(list<Owner>),
+    Port { port: u16(1..) },
+}

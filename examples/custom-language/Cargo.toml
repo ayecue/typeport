@@ -1,0 +1,24 @@
+[package]
+name = "typeport-example-custom-language"
+description = "An example language for typeport: a text summary of each module, registered next to no other language in its own `typeport-summary` command"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "typeport-summary"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+typeport-cli.workspace = true
+typeport-generator-core.workspace = true
+
+[lints]
+workspace = true

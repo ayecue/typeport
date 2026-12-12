@@ -1,0 +1,26 @@
+[package]
+name = "typeport-generator-core"
+description = "The language-independent part of typeport's code generation: the language traits, typeport.toml targets, loading schema and protocol folders, and writing only changed files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+duplex-protocol.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+typedef-schema.workspace = true
+
+
+[dev-dependencies]
+serde.workspace = true
+
+[lints]
+workspace = true

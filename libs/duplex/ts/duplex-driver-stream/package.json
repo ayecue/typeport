@@ -1,0 +1,41 @@
+{
+  "name": "@typeport/duplex-driver-stream",
+  "version": "0.1.0",
+  "description": "Channels of duplex protocols over a byte stream on Node: standard input and output, a child process or a TCP connection, with their batches delimited by their lengths",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "libs/duplex/ts/duplex-driver-stream"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@typeport/duplex-core": "workspace:*",
+    "@typeport/typecast-binary": "workspace:*",
+    "@typeport/typecast-stream": "workspace:*"
+  },
+  "devDependencies": {
+    "@typeport/typedef-core": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

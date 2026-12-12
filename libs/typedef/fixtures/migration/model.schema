@@ -1,0 +1,37 @@
+use typedef 1.0;
+
+enum Channel {
+    Screen,
+    Journal,
+    Silent,
+    Remote,
+}
+
+struct Limits {
+    text_per_line: u32 = 256,
+    tags_per_line: u32?,
+}
+
+union Output {
+    Text(string),
+    Append {
+        path: string,
+        append: bool = false,
+    },
+    Nothing,
+}
+
+struct Daemon {
+    seed: string,
+    daemon_port: u16 = 41741,
+    idle_timeout: u32 = 600,
+    limits: Limits,
+    channels: list<Channel>,
+    aliases: record<string, string>,
+    output: Output?,
+    history?: list<Output>,
+}
+
+struct Sum {
+    terms: list<i64>,
+}

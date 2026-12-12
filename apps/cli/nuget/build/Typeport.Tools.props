@@ -1,0 +1,37 @@
+<Project>
+  <PropertyGroup>
+    <_TypeportOs Condition="$([MSBuild]::IsOSPlatform('Windows'))">win</_TypeportOs>
+    <_TypeportOs Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx</_TypeportOs>
+    <_TypeportOs Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux</_TypeportOs>
+    <_TypeportOs
+      Condition="'$(_TypeportOs)' == 'linux' And ($([System.IO.File]::Exists('/lib/ld-musl-x86_64.so.1')) Or $([System.IO.File]::Exists('/lib/ld-musl-aarch64.so.1')))"
+      >linux-musl</_TypeportOs>
+    <_TypeportArchitecture>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</_TypeportArchitecture>
+    <TypeportRid Condition="'$(TypeportRid)' == ''"
+      >$(_TypeportOs)-$(_TypeportArchitecture)</TypeportRid>
+    <_TypeportExeName Condition="'$(_TypeportOs)' == 'win'">typeport.exe</_TypeportExeName>
+    <_TypeportExeName Condition="'$(_TypeportOs)' != 'win'">typeport</_TypeportExeName>
+    <TypeportExe Condition="'$(TypeportExe)' == ''"
+      >$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../tools/$(TypeportRid)/$(_TypeportExeName)'))</TypeportExe>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <TypeportSchema>
+      <Codecs>binary;json</Codecs>
+      <Namespace />
+      <Major />
+    </TypeportSchema>
+    <TypeportProtocol>
+      <Role />
+      <Namespace />
+      <Major />
+    </TypeportProtocol>
+    <_TypeportFolder>
+      <Codecs />
+      <Role />
+      <Namespace />
+      <Major />
+      <Arguments />
+    </_TypeportFolder>
+  </ItemDefinitionGroup>
+</Project>

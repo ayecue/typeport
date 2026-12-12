@@ -1,0 +1,25 @@
+[package]
+name = "typedef-schema-definition"
+description = "Parser, model and checks of typedef's `.schema` definition language"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+logos.workspace = true
+regex-automata.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

@@ -1,0 +1,60 @@
+[package]
+name = "duplex-core"
+description = "Typed messages between the client and the provider of a protocol over any transport, in batches of binary frames, with an open/close handshake and health checks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+duplex-scheduler.workspace = true
+thiserror.workspace = true
+typecast-binary.workspace = true
+typecast-core.workspace = true
+typedef-core.workspace = true
+futures-channel = { workspace = true, features = ["std"] }
+futures-core.workspace = true
+rustc-hash.workspace = true
+slotmap.workspace = true
+x25519-dalek = { workspace = true, optional = true }
+ed25519-dalek = { workspace = true, optional = true }
+chacha20poly1305 = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+hmac = { workspace = true, optional = true }
+getrandom = { workspace = true, optional = true }
+typecast-stream.workspace = true
+
+[features]
+security = ["dep:x25519-dalek", "dep:ed25519-dalek", "dep:chacha20poly1305", "dep:sha2", "dep:hmac", "dep:getrandom"]
+
+[dev-dependencies]
+criterion.workspace = true
+duplex-core = { path = ".", features = ["security"] }
+duplex-protocol.workspace = true
+duplex-rs.workspace = true
+duplex-test-support = { workspace = true, features = ["security"] }
+serde_json.workspace = true
+snow.workspace = true
+typedef-schema.workspace = true
+typedef-test-support.workspace = true
+typeport-generator-core = { path = "../../../generator/core" }
+typeport-generator-cs = { path = "../../../generator/cs" }
+typeport-generator-rs = { path = "../../../generator/rs" }
+typeport-generator-ts = { path = "../../../generator/ts" }
+
+[[bench]]
+name = "channel"
+harness = false
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

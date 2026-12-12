@@ -1,0 +1,30 @@
+[package]
+name = "typeport-generator-cs"
+description = "The C# language of typeport's code generation: schema files with their codecs and protocol providers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+duplex-cs.workspace = true
+duplex-protocol.workspace = true
+serde.workspace = true
+typecast-binary-cs.workspace = true
+typecast-binary-layout.workspace = true
+typecast-binary-layout-cs.workspace = true
+typecast-cs.workspace = true
+typecast-json-cs.workspace = true
+typecast-termbase-cs.workspace = true
+typecast-termbase-layout.workspace = true
+typedef-cs.workspace = true
+typedef-schema.workspace = true
+typeport-generator-core.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+struct Limits {
+    text_per_line: u32(1..) = 256,
+    tags_per_line?: u32,
+}
+
+enum Level {
+    Info,
+    Error,
+}
+
+const MAX_LINES: u32 = 100;

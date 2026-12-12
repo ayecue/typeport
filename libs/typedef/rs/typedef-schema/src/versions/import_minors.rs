@@ -1,0 +1,53 @@
+use std::collections::BTreeMap;
+
+use super::AdditionTable;
+use crate::model::{Schema, TypeRef};
+
+/// Generated code encodes imported types at the imported minor, which defines their layout.
+pub struct ImportMinorTable<'s> {
+    schema: &'s Schema,
+    minors: BTreeMap<&'s str, Vec<u16>>,
+}
+
+impl<'s> ImportMinorTable<'s> {
+    #[must_use]
+    pub fn new(schema: &'s Schema, additions: &AdditionTable) -> Self {
+        let minors = schema
+            .types()
+            .iter()
+            .filter_map(|declaration| declaration.origin.as_ref())
+            .map(|origin| {
+                (
+                    origin.schema.as_str(),
+                    additions.resolve_import_minors(origin),
+                )
+            })
+            .filter(|(_, minors)| {
+                minors
+                    .iter()
+                    .enumerate()
+                    .any(|(minor, import_minor)| usize::from(*import_minor) != minor)
+            })
+            .collect();
+
+        Self { schema, minors }
+    }
+
+    /// Panics when `ty` refers to two such schemas, which generated code can't write at one minor.
+    #[must_use]
+    pub fn find<'t>(&'t self, ty: &'t TypeRef) -> Option<&'t [u16]> {
+        let origins = self.schema.find_type_origins(ty);
+        let mut minors = origins
+            .keys()
+            .filter_map(|name| self.minors.get(name).map(|minors| (*name, minors)));
+        let (name, first) = minors.next()?;
+
+        if let Some((other, _)) = minors.next() {
+            panic!(
+                "a type refers to types of the schemas `{name}` and `{other}`, which the definition imports at minors that differ from its own; declare a struct for each schema"
+            );
+        }
+
+        Some(first)
+    }
+}

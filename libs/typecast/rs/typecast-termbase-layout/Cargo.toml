@@ -1,0 +1,26 @@
+[package]
+name = "typecast-termbase-layout"
+description = "Termbase layout of typedef types for the code generators: each struct and variant as its number text, its texts and its unit lists, with variant and member numbers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+typedef-schema.workspace = true
+
+[dev-dependencies]
+typedef-test-support.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

@@ -1,0 +1,14 @@
+// Generators reference imported types in their declaring modules instead of redeclaring them.
+
+use limits;
+
+struct Screen {
+    limits: Limits = {},
+    level: Level = Error,
+    lines: u32 = MAX_LINES,
+}
+
+struct Terminal {
+    name: string = "terminal",
+    flatten limits: Limits,
+}

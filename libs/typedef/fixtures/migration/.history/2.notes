@@ -1,0 +1,43 @@
+# 2.0
+
+- member Channel.Log
+- variant Output.File
+- field Output.File.path
+- field Output.File.append
+- struct World
+- field World.seed
+- field World.port
+- field World.limits
+- field World.channels
+- field World.aliases
+- field World.output
+- field World.history
+- struct Pair
+- field Pair.a
+- field Pair.b
++ import typedef
++ member Channel.Journal
++ member Channel.Remote
++ variant Output.Append
++ field Output.Append.path
++ field Output.Append.append
++ struct Daemon
++ field Daemon.seed
++ field Daemon.daemon_port
++ field Daemon.idle_timeout
++ field Daemon.limits
++ field Daemon.channels
++ field Daemon.aliases
++ field Daemon.output
++ field Daemon.history
++ struct Sum
++ field Sum.terms
+
+migration
+rename member Channel.Journal from Log
+rename variant Output.Append from File
+rename struct Daemon from World
+rename field Daemon.daemon_port from port
+rename struct Sum from Pair
+up
+down

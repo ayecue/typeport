@@ -1,0 +1,23 @@
+[package]
+name = "typedef-core"
+description = "Runtime of code generated from typedef types: tag tables, byte and fixed-width values, and the validation of bounds, lengths and patterns"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+thiserror.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

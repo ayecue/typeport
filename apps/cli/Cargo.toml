@@ -1,0 +1,35 @@
+[package]
+name = "typeport-cli"
+description = "The `typeport` command, which records the versions of schema and protocol models in their `.history` folders and generates code from them; other binaries compose it with their own languages"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "typeport"
+path = "src/main.rs"
+
+[features]
+default = ["ts", "cs", "rs"]
+ts = ["dep:typeport-generator-ts"]
+cs = ["dep:typeport-generator-cs"]
+rs = ["dep:typeport-generator-rs"]
+
+[dependencies]
+clap.workspace = true
+duplex-protocol.workspace = true
+typedef-commands.workspace = true
+typedef-schema.workspace = true
+typeport-generator-core.workspace = true
+typeport-generator-cs = { workspace = true, optional = true }
+typeport-generator-rs = { workspace = true, optional = true }
+typeport-generator-ts = { workspace = true, optional = true }
+
+[lints]
+workspace = true

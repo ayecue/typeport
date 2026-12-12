@@ -1,0 +1,11 @@
+use core 1.0;
+
+protocol Echo = "echo" {
+    provider Worker {
+        message Shout {
+            text: string,
+        } -> string
+    }
+
+    client Page {}
+}

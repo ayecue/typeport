@@ -1,0 +1,19 @@
+[package]
+name = "typecast-core"
+description = "The contracts of typecast's codecs: encoding traits, record envelopes of byte streams and their errors"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+thiserror.workspace = true
+typedef-core.workspace = true
+
+[lints]
+workspace = true

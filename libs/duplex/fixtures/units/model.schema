@@ -1,0 +1,10 @@
+struct Length {
+    value: u32,
+    unit: Unit = Metre,
+    precision: u8 = 0,
+}
+
+enum Unit {
+    Metre,
+    Inch,
+}

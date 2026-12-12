@@ -1,0 +1,11 @@
+use core 1.0;
+
+protocol OfferedEcho = "offered-echo" {
+    provider Page {}
+
+    client Worker {
+        message Shout {
+            text: string,
+        } -> string
+    }
+}

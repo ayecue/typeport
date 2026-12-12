@@ -1,0 +1,11 @@
+# 1.0
+
++ core core
++ protocol protocol
++ protocol settings protocol
++ peer provider
++ peer client
++ struct Position
++ union Shape
++ enum Unit
++ enum Kind

@@ -1,0 +1,32 @@
+[package]
+name = "typedef-rs"
+description = "Rust declarations of typedef types: structs, enums and constants with defaults, validation and tag tables, to which codecs such as typecast's binary codec add their implementations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true
+typedef-schema.workspace = true
+
+[dev-dependencies]
+syn = { workspace = true, features = ["full"] }
+typedef-test-support.workspace = true
+typeport-generator-core = { path = "../../../generator/core" }
+typeport-generator-rs = { path = "../../../generator/rs" }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

@@ -1,0 +1,109 @@
+// Each language's tests compare generated declarations with the previous output and compile them with typedef-core.
+
+use typedef 1.0;
+
+/// Message severity.
+enum Level {
+    Info,
+    Warning,
+    Error,
+}
+
+enum Signal {
+    Hang = 1,
+    Kill = 9,
+}
+
+@kebab_case
+enum Feature {
+    NumberLiterals,
+    MapShorthand,
+    @json_name("Strict")
+    StrictMode,
+}
+
+const MAX_CHARS: u32 = 160000;
+const GREETING: string = "hello";
+
+tag setting: string on field;
+
+/// A decimal number's units, as a struct-typed tag carries them.
+struct Scale {
+    units: u32,
+    per: u32 = 1,
+}
+
+tag scale: Scale on field;
+
+struct LineLimits {
+    @scale(units = 256, per = 360)
+    text_per_line: u32(1..) = 256,
+    tags_per_line: u32? = null,
+}
+
+/// Options a tool reads at startup.
+struct Settings {
+    /// Name shown to users.
+    @setting("tool.name")
+    name: string(1..=16) = "tool",
+    max_chars: u32(1..=160000) = MAX_CHARS,
+    greeting: string = GREETING,
+    level?: Level,
+    signal: Signal = Kill,
+    extensions: list<string> = ["src", "gs"],
+    levels: record<Level, Signal> = { Error: Kill },
+    features: record<Feature, bool> = { NumberLiterals: false },
+    variables: record<string> = {},
+    aliases?: record<string(1..=8), list<string>>,
+    line_limits: LineLimits? = null,
+    ratio: f64 = 0.5,
+}
+
+struct Tool {
+    @json_name("$schema")
+    schema: string? = null,
+    settings: Settings = {},
+    dialect: Dialect = JavaScript,
+}
+
+@lower_case
+enum Dialect {
+    JavaScript,
+    MiniScript,
+}
+
+union Output {
+    Text(string),
+    File { path: string, append: bool = false },
+    Nothing,
+}
+
+@kebab_case
+union Change {
+    SetName(string),
+    ResetAll,
+}
+
+@overlay
+struct Program {
+    name: string,
+    params: list<string> = [],
+}
+
+struct GameProgram extends Program {
+    user: string = "root",
+}
+
+struct ScheduledProgram extends GameProgram {
+    delay: u32,
+}
+
+struct Profile {
+    extends: string? = null,
+    @overlay settings: Settings?,
+    @overlay program: GameProgram?,
+}
+
+struct Account {
+    login: string,
+}

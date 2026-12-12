@@ -1,0 +1,14 @@
+# 1.0
+
++ enum Role
++ struct BatchHeader
++ struct Route
++ enum FrameKind
++ struct Version
++ struct Open
++ struct Ack
++ struct Refuse
++ struct Close
++ enum ErrorCode
++ struct Violation
++ enum Requirement

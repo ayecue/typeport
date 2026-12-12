@@ -1,0 +1,83 @@
+<Project>
+  <PropertyGroup>
+    <TypeportOutput Condition="'$(TypeportOutput)' == ''"
+      >$(IntermediateOutputPath)typeport/</TypeportOutput>
+    <TypeportNamespace Condition="'$(TypeportNamespace)' == ''"
+      >$(RootNamespace).Generated</TypeportNamespace>
+  </PropertyGroup>
+
+  <Target Name="_TypeportCollectFolders" Condition="'@(TypeportSchema)@(TypeportProtocol)' != ''">
+    <PropertyGroup>
+      <_TypeportOutputFolder>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(TypeportOutput)'))</_TypeportOutputFolder>
+      <_TypeportRoots>@(TypeportRoot->'--root &quot;%(FullPath)&quot;', ' ')</_TypeportRoots>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_TypeportFolder
+        Include="@(TypeportSchema)"
+        Arguments="--codec &quot;$([System.String]::Copy('%(TypeportSchema.Codecs)').Replace(';', ','))&quot;"
+        FileSuffix=""
+      />
+      <_TypeportFolder
+        Include="@(TypeportProtocol)"
+        Arguments=""
+        FileSuffix=".%(TypeportProtocol.Role)"
+      />
+      <_TypeportFolder
+        Update="@(_TypeportFolder)"
+        Condition="'%(_TypeportFolder.Role)' != ''"
+        Arguments="%(Arguments) --role %(Role)"
+      />
+      <_TypeportFolder
+        Update="@(_TypeportFolder)"
+        Condition="'%(_TypeportFolder.Major)' != ''"
+        Arguments="%(Arguments) --major %(Major)"
+      />
+      <_TypeportFolder
+        Update="@(_TypeportFolder)"
+        Condition="'%(_TypeportFolder.Namespace)' == ''"
+        Namespace="$(TypeportNamespace)"
+      />
+      <_TypeportFolder
+        Update="@(_TypeportFolder)"
+        OutputFile="$(_TypeportOutputFolder)%(Filename)%(Extension)%(FileSuffix).g.cs"
+      />
+      <_TypeportInput Include="%(_TypeportFolder.FullPath)/model.*;%(_TypeportFolder.FullPath)/.history/*.data" />
+      <_TypeportInput Include="$(MSBuildProjectFullPath)" />
+    </ItemGroup>
+
+    <Error
+      Condition="!Exists('$(TypeportExe)')"
+      Text="Typeport.Tools has no typeport binary for $(TypeportRid) at $(TypeportExe); set TypeportExe to a typeport binary."
+    />
+  </Target>
+
+  <Target
+    Name="_TypeportGenerateFolders"
+    DependsOnTargets="_TypeportCollectFolders"
+    Condition="'@(TypeportSchema)@(TypeportProtocol)' != ''"
+    Inputs="@(_TypeportInput)"
+    Outputs="%(_TypeportFolder.OutputFile)"
+  >
+    <Message
+      Importance="normal"
+      Text="Typeport: %(_TypeportFolder.Identity) → %(_TypeportFolder.OutputFile)"
+    />
+    <Exec Command="&quot;$(TypeportExe)&quot; generate cs &quot;%(_TypeportFolder.FullPath)&quot; --out &quot;$(_TypeportOutputFolder)&quot; --option &quot;namespace=%(_TypeportFolder.Namespace)&quot; --option &quot;file={name}.g.cs&quot; --option &quot;protocol_file={name}.{role}.g.cs&quot; %(_TypeportFolder.Arguments) $(_TypeportRoots)" />
+    <!-- typeport writes only changed files; the time stamp records that the file is current. -->
+    <Touch Files="%(_TypeportFolder.OutputFile)" />
+  </Target>
+
+  <Target
+    Name="TypeportGenerate"
+    BeforeTargets="CoreCompile"
+    DependsOnTargets="_TypeportGenerateFolders"
+    Condition="'@(TypeportSchema)@(TypeportProtocol)' != ''"
+  >
+    <ItemGroup>
+      <Compile Remove="@(_TypeportFolder->'%(OutputFile)')" />
+      <Compile Include="@(_TypeportFolder->'%(OutputFile)')" />
+      <FileWrites Include="@(_TypeportFolder->'%(OutputFile)')" />
+    </ItemGroup>
+  </Target>
+</Project>

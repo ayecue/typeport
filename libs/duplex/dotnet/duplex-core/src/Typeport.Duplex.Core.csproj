@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unity's Mono requires netstandard2.1; Unity projects compile these sources directly. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <RootNamespace>Typeport.Duplex</RootNamespace>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Typeport.Duplex.Core.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Driver.Stream.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.TestSupport" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-binary/src/Typeport.Typecast.Binary.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-core/src/Typeport.Typecast.Core.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-stream/src/Typeport.Typecast.Stream.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typedef/dotnet/typedef-core/src/Typeport.Typedef.Core.csproj" />
+  </ItemGroup>
+</Project>

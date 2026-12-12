@@ -1,0 +1,17 @@
+use core 1.0;
+use units;
+
+/// Measures lengths in the units of the schema `units`, which the protocol imports at another minor than its own.
+protocol Measure = "measure" {
+    provider Meter {
+        message Normalize {
+            length: Length,
+        } -> Conversion
+    }
+
+    client User {}
+}
+
+struct Conversion {
+    length: Length,
+}

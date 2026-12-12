@@ -1,0 +1,43 @@
+// Each type's name is also the name of an item the generated Rust takes from the prelude or a runtime crate, which the
+// generated module then writes with its path.
+
+/// `typecast_binary::Binary`.
+enum Binary {
+    Off,
+    On,
+}
+
+/// `String` of the prelude, which the type's own `text` has.
+struct String {
+    text: string(1..=8) = "text",
+    mode: Binary = On,
+}
+
+/// The binary codec's borrowed form of the type, `ValueRef`, is `typedef_core::ValueRef`.
+struct Value {
+    amount: u32 = 7,
+    label: string = "none",
+    tags: list<string> = [],
+}
+
+/// `typecast_binary::Error` and `typecast_json::Error`.
+union Error {
+    Missing,
+    Invalid { reason: string(1..) },
+    Code(u32),
+}
+
+/// `Option` of the prelude, which the type's optional fields have.
+struct Option {
+    choice?: Binary,
+    value: Value? = null,
+}
+
+/// `Result` of the prelude, which the codecs return.
+struct Result {
+    value: Value = {},
+    error?: Error,
+    text: String = {},
+    option: Option = {},
+    counts: record<string, u32> = {},
+}

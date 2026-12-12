@@ -1,0 +1,8 @@
+**/node_modules/
+**/dist/
+**/dist-test/
+**/out/
+**/*.generated.*
+target/
+libs/duplex/ts/emitter/
+libs/duplex/ts/handle-error/

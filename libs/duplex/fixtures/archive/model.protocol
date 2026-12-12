@@ -1,0 +1,60 @@
+// The shapes of application protocols that the other fixtures don't record: const tags, a protocol limit with a
+// flavour, nullable and list responses, results of nullable values, and bounded strings and lists.
+
+use core 1.0;
+
+const tag pid on field;
+const tag message_id: u32 on message;
+
+protocol Archive = "archive" {
+    limit 16MiB;
+
+    flavour stdio { max_message = 16MiB; }
+
+    provider Store {
+        @message_id(1)
+        message ReadFile { path: string } -> string?
+        message ReadBinaryFile { path: string } -> bytes?
+        message FindFiles { pattern: string } -> list<string>
+        message OpenDocument { content: string(..=60KiB) }
+        message Tick { seconds: u64 } -> Result<u64, Failure>
+        message Register { name: string } -> Result<string, Failure>
+        message Resolve { name: string } -> Result<string?, Failure>
+        message Networks {} -> Result<list<string>, Failure>
+        message Ports {} -> Result<list<Owner>?, Failure>
+        message List { folder: string } -> Result<list<string>?, Failure>
+        message Owners { folder: string } -> Result<list<Owner>, Failure>
+        message Lookup { name: string } -> Result<Owner?, Failure>
+        message Toggle { on: bool } -> Result<bool?, Failure>
+        message Size { name: string } -> Result<u32?, Failure>
+        message Visit {} -> Result<bool, Failure>
+        message Reference {} -> Stream(Overview, _)<Section>
+        message SetMarks { marks: list<Mark> } -> list<Mark>
+        message Run { arguments: list<string(..=4KiB)>(..=64) }
+    }
+
+    client Viewer {
+        message Lines { @pid lines: bytes? }
+    }
+}
+
+struct Owner {
+    name: string,
+}
+
+struct Overview {
+    title: string,
+}
+
+struct Section {
+    title: string,
+}
+
+struct Mark {
+    line: u32,
+}
+
+enum Failure {
+    Missing,
+    Denial,
+}

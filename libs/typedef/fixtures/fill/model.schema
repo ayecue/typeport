@@ -1,0 +1,12 @@
+enum Level {
+    Low,
+    High,
+}
+
+struct Task {
+    client: string,
+    level: Level,
+    owner: string,
+    priority: u8,
+    retries: u8,
+}

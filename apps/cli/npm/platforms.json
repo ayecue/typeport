@@ -1,0 +1,38 @@
+[
+  { "name": "darwin-arm64", "target": "aarch64-apple-darwin", "rid": "osx-arm64", "os": "darwin", "cpu": "arm64" },
+  { "name": "darwin-x64", "target": "x86_64-apple-darwin", "rid": "osx-x64", "os": "darwin", "cpu": "x64" },
+  {
+    "name": "linux-x64-gnu",
+    "target": "x86_64-unknown-linux-gnu",
+    "rid": "linux-x64",
+    "os": "linux",
+    "cpu": "x64",
+    "libc": "glibc"
+  },
+  {
+    "name": "linux-arm64-gnu",
+    "target": "aarch64-unknown-linux-gnu",
+    "rid": "linux-arm64",
+    "os": "linux",
+    "cpu": "arm64",
+    "libc": "glibc"
+  },
+  {
+    "name": "linux-x64-musl",
+    "target": "x86_64-unknown-linux-musl",
+    "rid": "linux-musl-x64",
+    "os": "linux",
+    "cpu": "x64",
+    "libc": "musl"
+  },
+  {
+    "name": "linux-arm64-musl",
+    "target": "aarch64-unknown-linux-musl",
+    "rid": "linux-musl-arm64",
+    "os": "linux",
+    "cpu": "arm64",
+    "libc": "musl"
+  },
+  { "name": "win32-x64", "target": "x86_64-pc-windows-msvc", "rid": "win-x64", "os": "win32", "cpu": "x64" },
+  { "name": "win32-arm64", "target": "aarch64-pc-windows-msvc", "rid": "win-arm64", "os": "win32", "cpu": "arm64" }
+]

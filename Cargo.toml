@@ -1,0 +1,150 @@
+[workspace]
+resolver = "3"
+members = ["apps/cli", "examples/*", "libs/generator/*", "libs/typedef/rs/*", "libs/typecast/rs/*", "libs/duplex/rs/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.93"
+repository = "https://github.com/ayecue/typeport"
+# Packages contain their sources, change log and license (a link to the root LICENSE); tests, benches and examples
+# read the repository's fixtures.
+include = ["/src/**/*", "/CHANGELOG.md", "/LICENSE"]
+
+[workspace.dependencies]
+# Path dependencies carry the workspace version, which `cargo package` writes into the packages. Crates name
+# typeport-generator-* in their dev-dependencies by path alone: a versioned dev-dependency on a crate that depends on
+# them would make a cycle that `cargo package --workspace` can't order.
+duplex-core = { version = "0.1.0", path = "libs/duplex/rs/duplex-core" }
+duplex-cs = { version = "0.1.0", path = "libs/duplex/rs/duplex-cs" }
+duplex-driver-http = { version = "0.1.0", path = "libs/duplex/rs/duplex-driver-http" }
+duplex-driver-memory = { version = "0.1.0", path = "libs/duplex/rs/duplex-driver-memory" }
+duplex-driver-stream = { version = "0.1.0", path = "libs/duplex/rs/duplex-driver-stream" }
+duplex-driver-web = { version = "0.1.0", path = "libs/duplex/rs/duplex-driver-web" }
+duplex-driver-websocket = { version = "0.1.0", path = "libs/duplex/rs/duplex-driver-websocket" }
+duplex-protocol = { version = "0.1.0", path = "libs/duplex/rs/duplex-protocol" }
+duplex-rs = { version = "0.1.0", path = "libs/duplex/rs/duplex-rs" }
+duplex-scheduler = { version = "0.1.0", path = "libs/duplex/rs/duplex-scheduler" }
+duplex-test-support = { path = "libs/duplex/rs/duplex-test-support" }
+duplex-tokio = { version = "0.1.0", path = "libs/duplex/rs/duplex-tokio" }
+duplex-ts = { version = "0.1.0", path = "libs/duplex/rs/duplex-ts" }
+typecast-binary = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary" }
+typecast-binary-cs = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary-cs" }
+typecast-binary-layout = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary-layout" }
+typecast-binary-layout-cs = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary-layout-cs" }
+typecast-binary-layout-rs = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary-layout-rs" }
+typecast-binary-layout-ts = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary-layout-ts" }
+typecast-binary-rs = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary-rs" }
+typecast-binary-ts = { version = "0.1.0", path = "libs/typecast/rs/typecast-binary-ts" }
+typecast-core = { version = "0.1.0", path = "libs/typecast/rs/typecast-core" }
+typecast-cs = { version = "0.1.0", path = "libs/typecast/rs/typecast-cs" }
+typecast-json = { version = "0.1.0", path = "libs/typecast/rs/typecast-json" }
+typecast-json-cs = { version = "0.1.0", path = "libs/typecast/rs/typecast-json-cs" }
+typecast-json-rs = { version = "0.1.0", path = "libs/typecast/rs/typecast-json-rs" }
+typecast-json-ts = { version = "0.1.0", path = "libs/typecast/rs/typecast-json-ts" }
+typecast-module-rs = { version = "0.1.0", path = "libs/typecast/rs/typecast-module-rs" }
+typecast-rs = { version = "0.1.0", path = "libs/typecast/rs/typecast-rs" }
+typecast-stream = { version = "0.1.0", path = "libs/typecast/rs/typecast-stream" }
+typecast-termbase = { version = "0.1.0", path = "libs/typecast/rs/typecast-termbase" }
+typecast-termbase-cs = { version = "0.1.0", path = "libs/typecast/rs/typecast-termbase-cs" }
+typecast-termbase-layout = { version = "0.1.0", path = "libs/typecast/rs/typecast-termbase-layout" }
+typecast-termbase-rs = { version = "0.1.0", path = "libs/typecast/rs/typecast-termbase-rs" }
+typecast-ts = { version = "0.1.0", path = "libs/typecast/rs/typecast-ts" }
+typedef-commands = { version = "0.1.0", path = "libs/typedef/rs/typedef-commands" }
+typedef-core = { version = "0.1.0", path = "libs/typedef/rs/typedef-core" }
+typedef-cs = { version = "0.1.0", path = "libs/typedef/rs/typedef-cs" }
+typedef-rs = { version = "0.1.0", path = "libs/typedef/rs/typedef-rs" }
+typedef-schema = { version = "0.1.0", path = "libs/typedef/rs/typedef-schema" }
+typedef-schema-definition = { version = "0.1.0", path = "libs/typedef/rs/typedef-schema-definition" }
+typedef-schema-history = { version = "0.1.0", path = "libs/typedef/rs/typedef-schema-history" }
+typedef-test-support = { path = "libs/typedef/rs/typedef-test-support" }
+typedef-ts = { version = "0.1.0", path = "libs/typedef/rs/typedef-ts" }
+typeport-cli = { version = "0.1.0", path = "apps/cli", default-features = false }
+typeport-generator-core = { version = "0.1.0", path = "libs/generator/core" }
+typeport-generator-cs = { version = "0.1.0", path = "libs/generator/cs" }
+typeport-generator-rs = { version = "0.1.0", path = "libs/generator/rs" }
+typeport-generator-ts = { version = "0.1.0", path = "libs/generator/ts" }
+
+base64 = "0.22"
+bytes = "1"
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
+clap = { version = "4.6", features = ["derive"] }
+criterion = { version = "0.7", default-features = false, features = ["cargo_bench_support"] }
+ed25519-dalek = { version = "2", default-features = false }
+fastrand = "2"
+futures-channel = { version = "0.3", default-features = false, features = ["alloc"] }
+futures-core = { version = "0.3", default-features = false }
+futures-util = { version = "0.3", default-features = false }
+getrandom = { version = "0.4", features = ["wasm_js"] }
+hmac = "0.12"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+itoa = "1"
+js-sys = "0.3"
+logos = "0.16"
+oxc_allocator = "0.155"
+oxc_ast = "0.155"
+oxc_codegen = { version = "0.155", default-features = false }
+oxc_span = "0.155"
+path-slash = "0.2"
+prettyplease = "0.2"
+proc-macro2 = "1"
+quote = "1"
+regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "dfa-build", "unicode"] }
+rustc-hash = "2"
+rustix = "1"
+ryu = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = { version = "0.10", default-features = false }
+slotmap = "1.1"
+smallvec = { version = "1.13", features = ["const_generics", "union"] }
+snow = { version = "0.10", default-features = false, features = ["default-resolver", "std", "use-chacha20poly1305", "use-sha2", "use-curve25519", "use-getrandom"] }
+syn = "2"
+thiserror = "2"
+tokio = "1"
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+toml = "1"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = "0.3"
+x25519-dalek = { version = "2", default-features = false, features = ["static_secrets"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Parse and check errors, and the failures BinaryReader/BinaryWriter share, are documented by their types instead of
+# each method.
+missing_errors_doc = "allow"
+# Panics are documented where callers can cause them; internal invariants and test failures aren't.
+missing_panics_doc = "allow"
+# `#[must_use]` goes where dropping the result loses something, not on every getter.
+must_use_candidate = "allow"
+single_match_else = "allow"
+# Generators emit one declaration per function.
+too_many_lines = "allow"
+# Builders name the lifetime their methods return.
+elidable_lifetime_names = "allow"
+similar_names = "allow"
+
+# The profile of the released `typeport` binaries: `cargo build --profile dist -p typeport-cli`.
+[profile.dist]
+inherits = "release"
+strip = true
+lto = "fat"
+codegen-units = 1

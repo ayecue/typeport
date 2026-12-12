@@ -1,0 +1,17 @@
+# 1.0
+
++ enum Level
++ struct Task
+
+# 1.1
+
++ field Task.owner
++ field Task.priority
++ field Task.retries
+
+migration
+up
+  fill Task.owner copy client
+  fill Task.priority map level Low=1,High=2
+  fill Task.retries constant 3
+down

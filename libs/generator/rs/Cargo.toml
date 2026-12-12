@@ -1,0 +1,28 @@
+[package]
+name = "typeport-generator-rs"
+description = "The Rust language of typeport's code generation: one module file per schema or protocol major, with typedef declarations, typecast codecs and duplex bindings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+duplex-protocol.workspace = true
+duplex-rs.workspace = true
+prettyplease.workspace = true
+proc-macro2.workspace = true
+quote.workspace = true
+serde.workspace = true
+syn = { workspace = true, features = ["full"] }
+typecast-module-rs.workspace = true
+typedef-rs.workspace = true
+typedef-schema.workspace = true
+typeport-generator-core.workspace = true
+
+[lints]
+workspace = true

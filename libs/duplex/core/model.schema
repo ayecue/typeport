@@ -1,0 +1,145 @@
+// Batch headers, frame headers, routes, and the opening handshake must remain wire-compatible across all core
+// versions.
+
+/// Peer role: the client opens the connection and the provider listens for it.
+enum Role {
+    Client = 0,
+    Provider = 1,
+}
+
+/// Each following slice contains frames for one connection on one channel.
+struct BatchHeader {
+    /// Core major version used to write the batch.
+    core: u8,
+    /// Must be at least one.
+    slices: u32,
+}
+
+/// Destination route for a slice's frames. The full route is written unless the slice sender assigned it an alias.
+struct Route {
+    from: Role,
+    /// FNV-1a hash of the protocol channel.
+    channel: fixed32,
+    /// Connection ID, or 0 before a connection exists.
+    connection: fixed32,
+}
+
+/// Message IDs are assigned by the message sender.
+enum FrameKind {
+    /// Message payload: its key; when it has a response, its sender ID times 2 plus 1; the original sender-assigned
+    /// ID; then its fields.
+    Message = 0,
+    ResponseEnd = 1,
+    /// Message failure: an error code, or 0 followed by its declared failure.
+    Failure = 2,
+    /// The receiver rejects the message as `Cancellation` unless it already responded.
+    Cancel = 3,
+    Listen = 4,
+    Open = 5,
+    Ack = 6,
+    Refuse = 7,
+    Ping = 8,
+    Pong = 9,
+    Close = 10,
+    ResponseStart = 11,
+    ResponseItem = 12,
+    /// Number of additional response items accepted by the message sender.
+    ResponseCredit = 13,
+    /// Item in the stream sent by the message sender after the message.
+    MessageItem = 14,
+    MessageEnd = 15,
+    /// Number of additional message-stream items accepted by the receiver.
+    MessageCredit = 16,
+    /// A byte set to 1 on the last part, then the part bytes; consecutive parts on one route form the frame.
+    Fragment = 17,
+}
+
+struct Version {
+    /// Different major versions cannot read each other.
+    major: u16,
+    /// Each minor version extends the preceding minor version.
+    minor: u16,
+}
+
+/// `Open` frame payload, followed by the protocol-declared client open payload.
+struct Open {
+    /// Attempt ID, repeated in the provider response.
+    id: fixed32,
+    core: Version,
+    protocol: Version,
+    fingerprint: fixed32,
+}
+
+/// `Ack` frame payload, followed by the protocol-declared provider acknowledgement payload.
+struct Ack {
+    id: fixed32,
+    /// Never 0.
+    connection: fixed32,
+    /// Negotiated core version: the client major and older minor.
+    core: Version,
+    /// Negotiated protocol version: the client major and older minor.
+    protocol: Version,
+    fingerprint: fixed32,
+    deprecation: string?,
+}
+
+/// The protocol-declared refusal payload follows when the provider denied the client.
+struct Refuse {
+    id: fixed32,
+    /// Numeric `ErrorCode`, so an unknown code from a later version is read as `VersionMismatch`.
+    reason: u32,
+    core: Version,
+    /// Newest protocol version supported by the provider.
+    protocol: Version,
+    /// Protocol major versions served by the provider.
+    majors: list<u16>,
+}
+
+struct Close {
+    reason: ErrorCode,
+}
+
+enum ErrorCode {
+    ClosedChannel = 1,
+    /// Other peer missed too many health checks.
+    Timeout = 2,
+    /// Peers use incompatible core or protocol major versions or layouts.
+    VersionMismatch = 3,
+    Busy = 4,
+    ConnectionLoss = 5,
+    Panic = 6,
+    UnhandledMessage = 7,
+    DroppedMessage = 8,
+    /// Handler failed with an error other than the message's declared failure.
+    HandlerFailure = 9,
+    MalformedMessage = 10,
+    /// Peer version is no longer supported, or the message is newer than the negotiated version.
+    UnsupportedVersion = 11,
+    Denial = 12,
+    Cancellation = 13,
+    /// Transport security does not meet protocol requirements or failed: a peer identity was not trusted or a batch
+    /// was forged.
+    Insecure = 14,
+    /// Peer reached its limit for unsent messages, sent messages awaiting responses, or received messages awaiting
+    /// responses.
+    Overload = 15,
+    /// Value violates its definition or a frame exceeds the message limit; the rejection includes its `Violation`.
+    Invalid = 16,
+}
+
+struct Violation {
+    /// Field, list item, or record entry indices from outermost to innermost; empty for the frame itself.
+    path: list<u32>,
+    requirement: Requirement,
+}
+
+enum Requirement {
+    MinLength = 1,
+    MaxLength = 2,
+    /// Value is below its minimum or is not a number.
+    Minimum = 3,
+    Maximum = 4,
+    Pattern = 5,
+    /// Frame exceeds the message byte limit.
+    Limit = 6,
+}

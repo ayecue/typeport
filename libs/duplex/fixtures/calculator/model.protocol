@@ -1,0 +1,62 @@
+use core 1.0;
+use typedef 1.0;
+deprecated 1.0 "1.1 tells how long a calculation takes";
+
+protocol Calculation = "calculator" {
+    provider Calculator {
+        message Log {
+            text: string,
+        } limit 4MiB
+        message Add {
+            terms: list<i64>,
+        } -> i64
+        message Divide {
+            dividend: i64,
+            divisor: i64,
+            precision?: u8(..=12),
+        } -> Result<Quotient, DivisionFailure>
+        message Restart {}
+        message Count {
+            to: u32(..=10000),
+        } -> Stream(Phase, u64)<u32> timeout 1s
+        message Sum {
+            terms: Stream<i64(-1000000..=1000000)>(..=1000),
+        } -> i64 timeout 1s
+    }
+
+    client User {
+        message Confirm {
+            question: string,
+        } -> bool
+        message Progress {
+            phase: Phase,
+            done_share: f64?,
+            steps: list<Step>,
+            counts: record<u32>,
+            note?: string?,
+            eta?: f64,
+        }
+    }
+}
+
+union Quotient {
+    Exact { value: i64 },
+    WithRemainder { value: i64, remainder: i64 },
+}
+
+enum DivisionFailure {
+    ByZero,
+    Refusal,
+}
+
+enum Phase {
+    Pending,
+    Active,
+    Final,
+}
+
+struct Step {
+    name: string(1..=32, match "[a-z ]+"),
+    result: Quotient?,
+    duration?: u32,
+}

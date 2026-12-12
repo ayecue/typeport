@@ -1,0 +1,85 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Duplex Protocol",
+  "scopeName": "source.duplex-protocol",
+  "patterns": [
+    { "include": "source.typedef-schema#comments" },
+    { "include": "source.typedef-schema#annotations" },
+    { "include": "source.typedef-schema#tag-declarations" },
+    { "include": "#statuses" },
+    { "include": "#protocol" },
+    { "include": "source.typedef-schema#items" }
+  ],
+  "repository": {
+    "statuses": {
+      "patterns": [
+        {
+          "match": "\\b(use)\\s+(core)\\b",
+          "captures": {
+            "1": { "name": "keyword.control.import.duplex" },
+            "2": { "name": "entity.name.namespace.duplex" }
+          }
+        },
+        {
+          "match": "\\b(?:deprecated|unsupported)(?=\\s+[0-9])",
+          "name": "keyword.other.status.duplex"
+        }
+      ]
+    },
+    "protocol": {
+      "patterns": [
+        {
+          "match": "\\b(protocol)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.protocol.duplex" },
+            "2": { "name": "entity.name.type.protocol.duplex" }
+          }
+        },
+        {
+          "match": "\\b(client|provider)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.peer.duplex" },
+            "2": { "name": "entity.name.type.peer.duplex" }
+          }
+        },
+        {
+          "match": "\\b(message)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.message.duplex" },
+            "2": { "name": "entity.name.function.message.duplex" }
+          }
+        },
+        {
+          "match": "\\b(?:open|ack|refuse)(?=\\s+[A-Za-z_])",
+          "name": "keyword.other.handshake.duplex"
+        },
+        {
+          "match": "\\b(flavour)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.other.flavour.duplex" },
+            "2": { "name": "entity.name.label.transport.duplex" }
+          }
+        },
+        {
+          "match": "\\b(security)\\s+(encrypted|authenticated)\\b(?:\\s+(signed)\\b)?",
+          "captures": {
+            "1": { "name": "keyword.other.security.duplex" },
+            "2": { "name": "constant.language.security.duplex" },
+            "3": { "name": "constant.language.security.duplex" }
+          }
+        },
+        {
+          "match": "\\b(?:limit|timeout)(?=\\s+[0-9])",
+          "name": "keyword.other.setting.duplex"
+        },
+        {
+          "match": "\\b(?:health_check|stream_window|timeout|max_message|interval|unhealthy_threshold|close_threshold)(?=\\s*=)",
+          "name": "variable.other.property.setting.duplex"
+        },
+        { "match": "\\boff\\b(?=\\s*;)", "name": "constant.language.off.duplex" },
+        { "match": "\\b(?:Result|Stream)\\b", "name": "support.type.builtin.duplex" },
+        { "match": "\\b_\\b", "name": "variable.language.placeholder.duplex" }
+      ]
+    }
+  }
+}

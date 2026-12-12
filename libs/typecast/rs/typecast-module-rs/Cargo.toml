@@ -1,0 +1,28 @@
+[package]
+name = "typecast-module-rs"
+description = "The Rust module of one schema major: typedef declarations with the selected typecast codecs, as `typeport generate rs` writes it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+proc-macro2.workspace = true
+quote.workspace = true
+thiserror.workspace = true
+typecast-binary-layout.workspace = true
+typecast-binary-layout-rs.workspace = true
+typecast-binary-rs.workspace = true
+typecast-json-rs.workspace = true
+typecast-termbase-layout.workspace = true
+typecast-termbase-rs.workspace = true
+typedef-rs.workspace = true
+typedef-schema.workspace = true
+
+[lints]
+workspace = true

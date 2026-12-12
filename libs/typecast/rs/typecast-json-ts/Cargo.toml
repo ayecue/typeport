@@ -1,0 +1,34 @@
+[package]
+name = "typecast-json-ts"
+description = "TypeScript code generator of typecast's JSON codec (typecast-json) for typedef declarations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+oxc_ast.workspace = true
+oxc_span.workspace = true
+typecast-ts.workspace = true
+typedef-schema.workspace = true
+typedef-ts.workspace = true
+
+[dev-dependencies]
+typedef-schema.workspace = true
+typedef-test-support.workspace = true
+typeport-generator-core = { path = "../../../generator/core" }
+typeport-generator-ts = { path = "../../../generator/ts" }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

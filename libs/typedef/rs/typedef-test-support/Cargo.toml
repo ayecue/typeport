@@ -1,0 +1,18 @@
+[package]
+name = "typedef-test-support"
+description = "Test support of the typedef generators: the fixtures of libs/typedef/fixtures and the code generated from them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+typedef-schema.workspace = true
+
+[lints]
+workspace = true

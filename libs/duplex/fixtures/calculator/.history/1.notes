@@ -1,0 +1,26 @@
+# 1.0
+
++ core core
++ protocol protocol
++ protocol settings protocol
++ peer provider
++ peer client
++ union Quotient
++ enum DivisionFailure
++ enum Phase
++ struct Step
+
+# 1.1
+
++ field provider.Divide.precision
++ message provider.Reset
++ message settings provider.Reset
++ message provider.Count
++ message settings provider.Count
++ field provider.Count.to
++ message provider.Sum
++ message settings provider.Sum
++ stream provider.Sum.terms
++ field client.Progress.eta
++ member Phase.Final
++ field Step.duration

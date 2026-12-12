@@ -1,0 +1,60 @@
+{
+  "name": "typedef-schema-syntax",
+  "displayName": "Typedef schema and duplex protocol syntax",
+  "description": "Highlighting of the repository's model.schema and model.protocol files",
+  "version": "0.1.0",
+  "publisher": "typeport",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ayecue/typeport",
+    "directory": "apps/vscode"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "files": [
+    "language-configuration.json",
+    "syntaxes"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "typedef-schema",
+        "aliases": [
+          "Typedef Schema"
+        ],
+        "filenames": [
+          "model.schema"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "duplex-protocol",
+        "aliases": [
+          "Duplex Protocol"
+        ],
+        "filenames": [
+          "model.protocol"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "typedef-schema",
+        "scopeName": "source.typedef-schema",
+        "path": "./syntaxes/typedef-schema.tmLanguage.json"
+      },
+      {
+        "language": "duplex-protocol",
+        "scopeName": "source.duplex-protocol",
+        "path": "./syntaxes/duplex-protocol.tmLanguage.json"
+      }
+    ]
+  }
+}

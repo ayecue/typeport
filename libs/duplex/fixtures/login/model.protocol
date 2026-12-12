@@ -1,0 +1,35 @@
+use core 1.0;
+
+protocol Login = "login" {
+    open Credentials;
+    ack Session;
+    refuse Denial;
+
+    /// Streams can take time to detect a disconnected peer.
+    flavour stdio {
+        health_check = { interval = 1000, close_threshold = 7 };
+    }
+    flavour port {
+        health_check = off;
+    }
+
+    provider Service {
+        message Whoami {} -> string
+    }
+
+    client Member {}
+}
+
+struct Credentials {
+    user: string,
+    token: string,
+}
+
+struct Session {
+    greeting: string,
+}
+
+enum Denial {
+    UnknownUser,
+    WrongToken,
+}

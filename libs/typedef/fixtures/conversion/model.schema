@@ -1,0 +1,23 @@
+enum Level {
+    Info,
+    Debug,
+    Error,
+}
+
+struct Job {
+    client: string,
+    owner: string,
+    level: Level,
+    priority: u8,
+    quiet: bool,
+}
+
+union Event {
+    Begin { at: u32 },
+    Stop,
+}
+
+struct Secret {
+    key: string,
+    salt: string,
+}

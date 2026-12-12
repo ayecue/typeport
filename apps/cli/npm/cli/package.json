@@ -1,0 +1,24 @@
+{
+  "name": "@typeport/cli",
+  "version": "0.1.0",
+  "description": "The typeport command: records the versions of schema and protocol folders and generates Rust, TypeScript and C# code from them",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "apps/cli/npm/cli"
+  },
+  "bin": {
+    "typeport": "bin/typeport.js"
+  },
+  "files": [
+    "bin"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

@@ -1,0 +1,29 @@
+# 1.0
+
++ const PRECISION
++ const GREETING
++ struct Example
++ struct NumberLayout
++ struct Flags
++ struct CharacterLayout
++ struct PrintLayout
++ struct Options
++ union Shape
++ enum Keyword
++ struct KeywordLayout
++ struct Raw
++ enum Signal
++ struct SignalLayout
++ struct DefaultLayout
+
+# 1.1
+
++ field DefaultLayout.level
+
+# 1.2 (open)
+
++ struct EntryLayout
++ field EntryLayout.names
++ field EntryLayout.counts
++ struct LabelLayout
++ field LabelLayout.label

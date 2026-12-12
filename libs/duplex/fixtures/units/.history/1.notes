@@ -1,0 +1,9 @@
+# 1.0
+
++ struct Length
++ enum Unit
+
+# 1.1
+
++ field Length.precision
++ member Unit.Inch

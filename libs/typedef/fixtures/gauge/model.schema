@@ -1,0 +1,16 @@
+// Gauge 1.0 already imports ruler 1.1.
+
+use ruler;
+
+struct Gauge {
+    ruler: Ruler = {},
+    rulers: list<Ruler> = [],
+    unit: Unit = Centimeter,
+    reading?: Reading,
+    label: string = "gauge",
+}
+
+union Reading {
+    Measured(Ruler),
+    Missing,
+}

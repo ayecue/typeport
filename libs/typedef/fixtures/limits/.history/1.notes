@@ -1,0 +1,5 @@
+# 1.0 (open)
+
++ const MAX_LINES
++ struct Limits
++ enum Level

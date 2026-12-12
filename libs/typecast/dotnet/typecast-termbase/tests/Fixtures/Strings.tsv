@@ -1,0 +1,24 @@
+# Strings and their termbase text, shared by the Rust and C# tests. Columns, separated by tabs: the string as
+# hexadecimal Unicode scalar values separated by spaces, or `-` for a text that reads as a failure; its termbase text,
+# `<length>|<escaped text>`; the failure of a `-` row.
+a	2|~n
+d	2|~r
+7	2|~a
+1b	2|~e
+7e	2|~t
+	0|
+61 a 62	4|a~nb
+46 49 52 53 54 a 53 45 43 4f 4e 44	13|FIRST~nSECOND
+d a	4|~r~n
+7e 6e	3|~tn
+7e 7e	4|~t~t
+7e 74 7e	5|~tt~t
+1b 5d 67 62 3b 7	8|~e]gb;~a
+1f600 a	4|😀~n
+6c 69 6e 65 20 6f 6e 65 a 6c 69 6e 65 20 74 77 6f a 6c 69 6e 65 20 74 68 72 65 65	30|line one~nline two~nline three
+61 7c 62 2c 63 3b 7e 65	9|a|b,c;~te
+-	2|~x	the next value has the unknown escape "~x"
+-	3|~😀	the next value has the unknown escape "~😀"
+-	2|a~	the next value ends inside an escape
+-	1|~	the next value ends inside an escape
+-	3|~N~	the next value has the unknown escape "~N"

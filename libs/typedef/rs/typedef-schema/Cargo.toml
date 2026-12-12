@@ -1,0 +1,29 @@
+[package]
+name = "typedef-schema"
+description = "Versions, migration pairing and commit workflow of typedef definitions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+path-slash.workspace = true
+thiserror.workspace = true
+typedef-schema-definition.workspace = true
+typedef-schema-history.workspace = true
+
+[dev-dependencies]
+typedef-test-support.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
