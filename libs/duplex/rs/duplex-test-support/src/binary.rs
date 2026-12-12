@@ -1,9 +1,11 @@
 use std::collections::BTreeMap;
 use std::fmt::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use typecast_binary::{Binary, BinaryReader, BinaryWriter, Error};
 use typecast_core::{Decode, Encode};
+
+use crate::repository::Repository;
 
 pub fn encode_bytes<T: Encode<Binary> + ?Sized>(value: &T) -> Vec<u8> {
     encode(value, BinaryWriter::new())
@@ -57,7 +59,7 @@ pub struct FixtureFile;
 
 impl FixtureFile {
     fn resolve_path() -> PathBuf {
-        Path::new(env!("DUPLEX")).join("fixtures/binary.json")
+        Repository::resolve_duplex().join("fixtures/binary.json")
     }
 
     #[must_use]

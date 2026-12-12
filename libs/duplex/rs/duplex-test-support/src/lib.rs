@@ -8,6 +8,7 @@ pub mod generated;
 pub mod local;
 mod memory;
 mod recorder;
+mod repository;
 mod scheduler;
 mod tasks;
 

@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 pub use duplex_protocol::Definition;
 use typedef_schema::{MinorVersionTable, VersionHistory};
 
+use crate::repository::Repository;
+
 #[must_use]
 pub fn load_versions(folder: impl AsRef<Path>) -> VersionHistory<Definition> {
     let folder = folder.as_ref();
@@ -41,6 +43,7 @@ enum Language {
     TypeScript,
     CSharp,
     Rust,
+    GreyScript,
 }
 
 impl Language {
@@ -49,6 +52,7 @@ impl Language {
             Self::TypeScript => "UPDATE_TS",
             Self::CSharp => "UPDATE_CS",
             Self::Rust => "UPDATE_RS",
+            Self::GreyScript => "UPDATE_GREYSCRIPT",
         }
     }
 }
@@ -69,10 +73,11 @@ impl GeneratedFolder {
         }
     }
 
+    /// A folder of a TypeScript package of the typeport repository's `libs/duplex/ts`.
     #[must_use]
     pub fn create_typescript_package(package: &'static str, folder: &str) -> Self {
         Self::create_typescript(
-            Path::new(env!("DUPLEX_TS")).join(package).join(folder),
+            Repository::resolve_duplex_ts().join(package).join(folder),
             package,
         )
     }
@@ -87,10 +92,20 @@ impl GeneratedFolder {
     }
 
     #[must_use]
+    pub fn create_greyscript(folder: impl Into<PathBuf>, package: &'static str) -> Self {
+        Self {
+            language: Language::GreyScript,
+            folder: folder.into(),
+            package,
+        }
+    }
+
+    /// duplex-test-support's generated fixture modules, inside the typeport repository.
+    #[must_use]
     pub fn create_rust_fixtures() -> Self {
         Self {
             language: Language::Rust,
-            folder: Path::new(env!("DUPLEX")).join("rs/duplex-test-support/src/fixtures"),
+            folder: Repository::resolve_duplex().join("rs/duplex-test-support/src/fixtures"),
             package: "duplex-core",
         }
     }

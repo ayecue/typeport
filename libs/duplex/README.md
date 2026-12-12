@@ -17,7 +17,7 @@ channels over any transport in batches of binary frames ([SPEC.md](SPEC.md)).
 | [`duplex-driver-http`](rs/duplex-driver-http), [`duplex-driver-websocket`](rs/duplex-driver-websocket) | HTTP and WebSocket providers |
 | [`duplex-driver-web`](rs/duplex-driver-web) | `postMessage` in browsers: workers and relayed ports |
 | [`duplex-driver-memory`](rs/duplex-driver-memory) | Transport pairs for peers on one thread |
-| [`duplex-test-support`](rs/duplex-test-support) | An in-memory driver, a manual clock, a frame codec and the fixture definitions |
+| [`duplex-test-support`](rs/duplex-test-support) | Test helpers, published for the tests of other projects: an in-memory driver, a manual clock and scheduler, a frame codec, generated-file checks (`GeneratedFolder`, `UPDATE_TS`, `UPDATE_CS`, `UPDATE_RS`, `UPDATE_GREYSCRIPT`) and the fixture protocols; the helpers that read fixture files work inside this repository alone |
 
 ## TypeScript packages (`ts/`)
 

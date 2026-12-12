@@ -1,8 +1,10 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use calculator_provider::{Add, CalculatorRouter};
 use duplex_core::{IncomingStream, NextMessage, PendingConnection, Responder, StreamResponder};
 use login_provider::{Credentials, Denial, Login, ServiceRouter, Session, Whoami};
+
+use crate::repository::Repository;
 
 #[rustfmt::skip]
 #[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
@@ -85,7 +87,7 @@ pub mod layouts;
 
 #[must_use]
 pub fn resolve_definition_path(name: &str) -> PathBuf {
-    Path::new(env!("DUPLEX")).join("fixtures").join(name)
+    Repository::resolve_duplex().join("fixtures").join(name)
 }
 
 pub struct Adder;

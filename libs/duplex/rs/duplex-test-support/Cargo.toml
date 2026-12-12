@@ -1,11 +1,12 @@
 [package]
 name = "duplex-test-support"
-description = "Test-only helpers for duplex: an in-memory driver, a manual clock, a frame codec and the fixture definitions"
+description = "Test helpers for duplex: an in-memory driver, a manual clock and scheduler, a frame codec, generated-file checks and the fixture protocols"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-publish = false
+repository.workspace = true
+include.workspace = true
 
 [lib]
 doctest = false
