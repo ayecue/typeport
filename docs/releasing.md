@@ -11,7 +11,8 @@ change files become the change logs.
 
 ## A release
 
-1. Set the version, collect the change files, commit, and tag the commit `v<version>`.
+1. Set the version, collect the change files, commit, and tag the commit `v<version>`. A release with new crates
+   publishes the crates locally between tagging and pushing the tag (see [New packages](#new-packages)).
 2. The tag runs [`.github/workflows/release.yml`](../.github/workflows/release.yml), which builds and uploads
    everything without publishing:
    - **versions:** the version check, and that the tag names the workspace version;
@@ -90,8 +91,8 @@ typeport's steps:
      `Typeport.*`;
    - `GITHUB_TOKEN`: a fine-grained personal access token for `ayecue/typeport` with Contents: read and write.
 
-   `node scripts/release.mjs publish` refuses a `.env` that git tracks and names every token unset in `.env` and the
-   environment. It passes the tokens without printing them or putting them on a command line: cargo reads
+   `node scripts/release.mjs publish` refuses a `.env` that git tracks and names every token its steps need that is
+   unset in `.env` and the environment. It passes the tokens without printing them or putting them on a command line: cargo reads
    `CARGO_REGISTRY_TOKEN` from its environment, npm a temporary `.npmrc` of `${NPM_TOKEN}` that is deleted
    afterwards, and NuGet's key and the GitHub token travel in HTTP headers of the script's own requests.
 3. **Dry run:** `make publish PUBLISH_FLAGS=--dry-run` (or `node scripts/release.mjs publish --artifacts
@@ -144,18 +145,35 @@ key and the GitHub personal access token) and empty `.env`.
 
 crates.io's trusted publishing publishes versions of existing crates only: for a crate it lacks, `cargo publish` in the
 workflow stops with `403 Forbidden: Trusted Publishing tokens do not support creating new crates`, and the crates after
-it in the order stay unpublished. The first version of a new crate is published with an API token, after the crates it
-depends on:
+it in the order stay unpublished. A release with new crates therefore publishes every crate locally, with the
+crates.io token in `.env`, before the workflow publishes the rest:
 
-1. Start the workflow with `publish`; the crates.io job publishes the crates that exist and stops at the first new one.
-2. With a crates.io token of the scope `publish-new` for the new crates, publish the crates crates.io lacks:
-   `cargo publish --locked` with a `--package` per name of `node scripts/release.mjs crates-to-publish`, at the commit of
-   the tag.
-3. Start the workflow again with `publish`: the crates.io job finds every crate, and npm, NuGet and GitHub follow.
-4. Configure trusted publishing for the new crates and revoke the token.
+1. Merge the release commit and push it. On that commit, create the tag without pushing it: `git tag v<version>`.
+2. Publish the crates from the tagged commit:
 
-npm has the same limit for new packages. nuget.org's trusted publishing policies push new package IDs when their
-scope allows new packages.
+   ```sh
+   node scripts/release.mjs publish --only crates --dry-run   # the cargo publish it would run
+   node scripts/release.mjs publish --only crates             # or: make publish PUBLISH_FLAGS="--only crates"
+   ```
+
+   `--only` selects steps of `crates`, `npm`, `nuget` and `github`; the crates step needs neither artifacts nor the
+   other tokens. crates.io allows a burst of 5 new crates and 30 new versions, then 1 new crate per 10 minutes and 1
+   new version per minute: a release of 50 crates, 3 of them new, waits about 20 minutes, which the script does by
+   itself after each `429 Too Many Requests`.
+3. Push the tag (`git push origin v<version>`). The release workflow builds everything; start it again by hand on the
+   tag with `publish` and approve the `release` environment. Its crates.io job still exchanges the OIDC token, then
+   finds every crate on crates.io and publishes none; npm, NuGet and the GitHub release follow through trusted
+   publishing.
+4. Configure trusted publishing for the new crates.
+
+The script publishes only from the commit of the release tag, crates included; the tag is created first and pushed
+only after the crates are on crates.io. That order keeps that single check, so the crates come from exactly the commit
+the tag names, and the tag reaches GitHub, which starts the release workflow, only once crates.io has the version. Until
+the tag is pushed, a failed local run can be fixed with a new commit and the tag moved to it, as long as crates.io has
+none of the crates yet.
+
+npm's trusted publishing has the same limit for new packages. nuget.org's trusted publishing policies push new package
+IDs when their scope allows new packages.
 
 ## Source packages
 

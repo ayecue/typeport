@@ -302,10 +302,10 @@ function listNpmPublishOrder(packageFolder) {
 
 // Token values are passed through environment variables or HTTP headers and are never printed.
 const TOKENS = [
-  { name: 'CARGO_REGISTRY_TOKEN', purpose: 'crates.io' },
-  { name: 'NPM_TOKEN', purpose: 'npm' },
-  { name: 'NUGET_API_KEY', purpose: 'NuGet' },
-  { name: 'GITHUB_TOKEN', purpose: 'the GitHub release' }
+  { name: 'CARGO_REGISTRY_TOKEN', purpose: 'crates.io', step: 'crates' },
+  { name: 'NPM_TOKEN', purpose: 'npm', step: 'npm' },
+  { name: 'NUGET_API_KEY', purpose: 'NuGet', step: 'nuget' },
+  { name: 'GITHUB_TOKEN', purpose: 'the GitHub release', step: 'github' }
 ];
 const GITHUB_REPOSITORY = 'ayecue/typeport';
 
@@ -335,7 +335,7 @@ function parseEnvFile(contents) {
   return variables;
 }
 
-function readTokens(envFile) {
+function readTokens(envFile, steps) {
   const envFileStatus = spawnSync('git', ['ls-files', '--error-unmatch', basename(envFile)], {
     cwd: dirname(envFile),
     stdio: 'ignore',
@@ -351,7 +351,9 @@ function readTokens(envFile) {
   const envVariables = existsSync(envFile) ? parseEnvFile(readFileSync(envFile, 'utf8')) : new Map();
   const tokens = {};
 
-  for (const { name } of TOKENS) {
+  const stepTokens = TOKENS.filter(({ step }) => steps.has(step));
+
+  for (const { name } of stepTokens) {
     const value = envVariables.get(name) || process.env[name];
 
     if (value) {
@@ -359,7 +361,7 @@ function readTokens(envFile) {
     }
   }
 
-  const tokensWithoutValues = TOKENS.filter(({ name }) => !tokens[name]);
+  const tokensWithoutValues = stepTokens.filter(({ name }) => !tokens[name]);
 
   if (tokensWithoutValues.length > 0) {
     throw new Error(
@@ -496,10 +498,128 @@ async function releaseOnGitHub(token, tag, version, assets) {
   }
 }
 
+export const PUBLISH_STEPS = ['crates', 'npm', 'nuget', 'github'];
+
+// `--only crates,npm` selects steps; the order stays that of PUBLISH_STEPS.
+export function parsePublishSteps(only) {
+  if (only === undefined) {
+    return new Set(PUBLISH_STEPS);
+  }
+
+  const steps = only.split(',').map((step) => step.trim());
+  const unknownSteps = steps.filter((step) => !PUBLISH_STEPS.includes(step));
+
+  if (unknownSteps.length > 0 || steps.length === 0) {
+    throw new Error(`--only takes steps of ${PUBLISH_STEPS.join(', ')}, separated by commas; not \`${only}\``);
+  }
+
+  return new Set(steps);
+}
+
+async function publishToCrates({ tokens, logAction, isDryRun }) {
+  const cratesToPublish = await listAbsentCrates(listCrates(), hasCrateVersion);
+
+  console.log(`\n1. crates.io: ${cratesToPublish.length} crates it lacks`);
+
+  if (cratesToPublish.length > 0) {
+    logAction(`run: cargo publish --locked ${cratesToPublish.map((name) => `--package ${name}`).join(' ')}`);
+
+    if (!isDryRun) {
+      await publishCrates(cratesToPublish, tokens.CARGO_REGISTRY_TOKEN);
+    }
+  }
+}
+
 // Local npm publication omits provenance because it requires a CI job's OIDC token.
-async function publish({ artifactFolder, envFile, isDryRun }) {
-  const tokens = readTokens(envFile);
-  const artifacts = readArtifacts(artifactFolder);
+function publishToNpm({ tokens, artifacts, logAction, isDryRun }) {
+  const tarballs = orderNpmPackages(dirname(artifacts.npmPackages[0])).filter(
+    ({ manifest }) => !hasNpmVersion(manifest.name, manifest.version)
+  );
+
+  console.log(`\n2. npm: ${tarballs.length} packages it lacks, platform packages, runtimes, then @typeport/cli`);
+
+  if (tarballs.length === 0) {
+    return;
+  }
+
+  const npmConfigFolder = mkdtempSync(join(tmpdir(), 'typeport-npm-'));
+  const npmConfig = join(npmConfigFolder, '.npmrc');
+
+  try {
+    writeFileSync(npmConfig, '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n', { mode: 0o600 });
+
+    for (const { tarball, manifest } of tarballs) {
+      logAction(
+        `run: npm publish ${basename(tarball)} --access public --provenance=false  (${manifest.name}@${manifest.version})`
+      );
+
+      if (!isDryRun) {
+        runCommand(
+          'npm',
+          ['publish', tarball, '--access', 'public', '--provenance=false', '--userconfig', npmConfig],
+          repository,
+          {
+            ...process.env,
+            NPM_TOKEN: tokens.NPM_TOKEN
+          }
+        );
+      }
+    }
+  } finally {
+    rmSync(npmConfigFolder, { recursive: true, force: true });
+  }
+}
+
+async function publishToNuget({ tokens, artifacts, version, logAction, isDryRun }) {
+  const nugetPackages = [];
+
+  for (const packagePath of orderNugetPackages(artifacts.nugetPackages)) {
+    const id = basename(packagePath).slice(0, -`.${version}.nupkg`.length);
+
+    if (!(await hasNugetVersion(id, version))) {
+      nugetPackages.push(packagePath);
+    }
+  }
+
+  console.log(`\n3. NuGet: ${nugetPackages.length} packages it lacks, each after the packages it depends on`);
+
+  for (const packagePath of nugetPackages) {
+    logAction(`push: ${basename(packagePath)} to https://www.nuget.org/api/v2/package`);
+
+    if (!isDryRun) {
+      await pushNugetPackage(packagePath, tokens.NUGET_API_KEY);
+    }
+  }
+}
+
+async function publishToGitHub({ tokens, artifacts, version, tag, logAction, isDryRun }) {
+  const assets = [
+    ...artifacts.binaries.map(({ path, asset }) => ({ name: asset, path })),
+    ...artifacts.pluginFiles.map((path) => ({ name: basename(path), path }))
+  ];
+
+  console.log(`\n4. GitHub: the release ${tag} of ${GITHUB_REPOSITORY}, created when absent, with the assets it lacks`);
+
+  for (const { name } of assets) {
+    logAction(`upload: ${name}`);
+  }
+
+  if (!isDryRun) {
+    await releaseOnGitHub(tokens.GITHUB_TOKEN, tag, version, assets);
+  }
+}
+
+// Every step publishes from the commit of the release tag, the crates from its source. crates.io's step needs no
+// artifacts, so `--only crates` runs without them.
+async function publish({ artifactFolder, envFile, steps, isDryRun }) {
+  const tokens = readTokens(envFile, steps);
+  const hasArtifactSteps = PUBLISH_STEPS.some((step) => step !== 'crates' && steps.has(step));
+
+  if (hasArtifactSteps && !artifactFolder) {
+    throw new Error('--artifacts <folder> is required: the artifacts of a release workflow run');
+  }
+
+  const artifacts = hasArtifactSteps ? readArtifacts(artifactFolder) : undefined;
   const version = listCrates().find((crate) => crate.name === 'typeport-cli').version;
   const tag = `v${version}`;
   const logAction = (message) => console.log(isDryRun ? `would ${message}` : message);
@@ -520,88 +640,24 @@ async function publish({ artifactFolder, envFile, isDryRun }) {
     console.log(`note: ${tagIssue}; a real run refuses to publish`);
   }
 
-  console.log(`typeport ${version}${isDryRun ? ' (dry run: nothing is uploaded)' : ''}`);
+  console.log(`typeport ${version}: ${[...steps].join(', ')}${isDryRun ? ' (dry run: nothing is uploaded)' : ''}`);
 
-  const cratesToPublish = await listAbsentCrates(listCrates(), hasCrateVersion);
+  const context = { tokens, artifacts, version, tag, logAction, isDryRun };
 
-  console.log(`\n1. crates.io: ${cratesToPublish.length} crates it lacks`);
-
-  if (cratesToPublish.length > 0) {
-    logAction(`run: cargo publish --locked ${cratesToPublish.map((name) => `--package ${name}`).join(' ')}`);
-
-    if (!isDryRun) {
-      await publishCrates(cratesToPublish, tokens.CARGO_REGISTRY_TOKEN);
-    }
+  if (steps.has('crates')) {
+    await publishToCrates(context);
   }
 
-  const tarballs = orderNpmPackages(dirname(artifacts.npmPackages[0])).filter(
-    ({ manifest }) => !hasNpmVersion(manifest.name, manifest.version)
-  );
-
-  console.log(`\n2. npm: ${tarballs.length} packages it lacks, platform packages, runtimes, then @typeport/cli`);
-
-  if (tarballs.length > 0) {
-    const npmConfigFolder = mkdtempSync(join(tmpdir(), 'typeport-npm-'));
-    const npmConfig = join(npmConfigFolder, '.npmrc');
-
-    try {
-      writeFileSync(npmConfig, '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n', { mode: 0o600 });
-
-      for (const { tarball, manifest } of tarballs) {
-        logAction(
-          `run: npm publish ${basename(tarball)} --access public --provenance=false  (${manifest.name}@${manifest.version})`
-        );
-
-        if (!isDryRun) {
-          runCommand(
-            'npm',
-            ['publish', tarball, '--access', 'public', '--provenance=false', '--userconfig', npmConfig],
-            repository,
-            {
-              ...process.env,
-              NPM_TOKEN: tokens.NPM_TOKEN
-            }
-          );
-        }
-      }
-    } finally {
-      rmSync(npmConfigFolder, { recursive: true, force: true });
-    }
+  if (steps.has('npm')) {
+    publishToNpm(context);
   }
 
-  const nugetPackages = [];
-
-  for (const packagePath of orderNugetPackages(artifacts.nugetPackages)) {
-    const id = basename(packagePath).slice(0, -`.${version}.nupkg`.length);
-
-    if (!(await hasNugetVersion(id, version))) {
-      nugetPackages.push(packagePath);
-    }
+  if (steps.has('nuget')) {
+    await publishToNuget(context);
   }
 
-  console.log(`\n3. NuGet: ${nugetPackages.length} packages it lacks, each after the packages it depends on`);
-
-  for (const packagePath of nugetPackages) {
-    logAction(`push: ${basename(packagePath)} to https://www.nuget.org/api/v2/package`);
-
-    if (!isDryRun) {
-      await pushNugetPackage(packagePath, tokens.NUGET_API_KEY);
-    }
-  }
-
-  const assets = [
-    ...artifacts.binaries.map(({ path, asset }) => ({ name: asset, path })),
-    ...artifacts.pluginFiles.map((path) => ({ name: basename(path), path }))
-  ];
-
-  console.log(`\n4. GitHub: the release ${tag} of ${GITHUB_REPOSITORY}, created when absent, with the assets it lacks`);
-
-  for (const { name } of assets) {
-    logAction(`upload: ${name}`);
-  }
-
-  if (!isDryRun) {
-    await releaseOnGitHub(tokens.GITHUB_TOKEN, tag, version, assets);
+  if (steps.has('github')) {
+    await publishToGitHub(context);
   }
 }
 
@@ -612,6 +668,7 @@ async function runRelease() {
       out: { type: 'string' },
       artifacts: { type: 'string' },
       'env-file': { type: 'string' },
+      only: { type: 'string' },
       'dry-run': { type: 'boolean', default: false }
     }
   });
@@ -630,19 +687,16 @@ async function runRelease() {
       listNugetPublishOrder(resolve(positionals[1]));
       break;
     case 'publish':
-      if (!options.artifacts) {
-        throw new Error('--artifacts <folder> is required: the artifacts of a release workflow run');
-      }
-
       await publish({
-        artifactFolder: resolve(options.artifacts),
+        artifactFolder: options.artifacts && resolve(options.artifacts),
         envFile: resolve(options['env-file'] ?? join(repository, '.env')),
+        steps: parsePublishSteps(options.only),
         isDryRun: options['dry-run']
       });
       break;
     default:
       console.error(
-        'usage: node scripts/release.mjs pack --out <folder> | crates-to-publish | npm-order <folder> | nuget-order <folder> | publish --artifacts <folder> [--env-file <file>] [--dry-run]'
+        'usage: node scripts/release.mjs pack --out <folder> | crates-to-publish | npm-order <folder> | nuget-order <folder> | publish [--artifacts <folder>] [--only crates,npm,nuget,github] [--env-file <file>] [--dry-run]'
       );
       process.exit(2);
   }

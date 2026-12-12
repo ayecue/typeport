@@ -6,12 +6,12 @@ import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { listAbsentCrates, orderByDependencies, parseRetryTime } from './release.mjs';
+import { listAbsentCrates, orderByDependencies, parsePublishSteps, parseRetryTime } from './release.mjs';
 
 const releaseScript = resolve(dirname(fileURLToPath(import.meta.url)), 'release.mjs');
 const TOKEN_NAMES = ['CARGO_REGISTRY_TOKEN', 'NPM_TOKEN', 'NUGET_API_KEY', 'GITHUB_TOKEN'];
 
-function runPublishDryRun(testFolder) {
+function runPublishDryRun(testFolder, extraArgs = []) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !TOKEN_NAMES.includes(name)));
 
   return spawnSync(
@@ -23,7 +23,8 @@ function runPublishDryRun(testFolder) {
       join(testFolder, 'artifacts'),
       '--env-file',
       join(testFolder, '.env'),
-      '--dry-run'
+      '--dry-run',
+      ...extraArgs
     ],
     { encoding: 'utf8', env }
   );
@@ -145,5 +146,28 @@ test('orders packages after the packages of the release they depend on', () => {
         { name: 'b', dependencies: ['a'] }
       ]),
     /the packages a, b depend on each other/
+  );
+});
+
+test('needs only the token of the steps --only selects', (t) => {
+  const testFolder = createTestFolder(t);
+
+  writeFileSync(join(testFolder, '.env'), 'NPM_TOKEN=dummy\n');
+
+  const result = runPublishDryRun(testFolder, ['--only', 'crates']);
+
+  assert.notEqual(result.status, 0);
+  assert.match(
+    result.stderr,
+    /publishing needs CARGO_REGISTRY_TOKEN \(crates\.io\), which are unset in .*\.env and the environment/
+  );
+});
+
+test('parses the steps of --only', () => {
+  assert.deepEqual([...parsePublishSteps(undefined)], ['crates', 'npm', 'nuget', 'github']);
+  assert.deepEqual([...parsePublishSteps('crates')], ['crates']);
+  assert.throws(
+    () => parsePublishSteps('crates,pypi'),
+    /--only takes steps of crates, npm, nuget, github, separated by commas; not `crates,pypi`/
   );
 });
