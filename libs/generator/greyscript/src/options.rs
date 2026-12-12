@@ -4,27 +4,20 @@ use typeport_generator_core::ModuleName;
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct GreyScriptOptions {
-    /// The file of a schema's module; `{name}` is the folder's name, `{snake}` its `snake_case`.
+    /// `{name}` is the folder's name and `{snake}` its `snake_case`.
     pub file: String,
-    /// The text before the code, such as the import of the termbase runtime module; `{source}` is the schema and its
-    /// version, such as `deploy 1.3`.
+    /// `{source}` is the schema and its version, such as `deploy 1.3`.
     pub header: String,
-    /// The unions whose variants get an `encode_<variant>` function.
     pub encoders: Vec<String>,
-    /// The unions that get a decoder of the lines that carry their values.
     pub decoders: Vec<String>,
-    /// Maps of the indexes of the variants that carry a tag, exported after the codec.
     pub variant_sets: Vec<VariantSet>,
-    /// The termbase runtime module that the modules call, written once per target.
     pub runtime: Option<RuntimeModule>,
 }
 
-/// The file of `GreyScriptCodec::RUNTIME` between a header and a footer, such as the export of the program's module
-/// system.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RuntimeModule {
-    /// The file, relative to the output folder.
+    /// Relative to the output folder.
     pub file: String,
     #[serde(default = "RuntimeModule::create_default_header")]
     pub header: String,
@@ -68,7 +61,6 @@ pub struct VariantSet {
     pub name: String,
     pub union: String,
     pub tag: String,
-    /// The comment line above the export.
     #[serde(default)]
     pub comment: String,
 }

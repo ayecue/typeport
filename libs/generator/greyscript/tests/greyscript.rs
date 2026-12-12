@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use duplex_test_support::generated::GeneratedFolder;
+use duplex_test_support::generation::OutputFolder;
 use typecast_termbase_greyscript::GreyScriptCodec;
 use typedef_schema::Schema;
 use typeport_generator_core::{
@@ -8,7 +8,7 @@ use typeport_generator_core::{
 };
 use typeport_generator_greyscript::{GreyScriptGenerator, GreyScriptOptions, VariantSet};
 
-const DRAWING: &str = "const tag drawing on variant;
+const SCHEMA: &str = "const tag drawing on variant;
 
 union Command {
     Clear,
@@ -49,8 +49,8 @@ fn generate(target: &Target) -> Result<Vec<(String, String)>, String> {
         .map_err(|error| error.to_string())
 }
 
-fn create_generated_folder() -> GeneratedFolder {
-    GeneratedFolder::create_greyscript(
+fn create_output_folder() -> OutputFolder {
+    OutputFolder::create_greyscript(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/generated"),
         "typeport-generator-greyscript",
     )
@@ -76,7 +76,7 @@ fn should_generate_a_schema_folder_at_its_newest_minor() {
         "// Generated from minors 1.1.\n#import termbase from \"greybel:termbase\"\n\nconst {"
     ));
     assert!(files[0].1.contains("\nexport MINOR = 1\n"));
-    create_generated_folder().assert_up_to_date("minors.src", &files[0].1);
+    create_output_folder().assert_up_to_date("minors.src", &files[0].1);
 }
 
 #[test]
@@ -95,9 +95,9 @@ fn should_write_the_runtime_module_once_per_target() {
     }
 
     let files = generate(&target).expect("the target generates");
-    let names: Vec<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
+    let file_names: Vec<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
 
-    assert_eq!(names, ["../termbase.src", "minors.src", "scene.src"]);
+    assert_eq!(file_names, ["../termbase.src", "minors.src", "scene.src"]);
     assert_eq!(
         files[0].1,
         format!(
@@ -109,13 +109,13 @@ fn should_write_the_runtime_module_once_per_target() {
 
 #[test]
 fn should_export_the_indexes_of_tagged_variants() {
-    let schema = Schema::parse(DRAWING).expect("the schema parses");
+    let schema = Schema::parse(SCHEMA).expect("the schema parses");
     let module = SchemaModule::from_schema(ModuleName::new("drawing"), &schema, "drawing")
         .with_codecs(CodecSet::new(["termbase"]));
     let options = GreyScriptOptions::default()
         .with_encoders(&["Command"])
         .with_variant_set(VariantSet {
-            name: "DRAWING_COMMANDS".to_owned(),
+            name: "COMMAND_INDEXES".to_owned(),
             union: "Command".to_owned(),
             tag: "drawing".to_owned(),
             comment: "The variant indexes of the `@drawing` commands.".to_owned(),
@@ -132,14 +132,14 @@ fn should_export_the_indexes_of_tagged_variants() {
 
     assert_eq!(files[0].path, Path::new("drawing.src"));
     assert!(files[0].text.ends_with(
-        "\n// The variant indexes of the `@drawing` commands.\nexport DRAWING_COMMANDS = {1: 1, 3: 1}\n\nexport NO_COMMANDS = {}\n"
+        "\n// The variant indexes of the `@drawing` commands.\nexport COMMAND_INDEXES = {1: 1, 3: 1}\n\nexport NO_COMMANDS = {}\n"
     ));
-    create_generated_folder().assert_up_to_date("drawing.src", &files[0].text);
+    create_output_folder().assert_up_to_date("drawing.src", &files[0].text);
 }
 
 #[test]
-fn should_reject_variant_sets_of_items_that_arent_unions() {
-    let schema = Schema::parse(DRAWING).expect("the schema parses");
+fn should_reject_variant_sets_of_non_unions() {
+    let schema = Schema::parse(SCHEMA).expect("the schema parses");
     let module = SchemaModule::from_schema(ModuleName::new("drawing"), &schema, "drawing 1.0")
         .with_codecs(CodecSet::new(["termbase"]));
     let options = GreyScriptOptions::default().with_variant_set(VariantSet {

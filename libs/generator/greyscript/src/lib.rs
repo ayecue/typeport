@@ -12,8 +12,6 @@ use typeport_generator_core::{
 
 pub use crate::options::{GreyScriptOptions, RuntimeModule, VariantSet};
 
-/// One module per schema with the termbase codec: its enumerations, the encoders and decoders of the unions the
-/// options name, at the minor of the schema's version.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct GreyScriptGenerator;
 
@@ -42,7 +40,7 @@ impl GreyScriptGenerator {
                 ),
             ));
         };
-        let indexes: Vec<String> = variants
+        let variant_indexes: Vec<String> = variants
             .iter()
             .filter(|variant| variant.tags.has(&variant_set.tag))
             .map(|variant| format!("{}: 1", variant.index))
@@ -58,7 +56,7 @@ impl GreyScriptGenerator {
             text,
             "export {} = {{{}}}",
             variant_set.name,
-            indexes.join(", ")
+            variant_indexes.join(", ")
         );
 
         Ok(())
@@ -119,10 +117,10 @@ impl DefinitionGenerator for GreyScriptGenerator {
 
         let layout = TermbaseLayout::new(module.schema, module.additions)
             .map_err(|error| Self::reject(module, error))?;
-        let encoders: Vec<&str> = options.encoders.iter().map(String::as_str).collect();
-        let decoders: Vec<&str> = options.decoders.iter().map(String::as_str).collect();
+        let encoder_unions: Vec<&str> = options.encoders.iter().map(String::as_str).collect();
+        let decoder_unions: Vec<&str> = options.decoders.iter().map(String::as_str).collect();
         let code = GreyScriptCodec::new(&layout, module.minor)
-            .generate(&encoders, &decoders)
+            .generate(&encoder_unions, &decoder_unions)
             .map_err(|error| Self::reject(module, error))?;
         let mut text = options.header.replace("{source}", &module.source);
 
