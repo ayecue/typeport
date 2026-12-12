@@ -47,8 +47,8 @@ typeport generate rs schemas/settings --codec json --out src/generated
 | Test support | `duplex-test-support` | | |
 
 The C# libraries target `netstandard2.1`; `Typeport.*.Sources` packages carry the sources of `Typeport.Typedef.Core`,
-the five `Typeport.Typecast.*` libraries and `Typeport.Duplex.Core` for projects that compile them into their own
-assembly, such as Unity plugins ([docs/releasing.md](docs/releasing.md#source-packages)). The generator crates of each
+the five `Typeport.Typecast.*` libraries, `Typeport.Duplex.Core` and `Typeport.Duplex.Driver.Stream` for projects that
+compile them into their own assembly, such as Unity plugins ([docs/releasing.md](docs/releasing.md#source-packages)). The generator crates of each
 language (`typedef-{rs,ts,cs}`, `typecast-*-{rs,ts,cs}`, `typecast-termbase-greyscript`, `duplex-{rs,ts,cs}`) write
 the code, and `typeport-generator-{ts,cs,rs,greyscript}` compose them for `typeport generate`.
 

@@ -22,7 +22,7 @@ change files become the change logs.
      builds each from its package), the 12 npm runtime packages (`pnpm pack`, which writes the exact versions of
      `workspace:*` dependencies and replaces `exports` with `publishConfig.exports`: the packages ship `dist/` alone,
      so their published `exports` leave out the `source` condition that this repository's tests and tools resolve to
-     `src/`), the 8 NuGet runtime packages and the 7 source packages `Typeport.*.Sources`
+     `src/`), the 8 NuGet runtime packages and the 8 source packages `Typeport.*.Sources`
      (see [Source packages](#source-packages));
      [`apps/cli/npm/scripts/pack.mjs`](../apps/cli/npm/scripts/pack.mjs) packs `@typeport/cli` and its eight platform
      packages; `dotnet pack` of [`Typeport.Tools.csproj`](../apps/cli/nuget/Typeport.Tools.csproj) places each binary
@@ -187,12 +187,15 @@ IDs when their scope allows new packages.
 ## Source packages
 
 Unity loads one assembly per plugin, so a plugin compiles the runtimes into its own assembly instead of referencing
-their DLLs. `Typeport.Typedef.Core.Sources`, `Typeport.Typecast.{Core,Binary,Json,Stream,Termbase}.Sources` and
-`Typeport.Duplex.Core.Sources` carry the `.cs` files of their projects as content files with the build action
-`Compile`, under `contentFiles/cs/any/<project>/`, and no assembly; each depends on the source packages of the
-projects its project references, with `include="All"` so that their content files reach the project too. Their projects
-are `libs/*/dotnet/<project>/sources/*.Sources.csproj`, beside each `src/`. A plugin references the source packages it
-uses and sets `LangVersion` to `latest`, as the runtimes' projects do:
+their DLLs. `Typeport.Typedef.Core.Sources`, `Typeport.Typecast.{Core,Binary,Json,Stream,Termbase}.Sources`,
+`Typeport.Duplex.Core.Sources` and `Typeport.Duplex.Driver.Stream.Sources` carry the `.cs` files of their projects as
+content files with the build action `Compile`, under `contentFiles/cs/any/<project>/`, and no assembly; each depends on
+the source packages of the projects its project references, with `include="All"` so that their content files reach the
+project too. Their projects are `libs/*/dotnet/<project>/sources/*.Sources.csproj`, beside each `src/`. Each NuGet
+package of a library has its source package, and `make test-packages` fails for one without; `Typeport.Tools`, which
+has the `typeport` binaries and MSBuild targets and no library, is the one exception
+([`scripts/source-packages.mjs`](../scripts/source-packages.mjs)). A plugin references the source packages it uses and
+sets `LangVersion` to `latest`, as the runtimes' projects do:
 
 ```xml
 <PropertyGroup>
@@ -206,8 +209,8 @@ uses and sets `LangVersion` to `latest`, as the runtimes' projects do:
 </ItemGroup>
 ```
 
-`make test-packages` builds such a netstandard2.1 library with generated code and runs it from an application that has
-no Typeport assembly.
+`make test-packages` builds such a netstandard2.1 library with generated code and a `TcpProvider` that accepts a
+`StreamDriver`, and runs it from an application that has no Typeport assembly.
 
 ## Signing
 

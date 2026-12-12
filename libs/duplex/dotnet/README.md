@@ -8,8 +8,9 @@ The C# implementation of [`libs/duplex/SPEC.md`](../SPEC.md), split like the Rus
 | [`duplex-driver-stream`](duplex-driver-stream/) | `Typeport.Duplex.Driver.Stream` | `StreamDriver` for batches with length headers over a `System.IO.Stream`, and `TcpProvider` |
 | [`duplex-test-support`](duplex-test-support/) | `Typeport.Duplex.TestSupport`, not packed | The generated test protocols, scenarios, fixtures and frame helpers the test projects share |
 
-The libraries target `netstandard2.1` so Unity's Mono can load them. `duplex-core/sources` packs
-`Typeport.Duplex.Core.Sources`, the project's `.cs` files for projects that compile them into their own assembly
+The libraries target `netstandard2.1` so Unity's Mono can load them. `duplex-core/sources` and
+`duplex-driver-stream/sources` pack `Typeport.Duplex.Core.Sources` and `Typeport.Duplex.Driver.Stream.Sources`, their
+project's `.cs` files for projects that compile them into their own assembly
 ([docs/releasing.md](../../../docs/releasing.md#source-packages)).
 
 ## Provider-only scope
@@ -78,7 +79,13 @@ The crate that owns a protocol writes its C# from a generator test. Run the list
 
 ## Including the core in a Unity plugin
 
-Unity loads one assembly per plugin, so a plugin compiles the core sources into its own assembly, together with those of typecast-core, typecast-binary, typecast-stream and typedef-core, which the core and the generated types use, and those of duplex-driver-stream for its drivers. `$(Typeport)`, the repository root, is defined by the root `Directory.Build.props`:
+Unity loads one assembly per plugin, so a plugin compiles the core sources into its own assembly, together with those of typecast-core, typecast-binary, typecast-stream and typedef-core, which the core and the generated types use, and those of duplex-driver-stream for its drivers. From NuGet, the plugin references `Typeport.Duplex.Driver.Stream.Sources`, which brings the source packages of the others:
+
+```xml
+<PackageReference Include="Typeport.Duplex.Driver.Stream.Sources" Version="0.1.2" />
+```
+
+From a checkout of this repository, it compiles the folders themselves. `$(Typeport)`, the repository root, is defined by the root `Directory.Build.props`:
 
 ```xml
 <Compile Include="$(Typeport)libs/duplex/dotnet/duplex-core/src/**/*.cs" Exclude="$(Typeport)libs/duplex/dotnet/duplex-core/src/obj/**;$(Typeport)libs/duplex/dotnet/duplex-core/src/bin/**" LinkBase="duplex" />

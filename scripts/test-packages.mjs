@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { checkTarballs } from './package-files.mjs';
+import { listMissingSourcePackages } from './source-packages.mjs';
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { values } = parseArgs({
@@ -103,6 +104,14 @@ for (const name of nugetPackages) {
   }
 }
 console.log(`each of the ${nugetPackages.length} NuGet packages has its README.md`);
+
+const nugetIds = nugetPackages.map((name) => name.slice(0, -`.${version}.nupkg`.length));
+const librariesWithoutSources = listMissingSourcePackages(nugetIds);
+
+if (librariesWithoutSources.length > 0) {
+  throw new Error(`the NuGet packages ${librariesWithoutSources.join(', ')} have no .Sources package`);
+}
+console.log('each NuGet library package has its .Sources package');
 
 const typescript = join(folder, 'typescript');
 const tarballs = [join(packages, 'npm'), join(folder, 'cli-npm')].flatMap((tarballFolder) =>
@@ -285,7 +294,7 @@ writeFileSync(
 
   <ItemGroup>
     <PackageReference Include="Typeport.Tools" Version="${version}" PrivateAssets="all" />
-    <PackageReference Include="Typeport.Duplex.Core.Sources" Version="${version}" />
+    <PackageReference Include="Typeport.Duplex.Driver.Stream.Sources" Version="${version}" />
     <PackageReference Include="Typeport.Typecast.Json.Sources" Version="${version}" />
     <PackageReference Include="Typeport.Typecast.Termbase.Sources" Version="${version}" />
   </ItemGroup>
@@ -333,6 +342,50 @@ public static class RoundTrip
 }
 `
 );
+// Of the duplex source packages the plugin references Typeport.Duplex.Driver.Stream.Sources alone: it brings
+// Typeport.Duplex.Core.Sources, which the calculator provider needs.
+writeFileSync(
+  join(plugin, 'TcpServer.cs'),
+  `using System;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using Typeport.Duplex;
+using Typeport.Duplex.Driver.Stream;
+
+namespace Plugin;
+
+public static class TcpServer
+{
+    public static string Run()
+    {
+        var hub = new Hub();
+        StreamDriver? accepted = null;
+        using var provider = new TcpProvider(hub, new IPEndPoint(IPAddress.Loopback, 0), driver => accepted = driver);
+
+        provider.Start();
+        using var client = new TcpClient();
+        client.Connect(provider.Endpoint);
+
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+
+        while (accepted == null && DateTime.UtcNow < deadline)
+        {
+            hub.RunReadyWork();
+            Thread.Sleep(10);
+        }
+
+        if (accepted == null)
+        {
+            throw new Exception("the TCP provider accepted no connection");
+        }
+
+        accepted.Dispose();
+        return accepted.Name;
+    }
+}
+`
+);
 writeFileSync(
   join(pluginApp, 'App.csproj'),
   `<Project Sdk="Microsoft.NET.Sdk">
@@ -350,7 +403,9 @@ writeFileSync(
 );
 writeFileSync(
   join(pluginApp, 'Program.cs'),
-  'System.Console.WriteLine($"C# round trip from the source packages: {Plugin.RoundTrip.Run()}");\n'
+  `System.Console.WriteLine($"C# round trip from the source packages: {Plugin.RoundTrip.Run()}");
+System.Console.WriteLine($"StreamDriver of TcpProvider from the source packages: {Plugin.TcpServer.Run()}");
+`
 );
 run('dotnet', ['run', '--nologo'], pluginApp);
 
