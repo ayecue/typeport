@@ -298,7 +298,7 @@ A language is a type that implements `DefinitionGenerator` of `typeport-generato
 ```rust
 use serde::Deserialize;
 use typeport_generator_core::{
-    DefinitionGenerator, GeneratedFile, GenerationError, ModuleName, ProtocolModule, SchemaModule, Support,
+    DefinitionGenerator, GenerationError, ModuleName, OutputFile, ProtocolModule, SchemaModule, Support,
 };
 
 #[derive(Default, Deserialize)]
@@ -324,11 +324,11 @@ impl DefinitionGenerator for GoGenerator {
         format!("{}.go", module.name.to_snake())
     }
 
-    fn generate_schema(&self, module: &SchemaModule<'_>, options: &GoOptions) -> Result<Vec<GeneratedFile>, GenerationError> {
+    fn generate_schema(&self, module: &SchemaModule<'_>, options: &GoOptions) -> Result<Vec<OutputFile>, GenerationError> {
         todo!("the declarations of module.schema with module.codecs")
     }
 
-    fn generate_protocol(&self, module: &ProtocolModule<'_>, options: &GoOptions) -> Result<Vec<GeneratedFile>, GenerationError> {
+    fn generate_protocol(&self, module: &ProtocolModule<'_>, options: &GoOptions) -> Result<Vec<OutputFile>, GenerationError> {
         todo!()
     }
 }
