@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish the packages to crates.io, npm and NuGet after building them
+        description: Publish the packages to crates.io, npm and NuGet, and attach the reman plugin to the GitHub release, after building them
         type: boolean
         default: false
 
@@ -148,6 +148,80 @@ jobs:
           path: packages/nuget/*.nupkg
           if-no-files-found: error
 
+  reman-worker-binaries:
+    name: reman worker (${{ matrix.name }})
+    needs: versions
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: darwin-arm64, target: aarch64-apple-darwin, os: macos-15 }
+          - { name: darwin-x64, target: x86_64-apple-darwin, os: macos-15 }
+          - { name: linux-x64-gnu, target: x86_64-unknown-linux-gnu, os: ubuntu-24.04 }
+          - { name: linux-arm64-gnu, target: aarch64-unknown-linux-gnu, os: ubuntu-24.04-arm }
+          - { name: linux-x64-musl, target: x86_64-unknown-linux-musl, os: ubuntu-24.04, musl: true }
+          - { name: linux-arm64-musl, target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm, musl: true }
+          - { name: win32-x64, target: x86_64-pc-windows-msvc, os: windows-2025 }
+          - { name: win32-arm64, target: aarch64-pc-windows-msvc, os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+          rustup default stable
+      - name: musl tools
+        if: matrix.musl
+        run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/reman-worker
+          shared-key: reman-worker-${{ matrix.target }}
+      - name: Build
+        run: >-
+          cargo build --release --locked --manifest-path apps/reman-worker/Cargo.toml -p reman-typeport-worker
+          --target ${{ matrix.target }}
+      - name: Collect
+        run: |
+          mkdir -p worker
+          cp apps/reman-worker/target/${{ matrix.target }}/release/reman-typeport-worker* worker/
+          rm -f worker/*.d worker/*.pdb
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reman-worker-${{ matrix.name }}
+          path: worker
+          if-no-files-found: error
+
+  # `node scripts/release.mjs publish` attaches the files of this artifact to the GitHub release.
+  reman-plugin:
+    name: reman plugin manifest
+    needs: reman-worker-binaries
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: reman-worker-*
+          path: workers
+      - name: Manifest
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | node -p "JSON.parse(require('fs').readFileSync(0)).packages.find((crate) => crate.name === 'typeport-cli').version")
+          arguments=()
+          for platform in $(node -p "require('./apps/cli/npm/platforms.json').map((platform) => platform.name + ':' + platform.target).join(' ')"); do
+            binary=$(find "workers/reman-worker-${platform%%:*}" -name 'reman-typeport-worker*' -type f | head -n 1)
+            arguments+=(--binary "${platform#*:}=$binary")
+          done
+          node apps/reman-worker/scripts/reman-plugin.mjs --version "$version" \
+            --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$version" --out assets "${arguments[@]}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reman-plugin
+          path: assets
+          if-no-files-found: error
+
   # crates.io publishes from the source of the same commit; `cargo publish` orders the crates by their dependencies
   # and waits for each to appear in the index.
   publish-crates:
@@ -237,3 +311,37 @@ jobs:
         run: >-
           dotnet nuget push "packages/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
           --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+  # Like `node scripts/release.mjs publish`, it creates the release when absent and uploads only the assets it lacks:
+  # replacing a binary would break the SHA-256 that repositories pin in their reman.lock.
+  publish-reman-plugin:
+    name: Attach the reman plugin to the GitHub release
+    needs: [publish-nuget, reman-plugin]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: reman-plugin
+          path: assets
+      - name: Attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(jq --raw-output .version assets/reman-plugin.json)
+          tag="v$version"
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" --verify-tag --title "typeport $version" --notes "typeport $version"
+          fi
+          present=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          for asset in assets/*; do
+            if grep --quiet --line-regexp --fixed-strings "$(basename "$asset")" <<< "$present"; then
+              echo "the release has $(basename "$asset") already"
+            else
+              gh release upload "$tag" "$asset"
+            fi
+          done
