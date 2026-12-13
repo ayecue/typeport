@@ -141,6 +141,41 @@ fn should_generate_no_router_for_a_peer_that_handles_nothing() {
 }
 
 #[test]
+fn should_generate_the_send_trait_of_the_local_peer_only() {
+    let generate = |role| {
+        let major = load_major(resolve_definition_path("calculator"), 1);
+
+        RsGenerator
+            .generate_protocol(
+                &create_protocol_module("calculator", "calculator", major, role),
+                &RsOptions::default(),
+            )
+            .expect("the protocol generates")
+            .remove(0)
+            .text
+    };
+    let provider_module = generate(Role::Provider);
+    let client_module = generate(Role::Client);
+
+    assert!(
+        provider_module.contains("pub trait CalculatorChannel"),
+        "{provider_module}"
+    );
+    assert!(
+        !provider_module.contains("UserChannel"),
+        "{provider_module}"
+    );
+    assert!(
+        client_module.contains("pub trait UserChannel"),
+        "{client_module}"
+    );
+    assert!(
+        !client_module.contains("CalculatorChannel"),
+        "{client_module}"
+    );
+}
+
+#[test]
 fn should_generate_the_layouts_schema_for_the_rust_tests() {
     assert_fixture(
         "layouts",

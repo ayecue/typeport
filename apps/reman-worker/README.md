@@ -65,6 +65,6 @@ uploading only the assets it lacks; `node scripts/release.mjs publish` uploads t
 
 ```sh
 cargo build --release --manifest-path apps/reman-worker/Cargo.toml -p reman-typeport-worker
-node apps/reman-worker/scripts/reman-plugin.mjs --version 0.1.2 --base-url http://127.0.0.1:8000 --out assets \
+node apps/reman-worker/scripts/reman-plugin.mjs --version 0.1.3 --base-url http://127.0.0.1:8000 --out assets \
   --binary "$(rustc --print host-tuple)=apps/reman-worker/target/release/reman-typeport-worker"
 ```

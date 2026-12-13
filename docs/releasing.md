@@ -204,8 +204,8 @@ sets `LangVersion` to `latest`, as the runtimes' projects do:
 </PropertyGroup>
 
 <ItemGroup>
-  <PackageReference Include="Typeport.Duplex.Core.Sources" Version="0.1.2" />
-  <PackageReference Include="Typeport.Typecast.Json.Sources" Version="0.1.2" />
+  <PackageReference Include="Typeport.Duplex.Core.Sources" Version="0.1.3" />
+  <PackageReference Include="Typeport.Typecast.Json.Sources" Version="0.1.3" />
 </ItemGroup>
 ```
 

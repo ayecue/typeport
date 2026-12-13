@@ -34,16 +34,12 @@ impl<'a> ProtocolBuilder<'a> {
                 message.message.name.to_ref_ident(),
             ]
         });
-        let peer_idents = peers.into_iter().flat_map(|peer| {
-            [
-                peer.name.to_pascal_ident(),
-                Symbol::Channel(peer).to_pascal_ident(),
-            ]
-        });
+        let peer_idents = peers.into_iter().map(|peer| peer.name.to_pascal_ident());
 
         [
             protocol.name.to_pascal_ident(),
             Symbol::Router(local_peer).to_pascal_ident(),
+            Symbol::Channel(local_peer).to_pascal_ident(),
             Symbol::Notification(local_peer).to_pascal_ident(),
         ]
         .into_iter()
@@ -64,7 +60,7 @@ impl<'a> ProtocolBuilder<'a> {
             .iter()
             .map(|message| self.generate_message(message));
         let router = self.generate_router();
-        let channels = Role::ALL.map(|role| self.generate_channel(role));
+        let channel = self.generate_channel();
         let notifications = self.generate_notifications();
 
         quote! {
@@ -72,7 +68,7 @@ impl<'a> ProtocolBuilder<'a> {
             #(#peers)*
             #(#messages)*
             #router
-            #(#channels)*
+            #channel
             #notifications
         }
     }

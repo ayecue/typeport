@@ -7,10 +7,10 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use duplex_core::{
-    CORE, Capabilities, Channel, Dispatch, Driver, Exchange, HealthCheck,
-    HealthCheckSetting, InboundMessage, Message, MessageRequirementTable, NextMessage,
-    OutboundMessage, Peer, PendingConnection, Protocol, Responder, Role, SecurityLevel,
-    TransportFlavour, ValueResponse, Version, VersionInfo, VersionStatus,
+    CORE, Capabilities, Channel, Dispatch, Driver, HealthCheck, HealthCheckSetting,
+    InboundMessage, Message, MessageRequirementTable, NextMessage, Peer,
+    PendingConnection, Protocol, Responder, Role, SecurityLevel, TransportFlavour,
+    ValueResponse, Version, VersionInfo, VersionStatus,
 };
 use typecast_binary::{Binary, BinaryReader, BinaryWriter};
 use typecast_core::{BorrowDecode, Codec, Decode, Encode, ValidatedDecode};
@@ -525,31 +525,6 @@ where
             .handle(move |message: Whoami, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
-    }
-}
-
-pub trait MemberChannel {
-    fn send_whoami(
-        &self,
-        message: &Whoami,
-    ) -> Result<<<Whoami as Message>::Exchange as Exchange>::Handle, duplex_core::Error>;
-}
-
-impl<D: Driver, C: Codec> MemberChannel for Channel<Member, D, C>
-where
-    for<'a> Whoami: Message<
-            Sender = Member,
-            Exchange = ValueResponse<String, Infallible>,
-        > + OutboundMessage<C>,
-{
-    fn send_whoami(
-        &self,
-        message: &Whoami,
-    ) -> Result<
-        <<Whoami as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    > {
-        self.send(message)
     }
 }
 

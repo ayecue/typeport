@@ -6,10 +6,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use duplex_core::{
-    CORE, Capabilities, Channel, Dispatch, Driver, Exchange, InboundMessage, Message,
-    MessageRequirementTable, NextMessage, OutboundMessage, Peer, Protocol, Responder,
-    Role, SecurityLevel, TransportFlavour, ValueResponse, Version, VersionInfo,
-    VersionStatus,
+    CORE, Capabilities, Channel, Dispatch, Driver, InboundMessage, Message,
+    MessageRequirementTable, NextMessage, Peer, Protocol, Responder, Role, SecurityLevel,
+    TransportFlavour, ValueResponse, Version, VersionInfo, VersionStatus,
 };
 use typecast_binary::{Binary, BinaryReader, BinaryWriter};
 use typecast_core::{
@@ -299,34 +298,6 @@ where
             .handle(move |message: Normalize, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
-    }
-}
-
-pub trait UserChannel {
-    fn send_normalize(
-        &self,
-        message: &Normalize,
-    ) -> Result<
-        <<Normalize as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    >;
-}
-
-impl<D: Driver, C: Codec> UserChannel for Channel<User, D, C>
-where
-    for<'a> Normalize: Message<
-            Sender = User,
-            Exchange = ValueResponse<Conversion, Infallible>,
-        > + OutboundMessage<C>,
-{
-    fn send_normalize(
-        &self,
-        message: &Normalize,
-    ) -> Result<
-        <<Normalize as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    > {
-        self.send(message)
     }
 }
 

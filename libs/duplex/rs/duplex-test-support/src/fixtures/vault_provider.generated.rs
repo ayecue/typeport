@@ -7,10 +7,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use duplex_core::{
-    CORE, Capabilities, Channel, Dispatch, Driver, Exchange, InboundMessage, Message,
-    MessageRequirementTable, NextMessage, OutboundMessage, Peer, Protocol, Responder,
-    Role, SecurityLevel, TransportFlavour, ValueResponse, Version, VersionInfo,
-    VersionStatus,
+    CORE, Capabilities, Channel, Dispatch, Driver, InboundMessage, Message,
+    MessageRequirementTable, NextMessage, Peer, Protocol, Responder, Role, SecurityLevel,
+    TransportFlavour, ValueResponse, Version, VersionInfo, VersionStatus,
 };
 use typecast_binary::{Binary, BinaryReader, BinaryWriter};
 use typecast_core::{Codec, Decode, Encode, ValidatedDecode};
@@ -196,34 +195,6 @@ where
             .handle(move |message: Reveal<'static>, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
-    }
-}
-
-pub trait AskerChannel {
-    fn send_reveal(
-        &self,
-        message: &Reveal<'_>,
-    ) -> Result<
-        <<Reveal<'static> as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    >;
-}
-
-impl<D: Driver, C: Codec> AskerChannel for Channel<Asker, D, C>
-where
-    for<'a> Reveal<
-        'a,
-    >: Message<Sender = Asker, Exchange = ValueResponse<String, Infallible>>
-        + OutboundMessage<C>,
-{
-    fn send_reveal(
-        &self,
-        message: &Reveal<'_>,
-    ) -> Result<
-        <<Reveal<'static> as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    > {
-        self.send(message)
     }
 }
 

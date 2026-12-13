@@ -7,10 +7,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use duplex_core::{
-    CORE, Capabilities, Channel, Dispatch, Driver, Exchange, InboundNotification,
-    Message, MessageRequirementTable, NextNotification, NoResponse, NotificationMessage,
-    OutboundMessage, Peer, Protocol, Role, SecurityLevel, TransportFlavour, Version,
-    VersionInfo, VersionStatus,
+    CORE, Capabilities, Channel, Dispatch, Driver, InboundNotification, Message,
+    MessageRequirementTable, NextNotification, NoResponse, NotificationMessage, Peer,
+    Protocol, Role, SecurityLevel, TransportFlavour, Version, VersionInfo, VersionStatus,
 };
 use typecast_binary::{Binary, BinaryReader, BinaryWriter};
 use typecast_core::{BorrowDecode, Codec, Decode, Encode, ValidatedDecode};
@@ -226,33 +225,6 @@ where
             >(move |message, next| {
                 dispatch.dispatch_notification::<Note<'static>>(message, next);
             });
-    }
-}
-
-pub trait CallerChannel {
-    fn send_note(
-        &self,
-        message: &Note<'_>,
-    ) -> Result<
-        <<Note<'static> as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    >;
-}
-
-impl<D: Driver, C: Codec> CallerChannel for Channel<Caller, D, C>
-where
-    for<'a> Note<
-        'a,
-    >: Message<Sender = Caller, Exchange = NoResponse> + OutboundMessage<C>,
-{
-    fn send_note(
-        &self,
-        message: &Note<'_>,
-    ) -> Result<
-        <<Note<'static> as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    > {
-        self.send(message)
     }
 }
 

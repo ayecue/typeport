@@ -1073,50 +1073,6 @@ where
     }
 }
 
-pub trait ProbeChannel {
-    fn send_reading(
-        &self,
-        message: &Reading<'_>,
-    ) -> Result<
-        <<Reading<'static> as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    >;
-    fn send_silence(
-        &self,
-        message: &Silence,
-    ) -> Result<
-        <<Silence as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    >;
-}
-
-impl<D: Driver, C: Codec> ProbeChannel for Channel<Probe, D, C>
-where
-    for<'a> Reading<
-        'a,
-    >: Message<Sender = Probe, Exchange = NoResponse> + OutboundMessage<C>,
-    for<'a> Silence: Message<Sender = Probe, Exchange = NoResponse> + OutboundMessage<C>,
-{
-    fn send_reading(
-        &self,
-        message: &Reading<'_>,
-    ) -> Result<
-        <<Reading<'static> as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    > {
-        self.send(message)
-    }
-    fn send_silence(
-        &self,
-        message: &Silence,
-    ) -> Result<
-        <<Silence as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    > {
-        self.send(message)
-    }
-}
-
 pub trait StationChannel {
     fn send_calibrate(
         &self,

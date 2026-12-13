@@ -1758,53 +1758,6 @@ where
     }
 }
 
-pub trait CalculatorChannel {
-    fn send_confirm(
-        &self,
-        message: &Confirm<'_>,
-    ) -> Result<
-        <<Confirm<'static> as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    >;
-    fn send_progress(
-        &self,
-        message: &Progress<'_>,
-    ) -> Result<
-        <<Progress<'static> as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    >;
-}
-
-impl<D: Driver, C: Codec> CalculatorChannel for Channel<Calculator, D, C>
-where
-    for<'a> Confirm<
-        'a,
-    >: Message<Sender = Calculator, Exchange = ValueResponse<bool, Infallible>>
-        + OutboundMessage<C>,
-    for<'a> Progress<
-        'a,
-    >: Message<Sender = Calculator, Exchange = NoResponse> + OutboundMessage<C>,
-{
-    fn send_confirm(
-        &self,
-        message: &Confirm<'_>,
-    ) -> Result<
-        <<Confirm<'static> as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    > {
-        self.send(message)
-    }
-    fn send_progress(
-        &self,
-        message: &Progress<'_>,
-    ) -> Result<
-        <<Progress<'static> as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    > {
-        self.send(message)
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum UserNotification {
     Progress(Progress<'static>),

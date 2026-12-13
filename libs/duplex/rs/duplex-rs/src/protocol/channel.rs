@@ -1,4 +1,4 @@
-use duplex_protocol::{Role, Symbol};
+use duplex_protocol::Symbol;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use typecast_rs::runtime::TYPECAST_CODEC;
@@ -13,7 +13,7 @@ use crate::runtime::{
 };
 
 impl<'a> ProtocolBuilder<'a> {
-    pub(super) fn generate_channel(&self, role: Role) -> TokenStream2 {
+    pub(super) fn generate_channel(&self) -> TokenStream2 {
         let [
             std_result,
             duplex_message,
@@ -33,13 +33,13 @@ impl<'a> ProtocolBuilder<'a> {
             TYPECAST_CODEC,
             DUPLEX_CHANNEL,
         ]);
-        let local_peer = self.plan.protocol().find_peer(role);
+        let local_peer = self.plan.local_peer();
         let peer = local_peer.name.to_pascal_ident();
         let channel = Symbol::Channel(local_peer).to_pascal_ident();
         let messages: Vec<_> = self
             .plan
             .plan
-            .collect_inbound_messages(role.remote_role())
+            .collect_inbound_messages(self.plan.role.remote_role())
             .map(|message| {
                 let method = Symbol::SendMethod(message.message).to_snake_ident();
                 let body = Self::generate_body(message, &quote!('_));
@@ -57,7 +57,7 @@ impl<'a> ProtocolBuilder<'a> {
         let bounds = self
             .plan
             .plan
-            .collect_inbound_messages(role.remote_role())
+            .collect_inbound_messages(self.plan.role.remote_role())
             .map(|message| {
                 let body = Self::generate_body(message, &quote!('a));
                 let sender = message.sender.name.to_pascal_ident();

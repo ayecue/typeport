@@ -177,7 +177,3 @@ where
         self.send(message)
     }
 }
-
-pub trait KeeperChannel {}
-
-impl<D: Driver, C: Codec> KeeperChannel for Channel<Keeper, D, C> {}

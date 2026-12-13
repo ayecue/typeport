@@ -211,7 +211,3 @@ where
         self.send(message)
     }
 }
-
-pub trait ServerChannel {}
-
-impl<D: Driver, C: Codec> ServerChannel for Channel<Server, D, C> {}

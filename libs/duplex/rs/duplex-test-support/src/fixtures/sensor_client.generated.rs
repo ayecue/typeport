@@ -1089,32 +1089,6 @@ where
     }
 }
 
-pub trait StationChannel {
-    fn send_calibrate(
-        &self,
-        message: &Calibrate,
-    ) -> Result<
-        <<Calibrate as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    >;
-}
-
-impl<D: Driver, C: Codec> StationChannel for Channel<Station, D, C>
-where
-    for<'a> Calibrate: Message<Sender = Station, Exchange = NoResponse>
-        + OutboundMessage<C>,
-{
-    fn send_calibrate(
-        &self,
-        message: &Calibrate,
-    ) -> Result<
-        <<Calibrate as Message>::Exchange as Exchange>::Handle,
-        duplex_core::Error,
-    > {
-        self.send(message)
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum ProbeNotification {
     Calibrate(Calibrate),
