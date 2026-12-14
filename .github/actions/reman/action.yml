@@ -15,12 +15,19 @@ runs:
         release_url="https://github.com/ayecue/reman/releases/download/v$REMAN_VERSION"
         folder="$RUNNER_TEMP/reman"
 
+        # Git Bash on Windows has sha256sum but no shasum; macOS has shasum but no sha256sum.
+        if [ "$RUNNER_OS" = macOS ]; then
+          checksum=(shasum --algorithm 256)
+        else
+          checksum=(sha256sum)
+        fi
+
         mkdir -p "$folder"
         cd "$folder"
         curl --fail --location --silent --show-error --output SHA256SUMS "$release_url/SHA256SUMS"
-        echo "$REMAN_SHA256SUMS  SHA256SUMS" | shasum --algorithm 256 --check --strict
+        echo "$REMAN_SHA256SUMS  SHA256SUMS" | "${checksum[@]}" --check --strict
         curl --fail --location --silent --show-error --output "$binary" "$release_url/$binary"
-        grep " $binary\$" SHA256SUMS | shasum --algorithm 256 --check --strict
+        grep " $binary\$" SHA256SUMS | "${checksum[@]}" --check --strict
         mv "$binary" "reman$([ "$RUNNER_OS" = Windows ] && echo .exe || true)"
         chmod +x reman*
         echo "$folder" >> "$GITHUB_PATH"
