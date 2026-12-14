@@ -140,14 +140,20 @@ impl<D: Driver> TransportState<D> {
     }
 
     pub(super) fn process_next(&self, limit: usize) -> ProcessResult {
-        let mut count = 0;
+        let mut turn = Turn {
+            transport: self,
+            count: 0,
+            is_complete: false,
+        };
         let mut current: Option<(EndpointId, Option<Rc<dyn Endpoint>>)> = None;
 
-        while count < limit {
+        while turn.count < limit {
             let next = self.work_queue.queue.borrow_mut().pop_front();
             let Some((endpoint, work)) = next else {
                 break;
             };
+
+            turn.count += 1;
 
             if current
                 .as_ref()
@@ -159,9 +165,9 @@ impl<D: Driver> TransportState<D> {
             if let Some((_, Some(resolved_endpoint))) = &current {
                 resolved_endpoint.process(work);
             }
-
-            count += 1;
         }
+
+        turn.is_complete = true;
 
         let queue_len = self.work_queue.queue.borrow().len();
 
@@ -173,6 +179,32 @@ impl<D: Driver> TransportState<D> {
 
         self.work_queue.in_hub_queue.set(has_next);
 
-        ProcessResult { count, has_next }
+        ProcessResult {
+            count: turn.count,
+            has_next,
+        }
+    }
+}
+
+struct Turn<'t, D: Driver> {
+    transport: &'t TransportState<D>,
+    count: usize,
+    is_complete: bool,
+}
+
+impl<D: Driver> Drop for Turn<'_, D> {
+    fn drop(&mut self) {
+        if self.is_complete {
+            return;
+        }
+
+        let transport = self.transport;
+        let has_next = !transport.work_queue.queue.borrow().is_empty();
+
+        transport.hub.release(self.count);
+        transport.work_queue.in_hub_queue.set(has_next);
+        if has_next {
+            transport.hub.requeue(transport.slot());
+        }
     }
 }

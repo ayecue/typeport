@@ -99,6 +99,19 @@ impl OutputFolder {
         }
     }
 
+    /// `folder` is relative to `libs/duplex/rs/<package>`.
+    #[must_use]
+    pub fn create_rust(package: &'static str, folder: &str) -> Self {
+        Self {
+            language: Language::Rust,
+            folder: Repository::resolve_duplex()
+                .join("rs")
+                .join(package)
+                .join(folder),
+            package,
+        }
+    }
+
     #[must_use]
     pub fn create_rust_fixtures() -> Self {
         Self {

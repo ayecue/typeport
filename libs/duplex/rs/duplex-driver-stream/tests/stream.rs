@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use duplex_core::{Channel, ChannelOptions, ErrorCode};
 use duplex_driver_stream::{PortDriver, StreamDriver};
@@ -60,6 +61,33 @@ fn should_close_when_the_stream_ends() {
         drop(other_end);
         tokio::time::sleep(SETTLE_DELAY).await;
         assert_eq!(user.close_reason(), Some(ErrorCode::ConnectionLoss));
+    });
+}
+
+#[test]
+fn should_signal_its_disconnect_when_the_stream_ends() {
+    run_local(async {
+        let (stream, other_end) = tokio::io::duplex(STREAM_BYTES);
+        let (reader, writer) = tokio::io::split(stream);
+        let transport = StreamDriver::create_transport(reader, writer);
+        let disconnect = transport.driver().disconnect_event();
+
+        assert!(
+            tokio::time::timeout(SETTLE_DELAY, transport.driver().disconnect_event())
+                .await
+                .is_err(),
+            "the stream is open"
+        );
+        drop(other_end);
+        tokio::time::timeout(Duration::from_secs(5), disconnect)
+            .await
+            .expect("the disconnect is signalled");
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            transport.driver().disconnect_event(),
+        )
+        .await
+        .expect("a later wait completes at once");
     });
 }
 

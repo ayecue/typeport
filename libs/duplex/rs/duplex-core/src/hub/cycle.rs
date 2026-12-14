@@ -40,11 +40,17 @@ impl HubState {
         }
     }
 
-    pub(crate) fn enter_cycle(&self) {
+    pub(crate) fn enter_cycle(&self) -> CycleDepth<'_> {
         self.depth.set(self.depth.get() + 1);
+
+        CycleDepth(self)
     }
 
-    pub(crate) fn exit_cycle(&self) {
+    pub(crate) fn requeue(&self, transport: TransportId) {
+        self.queue.borrow_mut().push_back(transport);
+    }
+
+    fn exit_cycle(&self) {
         let depth = self.depth.get() - 1;
 
         self.depth.set(depth);
@@ -80,7 +86,8 @@ impl HubState {
             return;
         }
 
-        self.enter_cycle();
+        let _depth = self.enter_cycle();
+        let _activity = Activity(self);
 
         let mut start_time = None;
         let mut completed_items = 0;
@@ -124,12 +131,27 @@ impl HubState {
                 break;
             }
         }
+    }
+}
 
-        self.is_active.set(false);
-        if self.incoming_count.get() > 0 {
-            self.schedule();
+#[must_use]
+pub(crate) struct CycleDepth<'h>(&'h HubState);
+
+impl Drop for CycleDepth<'_> {
+    fn drop(&mut self) {
+        self.0.exit_cycle();
+    }
+}
+
+struct Activity<'h>(&'h HubState);
+
+impl Drop for Activity<'_> {
+    fn drop(&mut self) {
+        let hub = self.0;
+
+        hub.is_active.set(false);
+        if hub.incoming_count.get() > 0 {
+            hub.schedule();
         }
-
-        self.exit_cycle();
     }
 }

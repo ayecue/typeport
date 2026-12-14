@@ -8,6 +8,7 @@ mod fragments;
 mod handshake;
 mod hub;
 mod imports;
+mod panic;
 mod rs;
 mod scenarios;
 mod security;

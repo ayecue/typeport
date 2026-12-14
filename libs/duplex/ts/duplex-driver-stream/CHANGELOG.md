@@ -1,5 +1,9 @@
 # duplex-driver-stream
 
+## 0.2.0 · 2026-12-13
+
+Bundlers can now remove modules with unused exports (`"sideEffects": false`).
+
 ## 0.1.2 · 2026-12-12
 
 The published `exports` name only the files of the package: the `source` condition, which pointed at `src/index.ts`,

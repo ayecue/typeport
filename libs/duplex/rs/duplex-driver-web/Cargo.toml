@@ -14,17 +14,18 @@ doctest = false
 [features]
 # Secures hubs with Noise handshakes over the transport.
 security = ["duplex-core/security"]
+worker = ["dep:futures-channel", "dep:futures-core", "dep:typecast-binary", "web-sys/MessageChannel", "web-sys/console"]
 
 [dependencies]
 duplex-core.workspace = true
 wasm-bindgen.workspace = true
 fastrand.workspace = true
-futures-channel.workspace = true
-futures-core.workspace = true
+futures-channel = { workspace = true, optional = true }
+futures-core = { workspace = true, optional = true }
 js-sys.workspace = true
 duplex-scheduler = { workspace = true, features = ["web"] }
-web-sys = { workspace = true, features = ["EventTarget", "MessageChannel", "MessageEvent", "MessagePort", "console"] }
-typecast-binary.workspace = true
+web-sys = { workspace = true, features = ["EventTarget", "MessageEvent", "MessagePort"] }
+typecast-binary = { workspace = true, optional = true }
 typecast-core.workspace = true
 typecast-stream.workspace = true
 

@@ -12,13 +12,13 @@ change files become the change logs.
 ## A release
 
 1. Set the version, collect the change files, commit, and tag the commit `v<version>`. A release with new crates
-   publishes the crates locally between tagging and pushing the tag (see [New packages](#new-packages)).
+   needs a crates.io token in the `release` environment first (see [New crates](#new-crates)).
 2. The tag runs [`.github/workflows/release.yml`](../.github/workflows/release.yml), which builds and uploads
    everything without publishing:
    - **versions:** the version check, and that the tag names the workspace version;
    - **binaries:** `typeport-cli` with the `dist` profile (stripped, fat LTO, one codegen unit) for the eight targets of
      [`apps/cli/npm/platforms.json`](../apps/cli/npm/platforms.json), each on a runner of its platform;
-   - **packages:** `node scripts/release.mjs pack` packs the 50 crates (`cargo package --workspace`, which also
+   - **packages:** `node scripts/release.mjs pack` packs the 51 crates (`cargo package --workspace`, which also
      builds each from its package), the 12 npm runtime packages (`pnpm pack`, which writes the exact versions of
      `workspace:*` dependencies and replaces `exports` with `publishConfig.exports`: the packages ship `dist/` alone,
      so their published `exports` omit the `source` condition that this repository's tests and tools resolve to
@@ -35,9 +35,10 @@ change files become the change logs.
      `typeport-<target>[.exe]`, the files of the GitHub release.
 3. To publish, start the workflow by hand on the tag with the input `publish` set (it defaults to off). After the
    reviewers of the `release` environment approve, the publish jobs run one after the other:
-   1. **crates.io:** `rust-lang/crates-io-auth-action` exchanges the job's OIDC token for a short-lived token;
-      `cargo publish --locked` publishes the crates whose version crates.io lacks, in the order of their
-      dependencies, waiting for each to reach the index.
+   1. **crates.io:** `rust-lang/crates-io-auth-action` exchanges the job's OIDC token for a short-lived token, unless
+      the `release` environment has the secret `CARGO_REGISTRY_TOKEN`, which the job then uses instead (see
+      [New crates](#new-crates)); `cargo publish --locked` publishes the crates whose version crates.io lacks, in the
+      order of their dependencies, waiting for each to reach the index.
    2. **npm:** the platform packages, then the runtime packages after the packages they depend on, then
       `@typeport/cli`, each with `npm publish --provenance --access public` and npm's trusted publishing; versions npm
       already has are skipped. The lookup (`npm view <package>@<version> version --prefer-online`) can miss a version
@@ -133,7 +134,7 @@ Once every package exists, the workflow publishes with short-lived tokens:
 - **GitHub:** an environment `release` (Settings, Environments) with required reviewers and, optionally, a rule that
   allows only `v*` tags to deploy to it. A repository variable `NUGET_USER` with the nuget.org account name that owns
   the packages.
-- **crates.io:** for each of the 50 crates, Settings, Trusted Publishing: the repository `ayecue/typeport`, the
+- **crates.io:** for each of the 51 crates, Settings, Trusted Publishing: the repository `ayecue/typeport`, the
   workflow `release.yml` and the environment `release`.
 - **npm:** for each of the 21 packages, Settings, Trusted Publisher: GitHub Actions, `ayecue/typeport`, `release.yml`,
   environment `release`, with "npm publish" checked under **Allowed actions**; and set publishing access to require
@@ -150,12 +151,26 @@ the repository is public.
 Then **revoke the tokens** of the first publish (the crates.io API token, the npm granular token, the nuget.org API
 key and the GitHub personal access token) and empty `.env`.
 
-## New packages
+## New crates
 
 crates.io's trusted publishing publishes versions of existing crates only: for a crate it lacks, `cargo publish` in the
 workflow stops with `403 Forbidden: Trusted Publishing tokens do not support creating new crates`, and the crates after
-it in the order stay unpublished. A release with new crates therefore publishes every crate locally, with the
-crates.io token in `.env`, before the workflow publishes npm, NuGet and the GitHub release:
+it in the order stay unpublished. A release that adds crates, such as `duplex-driver-process` in 0.2.0, therefore
+publishes with a token once:
+
+1. Create a crates.io API token with the scopes `publish-new` and `publish-update`, and store it as the secret
+   `CARGO_REGISTRY_TOKEN` of the environment `release` (Settings, Environments, `release`).
+2. Release as usual: push the tag, then start the release workflow by hand on the tag with `publish` and approve the
+   `release` environment. While the secret exists, the job "Publish to crates.io" skips the exchange of its identity
+   (`crates-io-auth-action`) and gives the secret to `cargo publish`, as it does the exchanged token; the workflow
+   never prints it. crates.io allows a burst of 5 new crates and 30 new versions, then 1 new crate per 10 minutes and
+   1 new version per minute.
+3. Configure trusted publishing for each new crate (see [Trusted publishing afterwards](#trusted-publishing-afterwards)).
+4. Delete the secret from the environment and revoke the token on crates.io. The next release exchanges the job's
+   identity again.
+
+The crates can also be published from the owner's machine instead, with the crates.io token in `.env`, before the
+workflow publishes npm, NuGet and the GitHub release:
 
 1. Merge the release commit and push it. On that commit, create the tag without pushing it: `git tag v<version>`.
 2. Publish the crates from the tagged commit:
@@ -166,13 +181,10 @@ crates.io token in `.env`, before the workflow publishes npm, NuGet and the GitH
    ```
 
    `--only` selects steps of `crates`, `npm`, `nuget` and `github`; the crates step needs neither artifacts nor the
-   other tokens. crates.io allows a burst of 5 new crates and 30 new versions, then 1 new crate per 10 minutes and 1
-   new version per minute: a release of 50 crates, 3 of them new, waits about 20 minutes, which the script does by
-   itself after each `429 Too Many Requests`.
+   other tokens. The script waits by itself after each `429 Too Many Requests`.
 3. Push the tag (`git push origin v<version>`). The release workflow builds everything; start it again by hand on the
-   tag with `publish` and approve the `release` environment. Its crates.io job still exchanges the OIDC token, then
-   finds every crate on crates.io and publishes none; npm, NuGet and the GitHub release follow through trusted
-   publishing.
+   tag with `publish` and approve the `release` environment. Its crates.io job finds every crate on crates.io and
+   publishes none; npm, NuGet and the GitHub release follow through trusted publishing.
 4. Configure trusted publishing for the new crates.
 
 The script publishes only from the commit of the release tag, crates included; the tag is created first and pushed
@@ -204,8 +216,8 @@ sets `LangVersion` to `latest`, as the runtimes' projects do:
 </PropertyGroup>
 
 <ItemGroup>
-  <PackageReference Include="Typeport.Duplex.Core.Sources" Version="0.1.3" />
-  <PackageReference Include="Typeport.Typecast.Json.Sources" Version="0.1.3" />
+  <PackageReference Include="Typeport.Duplex.Core.Sources" Version="0.2.0" />
+  <PackageReference Include="Typeport.Typecast.Json.Sources" Version="0.2.0" />
 </ItemGroup>
 ```
 

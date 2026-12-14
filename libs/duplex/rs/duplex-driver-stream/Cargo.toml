@@ -15,17 +15,21 @@ doctest = false
 [features]
 # Enables Noise-secured stream transports.
 security = ["duplex-core/security"]
+stdio = ["tokio/io-std", "tokio/fs", "dep:rustix", "dep:windows-sys"]
 
 [dependencies]
 duplex-core.workspace = true
-tokio = { workspace = true, features = ["rt", "io-util", "io-std", "net", "sync", "time"] }
+tokio = { workspace = true, features = ["rt", "io-util", "net", "sync", "time"] }
 duplex-tokio.workspace = true
 duplex-scheduler = { workspace = true, features = ["tokio"] }
 typecast-stream.workspace = true
 typecast-binary.workspace = true
 
 [target.'cfg(unix)'.dependencies]
-rustix = { workspace = true, features = ["fs"] }
+rustix = { workspace = true, optional = true, features = ["fs", "stdio"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, optional = true, features = ["Win32_Foundation", "Win32_System_Console"] }
 
 [dev-dependencies]
 duplex-test-support = { workspace = true, features = ["tokio"] }
@@ -37,5 +41,21 @@ typeport-generator-ts = { path = "../../../generator/ts" }
 name = "main"
 path = "tests/main.rs"
 
-[lints]
-workspace = true
+[[example]]
+name = "stdio-calculator"
+required-features = ["stdio"]
+
+# `deny` lets the Windows stdio module use `expect(unsafe_code)` for `SetStdHandle`.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+single_match_else = "allow"
+too_many_lines = "allow"
+elidable_lifetime_names = "allow"
+similar_names = "allow"

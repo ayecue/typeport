@@ -7,6 +7,7 @@ pub mod dispatch;
 pub mod fragments;
 pub mod handshake;
 pub mod hub;
+pub mod panic;
 pub mod scenarios;
 pub mod security;
 pub mod streams;

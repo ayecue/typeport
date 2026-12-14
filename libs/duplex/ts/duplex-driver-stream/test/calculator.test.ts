@@ -7,10 +7,14 @@ import { Add, Divide, DivisionFailure, Log, Quotient } from './calculator.client
 import { BUILD_TIMEOUT, calculate, EXAMPLE, resolveExamplePath, calculators } from './support/calculator.js';
 
 beforeAll(() => {
-  execFileSync('cargo', ['build', '--quiet', '--package', 'duplex-driver-stream', '--example', EXAMPLE], {
-    cwd: inject('rust'),
-    stdio: 'inherit'
-  });
+  execFileSync(
+    'cargo',
+    ['build', '--quiet', '--package', 'duplex-driver-stream', '--features', 'stdio', '--example', EXAMPLE],
+    {
+      cwd: inject('rust'),
+      stdio: 'inherit'
+    }
+  );
   execFileSync(resolveExamplePath(), { input: '', stdio: ['pipe', 'ignore', 'inherit'] });
 }, BUILD_TIMEOUT);
 

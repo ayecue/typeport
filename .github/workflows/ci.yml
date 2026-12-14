@@ -66,6 +66,61 @@ jobs:
           git diff --exit-code
           test -z "$(git status --porcelain)"
 
+  # Workspace builds unify features, which can hide missing feature dependencies and `cfg` gates.
+  driver-features:
+    name: Driver features (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --target wasm32-unknown-unknown
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: driver-features
+          cache-on-failure: true
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - name: Rust driver features
+        run: |
+          check() {
+            local crate=$1
+            shift
+            for features in "$@"; do
+              case "$features" in
+                none) arguments=(--no-default-features) ;;
+                all) arguments=(--all-features) ;;
+                *) arguments=(--no-default-features --features "$features") ;;
+              esac
+              echo "::group::$crate (${features})"
+              cargo clippy --locked -p "$crate" "${arguments[@]}" --lib -- -D warnings
+              cargo clippy --locked -p "$crate" "${arguments[@]}" --all-targets -- -D warnings
+              cargo nextest run --locked -p "$crate" "${arguments[@]}" --no-tests=pass
+              echo "::endgroup::"
+            done
+          }
+          check duplex-driver-http none
+          check duplex-driver-memory none
+          check duplex-driver-websocket none
+          check duplex-driver-stream none stdio security all
+          check duplex-driver-process none host worker all
+      - name: Web features (wasm32)
+        run: |
+          for features in "" worker security worker,security; do
+            echo "::group::duplex-driver-web (${features:-none})"
+            cargo clippy --locked -p duplex-driver-web --target wasm32-unknown-unknown --no-default-features \
+              --features "$features" --lib -- -D warnings
+            echo "::endgroup::"
+          done
+          cargo clippy --locked -p duplex-core --target wasm32-unknown-unknown --lib -- -D warnings
+          cargo clippy --locked -p duplex-core --target wasm32-unknown-unknown --features security --lib -- -D warnings
+
   reman-worker:
     name: reman worker (${{ matrix.os }})
     strategy:

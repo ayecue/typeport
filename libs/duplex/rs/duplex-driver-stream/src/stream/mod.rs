@@ -1,11 +1,17 @@
-#[cfg(unix)]
+mod disconnect;
+#[cfg(feature = "stdio")]
 mod stdio;
 
+use std::future::Future;
+
+use disconnect::Disconnect;
 use duplex_core::{Capabilities, Driver, Transport, WeakTransport};
 use duplex_scheduler::TokioScheduler;
 use duplex_tokio::ReadGate;
-#[cfg(unix)]
-use stdio::{SavedFlags, Stdio};
+#[cfg(all(unix, feature = "stdio"))]
+use stdio::SavedFlags;
+#[cfg(feature = "stdio")]
+use stdio::Stdio;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
@@ -20,7 +26,8 @@ pub struct StreamDriver {
     write_task: JoinHandle<()>,
     scheduler: TokioScheduler,
     gate: ReadGate,
-    #[cfg(unix)]
+    disconnect: Disconnect,
+    #[cfg(all(unix, feature = "stdio"))]
     saved_flags: Option<SavedFlags>,
 }
 
@@ -42,12 +49,24 @@ impl StreamDriver {
         Transport::new(|transport| Self::new(name, reader, writer, transport))
     }
 
+    #[cfg(feature = "stdio")]
     #[must_use]
     pub fn from_stdio() -> Transport<Self> {
+        Self::from_stdio_parts(Stdio::open())
+    }
+
+    /// Redirects standard output to standard error (`print!`, and on Unix writes to file descriptor 1) and uses a
+    /// duplicate of the original standard output for transport `"stdio"`.
+    #[cfg(feature = "stdio")]
+    pub fn from_reserved_stdio() -> std::io::Result<Transport<Self>> {
+        Ok(Self::from_stdio_parts(Stdio::reserve()?))
+    }
+
+    #[cfg(feature = "stdio")]
+    fn from_stdio_parts(stdio: Stdio) -> Transport<Self> {
         Transport::new(|transport| {
             #[cfg(unix)]
             {
-                let stdio = Stdio::open();
                 let mut driver = Self::new("stdio", stdio.reader, stdio.writer, transport);
 
                 driver.saved_flags = stdio.saved_flags;
@@ -56,7 +75,7 @@ impl StreamDriver {
             }
 
             #[cfg(not(unix))]
-            Self::new("stdio", tokio::io::stdin(), tokio::io::stdout(), transport)
+            Self::new("stdio", stdio.reader, stdio.writer, transport)
         })
     }
 
@@ -89,22 +108,40 @@ impl StreamDriver {
     ) -> Self {
         let (batches, batch_rx) = mpsc::unbounded_channel();
         let gate = ReadGate::default();
+        let disconnect = Disconnect::default();
 
         Self {
             name,
             batches,
-            read_task: task::spawn_local(Self::read(reader, gate.clone(), transport.clone())),
-            write_task: task::spawn_local(Self::write(writer, batch_rx, transport)),
+            read_task: task::spawn_local(Self::read(
+                reader,
+                gate.clone(),
+                disconnect.clone(),
+                transport.clone(),
+            )),
+            write_task: task::spawn_local(Self::write(
+                writer,
+                batch_rx,
+                disconnect.clone(),
+                transport,
+            )),
             scheduler: TokioScheduler::new(),
             gate,
-            #[cfg(unix)]
+            disconnect,
+            #[cfg(all(unix, feature = "stdio"))]
             saved_flags: None,
         }
+    }
+
+    /// Completes on EOF, a read failure, or a write failure. The transport's channels then end with `ConnectionLoss`.
+    pub fn disconnect_event(&self) -> impl Future<Output = ()> + 'static {
+        self.disconnect.clone().wait()
     }
 
     async fn read(
         mut reader: impl AsyncRead + Unpin,
         gate: ReadGate,
+        disconnect: Disconnect,
         transport: WeakTransport<Self>,
     ) {
         let mut stream = RecordStream::<LengthEnvelope>::default();
@@ -122,12 +159,14 @@ impl StreamDriver {
             }
         }
 
+        disconnect.set();
         transport.handle_disconnect();
     }
 
     async fn write(
         mut writer: impl AsyncWrite + Unpin,
         mut batches: UnboundedReceiver<OutboundRecord>,
+        disconnect: Disconnect,
         transport: WeakTransport<Self>,
     ) {
         while let Some(batch) = batches.recv().await {
@@ -135,6 +174,7 @@ impl StreamDriver {
                 .await
                 .is_err()
             {
+                disconnect.set();
                 transport.handle_disconnect();
 
                 return;

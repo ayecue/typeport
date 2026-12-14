@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-core",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "Typed messages between the client and the provider of a protocol over any driver: the TypeScript side of the duplex-core crate",
   "license": "MIT",
   "repository": {
@@ -18,6 +18,7 @@
       "default": "./dist/index.js"
     }
   },
+  "sideEffects": false,
   "files": [
     "dist"
   ],

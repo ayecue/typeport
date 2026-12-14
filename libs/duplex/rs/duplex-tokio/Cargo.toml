@@ -7,16 +7,22 @@ license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 include.workspace = true
+autotests = false
 
 [lib]
 doctest = false
 
 [dependencies]
-tokio = { workspace = true, features = ["rt", "sync", "time", "net"] }
+tokio = { workspace = true, features = ["rt", "sync", "time", "net", "macros"] }
 fastrand.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["rt", "sync", "time", "net", "macros"] }
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
 
 [lints]
 workspace = true

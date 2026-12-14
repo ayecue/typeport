@@ -36,11 +36,14 @@ security = ["dep:x25519-dalek", "dep:ed25519-dalek", "dep:chacha20poly1305", "de
 [dev-dependencies]
 criterion.workspace = true
 duplex-core = { path = ".", features = ["security"] }
+duplex-driver-memory = { path = "../duplex-driver-memory" }
 duplex-protocol.workspace = true
 duplex-rs.workspace = true
-duplex-test-support = { workspace = true, features = ["security"] }
+duplex-scheduler = { workspace = true, features = ["tokio"] }
+duplex-test-support = { workspace = true, features = ["security", "tokio"] }
 serde_json.workspace = true
 snow.workspace = true
+tokio = { workspace = true, features = ["rt", "time"] }
 typedef-schema.workspace = true
 typedef-test-support.workspace = true
 typeport-generator-core = { path = "../../../generator/core" }

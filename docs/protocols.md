@@ -214,9 +214,12 @@ Core layouts, behavior, and executable scenarios live in [`libs/duplex/`](../lib
 | ------------------------------- | ---------------------------------- | ------------------------------------------ |
 | Worker                          | `duplex-driver-web`                | `@typeport/duplex-driver-worker`           |
 | Byte stream                     | `duplex-driver-stream`             | `@typeport/duplex-driver-stream`           |
+| Child-process worker            | `duplex-driver-process`            | `@typeport/duplex-driver-stream`           |
 | HTTP                            | `duplex-driver-http` provider      | `@typeport/duplex-driver-http` client      |
 | WebSocket                       | `duplex-driver-websocket` provider | `@typeport/duplex-driver-websocket` client |
 | Memory, for peers on one thread | `duplex-driver-memory`             | none                                       |
 | Tests                           | `duplex-test-support::Memory`      | Package test drivers                       |
+
+Rust drivers enable no feature by default; the [driver features](../libs/duplex/README.md#driver-features) list what a program enables, such as `stdio` of `duplex-driver-stream` for duplex over standard input and output.
 
 Drivers advertise `CLIENT`, `PROVIDER`, and `PERSISTENT` capabilities. Channels require a compatible driver. Protocols whose clients receive unsolicited messages require `PERSISTENT`. Driver packages document transport-specific setup and limits; TypeScript packages are indexed in the [TypeScript guide](../libs/duplex/ts/README.md#packages).

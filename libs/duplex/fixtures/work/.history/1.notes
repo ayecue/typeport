@@ -1,0 +1,11 @@
+# 1.0 (open)
+
++ core core
++ protocol protocol
++ protocol settings protocol
++ peer provider
++ peer client
++ enum WorkFailure
++ struct Variable
++ struct CountReport
++ struct RelayReport

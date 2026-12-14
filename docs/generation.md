@@ -196,8 +196,8 @@ or written by the build, as the project prefers.
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Typeport.Tools" Version="0.1.3" PrivateAssets="all" />
-  <PackageReference Include="Typeport.Typecast.Binary" Version="0.1.3" />
+  <PackageReference Include="Typeport.Tools" Version="0.2.0" PrivateAssets="all" />
+  <PackageReference Include="Typeport.Typecast.Binary" Version="0.2.0" />
 </ItemGroup>
 
 <ItemGroup>

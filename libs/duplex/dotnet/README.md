@@ -82,7 +82,7 @@ The crate that owns a protocol writes its C# from a generator test. Run the list
 Unity loads one assembly per plugin, so a plugin compiles the core sources into its own assembly, together with those of typecast-core, typecast-binary, typecast-stream and typedef-core, which the core and the generated types use, and those of duplex-driver-stream for its drivers. From NuGet, the plugin references `Typeport.Duplex.Driver.Stream.Sources`, which brings the source packages of the others:
 
 ```xml
-<PackageReference Include="Typeport.Duplex.Driver.Stream.Sources" Version="0.1.3" />
+<PackageReference Include="Typeport.Duplex.Driver.Stream.Sources" Version="0.2.0" />
 ```
 
 From a checkout of this repository, it compiles the folders themselves. `$(Typeport)`, the repository root, is defined by the root `Directory.Build.props`:

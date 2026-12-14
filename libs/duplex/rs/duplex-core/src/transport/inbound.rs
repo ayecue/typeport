@@ -36,7 +36,8 @@ impl<D: Driver> TransportState<D> {
         let batch = batch.buffer();
         let core = slices.core();
 
-        self.hub.enter_cycle();
+        let _depth = self.hub.enter_cycle();
+
         for slice in slices {
             let Ok(slice) = slice else {
                 break;
@@ -61,7 +62,6 @@ impl<D: Driver> TransportState<D> {
         }
 
         self.hub.process_read_batch();
-        self.hub.exit_cycle();
     }
 
     pub(crate) fn handle_disconnect(&self) {

@@ -1,0 +1,75 @@
+use core 1.0;
+
+/// Test protocol for `duplex-driver-process`.
+protocol Work = "work" {
+    provider Worker {
+        /// Exits the process with `exit_code` before it responds.
+        message Exit {
+            exit_code: u8,
+        } -> bool
+        /// Aborts the process before it responds.
+        message Abort {} -> bool
+        /// Panics on the handler thread when `on_handler_thread` is true, and on the transport's thread otherwise.
+        message Panic {
+            on_handler_thread: bool,
+        } -> Result<bool, WorkFailure>
+        /// Prints the text to standard output and responds with it.
+        message Print {
+            text: string,
+        } -> string
+        /// The worker's environment variables.
+        message Environment {} -> list<Variable>
+        /// Writes the text to standard error `count` times, then exits with 0.
+        message Stderr {
+            text: string,
+            count: u32,
+        } -> bool
+        /// Starts a process that sleeps, and responds with its id.
+        message Spawn {} -> u32
+        /// Blocks the handler thread when `on_handler_thread` is true, and the transport's thread otherwise.
+        /// `milliseconds` is the block duration; 0 blocks indefinitely. The response is the handler thread's call
+        /// count.
+        message Block {
+            milliseconds: u32,
+            on_handler_thread: bool,
+        } -> Result<u32, WorkFailure>
+        /// Sends the numbers from 1 to `to` from the handler thread, until the caller cancels.
+        message Count {
+            to: u32,
+        } -> Result<Stream<u32>, WorkFailure>
+        /// Reports the last item `Count` sent and whether its stream has a cancellation.
+        message LastCount {} -> CountReport
+        /// Calls the parent's `Wait` from the handler thread and responds with the resulting report.
+        message Relay {
+            count: u32,
+        } -> Result<RelayReport, WorkFailure>
+    }
+
+    client Parent {
+        /// Sends the numbers from 1 to `count`, and their sum as the end.
+        message Wait {
+            count: u32,
+        } -> Stream(_, u32)<u32>
+    }
+}
+
+enum WorkFailure {
+    Panic,
+    ThreadEnd,
+    Refusal,
+}
+
+struct Variable {
+    name: string,
+    value: string,
+}
+
+struct CountReport {
+    last_item: u32,
+    has_cancellation: bool,
+}
+
+struct RelayReport {
+    items: list<u32>,
+    end: u32,
+}
