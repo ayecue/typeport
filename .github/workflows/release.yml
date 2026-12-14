@@ -283,17 +283,8 @@ jobs:
       - name: Publish
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN || steps.auth.outputs.token }}
-        run: |
-          mapfile -t crates < <(node scripts/release.mjs crates-to-publish)
-          if [ ${#crates[@]} -eq 0 ]; then
-            echo "crates.io has every crate at this version"
-            exit 0
-          fi
-          arguments=()
-          for crate in "${crates[@]}"; do
-            arguments+=(--package "$crate")
-          done
-          cargo publish --locked "${arguments[@]}"
+        # release.mjs publishes only the crates crates.io lacks and waits out its rate limits.
+        run: node scripts/release.mjs publish --only crates
 
   # Publish platform packages first, runtime packages after their dependencies, then @typeport/cli. A prior attempt can
   # publish a version before npm-order observes it; npm-publish treats the resulting same-version E409 as published.

@@ -37,8 +37,9 @@ change files become the change logs.
    reviewers of the `release` environment approve, the publish jobs run one after the other:
    1. **crates.io:** `rust-lang/crates-io-auth-action` exchanges the job's OIDC token for a short-lived token, unless
       the `release` environment has the secret `CARGO_REGISTRY_TOKEN`, which the job then uses instead (see
-      [New crates](#new-crates)); `cargo publish --locked` publishes the crates whose version crates.io lacks, in the
-      order of their dependencies, waiting for each to reach the index.
+      [New crates](#new-crates)); `node scripts/release.mjs publish --only crates` runs `cargo publish --locked` for the
+      crates whose version crates.io lacks, in the order of their dependencies, waiting for each to reach the index. On
+      a crates.io rate limit (429) it waits until the time crates.io names and publishes the crates still missing.
    2. **npm:** the platform packages, then the runtime packages after the packages they depend on, then
       `@typeport/cli`, each with `npm publish --provenance --access public` and npm's trusted publishing; versions npm
       already has are skipped. The lookup (`npm view <package>@<version> version --prefer-online`) can miss a version
