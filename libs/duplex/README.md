@@ -14,7 +14,7 @@ channels over any transport in batches of binary frames ([SPEC.md](SPEC.md)).
 | [`duplex-scheduler`](rs/duplex-scheduler) | Clocks, sleeps, deferred callbacks and timers for Tokio, browsers and manual test runtimes |
 | [`duplex-tokio`](rs/duplex-tokio) | What the Tokio drivers share: worker-thread hubs, accept retries, read backpressure, and `LocalThread`/`LocalCaller`, which run closures from any thread on a thread whose `LocalSet` owns `!Send` state such as a transport |
 | [`duplex-driver-stream`](rs/duplex-driver-stream) | Byte streams: standard input and output, TCP, custom streams, and spawned-channel ports |
-| [`duplex-driver-process`](rs/duplex-driver-process) | Workers running as child processes over standard input and output, with host and worker APIs |
+| [`duplex-driver-process`](rs/duplex-driver-process) | Workers running as child processes over standard input and output, with host and worker APIs; the host also starts plain processes, without a duplex transport, with the same environment, tree kill and exit |
 | [`duplex-driver-http`](rs/duplex-driver-http), [`duplex-driver-websocket`](rs/duplex-driver-websocket) | HTTP and WebSocket providers |
 | [`duplex-driver-web`](rs/duplex-driver-web) | `postMessage` in browsers: workers and relayed ports |
 | [`duplex-driver-memory`](rs/duplex-driver-memory) | Transport pairs for peers on one thread |
@@ -28,7 +28,7 @@ No driver enables a feature by default: a program enables the side or the transp
 |---|---|---|
 | `duplex-driver-stream` | `stdio` | `StreamDriver::from_stdio`, and `from_reserved_stdio`, which points the process's standard output at standard error so that stray prints can't break the transport |
 | | `security` | Noise-secured stream transports |
-| `duplex-driver-process` | `host` | The side that starts the worker: `Command`, `Process`, `ProcessThread` |
+| `duplex-driver-process` | `host` | The side that starts the worker: `Command`, `Process`, `ProcessThread`, and `PlainProcess` for a process without a duplex transport |
 | | `worker` | The side that is the worker: `Worker`, `PanicPolicy`, `HandlerThread` |
 | `duplex-driver-web` | `worker` | The side that is a worker: `WorkerScope`, `WorkerListener`, `EventLoop` |
 | | `security` | Noise-secured transports |

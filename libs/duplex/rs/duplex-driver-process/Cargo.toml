@@ -1,6 +1,6 @@
 [package]
 name = "duplex-driver-process"
-description = "Tokio duplex-core workers over a child process's standard input and output: the host starts the worker, gets its transport, exit status and standard error, and stops it; the worker serves with a reserved standard output, a panic policy and blocking handlers on threads of their own"
+description = "Tokio duplex-core workers over a child process's standard input and output: the host starts the worker, gets its transport, exit status and standard error, stops it, and starts plain processes, without a duplex transport, with the same lifecycle; the worker serves with a reserved standard output, a panic policy and blocking handlers on threads of their own"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -20,6 +20,7 @@ host = [
     "dep:windows-sys",
     "windows-sys?/Win32_Security",
     "windows-sys?/Win32_System_JobObjects",
+    "windows-sys?/Win32_System_Threading",
 ]
 worker = ["duplex-driver-stream/stdio"]
 
@@ -49,6 +50,9 @@ typeport-generator-rs = { path = "../../../generator/rs" }
 
 [target.'cfg(unix)'.dev-dependencies]
 rustix = { workspace = true, features = ["process"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_Console"] }
 
 [[test]]
 name = "main"

@@ -4,7 +4,7 @@ use std::process::Stdio;
 
 pub(crate) use reader::StderrReader;
 
-/// Line endings are excluded, and calls run on the transport thread.
+/// Line endings are excluded, and calls run on the `LocalSet` thread.
 pub type StderrLineCallback = Box<dyn FnMut(&str) + Send>;
 
 pub enum StderrMode {

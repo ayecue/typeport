@@ -17,7 +17,8 @@ pub struct ProcessThread<S: 'static> {
 }
 
 impl<S: 'static> ProcessThread<S> {
-    pub(super) fn start(
+    /// `setup` runs on the new thread's current-thread runtime and `LocalSet`; its error is returned.
+    pub fn start(
         name: &str,
         setup: impl FnOnce() -> io::Result<(Process, S)> + Send + 'static,
     ) -> io::Result<Self> {

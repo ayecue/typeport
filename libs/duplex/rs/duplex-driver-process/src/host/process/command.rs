@@ -7,6 +7,7 @@ use std::time::Duration;
 use tokio::io::AsyncRead;
 
 use super::Process;
+use super::plain::PlainProcess;
 use super::thread::ProcessThread;
 use super::tree::ProcessTree;
 use crate::host::stderr::StderrMode;
@@ -18,6 +19,7 @@ pub struct Command {
     environment: Environment,
     stderr: StderrMode,
     is_tree_kill: bool,
+    is_window_hidden: bool,
     exit_wait: Duration,
 }
 
@@ -30,6 +32,7 @@ impl Command {
             environment: Environment::default(),
             stderr: StderrMode::default(),
             is_tree_kill: false,
+            is_window_hidden: false,
             exit_wait: Process::EXIT_WAIT,
         }
     }
@@ -56,8 +59,7 @@ impl Command {
         self
     }
 
-    /// The worker inherits only variables selected by `env_allow` and `env`. Windows also inherits `SystemRoot`,
-    /// which many programs require to start.
+    /// Windows also inherits `SystemRoot`, which many programs require to start.
     #[must_use]
     pub fn env_clear(mut self) -> Self {
         self.environment.clear();
@@ -94,7 +96,7 @@ impl Command {
         self
     }
 
-    /// Uses the worker's process group on Unix and its job object on Windows.
+    /// Uses the process group on Unix and the job object on Windows.
     #[must_use]
     pub fn kill_tree(mut self, is_tree_kill: bool) -> Self {
         self.is_tree_kill = is_tree_kill;
@@ -102,7 +104,16 @@ impl Command {
         self
     }
 
-    /// Used by `Process::explain` after disconnection and by `stop` after a kill. Defaults to
+    /// On Windows, the program and the console programs it starts run without a console window
+    /// (`CREATE_NO_WINDOW`). Other systems open no window for a child.
+    #[must_use]
+    pub fn hide_window(mut self, is_window_hidden: bool) -> Self {
+        self.is_window_hidden = is_window_hidden;
+
+        self
+    }
+
+    /// Used by `Process::explain` after disconnection and by `kill` and `stop` after a kill. Defaults to
     /// `Process::EXIT_WAIT`.
     #[must_use]
     pub fn exit_wait(mut self, exit_wait: Duration) -> Self {
@@ -115,51 +126,44 @@ impl Command {
     ///
     /// Outside a `LocalSet`.
     pub fn spawn(self) -> io::Result<Process> {
-        let mut command = tokio::process::Command::new(&self.program);
-
-        command
-            .args(&self.args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(self.stderr.to_stdio())
-            .kill_on_drop(true);
-        if let Some(folder) = &self.current_dir {
-            command.current_dir(folder);
-        }
-
-        self.environment.apply(&mut command);
-        if self.is_tree_kill {
-            ProcessTree::prepare(&mut command);
-        }
-
-        let mut child = command.spawn().map_err(|error| {
-            io::Error::new(
-                error.kind(),
-                format!(
-                    "the worker {} can't start: {error}",
-                    self.program.to_string_lossy()
-                ),
-            )
-        })?;
-        let tree = if self.is_tree_kill {
-            Some(ProcessTree::join(&child)?)
-        } else {
-            None
-        };
+        let (mut child, tree) = self.start(Stdio::piped())?;
         let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
             return Err(io::Error::other(
                 "the worker's standard streams aren't piped",
             ));
         };
-        let stderr = child
-            .stderr
-            .take()
-            .map(|stderr| Box::new(stderr) as Box<dyn AsyncRead + Unpin>);
+        let stderr = Self::take_stderr(&mut child);
 
         Ok(Process::start(
             Box::new(child),
             stdout,
             stdin,
+            stderr,
+            self.stderr,
+            tree,
+            self.exit_wait,
+        ))
+    }
+
+    /// Starts a plain process: `lines` receives its standard output lines without line endings on the `LocalSet`
+    /// thread; standard input is null.
+    ///
+    /// # Panics
+    ///
+    /// Outside a `LocalSet`.
+    pub fn spawn_plain(self, lines: impl FnMut(&str) + 'static) -> io::Result<PlainProcess> {
+        let (mut child, tree) = self.start(Stdio::null())?;
+        let Some(stdout) = child.stdout.take() else {
+            return Err(io::Error::other(
+                "the plain process's standard output isn't piped",
+            ));
+        };
+        let stderr = Self::take_stderr(&mut child);
+
+        Ok(PlainProcess::start(
+            Box::new(child),
+            stdout,
+            lines,
             stderr,
             self.stderr,
             tree,
@@ -179,6 +183,54 @@ impl Command {
 
             Ok((process, state))
         })
+    }
+
+    fn start(&self, stdin: Stdio) -> io::Result<(tokio::process::Child, Option<ProcessTree>)> {
+        let mut command = tokio::process::Command::new(&self.program);
+
+        command
+            .args(&self.args)
+            .stdin(stdin)
+            .stdout(Stdio::piped())
+            .stderr(self.stderr.to_stdio())
+            .kill_on_drop(true);
+        if let Some(folder) = &self.current_dir {
+            command.current_dir(folder);
+        }
+
+        self.environment.apply(&mut command);
+        if self.is_tree_kill {
+            ProcessTree::prepare(&mut command);
+        }
+
+        #[cfg(windows)]
+        if self.is_window_hidden {
+            command.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
+        }
+
+        let child = command.spawn().map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!(
+                    "the program {} can't start: {error}",
+                    self.program.to_string_lossy()
+                ),
+            )
+        })?;
+        let tree = if self.is_tree_kill {
+            Some(ProcessTree::join(&child)?)
+        } else {
+            None
+        };
+
+        Ok((child, tree))
+    }
+
+    fn take_stderr(child: &mut tokio::process::Child) -> Option<Box<dyn AsyncRead + Unpin>> {
+        child
+            .stderr
+            .take()
+            .map(|stderr| Box::new(stderr) as Box<dyn AsyncRead + Unpin>)
     }
 }
 

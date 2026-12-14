@@ -1,5 +1,4 @@
 use std::io;
-use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -8,6 +7,7 @@ use duplex_driver_process::{HandlerError, HandlerThread};
 use duplex_driver_stream::StreamDriver;
 use duplex_tokio::LocalCaller;
 
+use crate::sleeper::Sleeper;
 use crate::thread_state::ThreadState;
 use crate::work_provider::{
     Abort, Block, Count, CountReport, Environment, Exit, LastCount, Panic, Print, Relay,
@@ -50,24 +50,6 @@ impl WorkHandler {
         }
 
         std::thread::sleep(Duration::from_millis(u64::from(milliseconds)));
-    }
-
-    #[cfg(unix)]
-    fn create_sleeper() -> Command {
-        let mut command = Command::new("sleep");
-
-        command.arg("30");
-
-        command
-    }
-
-    #[cfg(windows)]
-    fn create_sleeper() -> Command {
-        let mut command = Command::new("ping");
-
-        command.args(["-n", "30", "127.0.0.1"]);
-
-        command
     }
 }
 
@@ -140,19 +122,8 @@ impl WorkerRouter for WorkHandler {
         std::process::exit(0);
     }
 
-    #[expect(
-        clippy::zombie_processes,
-        reason = "the test ends the sleeper with the worker's tree, and the sleeper's new parent reaps it"
-    )]
     fn handle_spawn(&self, _message: Spawn, responder: Responder<u32>, _next: NextMessage<Spawn>) {
-        let sleeper = Self::create_sleeper()
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("the sleeper starts");
-
-        responder.respond(sleeper.id());
+        responder.respond(Sleeper::start());
     }
 
     fn handle_block(
