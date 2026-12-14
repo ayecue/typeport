@@ -1,0 +1,28 @@
+{
+  "name": "@typeport/cli-linux-x64-musl",
+  "version": "0.3.0",
+  "description": "The typeport binary for Linux x64 with musl",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "apps/cli/npm/cli-linux-x64-musl"
+  },
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "libc": [
+    "musl"
+  ],
+  "files": [
+    "bin"
+  ],
+  "preferUnplugged": true,
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

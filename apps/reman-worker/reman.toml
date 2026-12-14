@@ -1,0 +1,6 @@
+[workspace]
+language = "rust"
+
+[project]
+kind = "app"
+release = false

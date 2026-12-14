@@ -3,9 +3,10 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use duplex_core::{Channel, ChannelOptions, HealthCheck, HealthCheckSetting};
-use duplex_driver_process::{Command, Process};
+use duplex_core::{Channel, ChannelOptions};
+use duplex_driver_process::{Command, Process, StderrMode};
 use duplex_driver_stream::StreamDriver;
+use tokio::sync::mpsc;
 
 use super::protocol::work_client::{Environment, Parent, ParentChannel, ParentRouter};
 use super::waiter::Waiter;
@@ -16,9 +17,6 @@ pub type ParentChannelOf = Channel<Parent, StreamDriver>;
 pub struct TestWorker;
 
 impl TestWorker {
-    pub const CLOSE_WINDOW: Duration = Duration::from_millis(150);
-    pub const HEALTH_CHECK: Duration = Duration::from_millis(50);
-
     pub fn path() -> &'static Path {
         static PATH: OnceLock<PathBuf> = OnceLock::new();
 
@@ -67,22 +65,17 @@ impl TestWorker {
         Command::new(Self::path())
     }
 
-    pub fn command_with_health_checks() -> Command {
-        Self::command().env(
-            "WORK_HEALTH_CHECK",
-            Self::HEALTH_CHECK.as_millis().to_string(),
-        )
-    }
+    /// A worker whose standard error lines reach the returned receiver.
+    pub fn spawn_with_stderr_lines() -> (Process, mpsc::UnboundedReceiver<String>) {
+        let (lines, line_receiver) = mpsc::unbounded_channel();
+        let process = Self::command()
+            .stderr(StderrMode::lines(move |line| {
+                let _ = lines.send(line.to_owned());
+            }))
+            .spawn()
+            .expect("the worker starts");
 
-    pub fn health_check_options() -> ChannelOptions {
-        ChannelOptions {
-            health_check: Some(HealthCheckSetting::On(HealthCheck {
-                interval: Self::HEALTH_CHECK,
-                unhealthy_threshold: 1,
-                close_threshold: 3,
-            })),
-            ..ChannelOptions::default()
-        }
+        (process, line_receiver)
     }
 
     /// Names are uppercase because Windows environment variables are case-insensitive.

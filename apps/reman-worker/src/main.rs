@@ -1,9 +1,11 @@
 use std::process::ExitCode;
 
-use reman_es_duplex::Duplex;
-use reman_es_schema::Schema;
+use reman_es_typeport::DefinitionEcosystem;
 use reman_worker::Worker;
 
 fn main() -> ExitCode {
-    Worker::new().ecosystem(Schema).ecosystem(Duplex).serve()
+    Worker::new()
+        .ecosystem(DefinitionEcosystem::SCHEMA)
+        .ecosystem(DefinitionEcosystem::DUPLEX)
+        .serve()
 }

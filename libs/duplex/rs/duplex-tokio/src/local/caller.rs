@@ -39,6 +39,7 @@ impl<S: 'static> LocalCaller<S> {
         }
     }
 
+    /// Dropping the returned future drops the job's future, which isn't polled again.
     pub async fn call<T, F, Fut>(&self, job: F) -> Result<T, ThreadEnd>
     where
         F: FnOnce(Rc<S>) -> Fut + Send + 'static,
@@ -61,6 +62,8 @@ impl<S: 'static> LocalCaller<S> {
             .map_err(|_| CallError::ThreadEnd)
     }
 
+    /// Dropping the returned stream drops the job's future, which isn't polled again: the job sees the cancellation
+    /// through its `CallWriter` only until its next `await`.
     pub fn call_stream<I, T, F, Fut>(&self, capacity: usize, job: F) -> CallStream<I, T>
     where
         F: FnOnce(Rc<S>, CallWriter<I>) -> Fut + Send + 'static,
@@ -78,10 +81,10 @@ impl<S: 'static> LocalCaller<S> {
             task::spawn_local(async move {
                 tokio::select! {
                     biased;
+                    () = cancellation_writer.await_cancel() => {}
                     output = future => {
                         let _ = reply.send(output);
                     }
-                    () = cancellation_writer.await_cancel() => {}
                 }
             });
         }));
@@ -104,8 +107,8 @@ impl<S: 'static> LocalCaller<S> {
                 task::spawn_local(async move {
                     let output = tokio::select! {
                         biased;
-                        output = future => Some(output),
                         () = reply.closed() => None,
+                        output = future => Some(output),
                     };
 
                     if let Some(output) = output {

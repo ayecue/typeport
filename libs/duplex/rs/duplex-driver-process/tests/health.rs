@@ -1,31 +1,30 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use duplex_core::{ChannelOptions, ErrorCode};
 use duplex_driver_process::ProcessError;
 use duplex_test_support::local::run_local;
 
+use crate::support::health::DrivenHealthChecks;
 use crate::support::protocol::work_client::{Block, ParentChannel};
 use crate::support::worker::TestWorker;
 
 #[test]
 fn should_stay_healthy_while_a_handler_thread_blocks() {
     run_local(async {
-        let process = TestWorker::command_with_health_checks()
-            .spawn()
-            .expect("the worker starts");
-        let channel = TestWorker::open(&process, TestWorker::health_check_options());
-        let block = TestWorker::CLOSE_WINDOW * 10;
-        let start = Instant::now();
-        let call_count = channel
+        let (process, mut line_receiver) = TestWorker::spawn_with_stderr_lines();
+        let channel = TestWorker::open(&process, DrivenHealthChecks::options());
+        let mut health_checks = DrivenHealthChecks::attach(&channel);
+        let _call = channel
             .send_block(&Block {
-                milliseconds: u32::try_from(block.as_millis()).expect("a short block"),
+                milliseconds: 0,
                 on_handler_thread: true,
             })
-            .expect("the call is sent")
-            .await;
+            .expect("the call is sent");
 
-        assert_eq!(call_count, Ok(1));
-        assert!(start.elapsed() >= block);
+        assert_eq!(line_receiver.recv().await.as_deref(), Some("block"));
+
+        health_checks.answer_pings_beyond_close_threshold().await;
+
         assert!(channel.connection().is_some(), "the connection stays open");
 
         process
@@ -38,16 +37,21 @@ fn should_stay_healthy_while_a_handler_thread_blocks() {
 #[test]
 fn should_close_a_connection_whose_handler_blocks_its_transport() {
     run_local(async {
-        let process = TestWorker::command_with_health_checks()
-            .spawn()
-            .expect("the worker starts");
-        let channel = TestWorker::open(&process, TestWorker::health_check_options());
-        let error = channel
+        let (process, mut line_receiver) = TestWorker::spawn_with_stderr_lines();
+        let channel = TestWorker::open(&process, DrivenHealthChecks::options());
+        let health_checks = DrivenHealthChecks::attach(&channel);
+        let call = channel
             .send_block(&Block {
                 milliseconds: 0,
                 on_handler_thread: false,
             })
-            .expect("the call is sent")
+            .expect("the call is sent");
+
+        assert_eq!(line_receiver.recv().await.as_deref(), Some("block"));
+
+        health_checks.miss_until_closed().await;
+
+        let error = call
             .await
             .expect_err("the health checks close the connection");
 

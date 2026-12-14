@@ -2,19 +2,20 @@ name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: [.changes/release.toml]
   workflow_dispatch:
     inputs:
-      publish:
-        description: Publish the packages to crates.io, npm and NuGet, and attach the binaries and the reman plugin to the GitHub release, after building them
+      dry-run:
+        description: List the packages, tag, release and assets without publishing them
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 env:
@@ -27,28 +28,9 @@ defaults:
     shell: bash
 
 jobs:
-  versions:
-    name: Versions
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - name: One version everywhere
-        run: node scripts/versions.mjs check
-      - name: The tag names the version
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          version=$(cargo metadata --no-deps --format-version 1 | node -p "JSON.parse(require('fs').readFileSync(0)).packages.find((crate) => crate.name === 'typeport-cli').version")
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "the tag $GITHUB_REF_NAME doesn't name the workspace version $version" >&2
-            exit 1
-          fi
-
+  # Each target builds on its own platform because `reman workers catalog` runs the worker.
   binaries:
-    name: Binary (${{ matrix.name }})
-    needs: versions
+    name: Binaries (${{ matrix.name }})
     strategy:
       fail-fast: false
       matrix:
@@ -73,22 +55,35 @@ jobs:
         run: sudo apt-get update && sudo apt-get install --yes musl-tools
       - uses: Swatinem/rust-cache@v2
         with:
+          workspaces: |
+            .
+            apps/reman-worker
           shared-key: release-${{ matrix.target }}
+      - uses: ./.github/actions/reman
       - name: Build
-        run: cargo build --profile dist --locked -p typeport-cli --target ${{ matrix.target }}
+        run: |
+          cargo build --profile dist --locked -p typeport-cli --target ${{ matrix.target }}
+          cargo build --release --locked --manifest-path apps/reman-worker/Cargo.toml -p reman-typeport \
+            --target ${{ matrix.target }}
       - name: Smoke test
         run: target/${{ matrix.target }}/dist/typeport --version
-      - name: Collect
+      - name: Assets
         run: |
-          mkdir -p binaries/${{ matrix.name }}
-          cp target/${{ matrix.target }}/dist/typeport* binaries/${{ matrix.name }}/
-          rm -f binaries/${{ matrix.name }}/*.d binaries/${{ matrix.name }}/*.pdb
+          binary_suffix=$([ "$RUNNER_OS" = Windows ] && echo .exe || true)
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+
+          mkdir -p assets
+          cp "target/${{ matrix.target }}/dist/typeport$binary_suffix" "assets/typeport-${{ matrix.target }}$binary_suffix"
+          reman workers catalog --version "$version" --target ${{ matrix.target }} \
+            --url "https://github.com/${{ github.repository }}/releases/download/v$version/" --output assets \
+            "apps/reman-worker/target/${{ matrix.target }}/release/reman-typeport$binary_suffix"
       - uses: actions/upload-artifact@v7
         with:
-          name: binary-${{ matrix.name }}
-          path: binaries/${{ matrix.name }}
+          name: assets-${{ matrix.name }}
+          path: assets
           if-no-files-found: error
 
+  # Pack the npm and NuGet packages that contain binaries here; reman packs the other packages.
   packages:
     name: Packages
     needs: binaries
@@ -111,273 +106,106 @@ jobs:
         run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@v8
         with:
-          pattern: binary-*
-          path: binaries
-      - name: Crates, npm runtimes and NuGet runtimes
-        run: node scripts/release.mjs pack --out packages
-      - name: '@typeport/cli and its platform packages'
+          pattern: assets-*
+          path: assets
+      - name: Packages with the binaries
         run: |
           arguments=()
-          for name in $(node -p "require('./apps/cli/npm/platforms.json').map((platform) => platform.name).join(' ')"); do
-            binary=$(find "binaries/binary-$name" -name 'typeport*' -type f | head -n 1)
-            arguments+=(--binary "$name=$binary")
-          done
-          node apps/cli/npm/scripts/pack.mjs --out packages/npm "${arguments[@]}"
-          rm -rf packages/npm/packages packages/npm/tarballs.txt
-      - name: Typeport.Tools
-        run: |
-          for name in $(node -p "require('./apps/cli/npm/platforms.json').map((platform) => platform.name + ':' + platform.rid).join(' ')"); do
-            mkdir -p "tools/${name#*:}"
-            cp "binaries/binary-${name%%:*}"/typeport* "tools/${name#*:}/"
-            chmod +x "tools/${name#*:}"/typeport*
-          done
-          dotnet pack apps/cli/nuget/Typeport.Tools.csproj -p:TypeportBinaries="$PWD/tools" -o packages/nuget
-      - uses: actions/upload-artifact@v7
-        with:
-          name: crates
-          path: packages/crates/*.crate
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        with:
-          name: npm-packages
-          path: packages/npm/*.tgz
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        with:
-          name: nuget-packages
-          path: packages/nuget/*.nupkg
-          if-no-files-found: error
-
-  reman-worker-binaries:
-    name: reman worker (${{ matrix.name }})
-    needs: versions
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: darwin-arm64, target: aarch64-apple-darwin, os: macos-15 }
-          - { name: darwin-x64, target: x86_64-apple-darwin, os: macos-15 }
-          - { name: linux-x64-gnu, target: x86_64-unknown-linux-gnu, os: ubuntu-24.04 }
-          - { name: linux-arm64-gnu, target: aarch64-unknown-linux-gnu, os: ubuntu-24.04-arm }
-          - { name: linux-x64-musl, target: x86_64-unknown-linux-musl, os: ubuntu-24.04, musl: true }
-          - { name: linux-arm64-musl, target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm, musl: true }
-          - { name: win32-x64, target: x86_64-pc-windows-msvc, os: windows-2025 }
-          - { name: win32-arm64, target: aarch64-pc-windows-msvc, os: windows-11-arm }
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Toolchain
-        run: |
-          rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
-          rustup default stable
-      - name: musl tools
-        if: matrix.musl
-        run: sudo apt-get update && sudo apt-get install --yes musl-tools
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: apps/reman-worker
-          shared-key: reman-worker-${{ matrix.target }}
-      - name: Build
-        run: >-
-          cargo build --release --locked --manifest-path apps/reman-worker/Cargo.toml -p reman-typeport-worker
-          --target ${{ matrix.target }}
-      - name: Collect worker binary
-        run: |
-          mkdir -p worker
-          cp apps/reman-worker/target/${{ matrix.target }}/release/reman-typeport-worker* worker/
-          rm -f worker/*.d worker/*.pdb
-      - uses: actions/upload-artifact@v7
-        with:
-          name: reman-worker-${{ matrix.name }}
-          path: worker
-          if-no-files-found: error
-
-  reman-plugin:
-    name: reman plugin
-    needs: reman-worker-binaries
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: reman-worker-*
-          path: workers
-      - name: Manifest
-        run: |
-          version=$(cargo metadata --no-deps --format-version 1 | node -p "JSON.parse(require('fs').readFileSync(0)).packages.find((crate) => crate.name === 'typeport-cli').version")
-          arguments=()
           for platform in $(node -p "require('./apps/cli/npm/platforms.json').map((platform) => platform.name + ':' + platform.target).join(' ')"); do
-            binary=$(find "workers/reman-worker-${platform%%:*}" -name 'reman-typeport-worker*' -type f | head -n 1)
-            arguments+=(--binary "${platform#*:}=$binary")
+            binary=$(find "assets/assets-${platform%%:*}" -name "typeport-${platform#*:}*" -type f | head -n 1)
+            arguments+=(--binary "${platform%%:*}=$binary")
           done
-          node apps/reman-worker/scripts/reman-plugin.mjs --version "$version" \
-            --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$version" --out assets "${arguments[@]}"
+          node scripts/pack.mjs --prebuilt --out target/release-packages "${arguments[@]}"
+      # Build every crate from its package before publishing to any registry.
+      - name: Crates
+        run: cargo package --workspace --locked --exclude typedef-test-support --exclude typeport-example-custom-language
+        env:
+          CARGO_TARGET_DIR: target/package-check
       - uses: actions/upload-artifact@v7
         with:
-          name: reman-plugin
-          path: assets
+          name: release-packages
+          path: target/release-packages
           if-no-files-found: error
 
-  release-assets:
-    name: Release assets
-    needs: [binaries, reman-plugin]
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: binary-*
-          path: binaries
-      - uses: actions/download-artifact@v8
-        with:
-          name: reman-plugin
-          path: assets
-      - name: Binaries
-        run: |
-          for platform in $(node -p "require('./apps/cli/npm/platforms.json').map((platform) => platform.name + ':' + platform.target).join(' ')"); do
-            binary=$(find "binaries/binary-${platform%%:*}" -name 'typeport*' -type f | head -n 1)
-            extension=""
-            if [[ "$binary" == *.exe ]]; then
-              extension=".exe"
-            fi
-            cp "$binary" "assets/typeport-${platform#*:}$extension"
-          done
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-assets
-          path: assets
-          if-no-files-found: error
-
-  # crates.io publishes from the source of the same commit; `cargo publish` orders the crates by their dependencies
-  # and waits for each to appear in the index.
-  publish-crates:
-    name: Publish to crates.io
-    needs: packages
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
-    runs-on: ubuntu-24.04
-    environment: release
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      HAS_REGISTRY_SECRET: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Rust
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      # crates.io trusted publishing cannot create crates, so a release that adds crates uses CARGO_REGISTRY_TOKEN.
-      - uses: rust-lang/crates-io-auth-action@v1
-        id: auth
-        if: env.HAS_REGISTRY_SECRET != 'true'
-      - name: Publish
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN || steps.auth.outputs.token }}
-        # release.mjs publishes only the crates crates.io lacks and waits out its rate limits.
-        run: node scripts/release.mjs publish --only crates
-
-  # Publish platform packages first, runtime packages after their dependencies, then @typeport/cli. A prior attempt can
-  # publish a version before npm-order observes it; npm-publish treats the resulting same-version E409 as published.
-  publish-npm:
-    name: Publish to npm
-    needs: publish-crates
-    runs-on: ubuntu-24.04
-    environment: release
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          registry-url: https://registry.npmjs.org
-      - name: npm with trusted publishing
-        run: npm install --global npm@latest
-      - uses: actions/download-artifact@v8
-        with:
-          name: npm-packages
-          path: packages
-      - name: Publish
-        run: |
-          mapfile -t tarballs < <(node scripts/release.mjs npm-order packages)
-          for tarball in "${tarballs[@]}"; do
-            node scripts/release.mjs npm-publish "$tarball" -- --provenance --access public
-          done
-
-  publish-nuget:
-    name: Publish to NuGet
-    needs: publish-npm
-    runs-on: ubuntu-24.04
-    environment: release
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-      - uses: actions/download-artifact@v8
-        with:
-          name: nuget-packages
-          path: packages
-      - uses: NuGet/login@v1
-        id: login
-        with:
-          user: ${{ vars.NUGET_USER }}
-      - name: Publish
-        env:
-          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-        run: |
-          mapfile -t packages < <(node scripts/release.mjs nuget-order packages)
-          for package in "${packages[@]}"; do
-            dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json \
-              --skip-duplicate
-          done
-
-  # Existing assets must not be replaced: repositories pin the SHA-256 of the reman plugin's files in reman.lock.
-  publish-release-assets:
-    name: Attach the release assets to the GitHub release
-    needs: [publish-nuget, release-assets]
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
+  publish:
+    name: Publish
+    needs: [binaries, packages]
     runs-on: ubuntu-24.04
     environment: release
     permissions:
       contents: write
+      id-token: write
+    env:
+      HAS_REGISTRY_SECRET: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run && 'true' || '' }}
     steps:
+      # `reman release publish` reads existing tags from the repository history.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - name: npm with trusted publishing
+        run: npm install --global npm@latest
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: ./.github/actions/reman
+      - name: reman workers
+        run: scripts/install-workers.sh
+      - name: npm runtimes
+        run: pnpm install --frozen-lockfile && pnpm -r build
       - uses: actions/download-artifact@v8
         with:
-          name: release-assets
-          path: assets
-      - name: Attach release assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          pattern: assets-*
+          path: target/target-assets
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-packages
+          path: target/release-packages
+      - name: Release assets
         run: |
-          version=$(jq --raw-output .version assets/reman-plugin.json)
-          tag="v$version"
-          if ! gh release view "$tag" > /dev/null 2>&1; then
-            gh release create "$tag" --verify-tag --title "typeport $version" --notes "typeport $version"
-          fi
-          releaseAssetNames=$(gh release view "$tag" --json assets --jq '.assets[].name')
-          for asset in assets/*; do
-            if grep --quiet --line-regexp --fixed-strings "$(basename "$asset")" <<< "$releaseAssetNames"; then
-              echo "the release has $(basename "$asset") already"
-            else
-              gh release upload "$tag" "$asset"
-            fi
+          mkdir -p target/release-assets
+          catalog_merges=()
+          for artifact_folder in target/target-assets/assets-*; do
+            cp "$artifact_folder"/typeport-* target/release-assets/
+            catalog_merges+=(--merge "$artifact_folder")
           done
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          reman workers catalog --version "$version" --output target/release-assets "${catalog_merges[@]}"
+          cd target/release-assets
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Release check
+        run: reman check
+      # New crates require the environment's CARGO_REGISTRY_TOKEN because crates.io trusted publishing cannot create
+      # them. The exchanged token expires after 30 minutes, so crates.io is published immediately after the exchange.
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: crates-io
+        if: env.HAS_REGISTRY_SECRET != 'true'
+      - name: crates.io
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN || steps.crates-io.outputs.token }}
+        run: reman release publish --registry crates.io ${DRY_RUN:+--dry-run}
+      - uses: NuGet/login@v1
+        id: nuget
+        with:
+          user: ${{ vars.NUGET_USER }}
+      # npm uses the job's identity for trusted publishing. New packages require the environment's NPM_TOKEN once.
+      - name: npm and NuGet
+        env:
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: reman release publish --registry npm --registry nuget --packages target/release-packages ${DRY_RUN:+--dry-run}
+      - name: GitHub release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: reman release publish --host ${DRY_RUN:+--dry-run}

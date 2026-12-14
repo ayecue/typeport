@@ -1,0 +1,39 @@
+# scripts/install-workers.sh points `typeport` at the worker built from this checkout.
+[catalogs]
+reman = "https://github.com/ayecue/reman/releases/download/v1.1.1/reman-catalog.json"
+typeport = "https://github.com/ayecue/typeport/releases/latest/download/reman-catalog.json"
+
+[repository]
+vcs = "git"
+host = "github"
+tag = "v{version}"
+versioning = "pull-request"
+
+[repository.project]
+changelog = "CHANGELOG.md"
+skip = ["tests/**", "README.md"]
+
+[[workspace]]
+language = "rust"
+
+[[workspace]]
+language = "typescript"
+
+[[workspace]]
+language = "dotnet"
+
+[version-groups.typeport]
+projects = ["rs/*", "ts/@typeport/*", "dotnet/Typeport.*"]
+
+[languages.rust]
+publish = true
+
+[languages.typescript]
+publish = true
+
+[languages.dotnet]
+publish = true
+
+# `typeport` from this checkout locks libs/duplex/core.
+[languages.duplex]
+lock = "cargo run --quiet --locked -p typeport-cli -- lock --with-imports {folders}"
