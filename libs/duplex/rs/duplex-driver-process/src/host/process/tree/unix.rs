@@ -18,7 +18,7 @@ impl ProcessTree {
             .id()
             .and_then(|id| i32::try_from(id).ok())
             .and_then(Pid::from_raw)
-            .ok_or_else(|| io::Error::other("the worker has no process id for its group"))?;
+            .ok_or_else(|| io::Error::other("the process has no id for its group"))?;
 
         Ok(Self { group })
     }
@@ -28,7 +28,7 @@ impl ProcessTree {
             Ok(()) | Err(Errno::SRCH) => Ok(()),
             Err(error) => Err(io::Error::new(
                 io::Error::from(error).kind(),
-                format!("the worker's process group can't be killed: {error}"),
+                format!("the process group can't be killed: {error}"),
             )),
         }
     }

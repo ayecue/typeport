@@ -1,5 +1,7 @@
 mod handler;
+mod plain;
 mod settings;
+mod sleeper;
 mod thread_state;
 #[rustfmt::skip]
 #[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
@@ -12,10 +14,15 @@ use std::process::ExitCode;
 use duplex_core::{Channel, ChannelOptions};
 use duplex_tokio::LocalCaller;
 use handler::WorkHandler;
+use plain::PlainProgram;
 use settings::Settings;
 use work_provider::{Worker, WorkerRouter};
 
 fn main() -> ExitCode {
+    if let Some(program) = PlainProgram::from_args() {
+        return program.run();
+    }
+
     let settings = Settings::read();
 
     duplex_driver_process::Worker::new()

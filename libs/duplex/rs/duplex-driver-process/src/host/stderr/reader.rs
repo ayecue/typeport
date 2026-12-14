@@ -3,12 +3,12 @@ use std::sync::Arc;
 use tokio::io::{AsyncRead, AsyncReadExt};
 
 use super::StderrLineCallback;
+use crate::host::line_buffer::LineBuffer;
 use crate::host::process::ProcessState;
 
 pub(crate) struct StderrReader {
     tail: usize,
-    lines: Option<StderrLineCallback>,
-    line: Vec<u8>,
+    lines: Option<LineBuffer<StderrLineCallback>>,
     state: Arc<ProcessState>,
 }
 
@@ -22,8 +22,7 @@ impl StderrReader {
     ) -> Self {
         Self {
             tail,
-            lines,
-            line: Vec::new(),
+            lines: lines.map(LineBuffer::new),
             state,
         }
     }
@@ -47,35 +46,15 @@ impl StderrReader {
             let chunk = &buffer[..count];
 
             self.state.append_stderr(chunk, self.tail);
-            if self.lines.is_some() {
-                self.split_lines(chunk);
+            if let Some(lines) = &mut self.lines {
+                lines.push(chunk);
             }
         }
 
-        if !self.line.is_empty() {
-            self.emit_line();
+        if let Some(lines) = &mut self.lines {
+            lines.end();
         }
 
         self.state.end_stderr();
-    }
-
-    fn split_lines(&mut self, chunk: &[u8]) {
-        for &byte in chunk {
-            if byte == b'\n' {
-                self.emit_line();
-            } else {
-                self.line.push(byte);
-            }
-        }
-    }
-
-    fn emit_line(&mut self) {
-        let line = self.line.strip_suffix(b"\r").unwrap_or(&self.line);
-
-        if let Some(lines) = &mut self.lines {
-            lines(&String::from_utf8_lossy(line));
-        }
-
-        self.line.clear();
     }
 }

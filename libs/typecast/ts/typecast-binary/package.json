@@ -1,6 +1,6 @@
 {
   "name": "@typeport/typecast-binary",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Binary encoding of typedef values: positional fields after their flags, varints and zigzag integers",
   "license": "MIT",
   "repository": {

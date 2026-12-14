@@ -17,7 +17,7 @@ impl ProcessTree {
     pub(crate) fn join(child: &Child) -> io::Result<Self> {
         let process = child
             .raw_handle()
-            .ok_or_else(|| io::Error::other("the worker has no process handle for its job"))?;
+            .ok_or_else(|| io::Error::other("the process has no handle for its job"))?;
         // SAFETY: null security attributes and a null name are valid arguments; they create an unnamed job with the
         // default security descriptor.
         let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
@@ -51,7 +51,7 @@ impl ProcessTree {
 
         io::Error::new(
             error.kind(),
-            format!("the worker's job can't be {action}: {error}"),
+            format!("the process's job can't be {action}: {error}"),
         )
     }
 }

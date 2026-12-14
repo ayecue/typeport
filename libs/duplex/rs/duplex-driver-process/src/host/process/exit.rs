@@ -6,7 +6,7 @@ use std::time::Duration;
 pub struct Exit {
     /// `None` represents an in-process worker without an exit status.
     pub status: Option<ExitStatus>,
-    /// Set when `Process::stop` or `kill` terminates the worker.
+    /// Set by `stop` or `kill`.
     pub is_kill: bool,
     pub run_time: Duration,
 }

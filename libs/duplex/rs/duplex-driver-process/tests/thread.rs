@@ -1,6 +1,9 @@
+use std::io;
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use duplex_core::ChannelOptions;
+use duplex_driver_process::{Process, ProcessThread, StderrMode};
 use duplex_tokio::CallError;
 
 use crate::support::protocol::work_client::{Count, LastCount, ParentChannel, Relay, RelayReport};
@@ -35,6 +38,68 @@ fn should_call_a_worker_on_its_thread_from_any_thread() {
 
     assert!(exit.status.is_some_and(|status| status.success()), "{exit}");
     assert_eq!(thread.exit().map(Result::ok), Some(Some(exit)));
+}
+
+#[test]
+fn should_call_a_worker_the_host_started_itself_on_its_thread() {
+    let thread = ProcessThread::start("parts", || {
+        let mut child = tokio::process::Command::new(TestWorker::path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()?;
+        let (Some(stdin), Some(stdout), Some(stderr)) =
+            (child.stdin.take(), child.stdout.take(), child.stderr.take())
+        else {
+            return Err(io::Error::other(
+                "the worker's standard streams aren't piped",
+            ));
+        };
+        let process = Process::from_parts(
+            child,
+            stdout,
+            stdin,
+            Some(Box::new(stderr)),
+            StderrMode::default(),
+        );
+        let channel = TestWorker::open(&process, ChannelOptions::default());
+
+        Ok((process, channel))
+    })
+    .expect("the worker starts");
+    let report = thread.caller().call_sync(|state| async move {
+        state
+            .1
+            .send_relay(&Relay { count: 2 })
+            .expect("the call is sent")
+            .await
+    });
+
+    assert_eq!(
+        report,
+        Ok(Ok(RelayReport {
+            items: vec![1, 2],
+            end: 3,
+        }))
+    );
+
+    let exit = thread
+        .stop(Duration::from_secs(5))
+        .expect("the worker stops");
+
+    assert!(exit.status.is_some_and(|status| status.success()), "{exit}");
+}
+
+#[test]
+fn should_return_the_error_of_a_failed_setup() {
+    let error = ProcessThread::<()>::start("refused", || {
+        Err(io::Error::other("the host refuses the worker"))
+    })
+    .err()
+    .expect("the setup fails");
+
+    assert_eq!(error.to_string(), "the host refuses the worker");
 }
 
 #[test]

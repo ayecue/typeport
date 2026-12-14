@@ -67,7 +67,7 @@ impl Supervisor {
     }
 }
 
-/// Dropping the `LocalSet` before worker exit kills the process tree; `kill_on_drop` terminates the child process.
+/// Dropping the `LocalSet` before process exit kills the process tree; `kill_on_drop` terminates the child process.
 impl Drop for Supervisor {
     fn drop(&mut self) {
         if !self.is_exit
