@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/cli/">
+    <Project Path="apps/cli/nuget/Typeport.Tools.csproj" />
+  </Folder>
   <Folder Name="/typedef/">
     <Project Path="libs/typedef/dotnet/typedef-core/src/Typeport.Typedef.Core.csproj" />
     <Project Path="libs/typedef/dotnet/typedef-core/sources/Typeport.Typedef.Core.Sources.csproj" />

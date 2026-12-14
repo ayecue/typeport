@@ -1,0 +1,26 @@
+name: reman
+description: Installs reman after verifying its release checksums
+
+runs:
+  using: composite
+  steps:
+    - name: Install reman
+      shell: bash
+      env:
+        REMAN_VERSION: 1.1.1
+        # The SHA-256 of the release's SHA256SUMS, which lists the SHA-256 of each binary.
+        REMAN_SHA256SUMS: cf7c0e939d15e526574d9d810046a57d1e2a09d4975fe79ecbf2593d83718de7
+      run: |
+        binary="reman-$(rustc --print host-tuple)$([ "$RUNNER_OS" = Windows ] && echo .exe || true)"
+        release_url="https://github.com/ayecue/reman/releases/download/v$REMAN_VERSION"
+        folder="$RUNNER_TEMP/reman"
+
+        mkdir -p "$folder"
+        cd "$folder"
+        curl --fail --location --silent --show-error --output SHA256SUMS "$release_url/SHA256SUMS"
+        echo "$REMAN_SHA256SUMS  SHA256SUMS" | shasum --algorithm 256 --check --strict
+        curl --fail --location --silent --show-error --output "$binary" "$release_url/$binary"
+        grep " $binary\$" SHA256SUMS | shasum --algorithm 256 --check --strict
+        mv "$binary" "reman$([ "$RUNNER_OS" = Windows ] && echo .exe || true)"
+        chmod +x reman*
+        echo "$folder" >> "$GITHUB_PATH"

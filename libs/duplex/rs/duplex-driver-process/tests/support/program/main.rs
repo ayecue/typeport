@@ -9,7 +9,7 @@ mod work_provider;
 use std::io;
 use std::process::ExitCode;
 
-use duplex_core::Channel;
+use duplex_core::{Channel, ChannelOptions};
 use duplex_tokio::LocalCaller;
 use handler::WorkHandler;
 use settings::Settings;
@@ -22,7 +22,7 @@ fn main() -> ExitCode {
         .panic_policy(settings.panic_policy)
         .reserve_stdout(settings.is_stdout_for_transport)
         .serve(|transport| async move {
-            let channel = Channel::<Worker, _>::new(&transport, settings.channel_options());
+            let channel = Channel::<Worker, _>::new(&transport, ChannelOptions::default());
             let relay = LocalCaller::serve(channel.clone());
 
             WorkHandler::start(relay)?.attach(&channel);

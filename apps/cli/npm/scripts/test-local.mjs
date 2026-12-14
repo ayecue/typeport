@@ -47,16 +47,10 @@ const project = join(folder, 'project');
 console.log(`testing in ${folder}`);
 run(
   'node',
-  [
-    join(npmFolder, 'scripts/pack.mjs'),
-    '--out',
-    packages,
-    '--binary',
-    `${getHostPlatform()}=${binary}`,
-    '--only-binaries'
-  ],
+  [join(repository, 'scripts/pack.mjs'), '--prebuilt', '--out', packages, '--binary', `${getHostPlatform()}=${binary}`],
   repository
 );
+run('pnpm', ['pack', '--pack-destination', packages], join(npmFolder, 'cli'));
 
 const runtimes = ['typedef-core', 'typecast-core', 'typecast-binary', 'typecast-json'];
 

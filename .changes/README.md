@@ -1,6 +1,10 @@
 # Change files
 
-Each change that a release note should mention adds a file here, `<date>/<slug>.md`:
+Add a change file to `pending/` with `reman change` for each package change that belongs in the release notes:
+
+```sh
+reman change rs/typedef-schema:minor ts/@typeport/typedef-core:patch -m "What changed, for the users of the packages."
+```
 
 ```md
 ---
@@ -8,16 +12,12 @@ rs/typedef-schema: minor
 ts/@typeport/typedef-core: patch
 ---
 
-What changed, in a sentence or two, for the users of the listed projects.
+What changed, for the users of the packages.
 ```
 
-The front matter lists each project the change affects, by language and name (`rs/<crate>`, `ts/<package>`,
-`dotnet/<project>`, `duplex/<definition folder>`), with the version bump it needs: `major`, `minor`, `patch`, or `none`
-for a change that needs no release. `node scripts/versions.mjs check` (part of `make lint`) rejects unknown projects and
-bumps.
+The front matter names each package the change affects, by language and name (`rs/<crate>`, `ts/<package>`,
+`dotnet/<package>`, `duplex/<definition folder>`), with the level of the change: `major`, `minor`, `patch`, or `none` for
+a change that needs no release.
 
-All crates, npm packages and NuGet packages share one version, the Cargo workspace's, and are released together. A
-release takes the largest bump of its change files, sets the new version everywhere with
-`node scripts/versions.mjs set <version>`, collects the files into the `CHANGELOG.md` of each listed project under that
-version, and removes them; a project without changes gets the version without a change log entry. Until the release
-tool is part of this repository, releases are prepared by hand from these files.
+`reman release prepare` adds the changes to each package's change log and moves the change files into a folder named
+for the release date. `release.toml` records every package's version at the last release.

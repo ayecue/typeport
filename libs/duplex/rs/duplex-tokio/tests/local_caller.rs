@@ -1,8 +1,11 @@
+use std::future::Future;
 use std::rc::Rc;
 use std::sync::mpsc;
+use std::task::{Context, Waker};
 use std::time::Duration;
 
 use duplex_tokio::{CallError, Cancellation, LocalCaller, LocalThread};
+use tokio::sync::oneshot;
 use tokio::task::LocalSet;
 
 use crate::support::counter::Counter;
@@ -108,29 +111,85 @@ fn should_drop_the_job_when_the_caller_drops_the_stream() {
 #[test]
 fn should_cancel_the_sink_of_a_dropped_stream() {
     let thread = LocalThread::start("writer", || Ok(Counter::new())).expect("the thread starts");
+    let (drop_report, drop_reports) = mpsc::channel();
     let (outcome_sender, outcome) = mpsc::channel();
-    let stream = thread.caller().call_stream(1, move |_, writer| async move {
+    let mut stream = thread.caller().call_stream(1, move |_, writer| async move {
         let _ = writer.send(1).await;
-        let mut is_cancelled = false;
 
-        for _ in 0..1000 {
-            if writer.is_cancelled() {
-                is_cancelled = true;
+        drop_reports
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the caller drops the stream");
 
-                break;
-            }
-
-            tokio::task::yield_now().await;
-        }
-
-        let _ = outcome_sender.send((is_cancelled, writer.send(2).await));
+        let _ = outcome_sender.send((writer.is_cancelled(), writer.send(2).await));
     });
 
-    drop(stream.into_iter().take(1).collect::<Vec<_>>());
+    assert_eq!(stream.next(), Some(1));
+    drop(stream);
+    drop_report.send(()).expect("the job waits for the drop");
 
     assert_eq!(
         outcome.recv_timeout(Duration::from_secs(5)),
         Ok((true, Err(Cancellation)))
+    );
+}
+
+#[test]
+fn should_not_resume_the_job_of_a_dropped_stream() {
+    let thread = LocalThread::start("resume", || Ok(Counter::new())).expect("the thread starts");
+    let (drop_report, drop_reports) = mpsc::channel();
+    let (resumption, resumption_receiver) = oneshot::channel::<()>();
+    let (resume_report, resume_reports) = mpsc::channel();
+    let mut stream = thread.caller().call_stream(1, move |_, writer| async move {
+        let _signal = DropSignal(Some(drop_report));
+
+        writer.send(1).await?;
+        let _ = resumption_receiver.await;
+        let _ = resume_report.send(());
+
+        Ok::<_, Cancellation>(())
+    });
+
+    assert_eq!(stream.next(), Some(1));
+    // The thread runs one job at a time, so the next job's output means the stream's job awaits its resumption.
+    assert_eq!(thread.caller().call_sync(|_| async {}), Ok(()));
+    drop(stream);
+    let _ = resumption.send(());
+
+    assert_eq!(drop_reports.recv_timeout(Duration::from_secs(5)), Ok(()));
+    assert_eq!(
+        resume_reports.recv_timeout(Duration::from_secs(5)),
+        Err(mpsc::RecvTimeoutError::Disconnected)
+    );
+}
+
+#[test]
+fn should_not_resume_the_job_of_a_dropped_call() {
+    let thread = LocalThread::start("resume", || Ok(Counter::new())).expect("the thread starts");
+    let caller = thread.caller();
+    let (drop_report, drop_reports) = mpsc::channel();
+    let (resumption, resumption_receiver) = oneshot::channel::<()>();
+    let (resume_report, resume_reports) = mpsc::channel();
+    let mut call = Box::pin(caller.call(move |_| async move {
+        let _signal = DropSignal(Some(drop_report));
+
+        let _ = resumption_receiver.await;
+        let _ = resume_report.send(());
+    }));
+
+    assert!(
+        call.as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+            .is_pending()
+    );
+    // The thread runs one job at a time, so the next job's output means the call's job awaits its resumption.
+    assert_eq!(caller.call_sync(|_| async {}), Ok(()));
+    drop(call);
+    let _ = resumption.send(());
+
+    assert_eq!(drop_reports.recv_timeout(Duration::from_secs(5)), Ok(()));
+    assert_eq!(
+        resume_reports.recv_timeout(Duration::from_secs(5)),
+        Err(mpsc::RecvTimeoutError::Disconnected)
     );
 }
 

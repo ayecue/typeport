@@ -1,14 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import {
-  copyFileSync,
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,46 +47,23 @@ const FIXTURES = [
 console.log(`testing in ${folder}`);
 
 const packages = values.packages ? resolve(values.packages) : join(folder, 'packages');
-
-if (!values.packages) {
-  run('node', [join(repository, 'scripts/release.mjs'), 'pack', '--out', packages], repository);
-}
-
 const host = getHostPlatform();
 const binary = join(repository, 'target/dist', exe);
-const tools = join(folder, 'tools', host.rid);
 
 run('cargo', ['build', '--quiet', '--profile', 'dist', '-p', 'typeport-cli'], repository);
-run(
-  'node',
-  [
-    join(repository, 'apps/cli/npm/scripts/pack.mjs'),
-    '--out',
-    join(folder, 'cli-npm'),
-    '--binary',
-    `${host.name}=${binary}`,
-    '--only-binaries'
-  ],
-  repository
-);
-mkdirSync(tools, { recursive: true });
-copyFileSync(binary, join(tools, exe));
-run(
-  'dotnet',
-  [
-    'pack',
-    join(repository, 'apps/cli/nuget/Typeport.Tools.csproj'),
-    `-p:TypeportBinaries=${join(folder, 'tools')}`,
-    '-o',
-    join(packages, 'nuget')
-  ],
-  repository
-);
 
-const nugetPackageFileNames = readdirSync(join(packages, 'nuget')).filter((fileName) => fileName.endsWith('.nupkg'));
+if (!values.packages) {
+  run(
+    'node',
+    [join(repository, 'scripts/pack.mjs'), '--out', packages, '--binary', `${host.name}=${binary}`],
+    repository
+  );
+}
+
+const nugetPackageFileNames = readdirSync(packages).filter((fileName) => fileName.endsWith('.nupkg'));
 
 for (const fileName of nugetPackageFileNames) {
-  const nugetPackagePath = join(packages, 'nuget', fileName);
+  const nugetPackagePath = join(packages, fileName);
   const nuspec = execFileSync('unzip', ['-p', nugetPackagePath, '*.nuspec'], { encoding: 'utf8' });
   const archiveFilePaths = execFileSync('unzip', ['-Z1', nugetPackagePath], { encoding: 'utf8' }).split('\n');
 
@@ -114,11 +82,9 @@ if (librariesWithoutSources.length > 0) {
 console.log('each NuGet library package has its .Sources package');
 
 const typescript = join(folder, 'typescript');
-const tarballs = [join(packages, 'npm'), join(folder, 'cli-npm')].flatMap((tarballFolder) =>
-  readdirSync(tarballFolder)
-    .filter((name) => name.endsWith('.tgz'))
-    .map((name) => join(tarballFolder, name))
-);
+const tarballs = readdirSync(packages)
+  .filter((name) => name.endsWith('.tgz'))
+  .map((name) => join(packages, name));
 
 checkTarballs(tarballs);
 console.log(`every file the package.json of the ${tarballs.length} npm packages names is in its tarball`);
@@ -194,7 +160,7 @@ writeFileSync(
 <configuration>
   <packageSources>
     <clear />
-    <add key="packages" value="${join(packages, 'nuget')}" />
+    <add key="packages" value="${packages}" />
   </packageSources>
 </configuration>
 `
@@ -267,7 +233,7 @@ writeFileSync(
 <configuration>
   <packageSources>
     <clear />
-    <add key="packages" value="${join(packages, 'nuget')}" />
+    <add key="packages" value="${packages}" />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
   </packageSources>
   <packageSourceMapping>
@@ -417,11 +383,11 @@ for (const buildOutput of [join(plugin, 'bin/Debug/netstandard2.1'), join(plugin
 }
 
 const rust = join(folder, 'rust');
-const crates = readdirSync(join(packages, 'crates')).filter((name) => name.endsWith('.crate'));
+const crates = readdirSync(packages).filter((name) => name.endsWith('.crate'));
 
 mkdirSync(join(rust, 'crates'), { recursive: true });
 for (const crate of crates) {
-  run('tar', ['-xzf', join(packages, 'crates', crate), '-C', join(rust, 'crates')], rust);
+  run('tar', ['-xzf', join(packages, crate), '-C', join(rust, 'crates')], rust);
 }
 
 const app = join(rust, 'app');

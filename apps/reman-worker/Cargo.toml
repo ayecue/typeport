@@ -1,5 +1,5 @@
 [package]
-name = "reman-typeport-worker"
+name = "reman-typeport"
 description = "The reman worker of the duplex and schema ecosystems"
 version.workspace = true
 edition.workspace = true
@@ -7,11 +7,22 @@ license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 publish = false
+autotests = false
 
 [dependencies]
-reman-es-duplex.workspace = true
-reman-es-schema.workspace = true
-reman-worker.workspace = true
+reman-es-typeport.workspace = true
+reman-worker = { workspace = true, features = ["ecosystem"] }
+
+[dev-dependencies]
+anyhow.workspace = true
+reman-protocol-client.workspace = true
+reman-schema.workspace = true
+reman-worker-manager.workspace = true
+reman-worker-test-support.workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
 
 [lints]
 workspace = true
@@ -21,23 +32,24 @@ workspace = true
 # typeport's own crates.
 [workspace]
 resolver = "3"
-members = [".", "../../libs/reman-plugins/*"]
+members = [".", "ecosystem"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.93"
 repository = "https://github.com/ayecue/typeport"
 
 [workspace.dependencies]
-reman-es-duplex = { path = "../../libs/reman-plugins/reman-es-duplex" }
-reman-es-schema = { path = "../../libs/reman-plugins/reman-es-schema" }
+reman-es-typeport = { path = "ecosystem" }
 
-reman-core = "0.1.0"
-reman-es-core = "0.1.0"
-reman-test-support = "0.1.0"
-reman-worker = "0.1.0"
+reman-es-core = "1.1.0"
+reman-protocol-client = "1.1.0"
+reman-schema = "1.1.0"
+reman-worker = "1.1.0"
+reman-worker-manager = "1.1.0"
+reman-worker-test-support = "1.1.0"
 
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }

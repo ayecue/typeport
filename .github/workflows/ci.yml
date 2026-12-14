@@ -180,7 +180,7 @@ jobs:
       - name: Playwright version
         id: playwright
         run: |
-          echo "version=$(pnpm --filter @typeport/duplex-driver-http exec playwright --version | awk '{print $2}')" \
+          echo "version=$(cd libs/duplex/ts/duplex-driver-http && node -p "require('playwright/package.json').version")" \
             >> "$GITHUB_OUTPUT"
           echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/ms-playwright" >> "$GITHUB_ENV"
       - uses: actions/cache@v6
@@ -241,16 +241,36 @@ jobs:
       - name: Tests
         run: dotnet test --solution Typeport.slnx --no-build
 
-  versions:
-    name: Versions
+  release-check:
+    name: Release check
     runs-on: ubuntu-24.04
     steps:
+      # The history check needs the pull request head and full base history, not GitHub's merge commit.
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
         with:
-          node-version: 24
-      - name: One version everywhere
-        run: node scripts/versions.mjs check
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/reman-worker
+          shared-key: reman-worker
+          save-if: false
+      - uses: ./.github/actions/reman
+      - name: reman workers
+        run: scripts/install-workers.sh
+      - name: reman check
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            reman check --base "origin/$BASE_REF"
+          else
+            reman check
+          fi
 
   packages:
     name: Packages (${{ matrix.test }})

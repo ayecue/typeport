@@ -1,2 +1,4 @@
 [project]
 kind = "app"
+latest = true
+assets = ["target/release-assets/*"]

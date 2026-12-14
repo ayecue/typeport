@@ -1,5 +1,6 @@
 packages:
   - presets
+  - apps/cli/npm/*
   - libs/typedef/ts/*
   - libs/typecast/ts/*
   - libs/duplex/ts/*

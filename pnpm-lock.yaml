@@ -30,6 +30,49 @@ importers:
         specifier: ^5.0.5
         version: 5.1.1(@types/node@24.19.2)(vite@7.3.8(@types/node@24.19.2)(tsx@4.23.0)(yaml@2.9.1))
 
+  apps/cli/npm/cli:
+    optionalDependencies:
+      '@typeport/cli-darwin-arm64':
+        specifier: workspace:*
+        version: link:../cli-darwin-arm64
+      '@typeport/cli-darwin-x64':
+        specifier: workspace:*
+        version: link:../cli-darwin-x64
+      '@typeport/cli-linux-arm64-gnu':
+        specifier: workspace:*
+        version: link:../cli-linux-arm64-gnu
+      '@typeport/cli-linux-arm64-musl':
+        specifier: workspace:*
+        version: link:../cli-linux-arm64-musl
+      '@typeport/cli-linux-x64-gnu':
+        specifier: workspace:*
+        version: link:../cli-linux-x64-gnu
+      '@typeport/cli-linux-x64-musl':
+        specifier: workspace:*
+        version: link:../cli-linux-x64-musl
+      '@typeport/cli-win32-arm64':
+        specifier: workspace:*
+        version: link:../cli-win32-arm64
+      '@typeport/cli-win32-x64':
+        specifier: workspace:*
+        version: link:../cli-win32-x64
+
+  apps/cli/npm/cli-darwin-arm64: {}
+
+  apps/cli/npm/cli-darwin-x64: {}
+
+  apps/cli/npm/cli-linux-arm64-gnu: {}
+
+  apps/cli/npm/cli-linux-arm64-musl: {}
+
+  apps/cli/npm/cli-linux-x64-gnu: {}
+
+  apps/cli/npm/cli-linux-x64-musl: {}
+
+  apps/cli/npm/cli-win32-arm64: {}
+
+  apps/cli/npm/cli-win32-x64: {}
+
   libs/duplex/ts/duplex-core:
     dependencies:
       '@noble/ciphers':

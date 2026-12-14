@@ -1,5 +1,3 @@
-# Stands in for reman until it moves to its own repository.
-
 CARGO ?= cargo
 PNPM ?= pnpm
 DOTNET ?= dotnet
@@ -20,7 +18,7 @@ install:
 	$(DOTNET) restore Typeport.slnx
 
 .PHONY: lint
-lint: lint-rust lint-reman-worker lint-ts lint-cs lint-histories lint-versions
+lint: lint-rust lint-reman-worker lint-ts lint-cs lint-histories lint-release
 
 .PHONY: lint-rust
 lint-rust:
@@ -44,9 +42,9 @@ lint-cs:
 lint-histories:
 	$(CARGO) run --quiet -p typeport-cli -- check $(HISTORIES)
 
-.PHONY: lint-versions
-lint-versions:
-	node scripts/versions.mjs check
+.PHONY: lint-release
+lint-release:
+	reman check
 
 # op-lint runs locally from a checkout next to this repository. It finds this repository's settings by the root
 # folder's name, which `--root .` doesn't give it.
@@ -93,17 +91,6 @@ test-nuget:
 .PHONY: test-cargo
 test-cargo:
 	node apps/cli/rust/scripts/test-local.mjs
-
-.PHONY: package
-package:
-	node scripts/release.mjs pack
-
-# `gh run download <run> --dir $(ARTIFACTS)` downloads the artifacts; .env supplies the tokens.
-# `make publish PUBLISH_FLAGS=--dry-run` prints the publication plan.
-ARTIFACTS ?= target/release-artifacts
-.PHONY: publish
-publish:
-	node scripts/release.mjs publish --artifacts "$(ARTIFACTS)" $(PUBLISH_FLAGS)
 
 .PHONY: test-scripts
 test-scripts:
