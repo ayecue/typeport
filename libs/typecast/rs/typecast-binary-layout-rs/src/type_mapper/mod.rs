@@ -92,7 +92,9 @@ impl<'a> BinaryTypeMapper<'a> {
     }
 
     pub fn map_declared_ref(&self, name: &str) -> TokenStream2 {
-        let ty = self.rust.map_type_with_ident(name, &name.to_ref_ident());
+        let ty = self
+            .rust
+            .map_declared_item(name, <str as RefIdent>::to_ref_ident);
 
         quote!(#ty<'a>)
     }

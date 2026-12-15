@@ -1,3 +1,4 @@
+mod line_buffer;
 mod reader;
 
 use std::process::Stdio;

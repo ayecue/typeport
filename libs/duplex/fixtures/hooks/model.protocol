@@ -1,0 +1,45 @@
+use core 1.0;
+use releases as setup;
+
+/// Installs the hook releases of the schema `releases`, which the protocol imports under the alias `setup`.
+protocol Hooks = "hooks" {
+    provider Installer {
+        message Install {
+            tag: setup.ReleaseTag,
+            pin?: setup.ReleaseTag,
+            candidates: list<setup.ReleaseTag>,
+            channel?: setup.Channel,
+            channels: list<setup.Channel>,
+            current: setup.Release,
+            history: list<setup.Release>,
+        } -> setup.Release
+        message Change {
+            change: HookChange,
+        } -> Installation
+    }
+
+    client User {
+        message InstallationStatus {
+            installation: Installation,
+        }
+    }
+}
+
+union HookChange {
+    Install {
+        tag?: setup.ReleaseTag,
+        channel?: setup.Channel,
+    },
+    Pin(setup.ReleaseTag),
+    Replace {
+        releases: list<setup.Release>,
+    },
+    Remove,
+}
+
+struct Installation {
+    tag: setup.ReleaseTag,
+    previous?: setup.ReleaseTag,
+    channel: setup.Channel = Stable,
+    releases: list<setup.Release>,
+}

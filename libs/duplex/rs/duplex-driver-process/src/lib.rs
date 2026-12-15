@@ -5,8 +5,8 @@ mod worker;
 
 #[cfg(feature = "host")]
 pub use host::{
-    Child, Command, Exit, ExitFuture, PlainProcess, Process, ProcessError, ProcessThread,
-    StderrLineCallback, StderrMode,
+    Child, Command, Exit, ExitFuture, Process, ProcessError, ProcessThread, StderrLineCallback,
+    StderrMode,
 };
 #[cfg(feature = "worker")]
 pub use worker::{HandlerError, HandlerThread, PanicPolicy, ResponseWriter, Worker};

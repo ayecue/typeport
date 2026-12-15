@@ -72,6 +72,10 @@ pub fn generate_units() -> OutputFile {
     generate_schema(&resolve_definition_path("units"), "units")
 }
 
+pub fn generate_releases() -> OutputFile {
+    generate_schema(&resolve_definition_path("releases"), "releases")
+}
+
 pub fn generate_layouts() -> OutputFile {
     generate_schema(&resolve_definition_path("layouts"), "layouts")
 }

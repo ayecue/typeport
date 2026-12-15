@@ -193,6 +193,16 @@ fn should_generate_the_measure_protocol_and_the_schema_it_imports_for_the_rust_t
 }
 
 #[test]
+fn should_generate_the_hooks_protocol_and_the_schema_it_aliases_for_the_rust_tests() {
+    assert_fixture(
+        "releases",
+        &generate_schema(&resolve_definition_path("releases"), "releases").text,
+    );
+    assert_protocol("hooks", "hooks", 1, Role::Provider);
+    assert_protocol("hooks", "hooks", 1, Role::Client);
+}
+
+#[test]
 fn should_report_the_typed_error_of_a_role_of_a_major_without_a_protocol() {
     let versions = SchemaLibrary::new(Vec::new())
         .build_versions::<Definition>(

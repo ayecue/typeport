@@ -3,7 +3,7 @@ use std::sync::Arc;
 use tokio::io::{AsyncRead, AsyncReadExt};
 
 use super::StderrLineCallback;
-use crate::host::line_buffer::LineBuffer;
+use super::line_buffer::LineBuffer;
 use crate::host::process::ProcessState;
 
 pub(crate) struct StderrReader {
