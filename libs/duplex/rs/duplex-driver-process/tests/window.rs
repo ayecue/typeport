@@ -3,37 +3,31 @@ use std::time::Duration;
 use duplex_core::ChannelOptions;
 use duplex_test_support::local::run_local;
 
-use crate::support::plain::TestPlain;
 use crate::support::protocol::work_client::{ParentChannel, Print};
+use crate::support::window::WindowReport;
 use crate::support::worker::TestWorker;
 
 #[test]
-fn should_start_a_plain_process_without_a_console_window() {
+fn should_start_a_worker_without_a_console_window() {
     run_local(async {
-        let (process, output) =
-            TestPlain::spawn(TestPlain::create_command("window").hide_window(true));
-        let exit = process.wait().await.expect("the plain process exits");
+        let report = WindowReport::collect(true).await;
 
-        assert!(exit.status.is_some_and(|status| status.success()), "{exit}");
-        assert_eq!(output.read_all(&process).await, ["console window: absent"]);
+        assert!(
+            report.status.is_some_and(|status| status.success()),
+            "{report:?}"
+        );
+        assert_eq!(report.stderr.lines().next(), Some("console window: absent"));
     });
 }
 
 #[cfg(not(windows))]
 #[test]
-fn should_start_the_same_plain_process_with_or_without_a_hidden_window() {
+fn should_start_the_same_worker_with_or_without_a_hidden_window() {
     run_local(async {
-        let mut outputs = Vec::new();
+        let default_report = WindowReport::collect(false).await;
+        let hidden_report = WindowReport::collect(true).await;
 
-        for is_window_hidden in [false, true] {
-            let (process, output) =
-                TestPlain::spawn(TestPlain::create_command("output").hide_window(is_window_hidden));
-            let exit = process.wait().await.expect("the plain process exits");
-
-            outputs.push((exit.status, output.read_all(&process).await));
-        }
-
-        assert_eq!(outputs[0], outputs[1]);
+        assert_eq!(default_report, hidden_report);
     });
 }
 

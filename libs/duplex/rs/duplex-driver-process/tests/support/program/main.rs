@@ -1,5 +1,5 @@
+mod console_window;
 mod handler;
-mod plain;
 mod settings;
 mod sleeper;
 mod thread_state;
@@ -11,19 +11,19 @@ mod work_provider;
 use std::io;
 use std::process::ExitCode;
 
+use console_window::ConsoleWindow;
 use duplex_core::{Channel, ChannelOptions};
 use duplex_tokio::LocalCaller;
 use handler::WorkHandler;
-use plain::PlainProgram;
 use settings::Settings;
 use work_provider::{Worker, WorkerRouter};
 
 fn main() -> ExitCode {
-    if let Some(program) = PlainProgram::from_args() {
-        return program.run();
-    }
-
     let settings = Settings::read();
+
+    if settings.is_window_report_active {
+        eprintln!("console window: {}", ConsoleWindow::detect());
+    }
 
     duplex_driver_process::Worker::new()
         .panic_policy(settings.panic_policy)

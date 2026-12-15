@@ -1,0 +1,16 @@
+/// Selects a release of the hook.
+union ReleaseTag {
+    Latest,
+    Label(string),
+    Exact { name: string },
+}
+
+enum Channel {
+    Stable,
+    Nightly,
+}
+
+struct Release {
+    tag: ReleaseTag,
+    channel: Channel,
+}

@@ -7,7 +7,6 @@ use std::time::Duration;
 use tokio::io::AsyncRead;
 
 use super::Process;
-use super::plain::PlainProcess;
 use super::thread::ProcessThread;
 use super::tree::ProcessTree;
 use crate::host::stderr::StderrMode;
@@ -126,7 +125,7 @@ impl Command {
     ///
     /// Outside a `LocalSet`.
     pub fn spawn(self) -> io::Result<Process> {
-        let (mut child, tree) = self.start(Stdio::piped())?;
+        let (mut child, tree) = self.start()?;
         let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
             return Err(io::Error::other(
                 "the worker's standard streams aren't piped",
@@ -138,32 +137,6 @@ impl Command {
             Box::new(child),
             stdout,
             stdin,
-            stderr,
-            self.stderr,
-            tree,
-            self.exit_wait,
-        ))
-    }
-
-    /// Starts a plain process: `lines` receives its standard output lines without line endings on the `LocalSet`
-    /// thread; standard input is null.
-    ///
-    /// # Panics
-    ///
-    /// Outside a `LocalSet`.
-    pub fn spawn_plain(self, lines: impl FnMut(&str) + 'static) -> io::Result<PlainProcess> {
-        let (mut child, tree) = self.start(Stdio::null())?;
-        let Some(stdout) = child.stdout.take() else {
-            return Err(io::Error::other(
-                "the plain process's standard output isn't piped",
-            ));
-        };
-        let stderr = Self::take_stderr(&mut child);
-
-        Ok(PlainProcess::start(
-            Box::new(child),
-            stdout,
-            lines,
             stderr,
             self.stderr,
             tree,
@@ -185,12 +158,12 @@ impl Command {
         })
     }
 
-    fn start(&self, stdin: Stdio) -> io::Result<(tokio::process::Child, Option<ProcessTree>)> {
+    fn start(&self) -> io::Result<(tokio::process::Child, Option<ProcessTree>)> {
         let mut command = tokio::process::Command::new(&self.program);
 
         command
             .args(&self.args)
-            .stdin(stdin)
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(self.stderr.to_stdio())
             .kill_on_drop(true);

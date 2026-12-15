@@ -78,7 +78,17 @@ impl<'s> RustTypeMapper<'s> {
 
     #[must_use]
     pub fn map_declared_type(&self, name: &str) -> TokenStream {
-        self.map_type_with_ident(name, &Import::strip_alias(name).to_ident())
+        self.map_declared_item(name, <str as RustIdent>::to_ident)
+    }
+
+    /// `to_ident` receives the declaration name without an import alias.
+    #[must_use]
+    pub fn map_declared_item(
+        &self,
+        name: &str,
+        to_ident: impl FnOnce(&str) -> syn::Ident,
+    ) -> TokenStream {
+        self.map_type_with_ident(name, &to_ident(Import::strip_alias(name)))
     }
 
     #[must_use]

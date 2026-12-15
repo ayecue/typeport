@@ -16,6 +16,18 @@ pub mod units;
 pub mod measure_provider;
 #[rustfmt::skip]
 #[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[path = "fixtures/releases.generated.rs"]
+pub mod releases;
+#[rustfmt::skip]
+#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[path = "fixtures/hooks_provider.generated.rs"]
+pub mod hooks_provider;
+#[rustfmt::skip]
+#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[path = "fixtures/hooks_client.generated.rs"]
+pub mod hooks_client;
+#[rustfmt::skip]
+#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
 #[path = "fixtures/calculator_provider.generated.rs"]
 pub mod calculator_provider;
 #[rustfmt::skip]

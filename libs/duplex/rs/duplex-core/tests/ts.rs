@@ -10,7 +10,7 @@ use typeport_generator_ts::TsGenerator;
 
 use crate::support::ts::{
     assert_files, assert_protocol_modules, create_options, generate_core, generate_layouts,
-    generate_protocol, generate_units,
+    generate_protocol, generate_releases, generate_units,
 };
 
 #[test]
@@ -113,6 +113,14 @@ fn should_generate_the_measure_protocol_and_the_schema_it_imports_for_the_ts_tes
             &create_options(),
         ),
     );
+}
+
+#[test]
+fn should_generate_the_hooks_protocol_and_the_schema_it_aliases_for_the_ts_tests() {
+    let major = load_major(resolve_definition_path("hooks"), 1);
+
+    assert_files("test", &[generate_releases()]);
+    assert_protocol_modules("hooks", major);
 }
 
 #[test]

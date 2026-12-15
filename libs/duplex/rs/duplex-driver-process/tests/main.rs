@@ -4,7 +4,6 @@ mod handler;
 mod health;
 mod in_process;
 mod kill;
-mod plain;
 mod rs;
 mod stderr;
 mod stdout;
