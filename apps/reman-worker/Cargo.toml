@@ -44,12 +44,12 @@ repository = "https://github.com/ayecue/typeport"
 [workspace.dependencies]
 reman-es-typeport = { path = "ecosystem" }
 
-reman-es-core = "1.1.0"
-reman-protocol-client = "1.1.0"
-reman-schema = "1.1.0"
-reman-worker = "1.1.0"
-reman-worker-manager = "1.1.0"
-reman-worker-test-support = "1.1.0"
+reman-es-core = "1.2.0"
+reman-protocol-client = "1.2.0"
+reman-schema = "1.2.0"
+reman-worker = "1.2.0"
+reman-worker-manager = "1.2.0"
+reman-worker-test-support = "1.2.0"
 
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
