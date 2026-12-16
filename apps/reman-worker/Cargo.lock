@@ -506,9 +506,9 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "reman-es-core"
-version = "1.1.1"
+version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35ed8f235f8000ca20c69c8561d716cf91a9205620f9a1663c438d3efc5f3f71"
+checksum = "5d181f8b26911ba64c95cd7d861e9137950495a67809e9a7505a5de3e822de3a"
 dependencies = [
  "anyhow",
  "globset",
@@ -530,9 +530,9 @@ dependencies = [
 
 [[package]]
 name = "reman-http"
-version = "1.1.1"
+version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d2440137175ed5cec1754706f29c3d1773fd2710b75e800d3d3dbf6cd867fc96"
+checksum = "07d20703ec0cb38db245f91498dc7a3d79ff90e84be0eebbd441f10d15bfade8"
 dependencies = [
  "anyhow",
  "jiff",
@@ -542,9 +542,9 @@ dependencies = [
 
 [[package]]
 name = "reman-protocol-client"
-version = "1.1.1"
+version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f54071e47f4f97d229fa3de0c8d2d10fc9f8ca5412e0778fcf8dd393e23cb3e4"
+checksum = "cf6231917b180e12303d39085aee6d2206338f16d20c9b0fc413493a9c72bff8"
 dependencies = [
  "duplex-core",
  "reman-schema",
@@ -555,9 +555,9 @@ dependencies = [
 
 [[package]]
 name = "reman-protocol-provider"
-version = "1.1.1"
+version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63b9e0537cf20613857b9e4f6ee35df84a54743002136cc417acc7c11a97fafc"
+checksum = "3b2ba81e98e3a71cb3407569bc996fbb689e390c4cf83dde6d2986e5e4ab746e"
 dependencies = [
  "anyhow",
  "duplex-core",
@@ -571,9 +571,9 @@ dependencies = [
 
 [[package]]
 name = "reman-schema"
-version = "1.1.1"
+version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b9a7fc024909e303219b671789cdbb03bd91bf4839fb4781a70ea3d3787bb3b"
+checksum = "7afa12b62d101e651d7e5a25bf889f87a44e65013217f4bfbebcf3e583d40b10"
 dependencies = [
  "reman-es-core",
  "typecast-binary",
@@ -596,9 +596,9 @@ dependencies = [
 
 [[package]]
 name = "reman-worker"
-version = "1.1.1"
+version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd54d985c2816e901fe4a0e9dac96537c7807e8d1e9f7e76ac5ca63a3e5fd991"
+checksum = "7be49855febce79391a5b57c5ac0ddae0cbaac55943b1838fc669367986964a2"
 dependencies = [
  "anyhow",
  "duplex-core",
@@ -614,9 +614,9 @@ dependencies = [
 
 [[package]]
 name = "reman-worker-manager"
-version = "1.1.1"
+version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "50a6a54c87dd82e658ab6385d3d91bb078dad27abf1770a7ab7084604647d31a"
+checksum = "6e3ea5a150658902023a709f5cc5a2ee5ae950643ef3c020b89ca1c65bbad86b"
 dependencies = [
  "anyhow",
  "duplex-core",
@@ -637,9 +637,9 @@ dependencies = [
 
 [[package]]
 name = "reman-worker-test-support"
-version = "1.1.1"
+version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0615e21c2d635ee67d31f90f854a826fd80c2dfc0fbe6ce36d31009fe74fe763"
+checksum = "e894f6216fc569652149d3afa880fb9d19599cd9ea11bdb7a67a5e3e2e806a5f"
 dependencies = [
  "anyhow",
  "duplex-core",
@@ -664,9 +664,9 @@ dependencies = [
 
 [[package]]
 name = "rustc-hash"
-version = "2.1.4"
+version = "2.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca420ddf5554e546a707e0ecb8bd311d505ee00b40982a7064b8bdc48aa59336"
+checksum = "2af34bff64b5830c0d8e220b4e63492bc310b6abc7a97cd7dd4e28899b98ffbf"
 
 [[package]]
 name = "rustix"

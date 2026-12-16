@@ -1,4 +1,7 @@
 use std::collections::BTreeMap;
+use std::env::consts::EXE_SUFFIX;
+use std::fs::{self, File};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -20,12 +23,47 @@ impl TestWorker {
     pub fn path() -> &'static Path {
         static PATH: OnceLock<PathBuf> = OnceLock::new();
 
-        PATH.get_or_init(Self::build)
+        PATH.get_or_init(Self::copy_executable)
     }
 
-    /// Asks Cargo for the example's executable, building it when it is out of date, since its folder differs between
-    /// Cargo's target folder layouts. The example's build activates the same dev-dependency on this crate, with
-    /// `host` and `worker`, as the tests' build, so both share one build of the library.
+    /// Cargo replaces the example executable on every build, even an up-to-date one, so a concurrent build can make it
+    /// unavailable to another test process.
+    fn copy_executable() -> PathBuf {
+        let target_folder = Path::new(env!("CARGO_TARGET_TMPDIR"));
+        let build_lock = File::create(target_folder.join("test-worker.lock"))
+            .expect("the build lock file opens");
+
+        build_lock.lock().expect("the build lock is acquired");
+
+        let executable = Self::build();
+        let executable_content = fs::read(&executable).expect("the test worker is readable");
+        let mut content_hasher = DefaultHasher::new();
+
+        executable_content.hash(&mut content_hasher);
+
+        let copy_name = format!("test-worker-{:016x}", content_hasher.finish());
+        let copy = target_folder.join(format!("{copy_name}{EXE_SUFFIX}"));
+
+        if !copy.exists() {
+            let temporary_copy = target_folder.join(format!("{copy_name}.partial"));
+
+            fs::write(&temporary_copy, &executable_content).expect("the test worker is copied");
+            fs::set_permissions(
+                &temporary_copy,
+                fs::metadata(&executable)
+                    .expect("the test worker exists")
+                    .permissions(),
+            )
+            .expect("the copy is executable");
+            fs::rename(&temporary_copy, &copy).expect("the temporary copy is renamed");
+        }
+
+        copy
+    }
+
+    /// Cargo's target folder layouts place the example executable in different folders. The example's build activates
+    /// the same dev-dependency on this crate, with `host` and `worker`, as the tests' build, so both share one build
+    /// of the library.
     fn build() -> PathBuf {
         let cargo = std::env::var_os("CARGO").expect("Cargo, which runs the tests, sets CARGO");
         let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");

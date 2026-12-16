@@ -10,7 +10,7 @@ VS Code highlighter. `examples/` shows how to add a language. The reman worker (
 Cargo workspace that uses the published reman crates.
 
 Development requires Rust with nightly rustfmt, cargo-nextest, Node 24 with pnpm, the .NET 10 SDK, and
-[reman](https://github.com/ayecue/reman) 1.1 (`cargo install reman-cli --version 1.1.1 --locked`).
+[reman](https://github.com/ayecue/reman) 1.2 (`cargo install reman-cli --version 1.2.0 --locked`).
 
 ## Checks
 
