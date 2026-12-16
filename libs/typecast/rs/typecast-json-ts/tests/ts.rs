@@ -38,6 +38,18 @@ fn should_generate_the_json_codec_of_the_fixture() {
 }
 
 #[test]
+fn should_generate_the_json_codec_of_empty_structs() {
+    let schema = Schema::parse("struct Empty {} struct Derived extends Empty {}").unwrap();
+    let module = SchemaModule::from_schema(ModuleName::new("empty"), &schema, "empty")
+        .with_codecs(CodecSet::new(["json"]));
+    let files = TsGenerator
+        .generate_schema(&module, &create_options())
+        .unwrap();
+
+    create_fixture("empty").assert_up_to_date(&files[0].text);
+}
+
+#[test]
 fn should_generate_the_json_codec_of_the_schemas_that_import_another() {
     let fixtures = Path::new(env!("TYPEDEF")).join("fixtures");
     let mut library = SchemaLibrary::new([fixtures.clone()]);
