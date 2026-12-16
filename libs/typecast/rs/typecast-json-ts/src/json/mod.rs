@@ -272,7 +272,14 @@ impl<'a> TsCodec<'a> for JsonCodec<'_, 'a> {
                 ts.create_method_call(
                     self.create_struct_member(name),
                     "write",
-                    vec![ts.create_id(WRITER), self.body()],
+                    vec![
+                        ts.create_id(WRITER),
+                        if fields.is_empty() {
+                            ts.create_object(vec![])
+                        } else {
+                            self.body()
+                        },
+                    ],
                 ),
                 ClassMemberModifiers::NONE,
             ),
