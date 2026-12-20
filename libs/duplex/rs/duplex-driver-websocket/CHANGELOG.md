@@ -1,5 +1,11 @@
 # duplex-driver-websocket
 
+## 0.5.1 · 2026-12-16
+
+### Patch changes
+
+- typecast-json-ts, @typeport/typecast-json: Generate valid TypeScript JSON encoders for empty structs, including inherited empty structs.
+
 ## 0.5.0 · 2026-12-15
 
 ### Patch changes

@@ -1,5 +1,11 @@
 # typecast-json-ts
 
+## 0.5.1 · 2026-12-16
+
+### Patch changes
+
+- Generate valid TypeScript JSON encoders for empty structs, including inherited empty structs.
+
 ## 0.5.0 · 2026-12-15
 
 ### Patch changes
