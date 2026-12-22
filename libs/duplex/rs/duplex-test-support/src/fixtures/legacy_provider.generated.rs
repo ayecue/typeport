@@ -36,15 +36,15 @@ impl Metadata for Legacy {
 
 impl Protocol for Legacy {
     const CHANNEL: &'static str = "legacy";
-    const CHANNEL_ID: u32 = 3167593822;
+    const CHANNEL_ID: u32 = 3_167_593_822;
     const VERSION: Version = Version { major: 1, minor: 1 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 3169421583,
+            fingerprint: 3_169_421_583,
             status: VersionStatus::Unavailable,
         },
         VersionInfo {
-            fingerprint: 3169421583,
+            fingerprint: 3_169_421_583,
             status: VersionStatus::Current,
         },
     ];
@@ -89,13 +89,13 @@ pub struct Note<'a> {
     pub text: Cow<'a, str>,
 }
 
-impl<'a> Validatable for Note<'a> {
+impl Validatable for Note<'_> {
     fn validate(&self, _: &Validation) -> Result<(), ValidationError> {
         Ok(())
     }
 }
 
-impl<'a> Metadata for Note<'a> {
+impl Metadata for Note<'_> {
     const TAGS: &'static [Tag] = &[];
     const FIELDS: &'static [FieldMetadata] = &[
         FieldMetadata {
@@ -105,7 +105,7 @@ impl<'a> Metadata for Note<'a> {
     ];
 }
 
-impl<'a> FieldAccess for Note<'a> {
+impl FieldAccess for Note<'_> {
     fn fields(&self) -> &'static [FieldMetadata] {
         Self::FIELDS
     }
@@ -117,13 +117,13 @@ impl<'a> FieldAccess for Note<'a> {
     }
 }
 
-impl<'a> AsValueRef for Note<'a> {
+impl AsValueRef for Note<'_> {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
     }
 }
 
-impl<'a> Encode<Binary> for Note<'a> {
+impl Encode<Binary> for Note<'_> {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         Encode::<Binary>::encode(&self.text, writer)?;
         Ok(())
@@ -137,7 +137,7 @@ impl<'a> Decode<Binary> for Note<'a> {
     }
 }
 
-impl<'a> ValidatedDecode<Binary> for Note<'a> {
+impl ValidatedDecode<Binary> for Note<'_> {
     fn decode_with_validation(
         reader: &mut BinaryReader<'_>,
         _: &Validation,
@@ -166,7 +166,7 @@ impl<'a> BorrowDecode<'a, Binary> for NoteRef<'a> {
     }
 }
 
-impl<'a> NoteRef<'a> {
+impl NoteRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Note<'static> {
         Note {
@@ -210,7 +210,7 @@ pub trait ServerRouter: 'static {
 
 pub fn attach_dispatch<D: Driver, T: Dispatch, C: Codec>(
     channel: &Channel<Server, D, C>,
-    dispatch: Rc<T>,
+    dispatch: &Rc<T>,
 )
 where
     Note<
@@ -218,7 +218,7 @@ where
     >: Message<Sender = Caller, Exchange = NoResponse> + InboundNotification<C>,
 {
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .subscribe::<
                 Note<'static>,
@@ -228,6 +228,10 @@ where
     }
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "every message is sent by reference, whatever its size"
+)]
 pub trait ServerChannel {}
 
 impl<D: Driver, C: Codec> ServerChannel for Channel<Server, D, C> {}

@@ -294,7 +294,7 @@ impl<'a> BorrowDecode<'a, Binary> for TaskRef<'a> {
     }
 }
 
-impl<'a> TaskRef<'a> {
+impl TaskRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Task {
         Task {

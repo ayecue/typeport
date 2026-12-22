@@ -114,7 +114,7 @@ impl<'a> BorrowDecode<'a, Binary> for CredentialsRef<'a> {
     }
 }
 
-impl<'a> CredentialsRef<'a> {
+impl CredentialsRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Credentials {
         Credentials {
@@ -206,7 +206,7 @@ impl<'a> BorrowDecode<'a, Binary> for SessionRef<'a> {
     }
 }
 
-impl<'a> SessionRef<'a> {
+impl SessionRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Session {
         Session {
@@ -349,11 +349,11 @@ impl Metadata for Login {
 
 impl Protocol for Login {
     const CHANNEL: &'static str = "login";
-    const CHANNEL_ID: u32 = 3380555570;
+    const CHANNEL_ID: u32 = 3_380_555_570;
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 838829641,
+            fingerprint: 838_829_641,
             status: VersionStatus::Current,
         },
     ];
@@ -471,7 +471,15 @@ impl Message for Whoami {
     type Exchange = ValueResponse<String, Infallible>;
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "every message is sent by reference, whatever its size"
+)]
 pub trait MemberChannel {
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_whoami(
         &self,
         message: &Whoami,

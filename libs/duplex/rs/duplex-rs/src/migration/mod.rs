@@ -157,18 +157,27 @@ impl<'a> MigrationBuilder<'a> {
             generate_provider(&self.older_side),
             generate_provider(&self.newer_side),
         );
-        let older_messages: Vec<TokenStream2> = self
-            .plan
-            .messages
-            .iter()
-            .map(|migration| {
-                let role = self.generate_role(migration.older_message.message.receiver);
-                let (older_id, newer_id) = (
-                    migration.older_message.id.to_literal(),
-                    migration.newer_message.id.to_literal(),
-                );
+        let mut older_ids: Vec<((u32, u32), Vec<TokenStream2>)> = Vec::new();
 
-                quote! { (#role, #newer_id) => #std_some(#older_id), }
+        for migration in &self.plan.messages {
+            let role = self.generate_role(migration.older_message.message.receiver);
+            let ids = (migration.newer_message.id, migration.older_message.id);
+
+            match older_ids
+                .iter_mut()
+                .find(|(candidate, _)| *candidate == ids)
+            {
+                Some((_, roles)) => roles.push(role),
+                None => older_ids.push((ids, vec![role])),
+            }
+        }
+
+        let older_messages: Vec<TokenStream2> = older_ids
+            .into_iter()
+            .map(|((newer_id, older_id), roles)| {
+                let (newer_id, older_id) = (newer_id.to_literal(), older_id.to_literal());
+
+                quote! { (#(#roles)|*, #newer_id) => #std_some(#older_id), }
             })
             .collect();
 
@@ -494,6 +503,9 @@ impl<'a> MigrationBuilder<'a> {
         let terminator = body.is_none().then(|| quote!(;));
 
         quote! {
+            /// # Errors
+            ///
+            /// Fails with the error code that the message fails as when it doesn't migrate.
             fn #method(&self, #parameter: #from_type) -> #std_result<#to_type, #duplex_error_code>
             #body
             #terminator

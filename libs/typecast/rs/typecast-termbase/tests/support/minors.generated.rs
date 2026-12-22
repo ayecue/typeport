@@ -124,7 +124,7 @@ impl Decode<Termbase> for Side {
         let value: u32 = Decode::<Termbase>::decode(reader)?;
         Self::try_from(value)
             .map_err(|value| {
-                reader.create_error(format_args!("is {}, not a member of `Side`", value))
+                reader.create_error(format_args!("is {value}, not a member of `Side`"))
             })
     }
 }
@@ -350,11 +350,10 @@ impl Decode<Termbase> for Note {
             let value = Decode::<Termbase>::decode(reader)?;
             reader.exit();
             value
+        } else if is_wide {
+            2
         } else {
-            match is_wide {
-                true => 2,
-                false => 1,
-            }
+            1
         };
         let count: u32 = if reader.minor() >= 1 {
             reader.enter_field("count");

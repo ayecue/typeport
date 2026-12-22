@@ -333,7 +333,7 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for StringRef<'a> {
     }
 }
 
-impl<'a> StringRef<'a> {
+impl StringRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> String {
         String {
@@ -368,9 +368,7 @@ impl StringJsonFieldTable {
             "mode" => {
                 reader.read_field(&mut self.mode, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -580,7 +578,7 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for ValueRef<'a> {
     }
 }
 
-impl<'a> ValueRef<'a> {
+impl ValueRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Value {
         Value {
@@ -615,9 +613,7 @@ impl ValueJsonFieldTable {
             "tags" => {
                 reader.read_field(&mut self.tags, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -715,17 +711,16 @@ pub enum Error {
 impl Validatable for Error {
     fn validate(&self, _: &Validation) -> std::result::Result<(), ValidationError> {
         match self {
-            Self::Missing => {}
             Self::Invalid { reason } => {
                 const VALIDATION: Validation = Validation::Length {
                     min: 1,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     pattern: None,
                 };
                 Validatable::validate(reason, &VALIDATION)
                     .map_err(|error| error.prepend_position(0))?;
             }
-            Self::Code(..) => {}
+            Self::Missing | Self::Code(..) => {}
         }
         Ok(())
     }
@@ -804,7 +799,7 @@ impl Decode<typecast_binary::Binary> for Error {
                     let reason: std::string::String = {
                         const VALIDATION: Validation = Validation::Length {
                             min: 1,
-                            max: 4294967295,
+                            max: 4_294_967_295,
                             pattern: None,
                         };
                         ValidatedDecode::<
@@ -855,7 +850,7 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for ErrorRef<'a> {
                     let reason: &'a str = {
                         const VALIDATION: Validation = Validation::Length {
                             min: 1,
-                            max: 4294967295,
+                            max: 4_294_967_295,
                             pattern: None,
                         };
                         BorrowDecode::<
@@ -889,7 +884,7 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for ErrorRef<'a> {
     }
 }
 
-impl<'a> ErrorRef<'a> {
+impl ErrorRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Error {
         match self {
@@ -945,24 +940,22 @@ impl ErrorInvalidJsonFieldTable {
         key: &str,
         reader: &mut JsonReader<'_>,
     ) -> std::result::Result<bool, typecast_json::Error> {
-        match key {
-            "reason" => {
-                const VALIDATION: Validation = Validation::Length {
-                    min: 1,
-                    max: 4294967295,
-                    pattern: None,
-                };
-                reader.read_field(&mut self.reason, &VALIDATION)?;
-            }
-            _ => {
-                return Ok(false);
-            }
+        if key == "reason" {
+            const VALIDATION: Validation = Validation::Length {
+                min: 1,
+                max: 4_294_967_295,
+                pattern: None,
+            };
+            reader.read_field(&mut self.reason, &VALIDATION)?;
+            Ok(true)
+        } else {
+            Ok(false)
         }
-        Ok(true)
     }
 }
 
 impl Decode<Json> for Error {
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn decode(
         reader: &mut JsonReader<'_>,
     ) -> std::result::Result<Self, typecast_json::Error> {
@@ -1193,12 +1186,12 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for OptionRef<'a> {
     }
 }
 
-impl<'a> OptionRef<'a> {
+impl OptionRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Option {
         Option {
             choice: self.choice,
-            value: self.value.map(|value| value.into_owned()),
+            value: self.value.map(ValueRef::into_owned),
         }
     }
 }
@@ -1207,6 +1200,7 @@ impl<'a> OptionRef<'a> {
 #[derive(Default)]
 pub struct OptionJsonFieldTable {
     choice: std::option::Option<Binary>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     value: std::option::Option<std::option::Option<Value>>,
 }
 
@@ -1223,9 +1217,7 @@ impl OptionJsonFieldTable {
             "value" => {
                 reader.read_field(&mut self.value, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -1340,10 +1332,10 @@ impl Validatable for Result {
 impl Default for Result {
     fn default() -> Self {
         Self {
-            value: Default::default(),
+            value: Value::default(),
             error: None,
-            text: Default::default(),
-            option: Default::default(),
+            text: String::default(),
+            option: Option::default(),
             counts: BTreeMap::from([]),
         }
     }
@@ -1522,12 +1514,12 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for ResultRef<'a> {
     }
 }
 
-impl<'a> ResultRef<'a> {
+impl ResultRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Result {
         Result {
             value: self.value.into_owned(),
-            error: self.error.map(|value| value.into_owned()),
+            error: self.error.map(ErrorRef::into_owned),
             text: self.text.into_owned(),
             option: self.option.into_owned(),
             counts: self
@@ -1573,9 +1565,7 @@ impl ResultJsonFieldTable {
             "counts" => {
                 reader.read_field(&mut self.counts, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }

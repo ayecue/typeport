@@ -77,7 +77,7 @@ Apply malformed or unknown input as follows:
 - Preserve bundle order by oldest frame and channel order by first pending write. Closing flushes all batches.
 - Queue messages until connected. Drop a notification newer than the negotiated minor; fail a request newer than it as `UnsupportedVersion`.
 - Fail or reject traffic above configured limits as `Overload`.
-- Fail new writes when at least 16 MiB is awaiting transport transmission.
+- Fail new writes when at least 16 MiB is awaiting transport transmission, counting the batches a driver has queued but not yet written.
 
 Default channel limits are:
 

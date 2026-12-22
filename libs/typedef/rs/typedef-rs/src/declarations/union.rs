@@ -3,6 +3,7 @@ use quote::quote;
 use typedef_schema::{Field, Payload, TypeDeclaration, Variant};
 
 use super::RustDeclarationBuilder;
+use crate::MatchBranchTable;
 use crate::runtime::{
     STD_VEC, TYPEDEF_AS_VALUE_REF, TYPEDEF_METADATA, TYPEDEF_TAG, TYPEDEF_VALUE_REF,
 };
@@ -47,24 +48,29 @@ impl<'s> RustDeclarationBuilder<'_, 's> {
             .map(|variant| self.generate_variant_validation(variant))
             .collect();
         let validation = validations.iter().any(Option::is_some).then(|| {
-            let cases = variants
-                .iter()
-                .zip(validations)
-                .map(|(variant, validation)| {
-                    validation.unwrap_or_else(|| {
-                        let ident = variant.name.to_pascal_ident();
+            let mut cases = Vec::new();
+            let mut empty_branches = MatchBranchTable::default();
 
-                        match variant.payload {
-                            Payload::Unit => quote! { Self::#ident => {} },
-                            Payload::Value(_) => quote! { Self::#ident(..) => {} },
-                            Payload::Fields(_) => quote! { Self::#ident { .. } => {} },
-                        }
-                    })
-                });
+            for (variant, validation) in variants.iter().zip(validations) {
+                match validation {
+                    Some(validation) => cases.push(validation),
+                    None => {
+                        let ident = variant.name.to_pascal_ident();
+                        let pattern = match variant.payload {
+                            Payload::Unit => quote!(Self::#ident),
+                            Payload::Value(_) => quote!(Self::#ident(..)),
+                            Payload::Fields(_) => quote!(Self::#ident { .. }),
+                        };
+
+                        empty_branches.add(pattern, quote!({}));
+                    }
+                }
+            }
 
             quote! {
                 match self {
                     #(#cases)*
+                    #empty_branches
                 }
             }
         });

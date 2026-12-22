@@ -313,6 +313,7 @@ impl<'de> BorrowDecode<'de, Binary> for Limits {
 #[derive(Default)]
 pub struct LimitsJsonFieldTable {
     text_per_line: Option<u32>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     tags_per_line: Option<Option<u32>>,
 }
 
@@ -329,9 +330,7 @@ impl LimitsJsonFieldTable {
             "tagsPerLine" => {
                 reader.read_field(&mut self.tags_per_line, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -578,7 +577,7 @@ impl<'a> BorrowDecode<'a, Binary> for OutputRef<'a> {
     }
 }
 
-impl<'a> OutputRef<'a> {
+impl OutputRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Output {
         match self {
@@ -642,9 +641,7 @@ impl OutputAppendJsonFieldTable {
             "append" => {
                 reader.read_field(&mut self.append, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -753,6 +750,7 @@ impl ValidatedDecode<Json> for Output {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[allow(clippy::struct_field_names, reason = "the schema names these fields")]
 pub struct Daemon {
     pub seed: String,
     pub daemon_port: u16,
@@ -954,7 +952,7 @@ impl<'a> BorrowDecode<'a, Binary> for DaemonRef<'a> {
     }
 }
 
-impl<'a> DaemonRef<'a> {
+impl DaemonRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Daemon {
         Daemon {
@@ -968,10 +966,10 @@ impl<'a> DaemonRef<'a> {
                 .into_iter()
                 .map(|(key, value)| (String::from(key), String::from(value)))
                 .collect(),
-            output: self.output.map(|value| value.into_owned()),
+            output: self.output.map(OutputRef::into_owned),
             history: self
                 .history
-                .map(|value| value.into_iter().map(|item| item.into_owned()).collect()),
+                .map(|value| value.into_iter().map(OutputRef::into_owned).collect()),
         }
     }
 }
@@ -985,6 +983,7 @@ pub struct DaemonJsonFieldTable {
     limits: Option<Limits>,
     channels: Option<Vec<Channel>>,
     aliases: Option<BTreeMap<String, String>>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     output: Option<Option<Output>>,
     history: Option<Vec<Output>>,
 }
@@ -1020,9 +1019,7 @@ impl DaemonJsonFieldTable {
             "history" => {
                 reader.read_field(&mut self.history, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -1264,15 +1261,12 @@ impl SumJsonFieldTable {
         key: &str,
         reader: &mut JsonReader<'_>,
     ) -> Result<bool, typecast_json::Error> {
-        match key {
-            "terms" => {
-                reader.read_field(&mut self.terms, &Validation::Any)?;
-            }
-            _ => {
-                return Ok(false);
-            }
+        if key == "terms" {
+            reader.read_field(&mut self.terms, &Validation::Any)?;
+            Ok(true)
+        } else {
+            Ok(false)
         }
-        Ok(true)
     }
 }
 

@@ -132,9 +132,7 @@ impl RulerJsonFieldTable {
             "marks" => {
                 reader.read_field(&mut self.marks, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }

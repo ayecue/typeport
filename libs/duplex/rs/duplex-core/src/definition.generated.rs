@@ -449,6 +449,7 @@ impl FromStr for FrameKind {
 }
 
 impl AsValueRef for FrameKind {
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn as_value_ref(&self) -> ValueRef<'_> {
         match *self {
             Self::Message => {
@@ -985,7 +986,7 @@ impl<'a> BorrowDecode<'a, Binary> for AckRef<'a> {
     }
 }
 
-impl<'a> AckRef<'a> {
+impl AckRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Ack {
         Ack {
@@ -1317,6 +1318,7 @@ impl FromStr for ErrorCode {
 }
 
 impl AsValueRef for ErrorCode {
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn as_value_ref(&self) -> ValueRef<'_> {
         match *self {
             Self::ClosedChannel => {

@@ -35,7 +35,7 @@ impl Validatable for Screen {
 impl Default for Screen {
     fn default() -> Self {
         Self {
-            limits: Default::default(),
+            limits: super::limits::Limits::default(),
             level: super::limits::Level::Error,
             lines: 100,
         }
@@ -150,9 +150,7 @@ impl ScreenJsonFieldTable {
             "lines" => {
                 reader.read_field(&mut self.lines, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -255,7 +253,7 @@ impl Default for Terminal {
     fn default() -> Self {
         Self {
             name: "terminal".into(),
-            limits: Default::default(),
+            limits: super::limits::Limits::default(),
         }
     }
 }
@@ -348,7 +346,7 @@ impl<'a> BorrowDecode<'a, Binary> for TerminalRef<'a> {
     }
 }
 
-impl<'a> TerminalRef<'a> {
+impl TerminalRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Terminal {
         Terminal {
@@ -371,22 +369,18 @@ impl TerminalJsonFieldTable {
         key: &str,
         reader: &mut JsonReader<'_>,
     ) -> Result<bool, typecast_json::Error> {
-        match key {
-            "name" => {
-                reader.read_field(&mut self.name, &Validation::Any)?;
-            }
-            _ => {
-                if <super::limits::Limits as JsonStruct>::decode_field(
+        if key == "name" {
+            reader.read_field(&mut self.name, &Validation::Any)?;
+            Ok(true)
+        } else {
+            Ok(
+                <super::limits::Limits as JsonStruct>::decode_field(
                     &mut self.limits,
                     key,
                     reader,
-                )? {
-                    return Ok(true);
-                }
-                return Ok(false);
-            }
+                )?,
+            )
         }
-        Ok(true)
     }
 }
 

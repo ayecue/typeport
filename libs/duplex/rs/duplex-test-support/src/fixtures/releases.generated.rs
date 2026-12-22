@@ -157,7 +157,7 @@ impl<'a> BorrowDecode<'a, Binary> for ReleaseTagRef<'a> {
     }
 }
 
-impl<'a> ReleaseTagRef<'a> {
+impl ReleaseTagRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> ReleaseTag {
         match self {
@@ -384,7 +384,7 @@ impl<'a> BorrowDecode<'a, Binary> for ReleaseRef<'a> {
     }
 }
 
-impl<'a> ReleaseRef<'a> {
+impl ReleaseRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Release {
         Release {

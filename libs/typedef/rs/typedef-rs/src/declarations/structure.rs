@@ -153,10 +153,14 @@ impl<'s> RustDeclarationBuilder<'_, 's> {
             .map(|field| {
                 if field.flatten {
                     let name = field.name.to_snake_ident();
+                    let TypeShape::Struct(declaration) = schema.resolve_shape(&field.ty) else {
+                        return None;
+                    };
+                    let ty = self.types.map_declared_type(declaration);
 
                     return self
                         .has_flatten_default(field)
-                        .then(|| quote!(#name: #std_default::default()));
+                        .then(|| quote!(#name: #ty::default()));
                 }
 
                 let default = schema.resolve_default(field);

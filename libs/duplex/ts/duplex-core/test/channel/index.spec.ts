@@ -97,6 +97,18 @@ describe('the batches', () => {
     expect(driver.take()).toEqual([]);
   });
 
+  it('should fail a message while the driver holds the most a transport has', async () => {
+    const { driver, user } = await createConnectedClient(NO_CHECKS);
+
+    driver.queuedBytes = 16 * 1024 * 1024;
+
+    const sendLog = () => user.send(new client.Log({ text: 'x' }));
+
+    expect(sendLog).toThrow(ChannelError.reject(ErrorCode.Overload));
+    await settle();
+    expect(driver.take()).toEqual([]);
+  });
+
   it('should reject a message whose handler takes longer than its timeout', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
 

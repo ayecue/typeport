@@ -105,7 +105,7 @@ export class Transport {
   }
 
   begin(route: Route, bundle: Bundle, minor: number, maxFrame = NO_LIMIT): FrameEncoder {
-    return this.#egress.begin(route, bundle, minor, maxFrame);
+    return this.#egress.begin(route, bundle, minor, maxFrame, this.driver.getQueuedBytes());
   }
 
   commit(): void {

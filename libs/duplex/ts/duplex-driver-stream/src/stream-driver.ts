@@ -64,6 +64,10 @@ export class StreamDriver extends Driver {
     this.#writable.write(RecordStream.enclose(LengthEnvelope.instance, batch));
   }
 
+  override getQueuedBytes(): number {
+    return this.#writable.writableLength;
+  }
+
   override pause(): void {
     this.#readable.pause();
   }

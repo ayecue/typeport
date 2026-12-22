@@ -547,11 +547,11 @@ impl Metadata for Sensor {
 
 impl Protocol for Sensor {
     const CHANNEL: &'static str = "sensor";
-    const CHANNEL_ID: u32 = 2209756795;
+    const CHANNEL_ID: u32 = 2_209_756_795;
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 893621639,
+            fingerprint: 893_621_639,
             status: VersionStatus::Current,
         },
     ];
@@ -608,13 +608,13 @@ pub struct Reading<'a> {
     pub note: Option<Cow<'a, str>>,
 }
 
-impl<'a> Validatable for Reading<'a> {
+impl Validatable for Reading<'_> {
     fn validate(&self, _: &Validation) -> Result<(), ValidationError> {
         Ok(())
     }
 }
 
-impl<'a> Metadata for Reading<'a> {
+impl Metadata for Reading<'_> {
     const TAGS: &'static [Tag] = &[
         Tag {
             name: "origin",
@@ -684,7 +684,7 @@ impl<'a> Metadata for Reading<'a> {
     ];
 }
 
-impl<'a> FieldAccess for Reading<'a> {
+impl FieldAccess for Reading<'_> {
     fn fields(&self) -> &'static [FieldMetadata] {
         Self::FIELDS
     }
@@ -702,13 +702,13 @@ impl<'a> FieldAccess for Reading<'a> {
     }
 }
 
-impl<'a> AsValueRef for Reading<'a> {
+impl AsValueRef for Reading<'_> {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
     }
 }
 
-impl<'a> Encode<Binary> for Reading<'a> {
+impl Encode<Binary> for Reading<'_> {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         let mut flags = [0; 1];
         if self.note.is_some() {
@@ -754,7 +754,7 @@ impl<'a> Decode<Binary> for Reading<'a> {
     }
 }
 
-impl<'a> ValidatedDecode<Binary> for Reading<'a> {
+impl ValidatedDecode<Binary> for Reading<'_> {
     fn decode_with_validation(
         reader: &mut BinaryReader<'_>,
         _: &Validation,
@@ -808,7 +808,7 @@ impl<'a> BorrowDecode<'a, Binary> for ReadingRef<'a> {
     }
 }
 
-impl<'a> ReadingRef<'a> {
+impl ReadingRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Reading<'static> {
         Reading {
@@ -1045,7 +1045,7 @@ pub trait StationRouter: 'static {
 
 pub fn attach_dispatch<D: Driver, T: Dispatch, C: Codec>(
     channel: &Channel<Station, D, C>,
-    dispatch: Rc<T>,
+    dispatch: &Rc<T>,
 )
 where
     Reading<
@@ -1054,7 +1054,7 @@ where
     Silence: Message<Sender = Probe, Exchange = NoResponse> + InboundNotification<C>,
 {
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .subscribe::<
                 Reading<'static>,
@@ -1063,7 +1063,7 @@ where
             });
     }
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .subscribe::<
                 Silence,
@@ -1073,7 +1073,15 @@ where
     }
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "every message is sent by reference, whatever its size"
+)]
 pub trait StationChannel {
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_calibrate(
         &self,
         message: &Calibrate,

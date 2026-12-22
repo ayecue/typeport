@@ -10,6 +10,9 @@ use typedef_core::MigrationError;
 const _: () = duplex_core::GENERATED_CODE_0_1;
 
 pub trait CalculationMigration1: 'static {
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_log(
         &self,
         message: super::calculator_provider::Log<'static>,
@@ -18,13 +21,22 @@ pub trait CalculationMigration1: 'static {
             text: message.text,
         })
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_add(
         &self,
         message: super::calculator_provider::Add,
     ) -> Result<super::calculator_v2_provider::Add<'static>, ErrorCode>;
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_add_response_end(&self, value: i64) -> Result<i64, ErrorCode> {
         Ok(value)
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_divide(
         &self,
         message: super::calculator_provider::Divide,
@@ -35,18 +47,27 @@ pub trait CalculationMigration1: 'static {
             precision: message.precision,
         })
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_divide_response_end(
         &self,
         value: super::calculator_v2_provider::Quotient,
     ) -> Result<super::calculator_provider::Quotient, ErrorCode> {
         Ok(self.down_quotient(value)?)
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_divide_failure(
         &self,
         value: super::calculator_v2_provider::DivisionFailure,
     ) -> Result<super::calculator_provider::DivisionFailure, ErrorCode> {
         Ok(self.down_division_failure(value)?)
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_restart(
         &self,
         _message: super::calculator_provider::Reset,
@@ -54,6 +75,9 @@ pub trait CalculationMigration1: 'static {
         Ok(super::calculator_v2_provider::Restart {
         })
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_count(
         &self,
         message: super::calculator_provider::Count,
@@ -62,18 +86,30 @@ pub trait CalculationMigration1: 'static {
             to: message.to,
         })
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_count_response_start(
         &self,
         value: super::calculator_v2_provider::Phase,
     ) -> Result<super::calculator_provider::Phase, ErrorCode> {
         Ok(self.down_phase(value)?)
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_count_response_item(&self, value: u32) -> Result<u32, ErrorCode> {
         Ok(value)
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_count_response_end(&self, value: u64) -> Result<u64, ErrorCode> {
         Ok(value)
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_sum(
         &self,
         _message: super::calculator_provider::Sum,
@@ -81,12 +117,21 @@ pub trait CalculationMigration1: 'static {
         Ok(super::calculator_v2_provider::Sum {
         })
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_sum_message_item(&self, value: i64) -> Result<i64, ErrorCode> {
         Ok(value)
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_sum_response_end(&self, value: i64) -> Result<i64, ErrorCode> {
         Ok(value)
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_confirm(
         &self,
         message: super::calculator_v2_provider::Confirm<'static>,
@@ -95,9 +140,15 @@ pub trait CalculationMigration1: 'static {
             question: message.question,
         })
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_confirm_response_end(&self, value: bool) -> Result<bool, ErrorCode> {
         Ok(value)
     }
+    /// # Errors
+    ///
+    /// Fails with the error code that the message fails as when it doesn't migrate.
     fn migrate_progress(
         &self,
         message: super::calculator_v2_provider::Progress<'static>,
@@ -118,6 +169,9 @@ pub trait CalculationMigration1: 'static {
             eta: message.eta,
         })
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn down_division_failure(
         &self,
         value: super::calculator_v2_provider::DivisionFailure,
@@ -133,6 +187,9 @@ pub trait CalculationMigration1: 'static {
             },
         )
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn down_phase(
         &self,
         value: super::calculator_v2_provider::Phase,
@@ -151,6 +208,9 @@ pub trait CalculationMigration1: 'static {
             },
         )
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn down_quotient(
         &self,
         value: super::calculator_v2_provider::Quotient,
@@ -174,6 +234,9 @@ pub trait CalculationMigration1: 'static {
             },
         )
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn down_step(
         &self,
         value: super::calculator_v2_provider::Step,
@@ -270,6 +333,7 @@ where
 {
     type Older = super::calculator_provider::Calculator;
     type Newer = super::calculator_v2_provider::Calculator;
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn migrate(
         &self,
         segment: MessageSegment,
@@ -439,14 +503,12 @@ where
     }
     fn find_older_message(&self, receiver: Role, type_id: u32) -> Option<u32> {
         match (receiver, type_id) {
-            (Role::Provider, 0) => Some(0),
-            (Role::Provider, 1) => Some(1),
+            (Role::Provider | Role::Client, 0) => Some(0),
+            (Role::Provider | Role::Client, 1) => Some(1),
             (Role::Provider, 2) => Some(2),
             (Role::Provider, 3) => Some(3),
             (Role::Provider, 4) => Some(4),
             (Role::Provider, 5) => Some(5),
-            (Role::Client, 0) => Some(0),
-            (Role::Client, 1) => Some(1),
             _ => None,
         }
     }

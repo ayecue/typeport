@@ -110,7 +110,7 @@ impl Decode<Termbase> for Side {
         let value: u32 = Decode::<Termbase>::decode(reader)?;
         Self::try_from(value)
             .map_err(|value| {
-                reader.create_error(format_args!("is {}, not a member of `Side`", value))
+                reader.create_error(format_args!("is {value}, not a member of `Side`"))
             })
     }
 }

@@ -127,7 +127,7 @@ impl<'a> BorrowDecode<'a, Binary> for ExampleRef<'a> {
     }
 }
 
-impl<'a> ExampleRef<'a> {
+impl ExampleRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Example {
         Example {
@@ -298,11 +298,14 @@ impl<'de> BorrowDecode<'de, Binary> for NumberLayout {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[allow(clippy::struct_excessive_bools, reason = "the schema declares these fields")]
 pub struct Flags {
     pub first: bool,
     pub maybe: Option<bool>,
     pub nullable: Option<bool>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub either: Option<Option<bool>>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub text: Option<Option<String>>,
     pub second: bool,
     pub third: bool,
@@ -484,11 +487,14 @@ impl ValidatedDecode<Binary> for Flags {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[allow(clippy::struct_excessive_bools, reason = "the schema declares these fields")]
 pub struct FlagsRef<'a> {
     pub first: bool,
     pub maybe: Option<bool>,
     pub nullable: Option<bool>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub either: Option<Option<bool>>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub text: Option<Option<&'a str>>,
     pub second: bool,
     pub third: bool,
@@ -549,7 +555,7 @@ impl<'a> BorrowDecode<'a, Binary> for FlagsRef<'a> {
     }
 }
 
-impl<'a> FlagsRef<'a> {
+impl FlagsRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Flags {
         Flags {
@@ -741,7 +747,7 @@ impl<'a> BorrowDecode<'a, Binary> for PrintLayoutRef<'a> {
     }
 }
 
-impl<'a> PrintLayoutRef<'a> {
+impl PrintLayoutRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> PrintLayout {
         PrintLayout {
@@ -1301,7 +1307,7 @@ impl<'a> BorrowDecode<'a, Binary> for RawRef<'a> {
     }
 }
 
-impl<'a> RawRef<'a> {
+impl RawRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Raw {
         Raw {
@@ -1755,7 +1761,7 @@ impl<'a> BorrowDecode<'a, Binary> for DefaultLayoutRef<'a> {
     }
 }
 
-impl<'a> DefaultLayoutRef<'a> {
+impl DefaultLayoutRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> DefaultLayout {
         DefaultLayout {
@@ -1783,7 +1789,7 @@ impl Validatable for EntryLayout {
         {
             const VALIDATION: Validation = Validation::Entries {
                 min: 0,
-                max: 4294967295,
+                max: 4_294_967_295,
                 key: &Validation::Length {
                     min: 1,
                     max: 4,
@@ -1845,7 +1851,7 @@ impl Decode<Binary> for EntryLayout {
         let counts: BTreeMap<String, u8> = {
             const VALIDATION: Validation = Validation::Entries {
                 min: 0,
-                max: 4294967295,
+                max: 4_294_967_295,
                 key: &Validation::Length {
                     min: 1,
                     max: 4,
@@ -1885,7 +1891,7 @@ impl<'a> BorrowDecode<'a, Binary> for EntryLayoutRef<'a> {
         let counts: BTreeMap<&'a str, u8> = {
             const VALIDATION: Validation = Validation::Entries {
                 min: 0,
-                max: 4294967295,
+                max: 4_294_967_295,
                 key: &Validation::Length {
                     min: 1,
                     max: 4,
@@ -1906,7 +1912,7 @@ impl<'a> BorrowDecode<'a, Binary> for EntryLayoutRef<'a> {
     }
 }
 
-impl<'a> EntryLayoutRef<'a> {
+impl EntryLayoutRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> EntryLayout {
         EntryLayout {
@@ -2042,7 +2048,7 @@ impl<'a> BorrowDecode<'a, Binary> for LabelLayoutRef<'a> {
     }
 }
 
-impl<'a> LabelLayoutRef<'a> {
+impl LabelLayoutRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> LabelLayout {
         LabelLayout {

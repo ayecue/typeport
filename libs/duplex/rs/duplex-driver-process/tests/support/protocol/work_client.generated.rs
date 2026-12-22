@@ -248,7 +248,7 @@ impl<'a> BorrowDecode<'a, Binary> for VariableRef<'a> {
     }
 }
 
-impl<'a> VariableRef<'a> {
+impl VariableRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Variable {
         Variable {
@@ -449,11 +449,11 @@ impl Metadata for Work {
 
 impl Protocol for Work {
     const CHANNEL: &'static str = "work";
-    const CHANNEL_ID: u32 = 1536741984;
+    const CHANNEL_ID: u32 = 1_536_741_984;
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 1995176011,
+            fingerprint: 1_995_176_011,
             status: VersionStatus::Current,
         },
     ];
@@ -728,13 +728,13 @@ pub struct Print<'a> {
     pub text: Cow<'a, str>,
 }
 
-impl<'a> Validatable for Print<'a> {
+impl Validatable for Print<'_> {
     fn validate(&self, _: &Validation) -> Result<(), ValidationError> {
         Ok(())
     }
 }
 
-impl<'a> Metadata for Print<'a> {
+impl Metadata for Print<'_> {
     const TAGS: &'static [Tag] = &[];
     const FIELDS: &'static [FieldMetadata] = &[
         FieldMetadata {
@@ -744,7 +744,7 @@ impl<'a> Metadata for Print<'a> {
     ];
 }
 
-impl<'a> FieldAccess for Print<'a> {
+impl FieldAccess for Print<'_> {
     fn fields(&self) -> &'static [FieldMetadata] {
         Self::FIELDS
     }
@@ -756,13 +756,13 @@ impl<'a> FieldAccess for Print<'a> {
     }
 }
 
-impl<'a> AsValueRef for Print<'a> {
+impl AsValueRef for Print<'_> {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
     }
 }
 
-impl<'a> Encode<Binary> for Print<'a> {
+impl Encode<Binary> for Print<'_> {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         Encode::<Binary>::encode(&self.text, writer)?;
         Ok(())
@@ -776,7 +776,7 @@ impl<'a> Decode<Binary> for Print<'a> {
     }
 }
 
-impl<'a> ValidatedDecode<Binary> for Print<'a> {
+impl ValidatedDecode<Binary> for Print<'_> {
     fn decode_with_validation(
         reader: &mut BinaryReader<'_>,
         _: &Validation,
@@ -857,13 +857,13 @@ pub struct Stderr<'a> {
     pub count: u32,
 }
 
-impl<'a> Validatable for Stderr<'a> {
+impl Validatable for Stderr<'_> {
     fn validate(&self, _: &Validation) -> Result<(), ValidationError> {
         Ok(())
     }
 }
 
-impl<'a> Metadata for Stderr<'a> {
+impl Metadata for Stderr<'_> {
     const TAGS: &'static [Tag] = &[];
     const FIELDS: &'static [FieldMetadata] = &[
         FieldMetadata {
@@ -877,7 +877,7 @@ impl<'a> Metadata for Stderr<'a> {
     ];
 }
 
-impl<'a> FieldAccess for Stderr<'a> {
+impl FieldAccess for Stderr<'_> {
     fn fields(&self) -> &'static [FieldMetadata] {
         Self::FIELDS
     }
@@ -890,13 +890,13 @@ impl<'a> FieldAccess for Stderr<'a> {
     }
 }
 
-impl<'a> AsValueRef for Stderr<'a> {
+impl AsValueRef for Stderr<'_> {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
     }
 }
 
-impl<'a> Encode<Binary> for Stderr<'a> {
+impl Encode<Binary> for Stderr<'_> {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         Encode::<Binary>::encode(&self.text, writer)?;
         Encode::<Binary>::encode(&self.count, writer)?;
@@ -912,7 +912,7 @@ impl<'a> Decode<Binary> for Stderr<'a> {
     }
 }
 
-impl<'a> ValidatedDecode<Binary> for Stderr<'a> {
+impl ValidatedDecode<Binary> for Stderr<'_> {
     fn decode_with_validation(
         reader: &mut BinaryReader<'_>,
         _: &Validation,
@@ -1400,14 +1400,14 @@ pub trait ParentRouter: 'static {
 
 pub fn attach_dispatch<D: Driver, T: Dispatch, C: Codec>(
     channel: &Channel<Parent, D, C>,
-    dispatch: Rc<T>,
+    dispatch: &Rc<T>,
 )
 where
     Wait: Message<Sender = Worker, Exchange = StreamResponse<(), u32, u32, Infallible>>
         + InboundMessage<C>,
 {
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Wait, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
@@ -1415,19 +1415,39 @@ where
     }
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "every message is sent by reference, whatever its size"
+)]
 pub trait ParentChannel {
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_exit(
         &self,
         message: &Exit,
     ) -> Result<<<Exit as Message>::Exchange as Exchange>::Handle, duplex_core::Error>;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_abort(
         &self,
         message: &Abort,
     ) -> Result<<<Abort as Message>::Exchange as Exchange>::Handle, duplex_core::Error>;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_panic(
         &self,
         message: &Panic,
     ) -> Result<<<Panic as Message>::Exchange as Exchange>::Handle, duplex_core::Error>;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_print(
         &self,
         message: &Print<'_>,
@@ -1435,6 +1455,10 @@ pub trait ParentChannel {
         <<Print<'static> as Message>::Exchange as Exchange>::Handle,
         duplex_core::Error,
     >;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_environment(
         &self,
         message: &Environment,
@@ -1442,6 +1466,10 @@ pub trait ParentChannel {
         <<Environment as Message>::Exchange as Exchange>::Handle,
         duplex_core::Error,
     >;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_stderr(
         &self,
         message: &Stderr<'_>,
@@ -1449,18 +1477,34 @@ pub trait ParentChannel {
         <<Stderr<'static> as Message>::Exchange as Exchange>::Handle,
         duplex_core::Error,
     >;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_spawn(
         &self,
         message: &Spawn,
     ) -> Result<<<Spawn as Message>::Exchange as Exchange>::Handle, duplex_core::Error>;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_block(
         &self,
         message: &Block,
     ) -> Result<<<Block as Message>::Exchange as Exchange>::Handle, duplex_core::Error>;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_count(
         &self,
         message: &Count,
     ) -> Result<<<Count as Message>::Exchange as Exchange>::Handle, duplex_core::Error>;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_last_count(
         &self,
         message: &LastCount,
@@ -1468,6 +1512,10 @@ pub trait ParentChannel {
         <<LastCount as Message>::Exchange as Exchange>::Handle,
         duplex_core::Error,
     >;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_relay(
         &self,
         message: &Relay,

@@ -116,7 +116,10 @@ fn should_validate_fields_with_requirements_at_their_positions() {
     assert!(settings.contains("error . prepend_position (1)"));
     assert!(!settings.contains("prepend_position (2)"));
     assert!(output.contains("__TYPEDEF_PATTERN_0"));
-    assert!(output.contains("Self :: File { .. } => { }"));
+    assert!(
+        output.contains("Self :: File { .. } | Self :: Nothing => { }"),
+        "{output}"
+    );
 }
 
 #[test]

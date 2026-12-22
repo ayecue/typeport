@@ -7,39 +7,39 @@ use login_provider::{Credentials, Denial, Login, ServiceRouter, Session, Whoami}
 use crate::repository::Repository;
 
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/units.generated.rs"]
 pub mod units;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/measure_provider.generated.rs"]
 pub mod measure_provider;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/releases.generated.rs"]
 pub mod releases;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/hooks_provider.generated.rs"]
 pub mod hooks_provider;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/hooks_client.generated.rs"]
 pub mod hooks_client;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/calculator_provider.generated.rs"]
 pub mod calculator_provider;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/calculator_client.generated.rs"]
 pub mod calculator_client;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/calculator_v2_provider.generated.rs"]
 pub mod calculator_v2_provider;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/calculator_provider_migration.generated.rs"]
 mod calculator_provider_migration;
 
@@ -61,39 +61,39 @@ pub mod migration {
 }
 
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/login_provider.generated.rs"]
 pub mod login_provider;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/login_client.generated.rs"]
 pub mod login_client;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/vault_provider.generated.rs"]
 pub mod vault_provider;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/vault_client.generated.rs"]
 pub mod vault_client;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/legacy_provider.generated.rs"]
 pub mod legacy_provider;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/legacy_client.generated.rs"]
 pub mod legacy_client;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/sensor_provider.generated.rs"]
 pub mod sensor_provider;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/sensor_client.generated.rs"]
 pub mod sensor_client;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/layouts.generated.rs"]
 pub mod layouts;
 

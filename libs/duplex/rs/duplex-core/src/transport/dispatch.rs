@@ -20,9 +20,10 @@ impl<D: Driver> TransportState<D> {
         write: impl FnOnce(&mut FrameEncoder<'_>) -> Result<(), Error>,
     ) -> Result<(), Error> {
         let full = {
+            let queued_bytes = self.driver.queued_bytes();
             let mut outboxes = self.outboxes.borrow_mut();
 
-            outboxes.write(route, bundle, minor, max_frame, write)?;
+            outboxes.write(route, bundle, minor, max_frame, queued_bytes, write)?;
 
             outboxes.is_full()
         };

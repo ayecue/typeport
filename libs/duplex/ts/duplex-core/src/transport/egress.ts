@@ -256,8 +256,8 @@ export class Egress {
     return this.#pendingBytes === 0;
   }
 
-  begin(route: Route, bundle: Bundle, minor: number, maxFrame: number): FrameEncoder {
-    if (this.#pendingBytes >= MAX_BUFFERED_BYTES) throw ChannelError.reject(ErrorCode.Overload);
+  begin(route: Route, bundle: Bundle, minor: number, maxFrame: number, queuedBytes: number): FrameEncoder {
+    if (this.#pendingBytes + queuedBytes >= MAX_BUFFERED_BYTES) throw ChannelError.reject(ErrorCode.Overload);
 
     const outbox = this.#resolveOutbox(route);
 

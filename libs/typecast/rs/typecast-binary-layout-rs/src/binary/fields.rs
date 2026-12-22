@@ -4,7 +4,7 @@ use syn::Ident;
 use typecast_binary_layout::{Bit, FieldPlan, FieldValue, FieldsPlan};
 use typecast_rs::runtime::TYPECAST_ENCODE;
 use typedef_rs::runtime::{STD_NONE, STD_SOME};
-use typedef_rs::{RustDeclarationBuilder, RustIdent, ToLiteral};
+use typedef_rs::{ElseBranch, MatchBranchTable, RustDeclarationBuilder, RustIdent, ToLiteral};
 use typedef_schema::{Field, FillSource};
 
 use crate::type_mapper::{BinaryTypeMapper, Form};
@@ -131,14 +131,13 @@ impl<'a> FieldsCodec<'a> {
                 let ty = self.types.map_field(field, self.form);
                 let value = self.generate_value_read(field);
                 let absent_value = self.generate_absent_value(field);
+                let absent_value = ElseBranch(&absent_value);
 
                 return quote! {
                     let #binding: #ty = if reader.minor() >= #since {
                         #flags
                         #value
-                    } else {
-                        #absent_value
-                    };
+                    } #absent_value;
                 };
             }
 
@@ -223,12 +222,11 @@ impl<'a> FieldsCodec<'a> {
                         .resolve_value(from, &source_field.ty)
                         .expect("a map key has the source field's type");
                     let pattern = self.types.rust().map_value(&from, &source_shape);
-                    let value = map_literal(to);
 
-                    quote!(#pattern => #value,)
+                    (from, pattern, map_literal(to))
                 });
 
-                quote!(match #binding { #(#branches)* })
+                MatchBranchTable::generate_map(&binding, branches)
             }
         }
     }

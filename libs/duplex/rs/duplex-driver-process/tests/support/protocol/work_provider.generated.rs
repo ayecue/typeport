@@ -248,7 +248,7 @@ impl<'a> BorrowDecode<'a, Binary> for VariableRef<'a> {
     }
 }
 
-impl<'a> VariableRef<'a> {
+impl VariableRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Variable {
         Variable {
@@ -449,11 +449,11 @@ impl Metadata for Work {
 
 impl Protocol for Work {
     const CHANNEL: &'static str = "work";
-    const CHANNEL_ID: u32 = 1536741984;
+    const CHANNEL_ID: u32 = 1_536_741_984;
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 1995176011,
+            fingerprint: 1_995_176_011,
             status: VersionStatus::Current,
         },
     ];
@@ -728,13 +728,13 @@ pub struct Print<'a> {
     pub text: Cow<'a, str>,
 }
 
-impl<'a> Validatable for Print<'a> {
+impl Validatable for Print<'_> {
     fn validate(&self, _: &Validation) -> Result<(), ValidationError> {
         Ok(())
     }
 }
 
-impl<'a> Metadata for Print<'a> {
+impl Metadata for Print<'_> {
     const TAGS: &'static [Tag] = &[];
     const FIELDS: &'static [FieldMetadata] = &[
         FieldMetadata {
@@ -744,7 +744,7 @@ impl<'a> Metadata for Print<'a> {
     ];
 }
 
-impl<'a> FieldAccess for Print<'a> {
+impl FieldAccess for Print<'_> {
     fn fields(&self) -> &'static [FieldMetadata] {
         Self::FIELDS
     }
@@ -756,13 +756,13 @@ impl<'a> FieldAccess for Print<'a> {
     }
 }
 
-impl<'a> AsValueRef for Print<'a> {
+impl AsValueRef for Print<'_> {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
     }
 }
 
-impl<'a> Encode<Binary> for Print<'a> {
+impl Encode<Binary> for Print<'_> {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         Encode::<Binary>::encode(&self.text, writer)?;
         Ok(())
@@ -776,7 +776,7 @@ impl<'a> Decode<Binary> for Print<'a> {
     }
 }
 
-impl<'a> ValidatedDecode<Binary> for Print<'a> {
+impl ValidatedDecode<Binary> for Print<'_> {
     fn decode_with_validation(
         reader: &mut BinaryReader<'_>,
         _: &Validation,
@@ -857,13 +857,13 @@ pub struct Stderr<'a> {
     pub count: u32,
 }
 
-impl<'a> Validatable for Stderr<'a> {
+impl Validatable for Stderr<'_> {
     fn validate(&self, _: &Validation) -> Result<(), ValidationError> {
         Ok(())
     }
 }
 
-impl<'a> Metadata for Stderr<'a> {
+impl Metadata for Stderr<'_> {
     const TAGS: &'static [Tag] = &[];
     const FIELDS: &'static [FieldMetadata] = &[
         FieldMetadata {
@@ -877,7 +877,7 @@ impl<'a> Metadata for Stderr<'a> {
     ];
 }
 
-impl<'a> FieldAccess for Stderr<'a> {
+impl FieldAccess for Stderr<'_> {
     fn fields(&self) -> &'static [FieldMetadata] {
         Self::FIELDS
     }
@@ -890,13 +890,13 @@ impl<'a> FieldAccess for Stderr<'a> {
     }
 }
 
-impl<'a> AsValueRef for Stderr<'a> {
+impl AsValueRef for Stderr<'_> {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
     }
 }
 
-impl<'a> Encode<Binary> for Stderr<'a> {
+impl Encode<Binary> for Stderr<'_> {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         Encode::<Binary>::encode(&self.text, writer)?;
         Encode::<Binary>::encode(&self.count, writer)?;
@@ -912,7 +912,7 @@ impl<'a> Decode<Binary> for Stderr<'a> {
     }
 }
 
-impl<'a> ValidatedDecode<Binary> for Stderr<'a> {
+impl ValidatedDecode<Binary> for Stderr<'_> {
     fn decode_with_validation(
         reader: &mut BinaryReader<'_>,
         _: &Validation,
@@ -1459,6 +1459,7 @@ pub trait WorkerRouter: 'static {
     ) {
         next.call(message, responder);
     }
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn attach<D: Driver, C: Codec>(self, channel: &Channel<Worker, D, C>)
     where
         Self: Sized,
@@ -1578,9 +1579,10 @@ pub trait WorkerRouter: 'static {
     }
 }
 
+#[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
 pub fn attach_dispatch<D: Driver, T: Dispatch, C: Codec>(
     channel: &Channel<Worker, D, C>,
-    dispatch: Rc<T>,
+    dispatch: &Rc<T>,
 )
 where
     Exit: Message<Sender = Parent, Exchange = ValueResponse<bool, Infallible>>
@@ -1615,77 +1617,77 @@ where
         + InboundMessage<C>,
 {
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Exit, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
     }
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Abort, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
     }
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Panic, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
     }
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Print<'static>, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
     }
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Environment, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
     }
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Stderr<'static>, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
     }
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Spawn, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
     }
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Block, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
     }
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Count, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
     }
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: LastCount, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
     }
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Relay, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
@@ -1693,7 +1695,15 @@ where
     }
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "every message is sent by reference, whatever its size"
+)]
 pub trait WorkerChannel {
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_wait(
         &self,
         message: &Wait,

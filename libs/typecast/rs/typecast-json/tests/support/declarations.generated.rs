@@ -15,7 +15,7 @@ const _: () = typedef_core::GENERATED_CODE_0_1;
 const _: () = typecast_core::GENERATED_CODE_0_1;
 const _: () = typecast_json::GENERATED_CODE_0_1;
 
-pub const MAX_CHARS: u32 = 160000;
+pub const MAX_CHARS: u32 = 160_000;
 
 pub const GREETING: &str = "hello";
 
@@ -500,9 +500,7 @@ impl ScaleJsonFieldTable {
             "per" => {
                 reader.read_field(&mut self.per, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -674,6 +672,7 @@ impl AsValueRef for LineLimits {
 #[derive(Default)]
 pub struct LineLimitsJsonFieldTable {
     text_per_line: Option<u32>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     tags_per_line: Option<Option<u32>>,
 }
 
@@ -694,9 +693,7 @@ impl LineLimitsJsonFieldTable {
             "tagsPerLine" => {
                 reader.read_field(&mut self.tags_per_line, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -807,7 +804,7 @@ impl Validatable for Settings {
         {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
-                max: 160000,
+                max: 160_000,
             };
             Validatable::validate(&self.max_chars, &VALIDATION)
                 .map_err(|error| error.prepend_position(1))?;
@@ -815,7 +812,7 @@ impl Validatable for Settings {
         {
             const VALIDATION: Validation = Validation::Entries {
                 min: 0,
-                max: 4294967295,
+                max: 4_294_967_295,
                 key: &Validation::Length {
                     min: 1,
                     max: 8,
@@ -823,10 +820,10 @@ impl Validatable for Settings {
                 },
                 value: &Validation::Items {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     item: &Validation::Length {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         pattern: None,
                     },
                 },
@@ -847,7 +844,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             name: "tool".into(),
-            max_chars: 160000,
+            max_chars: 160_000,
             greeting: "hello".into(),
             level: None,
             signal: Signal::Kill,
@@ -963,6 +960,7 @@ pub struct SettingsJsonFieldTable {
     features: Option<BTreeMap<Feature, bool>>,
     variables: Option<BTreeMap<String, String>>,
     aliases: Option<BTreeMap<String, Vec<String>>>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     line_limits: Option<Option<LineLimits>>,
     ratio: Option<f64>,
 }
@@ -985,7 +983,7 @@ impl SettingsJsonFieldTable {
             "maxChars" => {
                 const VALIDATION: Validation = Validation::Integer {
                     min: 1,
-                    max: 160000,
+                    max: 160_000,
                 };
                 reader.read_field(&mut self.max_chars, &VALIDATION)?;
             }
@@ -1013,7 +1011,7 @@ impl SettingsJsonFieldTable {
             "aliases" => {
                 const VALIDATION: Validation = Validation::Entries {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     key: &Validation::Length {
                         min: 1,
                         max: 8,
@@ -1021,10 +1019,10 @@ impl SettingsJsonFieldTable {
                     },
                     value: &Validation::Items {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         item: &Validation::Length {
                             min: 0,
-                            max: 4294967295,
+                            max: 4_294_967_295,
                             pattern: None,
                         },
                     },
@@ -1038,9 +1036,7 @@ impl SettingsJsonFieldTable {
             "ratio" => {
                 reader.read_field(&mut self.ratio, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -1096,7 +1092,7 @@ impl JsonStruct for Settings {
     ) -> Result<Self, typecast_json::Error> {
         Ok(Self {
             name: fields.name.unwrap_or_else(|| "tool".into()),
-            max_chars: fields.max_chars.unwrap_or(160000),
+            max_chars: fields.max_chars.unwrap_or(160_000),
             greeting: fields.greeting.unwrap_or_else(|| "hello".into()),
             level: fields.level,
             signal: fields.signal.unwrap_or(Signal::Kill),
@@ -1181,7 +1177,7 @@ impl Default for Tool {
     fn default() -> Self {
         Self {
             schema: None,
-            settings: Default::default(),
+            settings: Settings::default(),
             dialect: Dialect::JavaScript,
         }
     }
@@ -1233,6 +1229,7 @@ impl AsValueRef for Tool {
 #[doc(hidden)]
 #[derive(Default)]
 pub struct ToolJsonFieldTable {
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     schema: Option<Option<String>>,
     settings: Option<Settings>,
     dialect: Option<Dialect>,
@@ -1255,9 +1252,7 @@ impl ToolJsonFieldTable {
             "dialect" => {
                 reader.read_field(&mut self.dialect, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -1577,9 +1572,7 @@ impl OutputFileJsonFieldTable {
             "append" => {
                 reader.read_field(&mut self.append, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -1887,9 +1880,7 @@ impl ProgramJsonFieldTable {
             "params" => {
                 reader.read_field(&mut self.params, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -2054,9 +2045,7 @@ impl GameProgramJsonFieldTable {
             "user" => {
                 reader.read_field(&mut self.user, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -2234,9 +2223,7 @@ impl ScheduledProgramJsonFieldTable {
             "delay" => {
                 reader.read_field(&mut self.delay, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -2412,8 +2399,11 @@ impl AsValueRef for Profile {
 #[doc(hidden)]
 #[derive(Default)]
 pub struct ProfileJsonFieldTable {
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     extends: Option<Option<String>>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     settings: Option<Option<SettingsOverlay>>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     program: Option<Option<GameProgramOverlay>>,
 }
 
@@ -2434,9 +2424,7 @@ impl ProfileJsonFieldTable {
             "program" => {
                 reader.read_field(&mut self.program, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -2591,15 +2579,12 @@ impl AccountJsonFieldTable {
         key: &str,
         reader: &mut JsonReader<'_>,
     ) -> Result<bool, typecast_json::Error> {
-        match key {
-            "login" | "userName" => {
-                reader.read_field(&mut self.login, &Validation::Any)?;
-            }
-            _ => {
-                return Ok(false);
-            }
+        if key == "login" || key == "userName" {
+            reader.read_field(&mut self.login, &Validation::Any)?;
+            Ok(true)
+        } else {
+            Ok(false)
         }
-        Ok(true)
     }
 }
 
@@ -2687,6 +2672,7 @@ impl ValidatedDecode<Json> for Account {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct LineLimitsOverlay {
     pub text_per_line: Option<u32>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub tags_per_line: Option<Option<u32>>,
 }
 
@@ -2767,6 +2753,7 @@ impl LineLimitsOverlay {
 #[derive(Default)]
 pub struct LineLimitsOverlayJsonFieldTable {
     text_per_line: Option<u32>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     tags_per_line: Option<Option<u32>>,
 }
 
@@ -2787,9 +2774,7 @@ impl LineLimitsOverlayJsonFieldTable {
             "tagsPerLine" => {
                 reader.read_field(&mut self.tags_per_line, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -2885,6 +2870,7 @@ pub struct SettingsOverlay {
     pub features: Option<BTreeMap<Feature, bool>>,
     pub variables: Option<BTreeMap<String, String>>,
     pub aliases: Option<BTreeMap<String, Vec<String>>>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub line_limits: Option<Option<LineLimitsOverlay>>,
     pub ratio: Option<f64>,
 }
@@ -2903,7 +2889,7 @@ impl Validatable for SettingsOverlay {
         {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
-                max: 160000,
+                max: 160_000,
             };
             Validatable::validate(&self.max_chars, &VALIDATION)
                 .map_err(|error| error.prepend_position(1))?;
@@ -2911,7 +2897,7 @@ impl Validatable for SettingsOverlay {
         {
             const VALIDATION: Validation = Validation::Entries {
                 min: 0,
-                max: 4294967295,
+                max: 4_294_967_295,
                 key: &Validation::Length {
                     min: 1,
                     max: 8,
@@ -2919,10 +2905,10 @@ impl Validatable for SettingsOverlay {
                 },
                 value: &Validation::Items {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     item: &Validation::Length {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         pattern: None,
                     },
                 },
@@ -3081,6 +3067,7 @@ pub struct SettingsOverlayJsonFieldTable {
     features: Option<BTreeMap<Feature, bool>>,
     variables: Option<BTreeMap<String, String>>,
     aliases: Option<BTreeMap<String, Vec<String>>>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     line_limits: Option<Option<LineLimitsOverlay>>,
     ratio: Option<f64>,
 }
@@ -3103,7 +3090,7 @@ impl SettingsOverlayJsonFieldTable {
             "maxChars" => {
                 const VALIDATION: Validation = Validation::Integer {
                     min: 1,
-                    max: 160000,
+                    max: 160_000,
                 };
                 reader.read_field(&mut self.max_chars, &VALIDATION)?;
             }
@@ -3131,7 +3118,7 @@ impl SettingsOverlayJsonFieldTable {
             "aliases" => {
                 const VALIDATION: Validation = Validation::Entries {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     key: &Validation::Length {
                         min: 1,
                         max: 8,
@@ -3139,10 +3126,10 @@ impl SettingsOverlayJsonFieldTable {
                     },
                     value: &Validation::Items {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         item: &Validation::Length {
                             min: 0,
-                            max: 4294967295,
+                            max: 4_294_967_295,
                             pattern: None,
                         },
                     },
@@ -3156,9 +3143,7 @@ impl SettingsOverlayJsonFieldTable {
             "ratio" => {
                 reader.read_field(&mut self.ratio, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -3366,9 +3351,7 @@ impl ProgramOverlayJsonFieldTable {
             "params" => {
                 reader.read_field(&mut self.params, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -3537,9 +3520,7 @@ impl GameProgramOverlayJsonFieldTable {
             "user" => {
                 reader.read_field(&mut self.user, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }

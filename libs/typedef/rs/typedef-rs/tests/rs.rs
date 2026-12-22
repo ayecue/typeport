@@ -31,6 +31,31 @@ fn should_generate_the_declarations_of_the_fixture() {
 }
 
 #[test]
+fn should_satisfy_clippy_for_bounds_near_constants_and_long_numbers() {
+    let schema = Schema::parse(
+        "struct View {\n    pitch: f32(-1.5708..=1.5708),\n    zoom: f64(0.5..=100000.25),\n    \
+         range: u64(0..=10000000),\n}\n",
+    )
+    .unwrap();
+    let module = SchemaModule::from_schema(ModuleName::new("camera"), &schema, "camera");
+    let text = &RsGenerator
+        .generate_schema(&module, &RsOptions::default())
+        .unwrap()[0]
+        .text;
+
+    assert!(
+        text.contains(
+            "#[allow(\n                clippy::approx_constant,\n                reason = \"the schema states this \
+             number, not the constant it is close to\"\n            )]\n            const VALIDATION"
+        ),
+        "{text}"
+    );
+    assert!(text.contains("max: 100_000.25"), "{text}");
+    assert!(text.contains("max: 10_000_000"), "{text}");
+    assert!(!text.contains("100000"), "{text}");
+}
+
+#[test]
 fn should_generate_the_migration_of_the_fixture() {
     generate_migration("migration");
 }

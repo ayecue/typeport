@@ -15,7 +15,7 @@ const _: () = typedef_core::GENERATED_CODE_0_1;
 const _: () = typecast_core::GENERATED_CODE_0_1;
 const _: () = typecast_binary::GENERATED_CODE_0_1;
 
-pub const MAX_CHARS: u32 = 160000;
+pub const MAX_CHARS: u32 = 160_000;
 
 pub const GREETING: &str = "hello";
 
@@ -668,7 +668,7 @@ impl Validatable for Settings {
         {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
-                max: 160000,
+                max: 160_000,
             };
             Validatable::validate(&self.max_chars, &VALIDATION)
                 .map_err(|error| error.prepend_position(1))?;
@@ -676,7 +676,7 @@ impl Validatable for Settings {
         {
             const VALIDATION: Validation = Validation::Entries {
                 min: 0,
-                max: 4294967295,
+                max: 4_294_967_295,
                 key: &Validation::Length {
                     min: 1,
                     max: 8,
@@ -684,10 +684,10 @@ impl Validatable for Settings {
                 },
                 value: &Validation::Items {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     item: &Validation::Length {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         pattern: None,
                     },
                 },
@@ -708,7 +708,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             name: "tool".into(),
-            max_chars: 160000,
+            max_chars: 160_000,
             greeting: "hello".into(),
             level: None,
             signal: Signal::Kill,
@@ -861,7 +861,7 @@ impl Decode<Binary> for Settings {
         let max_chars: u32 = {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
-                max: 160000,
+                max: 160_000,
             };
             ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(1))?
@@ -881,7 +881,7 @@ impl Decode<Binary> for Settings {
             Some({
                 const VALIDATION: Validation = Validation::Entries {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     key: &Validation::Length {
                         min: 1,
                         max: 8,
@@ -889,10 +889,10 @@ impl Decode<Binary> for Settings {
                     },
                     value: &Validation::Items {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         item: &Validation::Length {
                             min: 0,
-                            max: 4294967295,
+                            max: 4_294_967_295,
                             pattern: None,
                         },
                     },
@@ -973,7 +973,7 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsRef<'a> {
         let max_chars: u32 = {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
-                max: 160000,
+                max: 160_000,
             };
             BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(1))?
@@ -999,7 +999,7 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsRef<'a> {
             Some({
                 const VALIDATION: Validation = Validation::Entries {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     key: &Validation::Length {
                         min: 1,
                         max: 8,
@@ -1007,10 +1007,10 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsRef<'a> {
                     },
                     value: &Validation::Items {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         item: &Validation::Length {
                             min: 0,
-                            max: 4294967295,
+                            max: 4_294_967_295,
                             pattern: None,
                         },
                     },
@@ -1054,7 +1054,7 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsRef<'a> {
     }
 }
 
-impl<'a> SettingsRef<'a> {
+impl SettingsRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Settings {
         Settings {
@@ -1110,7 +1110,7 @@ impl Default for Tool {
     fn default() -> Self {
         Self {
             schema: None,
-            settings: Default::default(),
+            settings: Settings::default(),
             dialect: Dialect::JavaScript,
         }
     }
@@ -1235,7 +1235,7 @@ impl<'a> BorrowDecode<'a, Binary> for ToolRef<'a> {
     }
 }
 
-impl<'a> ToolRef<'a> {
+impl ToolRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Tool {
         Tool {
@@ -1528,7 +1528,7 @@ impl<'a> BorrowDecode<'a, Binary> for OutputRef<'a> {
     }
 }
 
-impl<'a> OutputRef<'a> {
+impl OutputRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Output {
         match self {
@@ -1664,7 +1664,7 @@ impl<'a> BorrowDecode<'a, Binary> for ChangeRef<'a> {
     }
 }
 
-impl<'a> ChangeRef<'a> {
+impl ChangeRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Change {
         match self {
@@ -1771,7 +1771,7 @@ impl<'a> BorrowDecode<'a, Binary> for ProgramRef<'a> {
     }
 }
 
-impl<'a> ProgramRef<'a> {
+impl ProgramRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Program {
         Program {
@@ -1883,7 +1883,7 @@ impl<'a> BorrowDecode<'a, Binary> for GameProgramRef<'a> {
     }
 }
 
-impl<'a> GameProgramRef<'a> {
+impl GameProgramRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> GameProgram {
         GameProgram {
@@ -2006,7 +2006,7 @@ impl<'a> BorrowDecode<'a, Binary> for ScheduledProgramRef<'a> {
     }
 }
 
-impl<'a> ScheduledProgramRef<'a> {
+impl ScheduledProgramRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> ScheduledProgram {
         ScheduledProgram {
@@ -2186,13 +2186,13 @@ impl<'a> BorrowDecode<'a, Binary> for ProfileRef<'a> {
     }
 }
 
-impl<'a> ProfileRef<'a> {
+impl ProfileRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Profile {
         Profile {
             extends: self.extends.map(String::from),
-            settings: self.settings.map(|value| value.into_owned()),
-            program: self.program.map(|value| value.into_owned()),
+            settings: self.settings.map(SettingsOverlayRef::into_owned),
+            program: self.program.map(GameProgramOverlayRef::into_owned),
         }
     }
 }
@@ -2279,7 +2279,7 @@ impl<'a> BorrowDecode<'a, Binary> for AccountRef<'a> {
     }
 }
 
-impl<'a> AccountRef<'a> {
+impl AccountRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Account {
         Account {
@@ -2291,6 +2291,7 @@ impl<'a> AccountRef<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct LineLimitsOverlay {
     pub text_per_line: Option<u32>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub tags_per_line: Option<Option<u32>>,
 }
 
@@ -2459,6 +2460,7 @@ pub struct SettingsOverlay {
     pub features: Option<BTreeMap<Feature, bool>>,
     pub variables: Option<BTreeMap<String, String>>,
     pub aliases: Option<BTreeMap<String, Vec<String>>>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub line_limits: Option<Option<LineLimitsOverlay>>,
     pub ratio: Option<f64>,
 }
@@ -2477,7 +2479,7 @@ impl Validatable for SettingsOverlay {
         {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
-                max: 160000,
+                max: 160_000,
             };
             Validatable::validate(&self.max_chars, &VALIDATION)
                 .map_err(|error| error.prepend_position(1))?;
@@ -2485,7 +2487,7 @@ impl Validatable for SettingsOverlay {
         {
             const VALIDATION: Validation = Validation::Entries {
                 min: 0,
-                max: 4294967295,
+                max: 4_294_967_295,
                 key: &Validation::Length {
                     min: 1,
                     max: 8,
@@ -2493,10 +2495,10 @@ impl Validatable for SettingsOverlay {
                 },
                 value: &Validation::Items {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     item: &Validation::Length {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         pattern: None,
                     },
                 },
@@ -2726,6 +2728,7 @@ impl Encode<Binary> for SettingsOverlay {
 }
 
 impl Decode<Binary> for SettingsOverlay {
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(255)?, reader.read_flags(31)?];
         let name: Option<String> = if flags[0] & 1 != 0 {
@@ -2745,7 +2748,7 @@ impl Decode<Binary> for SettingsOverlay {
             Some({
                 const VALIDATION: Validation = Validation::Integer {
                     min: 1,
-                    max: 160000,
+                    max: 160_000,
                 };
                 ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
                     .map_err(|error| error.prepend_field_position(1))?
@@ -2792,7 +2795,7 @@ impl Decode<Binary> for SettingsOverlay {
             Some({
                 const VALIDATION: Validation = Validation::Entries {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     key: &Validation::Length {
                         min: 1,
                         max: 8,
@@ -2800,10 +2803,10 @@ impl Decode<Binary> for SettingsOverlay {
                     },
                     value: &Validation::Items {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         item: &Validation::Length {
                             min: 0,
-                            max: 4294967295,
+                            max: 4_294_967_295,
                             pattern: None,
                         },
                     },
@@ -2875,11 +2878,13 @@ pub struct SettingsOverlayRef<'a> {
     pub features: Option<BTreeMap<Feature, bool>>,
     pub variables: Option<BTreeMap<&'a str, &'a str>>,
     pub aliases: Option<BTreeMap<&'a str, Vec<&'a str>>>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub line_limits: Option<Option<LineLimitsOverlay>>,
     pub ratio: Option<f64>,
 }
 
 impl<'a> BorrowDecode<'a, Binary> for SettingsOverlayRef<'a> {
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
@@ -2901,7 +2906,7 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsOverlayRef<'a> {
             Some({
                 const VALIDATION: Validation = Validation::Integer {
                     min: 1,
-                    max: 160000,
+                    max: 160_000,
                 };
                 BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
                     .map_err(|error| error.prepend_field_position(1))?
@@ -2948,7 +2953,7 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsOverlayRef<'a> {
             Some({
                 const VALIDATION: Validation = Validation::Entries {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     key: &Validation::Length {
                         min: 1,
                         max: 8,
@@ -2956,10 +2961,10 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsOverlayRef<'a> {
                     },
                     value: &Validation::Items {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         item: &Validation::Length {
                             min: 0,
-                            max: 4294967295,
+                            max: 4_294_967_295,
                             pattern: None,
                         },
                     },
@@ -3015,7 +3020,7 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsOverlayRef<'a> {
     }
 }
 
-impl<'a> SettingsOverlayRef<'a> {
+impl SettingsOverlayRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> SettingsOverlay {
         SettingsOverlay {
@@ -3186,7 +3191,7 @@ impl<'a> BorrowDecode<'a, Binary> for ProgramOverlayRef<'a> {
     }
 }
 
-impl<'a> ProgramOverlayRef<'a> {
+impl ProgramOverlayRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> ProgramOverlay {
         ProgramOverlay {
@@ -3354,7 +3359,7 @@ impl<'a> BorrowDecode<'a, Binary> for GameProgramOverlayRef<'a> {
     }
 }
 
-impl<'a> GameProgramOverlayRef<'a> {
+impl GameProgramOverlayRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> GameProgramOverlay {
         GameProgramOverlay {

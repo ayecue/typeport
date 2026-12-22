@@ -1,5 +1,5 @@
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typecast-termbase-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "scene.generated.rs"]
 mod schema;
 

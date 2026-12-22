@@ -1,8 +1,9 @@
-use std::cell::RefCell;
+use std::borrow::Cow;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
-use duplex_core::{Channel, ChannelOptions, ErrorCode};
+use duplex_core::{Channel, ChannelOptions, Driver, Error, ErrorCode};
 use duplex_driver_stream::{PortDriver, StreamDriver};
 use duplex_test_support::fixtures::calculator_provider::CalculatorRouter;
 use duplex_test_support::fixtures::login_provider::ServiceRouter;
@@ -12,7 +13,10 @@ use duplex_test_support::fixtures::{
 };
 use duplex_test_support::local::run_local;
 
-use crate::support::stream::{SETTLE_DELAY, STREAM_BYTES, create_pair, create_transports};
+use crate::support::stream::{
+    BreakableWriter, SETTLE_DELAY, STREAM_BYTES, create_pair, create_pair_with_stoppable_provider,
+    create_transports,
+};
 
 #[test]
 fn should_reply_to_a_request_over_the_stream() {
@@ -319,5 +323,103 @@ fn should_serve_connections_on_the_threads_of_a_worker_pool() {
         assert_eq!(seen_threads.len(), 2);
         assert!(!seen_threads.contains(&std::thread::current().id()));
         serving_task.abort();
+    });
+}
+
+#[test]
+fn should_reject_messages_while_a_peer_that_stopped_reading_holds_the_buffer_limit() {
+    run_local(async {
+        let stopped = Rc::new(Cell::new(false));
+        let (user, _calculator) = create_pair_with_stoppable_provider(&stopped);
+        let sum = user
+            .send(&calculator_client::Add { a: 2, b: 3 })
+            .expect("the request is sent")
+            .await;
+
+        assert_eq!(sum, Ok(5));
+        stopped.set(true);
+
+        let log = calculator_client::Log {
+            text: Cow::Owned("x".repeat(1 << 20)),
+        };
+        let mut sent_logs = 0;
+
+        let send_result = loop {
+            if let Err(error) = user.send(&log) {
+                break Err(error);
+            }
+
+            if sent_logs == 64 {
+                break Ok(());
+            }
+
+            sent_logs += 1;
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        };
+
+        assert_eq!(send_result, Err(Error::Rejection(ErrorCode::Overload)));
+        assert!(user.driver().queued_bytes() <= 18 << 20);
+    });
+}
+
+#[test]
+fn should_take_messages_past_the_buffer_limit_while_the_peer_reads_them() {
+    run_local(async {
+        let (user, _calculator) = create_pair();
+        let log = calculator_client::Log {
+            text: Cow::Owned("x".repeat(1 << 20)),
+        };
+
+        let mut most_queued_bytes = 0;
+
+        for _ in 0..24 {
+            assert_eq!(user.send(&log), Ok(()));
+            tokio::task::yield_now().await;
+            most_queued_bytes = most_queued_bytes.max(user.driver().queued_bytes());
+
+            while user.driver().queued_bytes() > 0 {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        }
+
+        assert!(most_queued_bytes > 0);
+        assert_eq!(user.driver().queued_bytes(), 0);
+    });
+}
+
+#[test]
+fn should_hold_no_queued_bytes_after_a_failed_write() {
+    run_local(async {
+        let (reader, _peer) = tokio::io::duplex(STREAM_BYTES);
+        let writer = BreakableWriter {
+            broken: Rc::new(Cell::new(false)),
+            waker: Rc::default(),
+        };
+        let (broken, waker) = (Rc::clone(&writer.broken), Rc::clone(&writer.waker));
+        let transport = StreamDriver::create_transport(reader, writer);
+        let user = Channel::<calculator_client::User, _>::new(
+            &transport,
+            ChannelOptions::without_health_checks(),
+        );
+        let log = calculator_client::Log {
+            text: Cow::Borrowed("x"),
+        };
+
+        for _ in 0..3 {
+            assert_eq!(user.send(&log), Ok(()));
+            tokio::time::sleep(SETTLE_DELAY).await;
+        }
+
+        let stalled_bytes = user.driver().queued_bytes();
+
+        broken.set(true);
+        if let Some(waker) = waker.borrow_mut().take() {
+            waker.wake();
+        }
+
+        tokio::time::sleep(SETTLE_DELAY).await;
+
+        assert!(stalled_bytes > 0);
+        assert_eq!(user.driver().queued_bytes(), 0);
     });
 }

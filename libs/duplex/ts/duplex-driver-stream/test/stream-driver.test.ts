@@ -1,5 +1,5 @@
 import { Socket } from 'node:net';
-import { PassThrough } from 'node:stream';
+import { PassThrough, Writable } from 'node:stream';
 
 import { describe, expect, it } from 'vitest';
 
@@ -13,6 +13,15 @@ describe('StreamDriver', () => {
 
     driver.send(new Uint8Array([7, 8]));
     expect([...(writtenStream.read() as Uint8Array)]).toEqual([2, 7, 8]);
+  });
+
+  it('should count the bytes the stream has not written yet', () => {
+    const stalledStream = new Writable({ write: () => {} });
+    const driver = new StreamDriver(new PassThrough(), stalledStream);
+
+    driver.send(new Uint8Array([7, 8]));
+    driver.send(new Uint8Array([9]));
+    expect(driver.getQueuedBytes()).toBe(5);
   });
 
   it('should name its transport by what it is over', () => {

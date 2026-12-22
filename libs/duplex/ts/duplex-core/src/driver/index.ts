@@ -33,6 +33,11 @@ export abstract class Driver {
 
   abstract send(batch: Uint8Array): void;
 
+  /** Bytes of sent batches that the driver hasn't written yet. The transport counts them toward its limit on bytes awaiting transmission. */
+  getQueuedBytes(): number {
+    return 0;
+  }
+
   defer(task: () => void): void {
     queueMicrotask(task);
   }

@@ -13,6 +13,12 @@ pub trait Driver: 'static {
     fn transport_name(&self) -> &'static str;
 
     fn send(&self, batch: OutboundRecord);
+    /// Bytes of sent batches that the driver hasn't written yet. The transport counts them toward its limit on bytes
+    /// awaiting transmission.
+    fn queued_bytes(&self) -> usize {
+        0
+    }
+
     fn scheduler(&self) -> &Self::Scheduler;
     /// Not suitable for cryptographic keys.
     fn random_bytes(&self) -> [u8; 16];

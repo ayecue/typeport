@@ -51,6 +51,25 @@ for (const schema of ['gauge', 'ruler']) {
 cpSync(join(repository, 'libs/duplex/fixtures/calculator'), join(generated, 'protocols/calculator'), {
   recursive: true
 });
+// Bounds near a constant, such as π/2, long numbers and variants sharing a word, which Clippy flags in generated code.
+mkdirSync(join(generated, 'schemas/camera'), { recursive: true });
+writeFileSync(
+  join(generated, 'schemas/camera/model.schema'),
+  `struct View {
+    pitch: f32(-1.5708..=1.5708),
+    yaw: f64(-3.14159..=3.14159),
+    zoom: f64(0.5..=100000.25),
+    range: u64(0..=10000000) = 1000000,
+    dessert: Dessert = BlackForestCake,
+}
+
+enum Dessert {
+    BlackForestCake,
+    HummingbirdCake,
+    BattenbergCake,
+}
+`
+);
 writeFileSync(
   join(generated, 'Cargo.toml'),
   `[package]\nname = "generated"\nedition = "2024"\n\n[dependencies]\n${[
@@ -62,7 +81,7 @@ writeFileSync(
   join(generated, 'typeport.toml'),
   `[[target]]
 language = "rs"
-folders = ["schemas/gauge", "schemas/ruler"]
+folders = ["schemas/camera", "schemas/gauge", "schemas/ruler"]
 output = "src/generated"
 codecs = ["binary", "json"]
 
@@ -76,9 +95,10 @@ migrations = true
 );
 writeFileSync(
   join(generated, 'src/generated.rs'),
-  'pub mod calculator_provider;\npub mod calculator_v1_provider;\npub mod calculator_v1_provider_migration;\npub mod gauge;\npub mod ruler;\n'
+  'pub mod calculator_provider;\npub mod camera;\npub mod calculator_v1_provider;\npub mod calculator_v1_provider_migration;\npub mod gauge;\npub mod ruler;\n'
 );
 writeFileSync(join(generated, 'src/main.rs'), main);
+run(join(repository, 'target/dist/typeport'), ['commit', '--confirmed', 'schemas/camera'], generated);
 run(join(repository, 'target/dist/typeport'), ['generate'], generated);
 run(join(repository, 'target/dist/typeport'), ['generate', '--check'], generated);
 
@@ -93,6 +113,8 @@ writeFileSync(
   ].join('\n')}\n`
 );
 run('cargo', ['run', '--quiet', '-p', 'generated'], folder);
+run('cargo', ['clippy', '--quiet', '-p', 'generated', '--', '-D', 'warnings', '-W', 'clippy::pedantic'], folder);
+console.log('the generated code passes clippy::pedantic');
 
 run(
   'cargo',

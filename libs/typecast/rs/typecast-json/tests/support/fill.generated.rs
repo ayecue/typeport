@@ -235,9 +235,7 @@ impl TaskJsonFieldTable {
             "retries" => {
                 reader.read_field(&mut self.retries, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }

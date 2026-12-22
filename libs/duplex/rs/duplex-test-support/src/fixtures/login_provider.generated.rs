@@ -116,7 +116,7 @@ impl<'a> BorrowDecode<'a, Binary> for CredentialsRef<'a> {
     }
 }
 
-impl<'a> CredentialsRef<'a> {
+impl CredentialsRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Credentials {
         Credentials {
@@ -208,7 +208,7 @@ impl<'a> BorrowDecode<'a, Binary> for SessionRef<'a> {
     }
 }
 
-impl<'a> SessionRef<'a> {
+impl SessionRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Session {
         Session {
@@ -351,11 +351,11 @@ impl Metadata for Login {
 
 impl Protocol for Login {
     const CHANNEL: &'static str = "login";
-    const CHANNEL_ID: u32 = 3380555570;
+    const CHANNEL_ID: u32 = 3_380_555_570;
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 838829641,
+            fingerprint: 838_829_641,
             status: VersionStatus::Current,
         },
     ];
@@ -498,7 +498,7 @@ pub trait ServiceRouter: 'static {
             let router = Rc::clone(&router);
             channel
                 .handle_connect(move |open_payload, connection| {
-                    router.handle_connect(open_payload, connection)
+                    router.handle_connect(open_payload, connection);
                 });
         }
         {
@@ -513,14 +513,14 @@ pub trait ServiceRouter: 'static {
 
 pub fn attach_dispatch<D: Driver, T: Dispatch, C: Codec>(
     channel: &Channel<Service, D, C>,
-    dispatch: Rc<T>,
+    dispatch: &Rc<T>,
 )
 where
     Whoami: Message<Sender = Member, Exchange = ValueResponse<String, Infallible>>
         + InboundMessage<C>,
 {
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Whoami, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
@@ -528,6 +528,10 @@ where
     }
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "every message is sent by reference, whatever its size"
+)]
 pub trait ServiceChannel {}
 
 impl<D: Driver, C: Codec> ServiceChannel for Channel<Service, D, C> {}

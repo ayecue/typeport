@@ -243,6 +243,13 @@ impl<'a> BinaryTypeMapper<'a> {
 
         match ty {
             TypeShape::String(_) if form != Form::Reference => Some(quote!(#std_string::from)),
+            TypeShape::Struct(name) | TypeShape::Union(name) if !self.is_plain(ty) => {
+                let reference = self
+                    .rust
+                    .map_declared_item(name, <str as RefIdent>::to_ref_ident);
+
+                Some(quote!(#reference::into_owned))
+            }
             _ => self
                 .to_owned_conversion(parameter, ty, form)
                 .map(|item| quote!(|#parameter| #item)),

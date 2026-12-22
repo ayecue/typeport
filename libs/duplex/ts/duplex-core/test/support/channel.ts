@@ -51,6 +51,7 @@ export class MemoryDriver extends Driver {
   readonly postedBatches: Uint8Array[] = [];
   readonly #aliases = new TestAliases();
   #receiver: Receiver | undefined;
+  queuedBytes = 0;
 
   get isOpen(): boolean {
     return this.#receiver !== undefined;
@@ -66,6 +67,10 @@ export class MemoryDriver extends Driver {
 
   send(batch: Uint8Array): void {
     this.postedBatches.push(batch);
+  }
+
+  override getQueuedBytes(): number {
+    return this.queuedBytes;
   }
 
   dispatch(batch: Uint8Array): void {

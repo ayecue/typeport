@@ -32,7 +32,7 @@ impl Validatable for Gauge {
 impl Default for Gauge {
     fn default() -> Self {
         Self {
-            ruler: Default::default(),
+            ruler: super::ruler::Ruler::default(),
             rulers: vec![],
             unit: super::ruler::Unit::Centimeter,
             reading: None,
@@ -250,7 +250,7 @@ impl<'a> BorrowDecode<'a, Binary> for GaugeRef<'a> {
     }
 }
 
-impl<'a> GaugeRef<'a> {
+impl GaugeRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Gauge {
         Gauge {
@@ -295,9 +295,7 @@ impl GaugeJsonFieldTable {
             "label" => {
                 reader.read_field(&mut self.label, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }

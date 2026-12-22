@@ -498,6 +498,9 @@ pub mod newer {
 }
 
 pub trait Migration {
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn up_event(&self, value: older::Event) -> Result<newer::Event, MigrationError> {
         Ok(
             match value {
@@ -506,6 +509,9 @@ pub trait Migration {
             },
         )
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn up_job(&self, value: older::Task) -> Result<newer::Job, MigrationError> {
         Ok(newer::Job {
             owner: value.client.clone(),
@@ -519,6 +525,9 @@ pub trait Migration {
             quiet: value.quiet,
         })
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn up_level(&self, value: older::Level) -> Result<newer::Level, MigrationError> {
         Ok(
             match value {
@@ -528,9 +537,15 @@ pub trait Migration {
             },
         )
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn up_secret(&self, _value: older::Secret) -> Result<newer::Secret, MigrationError> {
         Err(MigrationError::new("`Secret` doesn't convert up"))
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn down_event(&self, value: newer::Event) -> Result<older::Event, MigrationError> {
         Ok(
             match value {
@@ -539,6 +554,9 @@ pub trait Migration {
             },
         )
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn down_job(&self, value: newer::Job) -> Result<older::Task, MigrationError> {
         Ok(older::Task {
             legacy: 0,
@@ -547,6 +565,9 @@ pub trait Migration {
             quiet: value.quiet,
         })
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn down_level(&self, value: newer::Level) -> Result<older::Level, MigrationError> {
         Ok(
             match value {
@@ -556,6 +577,9 @@ pub trait Migration {
             },
         )
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn down_secret(
         &self,
         value: newer::Secret,

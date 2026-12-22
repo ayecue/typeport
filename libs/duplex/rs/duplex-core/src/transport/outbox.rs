@@ -414,9 +414,10 @@ impl OutboxContainer {
         bundle: Bundle,
         minor: u16,
         max_frame: usize,
+        queued_bytes: usize,
         write: impl FnOnce(&mut FrameEncoder<'_>) -> Result<(), Error>,
     ) -> Result<(), Error> {
-        if self.pending_bytes >= MAX_BUFFERED_BYTES {
+        if self.pending_bytes.saturating_add(queued_bytes) >= MAX_BUFFERED_BYTES {
             return Err(Error::Rejection(ErrorCode::Overload));
         }
 

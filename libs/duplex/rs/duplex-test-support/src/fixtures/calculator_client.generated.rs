@@ -365,8 +365,7 @@ impl AsValueRef for Phase {
 impl Encode<Binary> for Phase {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         let since = match self {
-            Self::Pending => 0,
-            Self::Active => 0,
+            Self::Pending | Self::Active => 0,
             Self::Final => 1,
         };
         if writer.minor() < since {
@@ -586,7 +585,7 @@ impl<'a> BorrowDecode<'a, Binary> for StepRef<'a> {
     }
 }
 
-impl<'a> StepRef<'a> {
+impl StepRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Step {
         Step {
@@ -611,15 +610,15 @@ impl Metadata for Calculation {
 
 impl Protocol for Calculation {
     const CHANNEL: &'static str = "calculator";
-    const CHANNEL_ID: u32 = 3311066957;
+    const CHANNEL_ID: u32 = 3_311_066_957;
     const VERSION: Version = Version { major: 1, minor: 1 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 182843871,
+            fingerprint: 182_843_871,
             status: VersionStatus::Deprecation("1.1 tells how long a calculation takes"),
         },
         VersionInfo {
-            fingerprint: 2475695100,
+            fingerprint: 2_475_695_100,
             status: VersionStatus::Current,
         },
     ];
@@ -682,13 +681,13 @@ pub struct Log<'a> {
     pub text: Cow<'a, str>,
 }
 
-impl<'a> Validatable for Log<'a> {
+impl Validatable for Log<'_> {
     fn validate(&self, _: &Validation) -> Result<(), ValidationError> {
         Ok(())
     }
 }
 
-impl<'a> Metadata for Log<'a> {
+impl Metadata for Log<'_> {
     const TAGS: &'static [Tag] = &[];
     const FIELDS: &'static [FieldMetadata] = &[
         FieldMetadata {
@@ -698,7 +697,7 @@ impl<'a> Metadata for Log<'a> {
     ];
 }
 
-impl<'a> FieldAccess for Log<'a> {
+impl FieldAccess for Log<'_> {
     fn fields(&self) -> &'static [FieldMetadata] {
         Self::FIELDS
     }
@@ -710,13 +709,13 @@ impl<'a> FieldAccess for Log<'a> {
     }
 }
 
-impl<'a> AsValueRef for Log<'a> {
+impl AsValueRef for Log<'_> {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
     }
 }
 
-impl<'a> Encode<Binary> for Log<'a> {
+impl Encode<Binary> for Log<'_> {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         Encode::<Binary>::encode(&self.text, writer)?;
         Ok(())
@@ -730,7 +729,7 @@ impl<'a> Decode<Binary> for Log<'a> {
     }
 }
 
-impl<'a> ValidatedDecode<Binary> for Log<'a> {
+impl ValidatedDecode<Binary> for Log<'_> {
     fn decode_with_validation(
         reader: &mut BinaryReader<'_>,
         _: &Validation,
@@ -759,7 +758,7 @@ impl<'a> BorrowDecode<'a, Binary> for LogRef<'a> {
     }
 }
 
-impl<'a> LogRef<'a> {
+impl LogRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Log<'static> {
         Log {
@@ -776,7 +775,7 @@ impl Message for Log<'_> {
     const ID: u32 = 0;
     const SINCE: u16 = 0;
     const REQUIREMENTS: &'static MessageRequirementTable = &MessageRequirementTable {
-        limit: 4194304,
+        limit: 4_194_304,
         message_item_size: None,
         response_item_size: None,
         message_items: Validation::Any,
@@ -1231,8 +1230,8 @@ impl Message for Sum {
         },
         response_items: Validation::Any,
         message_item: Validation::Integer {
-            min: -1000000,
-            max: 1000000,
+            min: -1_000_000,
+            max: 1_000_000,
         },
         message_end: Validation::Any,
         response_start: Validation::Any,
@@ -1249,13 +1248,13 @@ pub struct Confirm<'a> {
     pub question: Cow<'a, str>,
 }
 
-impl<'a> Validatable for Confirm<'a> {
+impl Validatable for Confirm<'_> {
     fn validate(&self, _: &Validation) -> Result<(), ValidationError> {
         Ok(())
     }
 }
 
-impl<'a> Metadata for Confirm<'a> {
+impl Metadata for Confirm<'_> {
     const TAGS: &'static [Tag] = &[];
     const FIELDS: &'static [FieldMetadata] = &[
         FieldMetadata {
@@ -1265,7 +1264,7 @@ impl<'a> Metadata for Confirm<'a> {
     ];
 }
 
-impl<'a> FieldAccess for Confirm<'a> {
+impl FieldAccess for Confirm<'_> {
     fn fields(&self) -> &'static [FieldMetadata] {
         Self::FIELDS
     }
@@ -1277,13 +1276,13 @@ impl<'a> FieldAccess for Confirm<'a> {
     }
 }
 
-impl<'a> AsValueRef for Confirm<'a> {
+impl AsValueRef for Confirm<'_> {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
     }
 }
 
-impl<'a> Encode<Binary> for Confirm<'a> {
+impl Encode<Binary> for Confirm<'_> {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         Encode::<Binary>::encode(&self.question, writer)?;
         Ok(())
@@ -1297,7 +1296,7 @@ impl<'a> Decode<Binary> for Confirm<'a> {
     }
 }
 
-impl<'a> ValidatedDecode<Binary> for Confirm<'a> {
+impl ValidatedDecode<Binary> for Confirm<'_> {
     fn decode_with_validation(
         reader: &mut BinaryReader<'_>,
         _: &Validation,
@@ -1319,16 +1318,17 @@ pub struct Progress<'a> {
     pub done_share: Option<f64>,
     pub steps: Cow<'a, [Step]>,
     pub counts: BTreeMap<String, u32>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub note: Option<Option<Cow<'a, str>>>,
     pub eta: Option<f64>,
 }
 
-impl<'a> Validatable for Progress<'a> {
+impl Validatable for Progress<'_> {
     fn validate(&self, _: &Validation) -> Result<(), ValidationError> {
         {
             const VALIDATION: Validation = Validation::Items {
                 min: 0,
-                max: 4294967295,
+                max: 4_294_967_295,
                 item: &Validation::Any,
             };
             Validatable::validate(&self.steps, &VALIDATION)
@@ -1338,7 +1338,7 @@ impl<'a> Validatable for Progress<'a> {
     }
 }
 
-impl<'a> Metadata for Progress<'a> {
+impl Metadata for Progress<'_> {
     const TAGS: &'static [Tag] = &[];
     const FIELDS: &'static [FieldMetadata] = &[
         FieldMetadata {
@@ -1368,7 +1368,7 @@ impl<'a> Metadata for Progress<'a> {
     ];
 }
 
-impl<'a> FieldAccess for Progress<'a> {
+impl FieldAccess for Progress<'_> {
     fn fields(&self) -> &'static [FieldMetadata] {
         Self::FIELDS
     }
@@ -1385,13 +1385,13 @@ impl<'a> FieldAccess for Progress<'a> {
     }
 }
 
-impl<'a> AsValueRef for Progress<'a> {
+impl AsValueRef for Progress<'_> {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
     }
 }
 
-impl<'a> Encode<Binary> for Progress<'a> {
+impl Encode<Binary> for Progress<'_> {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         let mut flags = [0; 1];
         if self.done_share.is_some() {
@@ -1439,7 +1439,7 @@ impl<'a> Decode<Binary> for Progress<'a> {
         let steps: Cow<'a, [Step]> = {
             const VALIDATION: Validation = Validation::Items {
                 min: 0,
-                max: 4294967295,
+                max: 4_294_967_295,
                 item: &Validation::Any,
             };
             ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
@@ -1478,7 +1478,7 @@ impl<'a> Decode<Binary> for Progress<'a> {
     }
 }
 
-impl<'a> ValidatedDecode<Binary> for Progress<'a> {
+impl ValidatedDecode<Binary> for Progress<'_> {
     fn decode_with_validation(
         reader: &mut BinaryReader<'_>,
         _: &Validation,
@@ -1493,6 +1493,7 @@ pub struct ProgressRef<'a> {
     pub done_share: Option<f64>,
     pub steps: Vec<StepRef<'a>>,
     pub counts: BTreeMap<&'a str, u32>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub note: Option<Option<&'a str>>,
     pub eta: Option<f64>,
 }
@@ -1511,7 +1512,7 @@ impl<'a> BorrowDecode<'a, Binary> for ProgressRef<'a> {
         let steps: Vec<StepRef<'a>> = {
             const VALIDATION: Validation = Validation::Items {
                 min: 0,
-                max: 4294967295,
+                max: 4_294_967_295,
                 item: &Validation::Any,
             };
             BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
@@ -1556,15 +1557,13 @@ impl<'a> BorrowDecode<'a, Binary> for ProgressRef<'a> {
     }
 }
 
-impl<'a> ProgressRef<'a> {
+impl ProgressRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Progress<'static> {
         Progress {
             phase: self.phase,
             done_share: self.done_share,
-            steps: Cow::Owned(
-                self.steps.into_iter().map(|item| item.into_owned()).collect(),
-            ),
+            steps: Cow::Owned(self.steps.into_iter().map(StepRef::into_owned).collect()),
             counts: self
                 .counts
                 .into_iter()
@@ -1636,7 +1635,7 @@ pub trait UserRouter: 'static {
 
 pub fn attach_dispatch<D: Driver, T: Dispatch, C: Codec>(
     channel: &Channel<User, D, C>,
-    dispatch: Rc<T>,
+    dispatch: &Rc<T>,
 )
 where
     Confirm<
@@ -1648,14 +1647,14 @@ where
     >: Message<Sender = Calculator, Exchange = NoResponse> + InboundNotification<C>,
 {
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Confirm<'static>, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
     }
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .subscribe::<
                 Progress<'static>,
@@ -1665,7 +1664,15 @@ where
     }
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "every message is sent by reference, whatever its size"
+)]
 pub trait UserChannel {
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_log(
         &self,
         message: &Log<'_>,
@@ -1673,22 +1680,42 @@ pub trait UserChannel {
         <<Log<'static> as Message>::Exchange as Exchange>::Handle,
         duplex_core::Error,
     >;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_add(
         &self,
         message: &Add,
     ) -> Result<<<Add as Message>::Exchange as Exchange>::Handle, duplex_core::Error>;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_divide(
         &self,
         message: &Divide,
     ) -> Result<<<Divide as Message>::Exchange as Exchange>::Handle, duplex_core::Error>;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_reset(
         &self,
         message: &Reset,
     ) -> Result<<<Reset as Message>::Exchange as Exchange>::Handle, duplex_core::Error>;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_count(
         &self,
         message: &Count,
     ) -> Result<<<Count as Message>::Exchange as Exchange>::Handle, duplex_core::Error>;
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_sum(
         &self,
         message: &Sum,

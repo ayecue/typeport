@@ -13,8 +13,8 @@ use typedef_schema::{Field, Import, NumberKind, Schema, TypeShape, Value};
 use crate::imports::ImportModuleTable;
 use crate::literal::ToLiteral;
 use crate::runtime::{
-    RuntimeImportTable, STD_BTREE_MAP, STD_DEFAULT, STD_NONE, STD_OPTION, STD_SOME, STD_STRING,
-    STD_VEC, TYPEDEF_BYTES, TYPEDEF_FIXED32, TYPEDEF_FIXED64,
+    RuntimeImportTable, STD_BTREE_MAP, STD_NONE, STD_OPTION, STD_SOME, STD_STRING, STD_VEC,
+    TYPEDEF_BYTES, TYPEDEF_FIXED32, TYPEDEF_FIXED64,
 };
 use crate::type_mapper::names::RustIdent;
 
@@ -235,14 +235,12 @@ impl<'s> RustTypeMapper<'s> {
             typedef_fixed32,
             typedef_fixed64,
             std_btree_map,
-            std_default,
         ] = self.runtime.items([
             STD_NONE,
             STD_SOME,
             TYPEDEF_FIXED32,
             TYPEDEF_FIXED64,
             STD_BTREE_MAP,
-            STD_DEFAULT,
         ]);
         let has_inferred_type = position != ValuePosition::ListItem;
 
@@ -334,7 +332,11 @@ impl<'s> RustTypeMapper<'s> {
 
                 quote!(#std_btree_map::from([#(#entries),*]))
             }
-            (Value::StructDefaults, TypeShape::Struct(_)) => quote!(#std_default::default()),
+            (Value::StructDefaults, TypeShape::Struct(name)) => {
+                let ty = self.map_declared_type(name);
+
+                quote!(#ty::default())
+            }
             _ => unreachable!("SchemaCheck verifies that values match their types"),
         }
     }

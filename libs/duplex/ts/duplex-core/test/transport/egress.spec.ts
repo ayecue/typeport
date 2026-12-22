@@ -15,6 +15,16 @@ describe('the egress of a transport', () => {
     expect(writeBeyondCapacity).toThrow(ChannelError.reject(ErrorCode.Overload));
   });
 
+  it('should refuse writes once it and the driver have the most a transport has', () => {
+    const writeWithinCapacity = () =>
+      write(new Egress(), ROUTE, new Uint8Array(1), undefined, Bundle.COMMON, 16 * 1024 * 1024 - 1);
+    const writeBeyondCapacity = () =>
+      write(new Egress(), ROUTE, new Uint8Array(1), undefined, Bundle.COMMON, 16 * 1024 * 1024);
+
+    expect(writeWithinCapacity).not.toThrow();
+    expect(writeBeyondCapacity).toThrow(ChannelError.reject(ErrorCode.Overload));
+  });
+
   it('should write nothing of a frame past the most a frame takes', () => {
     const egress = new Egress();
     const writeBeyondCapacity = () => write(egress, ROUTE, new Uint8Array(100), 100);

@@ -1,3 +1,4 @@
+mod branches;
 mod codec;
 mod declarations;
 mod imports;
@@ -6,6 +7,7 @@ mod migration;
 pub mod runtime;
 mod type_mapper;
 
+pub use branches::{ElseBranch, MatchBranchTable};
 pub use codec::RustCodec;
 pub use declarations::metadata::RustMetadata;
 pub use declarations::validation::RustValidation;

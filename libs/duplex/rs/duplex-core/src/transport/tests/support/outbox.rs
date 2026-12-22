@@ -111,7 +111,7 @@ pub fn collect_payloads(batches: &[Vec<u8>], channel: u32) -> Vec<Vec<u8>> {
 
 pub fn write(outboxes: &mut OutboxContainer, route: Route, bundle: Bundle, payload: &[u8]) {
     outboxes
-        .write(route, bundle, 0, ANY_SIZE, |frames| {
+        .write(route, bundle, 0, ANY_SIZE, 0, |frames| {
             frames.write_raw(0, payload)
         })
         .expect("the write fits the transport's buffer");

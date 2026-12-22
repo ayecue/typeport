@@ -246,13 +246,13 @@ impl<'a> BorrowDecode<'a, Binary> for HookChangeRef<'a> {
     }
 }
 
-impl<'a> HookChangeRef<'a> {
+impl HookChangeRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> HookChange {
         match self {
             Self::Install { tag, channel } => {
                 HookChange::Install {
-                    tag: tag.map(|value| value.into_owned()),
+                    tag: tag.map(super::releases::ReleaseTagRef::into_owned),
                     channel,
                 }
             }
@@ -261,7 +261,7 @@ impl<'a> HookChangeRef<'a> {
                 HookChange::Replace {
                     releases: releases
                         .into_iter()
-                        .map(|item| item.into_owned())
+                        .map(super::releases::ReleaseRef::into_owned)
                         .collect(),
                 }
             }
@@ -415,14 +415,18 @@ impl<'a> BorrowDecode<'a, Binary> for InstallationRef<'a> {
     }
 }
 
-impl<'a> InstallationRef<'a> {
+impl InstallationRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Installation {
         Installation {
             tag: self.tag.into_owned(),
-            previous: self.previous.map(|value| value.into_owned()),
+            previous: self.previous.map(super::releases::ReleaseTagRef::into_owned),
             channel: self.channel,
-            releases: self.releases.into_iter().map(|item| item.into_owned()).collect(),
+            releases: self
+                .releases
+                .into_iter()
+                .map(super::releases::ReleaseRef::into_owned)
+                .collect(),
         }
     }
 }
@@ -442,11 +446,11 @@ impl Metadata for Hooks {
 
 impl Protocol for Hooks {
     const CHANNEL: &'static str = "hooks";
-    const CHANNEL_ID: u32 = 2679941595;
+    const CHANNEL_ID: u32 = 2_679_941_595;
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 97369851,
+            fingerprint: 97_369_851,
             status: VersionStatus::Current,
         },
     ];
@@ -505,13 +509,13 @@ pub struct Install<'a> {
     pub history: Cow<'a, [super::releases::Release]>,
 }
 
-impl<'a> Validatable for Install<'a> {
+impl Validatable for Install<'_> {
     fn validate(&self, _: &Validation) -> Result<(), ValidationError> {
         Ok(())
     }
 }
 
-impl<'a> Metadata for Install<'a> {
+impl Metadata for Install<'_> {
     const TAGS: &'static [Tag] = &[];
     const FIELDS: &'static [FieldMetadata] = &[
         FieldMetadata {
@@ -545,7 +549,7 @@ impl<'a> Metadata for Install<'a> {
     ];
 }
 
-impl<'a> FieldAccess for Install<'a> {
+impl FieldAccess for Install<'_> {
     fn fields(&self) -> &'static [FieldMetadata] {
         Self::FIELDS
     }
@@ -563,13 +567,13 @@ impl<'a> FieldAccess for Install<'a> {
     }
 }
 
-impl<'a> AsValueRef for Install<'a> {
+impl AsValueRef for Install<'_> {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
     }
 }
 
-impl<'a> Encode<Binary> for Install<'a> {
+impl Encode<Binary> for Install<'_> {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         let mut flags = [0; 1];
         if self.pin.is_some() {
@@ -630,7 +634,7 @@ impl<'a> Decode<Binary> for Install<'a> {
     }
 }
 
-impl<'a> ValidatedDecode<Binary> for Install<'a> {
+impl ValidatedDecode<Binary> for Install<'_> {
     fn decode_with_validation(
         reader: &mut BinaryReader<'_>,
         _: &Validation,
@@ -799,7 +803,7 @@ impl<'a> BorrowDecode<'a, Binary> for InstallationStatusRef<'a> {
     }
 }
 
-impl<'a> InstallationStatusRef<'a> {
+impl InstallationStatusRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> InstallationStatus {
         InstallationStatus {
@@ -870,7 +874,7 @@ pub trait InstallerRouter: 'static {
 
 pub fn attach_dispatch<D: Driver, T: Dispatch, C: Codec>(
     channel: &Channel<Installer, D, C>,
-    dispatch: Rc<T>,
+    dispatch: &Rc<T>,
 )
 where
     Install<
@@ -883,14 +887,14 @@ where
         + InboundMessage<C>,
 {
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Install<'static>, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
             });
     }
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Change, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
@@ -898,7 +902,15 @@ where
     }
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "every message is sent by reference, whatever its size"
+)]
 pub trait InstallerChannel {
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_installation_status(
         &self,
         message: &InstallationStatus,

@@ -106,28 +106,27 @@ impl<'c, 'a> JsonFieldsCodec<'c, 'a> {
                 quote! { #name: #std_option<#ty> }
             }
         });
-        let branches = self
+        let branches: Vec<_> = self
             .fields
             .iter()
             .filter(|field| !field.flatten)
             .map(|field| {
                 let name = field.name.to_snake_ident();
-                let key = Self::to_key(field);
-                let previous_key = field
-                    .to_json_previous_key()
-                    .map(|previous_key| quote!(| #previous_key));
+                let keys: Vec<_> = std::iter::once(Self::to_key(field))
+                    .chain(field.to_json_previous_key())
+                    .collect();
                 let (constant, validation) = self
                     .codec
                     .resolve_validation(&schema.resolve_shape(&field.ty));
+                let read = quote! {
+                    #constant
+                    reader.read_field(&mut self.#name, #validation)?;
+                };
 
-                quote! {
-                    #key #previous_key => {
-                        #constant
-                        reader.read_field(&mut self.#name, #validation)?;
-                    }
-                }
-            });
-        let flatten_branches = self
+                (keys, read)
+            })
+            .collect();
+        let flatten_reads = self
             .fields
             .iter()
             .filter(|field| field.flatten)
@@ -135,12 +134,42 @@ impl<'c, 'a> JsonFieldsCodec<'c, 'a> {
                 let name = field.name.to_snake_ident();
                 let ty = self.codec.rust.map_type(&schema.resolve_shape(&field.ty));
 
-                quote! {
-                    if <#ty as #json_struct>::decode_field(&mut self.#name, key, reader)? {
-                        return #std_ok(true);
-                    }
+                quote!(<#ty as #json_struct>::decode_field(&mut self.#name, key, reader)?)
+            })
+            .collect::<Vec<_>>();
+        let is_flatten_field = if flatten_reads.is_empty() {
+            quote!(false)
+        } else {
+            quote!(#(#flatten_reads)||*)
+        };
+        let decode_field = match branches.as_slice() {
+            [] => quote!(#std_ok(#is_flatten_field)),
+            [(keys, read)] => quote! {
+                if #(key == #keys)||* {
+                    #read
+                    #std_ok(true)
+                } else {
+                    #std_ok(#is_flatten_field)
                 }
-            });
+            },
+            branches => {
+                let branches = branches.iter().map(|(keys, read)| {
+                    quote! {
+                        #(#keys)|* => {
+                            #read
+                        }
+                    }
+                });
+
+                quote! {
+                    match key {
+                        #(#branches)*
+                        _ => return #std_ok(#is_flatten_field),
+                    }
+                    #std_ok(true)
+                }
+            }
+        };
 
         quote! {
             #[doc(hidden)]
@@ -151,14 +180,7 @@ impl<'c, 'a> JsonFieldsCodec<'c, 'a> {
 
             impl #ident {
                 fn decode_field(&mut self, key: &str, reader: &mut #json_reader<'_>) -> #std_result<bool, #json_error> {
-                    match key {
-                        #(#branches)*
-                        _ => {
-                            #(#flatten_branches)*
-                            return #std_ok(false);
-                        }
-                    }
-                    #std_ok(true)
+                    #decode_field
                 }
             }
         }
