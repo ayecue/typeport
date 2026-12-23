@@ -8,7 +8,6 @@ import { ChannelError, ChannelErrorKind } from '../errors.js';
 import type { Control } from '../frame/control.js';
 import { Transport } from '../transport/index.js';
 import type { Migration } from '../migration/index.js';
-import type { Session } from '../migration/session.js';
 import type { Exchange, StreamResponse, StreamExchange, ValueResponse } from '../protocol/exchange.js';
 import {
   CORE,
@@ -21,7 +20,6 @@ import {
 } from '../protocol/index.js';
 import type { ExchangeOf, Message } from '../protocol/message.js';
 import type { ConnectionActive } from './connection/active.js';
-import type { QueueItem } from './connection/context.js';
 import type { ConnectionEnd, ConnectionFailure } from './connection/end.js';
 import type { Health } from './connection/health.js';
 import { VersionTable } from './connection/version-table.js';
@@ -71,6 +69,7 @@ export abstract class Channel<P extends Protocol, L extends PeerOf<P>> {
   readonly #exchange: MessageExchange<P, L>;
   readonly #detach: () => void;
   #stopHealthChecks: (() => void) | undefined;
+  #cancelOpenRetry: (() => void) | undefined;
   #resolveCloseEvent!: (reason: ErrorCode) => void;
 
   protected constructor(
@@ -196,8 +195,9 @@ export abstract class Channel<P extends Protocol, L extends PeerOf<P>> {
   readonly #connectionListener: ConnectionListener = {
     handleControlOut: (control: Control, connection: number | undefined) =>
       this.#exchange.writeControl(control, connection),
-    handleConnect: (connection: number, session: Session, queue: readonly QueueItem[]) =>
-      this.#exchange.handleConnect(connection, session, queue),
+    handleConnect: () => {
+      this.#exchange.sendQueue();
+    },
     handleOpen: (id: number, open: unknown) => this.#routeOpen(id, open as OpenOf<P>),
     handleEnd: (connection: number | undefined, reason: ErrorCode) => this.#exchange.end(connection, reason),
     handleClose: (reason: ErrorCode) => this.#finishClose(reason),
@@ -224,8 +224,18 @@ export abstract class Channel<P extends Protocol, L extends PeerOf<P>> {
   }
 
   #routeOpen(id: number, open: OpenOf<P>): void {
-    const applyOutcome = (outcome: OpenOutcome): void =>
-      this.#connection.handleOpenResult(id, outcome, this.#transport.driver.createRandomBytes());
+    const applyOutcome = (outcome: OpenOutcome): void => {
+      const transport = this.#transport;
+
+      if (this.closeReason !== undefined) return;
+      if (!transport.hasCapacity) {
+        this.#cancelOpenRetry = transport.scheduleCapacityRetry(() => applyOutcome(outcome));
+
+        return;
+      }
+
+      this.#connection.handleOpenResult(id, outcome, transport.driver.createRandomBytes());
+    };
 
     if (this.#protocol.handshake === undefined)
       return applyOutcome({ kind: OpenOutcomeKind.Acceptance, ack: undefined });
@@ -257,6 +267,7 @@ export abstract class Channel<P extends Protocol, L extends PeerOf<P>> {
   #finishClose(reason: ErrorCode): void {
     this.#transport.flushAll();
     this.#stopHealthChecks?.();
+    this.#cancelOpenRetry?.();
     this.#detach();
     this.#resolveCloseEvent(reason);
   }

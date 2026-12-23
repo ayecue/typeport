@@ -151,13 +151,20 @@ impl MessageTable {
         self.queued_count = self.queued_count.saturating_sub(1);
     }
 
-    pub(crate) fn take_next(&mut self) -> VecDeque<EntryId> {
-        self.queued_count = 0;
+    /// Skips the entries of canceled messages, which `decrease_queue` already subtracted.
+    pub(crate) fn dequeue(&mut self) -> Option<(EntryId, u32, Option<u32>, PendingBody)> {
+        while let Some(id) = self.queue.pop_front() {
+            if let Some((type_id, exchange_id, pending_body)) = self.take_pending_body(id) {
+                self.decrease_queue();
 
-        std::mem::take(&mut self.queue)
+                return Some((id, type_id, exchange_id, pending_body));
+            }
+        }
+
+        None
     }
 
-    pub(crate) fn dequeue(&mut self, id: EntryId) -> Option<(u32, Option<u32>, PendingBody)> {
+    fn take_pending_body(&mut self, id: EntryId) -> Option<(u32, Option<u32>, PendingBody)> {
         let message = self.slots.get_mut(id)?;
 
         if let Flow::Outbound(outbound_state) = &mut message.flow {

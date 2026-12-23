@@ -24,6 +24,7 @@ export const TURN_ITEM_LIMIT = 16;
 export const PAUSE_THRESHOLD = 4096;
 export const RESUME_THRESHOLD = 1024;
 export const MAX_BUFFERED_BYTES = 16 * 1024 * 1024;
+export const CAPACITY_RETRY_MS = 10;
 export const MAX_PENDING_ITEMS = 4096;
 export const MIN_FRAGMENT_BYTES = 16 * 1024;
 export const FRAGMENT_HEAD_BYTES = 2;

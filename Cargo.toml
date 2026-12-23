@@ -87,6 +87,7 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 itoa = "1"
 js-sys = "0.3"
 logos = "0.16"
+memchr = "2"
 oxc_allocator = "0.155"
 oxc_ast = "0.155"
 oxc_codegen = { version = "0.155", default-features = false }

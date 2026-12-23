@@ -211,7 +211,7 @@ Rust, TypeScript, and C# conformance tests read and write every fixture in [`lib
 
 Core layouts, behavior, and executable scenarios live in [`libs/duplex/`](../libs/duplex/). See [`libs/duplex/SPEC.md`](../libs/duplex/SPEC.md) for hubs, transports, batching, security, connections, streams, limits, and backpressure.
 
-The Rust and TypeScript hubs check the [incoming processing budget](../libs/duplex/SPEC.md#incoming-processing)
+The Rust, TypeScript and .NET hubs check the [incoming processing budget](../libs/duplex/SPEC.md#incoming-processing)
 between handlers. When a handler exhausts the 1 ms budget, the hub yields before starting the
 next queued handler. A single synchronous decode or handler can still take longer than 1 ms
 and delay other connections on the same thread.

@@ -52,6 +52,54 @@ fn should_read_escapes_and_surrogate_pairs() {
 }
 
 #[test]
+fn should_read_escapes_between_runs_of_any_length() {
+    for run_length in (0..40).chain([255, 256, 1023, 1024]) {
+        for character in ["a", "é", "東", "🙂"] {
+            let run = character.repeat(run_length);
+
+            for (escape, expected) in [
+                (r"\n", "\n"),
+                (r"\\", "\\"),
+                (r"\\\n", "\\\n"),
+                (r"\u00e9", "é"),
+                (r"\ud83d\ude00", "😀"),
+            ] {
+                assert_eq!(
+                    decode::<String>(&format!("\"{escape}{run}{escape}{run}{escape}\"")),
+                    Ok(format!("{expected}{run}{expected}{run}{expected}"))
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn should_report_the_column_of_a_malformed_escape_after_long_runs() {
+    let run = "é".repeat(100);
+
+    for escape in [r"\x", r"\u12g4", r"\ud83d", r"\ud83d\n", r"\ude00"] {
+        let error_column = |prefix: &str| {
+            let error = decode::<String>(&format!("\"{prefix}{escape}\"")).unwrap_err();
+            let message = error.to_string();
+            let (location, reason) = message.split_once(": ").unwrap();
+            let column: usize = location
+                .strip_prefix("line 1, column ")
+                .unwrap()
+                .parse()
+                .unwrap();
+
+            (column, reason.to_owned())
+        };
+        let (column, reason) = error_column("");
+
+        assert_eq!(
+            error_column(&format!(r"{run}\n{run}")),
+            (column + 202, reason)
+        );
+    }
+}
+
+#[test]
 fn should_write_strings_without_bare_newlines() {
     assert_eq!(encode("line\nnext\u{1}"), r#""line\nnext\u0001""#);
     assert_eq!(decode::<String>(&encode("é\n\"")), Ok("é\n\"".to_owned()));

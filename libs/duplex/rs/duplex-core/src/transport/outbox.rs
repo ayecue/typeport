@@ -419,7 +419,7 @@ impl OutboxContainer {
         queued_bytes: usize,
         write: impl FnOnce(&mut FrameEncoder<'_>) -> Result<(), Error>,
     ) -> Result<(), Error> {
-        if self.pending_bytes.saturating_add(queued_bytes) >= MAX_BUFFERED_BYTES {
+        if !self.has_capacity(queued_bytes) {
             return Err(Error::Rejection(ErrorCode::Overload));
         }
 
@@ -451,6 +451,10 @@ impl OutboxContainer {
         }
 
         outcome
+    }
+
+    pub(super) fn has_capacity(&self, queued_bytes: usize) -> bool {
+        self.pending_bytes.saturating_add(queued_bytes) < MAX_BUFFERED_BYTES
     }
 
     pub(super) fn is_full(&self) -> bool {

@@ -39,6 +39,8 @@ pub(crate) struct ChannelState<P: Peer, D: Driver> {
     pub(super) close_emitters: RefCell<Vec<oneshot::Sender<ErrorCode>>>,
     pub(super) fragments: RefCell<ChunkAssembler>,
     pub(super) deadline: RefCell<Option<(Duration, TimerOf<D>)>>,
+    pub(super) open_retry: RefCell<Option<TimerOf<D>>>,
+    pub(super) queue_retry: RefCell<Option<TimerOf<D>>>,
     active: Cell<Option<ActiveSession>>,
 }
 
@@ -111,6 +113,8 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
                     close_emitters: RefCell::default(),
                     fragments: RefCell::default(),
                     deadline: RefCell::new(None),
+                    open_retry: RefCell::new(None),
+                    queue_retry: RefCell::new(None),
                     active: Cell::new(None),
                     handshake,
                 })

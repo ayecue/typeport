@@ -136,9 +136,11 @@ internal sealed class Egress
 
     public bool IsEmpty => pendingBytes == 0;
 
+    public bool HasCapacity(long queuedBytes) => pendingBytes + queuedBytes < MaxBufferedBytes;
+
     public FrameEncoder Begin(SliceRoute route, ushort minor, long maxFrame, long queuedBytes)
     {
-        if (pendingBytes + queuedBytes >= MaxBufferedBytes)
+        if (!HasCapacity(queuedBytes))
         {
             throw ChannelException.CreateRejection(ErrorCode.Overload);
         }

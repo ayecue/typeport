@@ -55,6 +55,7 @@ public sealed class Transport
     private readonly Egress egress = new Egress();
     private readonly IQueuingDriver? queuingDriver;
     private readonly Queue<Action> work = new Queue<Action>();
+    private bool isAwaitingTurn;
     private readonly List<BacklogEntry> backlog = new List<BacklogEntry>();
     private readonly ITransportSecurity? security;
     private readonly ISecureSession? session;
@@ -85,6 +86,10 @@ public sealed class Transport
     /// <summary>Batches queued until the handshake completes are excluded.</summary>
     internal bool IsIdle => !CanSend || egress.IsEmpty;
 
+    internal bool HasCapacity => egress.HasCapacity(queuingDriver?.QueuedBytes ?? 0);
+
+    internal bool HasWork => work.Count > 0;
+
     private bool CanSend => EndReason == null && session?.IsReady != false;
 
     public void Receive(byte[] batch)
@@ -95,13 +100,51 @@ public sealed class Transport
         }
         var openedBatch = session == null ? batch : ReceiveSecured(session, batch);
         var reader = openedBatch == null ? null : BatchReader.CreateFromBytes(openedBatch);
-        if (reader != null)
+        if (reader == null)
+        {
+            return;
+        }
+        Hub.BeginReceive();
+        try
         {
             RouteBatch(openedBatch!, reader);
         }
-        while (work.Count > 0)
+        finally
         {
-            work.Dequeue()();
+            Hub.EndReceive();
+        }
+    }
+
+    /// <summary>Handles at least one message, then stops at <paramref name="deadline"/>.</summary>
+    internal int HandleWork(int limit, long deadline)
+    {
+        var handledCount = 0;
+        try
+        {
+            while (work.Count > 0 && handledCount < limit)
+            {
+                if (handledCount > 0 && Hub.Now >= deadline)
+                {
+                    break;
+                }
+                handledCount++;
+                work.Dequeue()();
+            }
+        }
+        finally
+        {
+            isAwaitingTurn = work.Count > 0;
+        }
+        return handledCount;
+    }
+
+    private void AddWork(Action task)
+    {
+        work.Enqueue(task);
+        if (!isAwaitingTurn)
+        {
+            isAwaitingTurn = true;
+            Hub.AddTransportWithWork(this);
         }
     }
 
@@ -253,7 +296,7 @@ public sealed class Transport
     {
         if (backlog.Count == 0)
         {
-            work.Enqueue(task);
+            AddWork(task);
             return;
         }
         var index = backlog.FindIndex(entry => entry.Owner != null && entry.IsFilled);
@@ -287,7 +330,7 @@ public sealed class Transport
         }
         for (var position = 0; position < count; position++)
         {
-            work.Enqueue(backlog[position].Task!);
+            AddWork(backlog[position].Task!);
         }
         backlog.RemoveRange(0, count);
     }

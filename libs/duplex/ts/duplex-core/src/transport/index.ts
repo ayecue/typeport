@@ -1,5 +1,5 @@
 import { Bundle } from '../channel/options.js';
-import { SETTLE_ROUNDS, NO_LIMIT } from '../const.js';
+import { CAPACITY_RETRY_MS, NO_LIMIT, SETTLE_ROUNDS } from '../const.js';
 import { ErrorCode, type Role } from '../definition.generated.js';
 import type { Driver } from '../driver/index.js';
 import { EntropyUnavailable } from '../errors.js';
@@ -89,6 +89,15 @@ export class Transport {
 
   get endReason(): ErrorCode | undefined {
     return this.#endReason;
+  }
+
+  get hasCapacity(): boolean {
+    return this.#egress.hasCapacity(this.driver.getQueuedBytes());
+  }
+
+  /** Polls because drivers don't report when their queued bytes decrease. */
+  scheduleCapacityRetry(task: () => void): () => void {
+    return this.driver.scheduleTimeout(CAPACITY_RETRY_MS, task);
   }
 
   get hasQueuedWork(): boolean {

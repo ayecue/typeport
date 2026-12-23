@@ -1,14 +1,32 @@
+use std::time::Duration;
+
 use duplex_scheduler::Scheduler;
 use typecast_binary::BinaryWriter;
 
 use super::TransportState;
 use super::outbox::NextBatch;
+use crate::TimerOf;
 use crate::channel::Bundle;
 use crate::driver::Driver;
 use crate::error::Error;
 use crate::frame::{FrameEncoder, Route};
 
+const CAPACITY_RETRY: Duration = Duration::from_millis(10);
+
 impl<D: Driver> TransportState<D> {
+    pub(crate) fn has_capacity(&self) -> bool {
+        self.outboxes
+            .borrow()
+            .has_capacity(self.driver.queued_bytes())
+    }
+
+    /// Polls because drivers don't report when their queued bytes decrease.
+    pub(crate) fn schedule_capacity_retry(&self, task: impl FnOnce() + 'static) -> TimerOf<D> {
+        self.driver
+            .scheduler()
+            .schedule_timeout(CAPACITY_RETRY, Box::new(task))
+    }
+
     pub(crate) fn write(
         &self,
         route: Route,

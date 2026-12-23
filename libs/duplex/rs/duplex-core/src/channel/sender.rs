@@ -1,3 +1,4 @@
+use std::rc::Weak;
 use std::task::{Context, Poll, ready};
 
 use typecast_core::Codec;
@@ -18,6 +19,7 @@ use crate::error::Error;
 use crate::keys::{EntryId, Work};
 use crate::migration::{MessageWrite, MessageWriteBody, SegmentWrite, Session};
 use crate::protocol::{Exchange, MessageRequirementTable, MessageSegment, Peer};
+use crate::transport::TransportState;
 
 type HandleOf<M> = <<M as crate::protocol::Message>::Exchange as Exchange>::Handle;
 
@@ -43,6 +45,13 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         }
 
         let route = self.active_target()?;
+
+        if let Some((connection, session)) = &route
+            && self.messages.borrow().queued_count() > 0
+            && !self.flush_queue(*connection, session)
+        {
+            return Err(Error::Rejection(ErrorCode::Overload));
+        }
 
         if !M::Exchange::HAS_RESPONSE {
             match route {
@@ -192,13 +201,22 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         }
     }
 
-    pub(crate) fn flush_queue(&self, connection: ConnectionId, session: &Session) {
-        let queued_ids = self.messages.borrow_mut().take_next();
+    /// Returns false if messages remain because the bytes awaiting transmission reached their limit.
+    pub(crate) fn flush_queue(&self, connection: ConnectionId, session: &Session) -> bool {
+        let Some(transport) = self.transport.upgrade() else {
+            return true;
+        };
 
-        for id in queued_ids {
-            let Some((type_id, exchange_id, pending_body)) = self.messages.borrow_mut().dequeue(id)
-            else {
-                continue;
+        while self.messages.borrow().queued_count() > 0 {
+            if !transport.has_capacity() {
+                self.schedule_queue_retry(&transport);
+
+                return false;
+            }
+
+            let next = self.messages.borrow_mut().dequeue();
+            let Some((id, type_id, exchange_id, pending_body)) = next else {
+                break;
             };
             let write = MessageWrite {
                 type_id,
@@ -238,6 +256,30 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
                 messages.try_remove(id);
             }
         }
+
+        self.queue_retry.take();
+
+        true
+    }
+
+    fn schedule_queue_retry(&self, transport: &TransportState<D>) {
+        if self.queue_retry.borrow().is_some() {
+            return;
+        }
+
+        let this = Weak::clone(&self.this);
+        let timer = transport.schedule_capacity_retry(move || {
+            let Some(channel) = this.upgrade() else {
+                return;
+            };
+
+            channel.queue_retry.take();
+            if let Ok(Some((connection, session))) = channel.active_target() {
+                channel.flush_queue(connection, &session);
+            }
+        });
+
+        self.queue_retry.replace(Some(timer));
     }
 
     pub(crate) fn release_on_settle(&self, id: EntryId, event: Event, stream_error: &Error) {

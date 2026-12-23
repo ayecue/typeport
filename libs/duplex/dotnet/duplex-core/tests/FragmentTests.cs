@@ -28,19 +28,7 @@ public class FragmentTests
         );
 
         transport.Receive(EncodeFragment(log, 0, FirstFragmentLength));
-        transport.Receive(
-            TestFrames.Encode(
-                TestSupport.Sensor.Sensor.Definition.ChannelId,
-                Role.Client,
-                Connection,
-                (_, encoder) =>
-                    encoder.WriteMessage(
-                        Silence.MessageType.Id,
-                        null,
-                        writer => SilenceCodec.Write(writer, new Silence())
-                    )
-            )
-        );
+        transport.Receive(EncodeSilence());
         var beforeLastFragment = names.ToList();
         transport.Receive(EncodeFragment(log, FirstFragmentLength, log.Length));
 

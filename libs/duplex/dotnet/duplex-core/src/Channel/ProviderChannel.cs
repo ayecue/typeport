@@ -43,6 +43,7 @@ public abstract class ProviderChannel
     private static readonly VersionNumber CoreVersion = new VersionNumber(1, 0);
     private const uint ConnectionMultiplier = 0x93d765dd;
     private const int ConnectionRotation = 15;
+    private const long CapacityRetryMilliseconds = 10;
 
     private readonly Transport transport;
     private readonly ProtocolDefinition protocol;
@@ -53,6 +54,7 @@ public abstract class ProviderChannel
         new Queue<(MessageType, byte[])>();
     private readonly HashSet<uint> pendingExchangeIds = new HashSet<uint>();
     private IDisposable? healthCheckTimer;
+    private IDisposable? capacityRetryTimer;
     private ActiveSession? active;
     private Control? ack;
     private uint missedChecks;
@@ -173,6 +175,10 @@ public abstract class ProviderChannel
             queue.Enqueue((type, writer.ToArray()));
             return;
         }
+        if (!SendQueue())
+        {
+            throw ChannelException.CreateRejection(ErrorCode.Overload);
+        }
         var frames = transport.Begin(
             GetRoute(active.Connection),
             active.Protocol.Minor,
@@ -265,6 +271,8 @@ public abstract class ProviderChannel
 
     private void EndConnection(uint? connection, ErrorCode reason)
     {
+        CancelCapacityRetry();
+        queue.Clear();
         if (connection != null)
         {
             transport.Release(GetRoute(connection.Value));
@@ -346,6 +354,16 @@ public abstract class ProviderChannel
             }
             return;
         }
+        var isAnotherOpenPending = capacityRetryTimer != null;
+        if (isAnotherOpenPending)
+        {
+            return;
+        }
+        if (!transport.HasCapacity)
+        {
+            RetryWithCapacity(() => Negotiate(open, null));
+            return;
+        }
         var negotiatedVersion = open.Protocol.SelectLowerMinor(version);
         var core = CoreVersion.SelectLowerMinor(open.Core);
         var connection = GetConnectionId(transport.Driver.GetRandomBytes());
@@ -388,47 +406,80 @@ public abstract class ProviderChannel
         );
     }
 
-    private void SendQueue()
+    /// <summary>Returns false if notifications remain because the bytes awaiting transmission reached their limit.</summary>
+    private bool SendQueue()
     {
-        var current = active!;
         while (queue.Count > 0)
         {
+            if (!transport.HasCapacity)
+            {
+                RetryWithCapacity(() => SendQueue());
+                return false;
+            }
             var (type, body) = queue.Dequeue();
-            FrameEncoder frames;
             try
             {
-                frames = transport.Begin(
-                    GetRoute(current.Connection),
-                    current.Protocol.Minor,
-                    settings.MaxMessage
-                );
-            }
-            catch (ChannelException)
-            {
-                continue;
-            }
-            try
-            {
-                if (current.Protocol.Minor >= protocol.Version.Minor)
-                {
-                    frames.WriteEncodedMessage(type.Id, null, body);
-                }
-                else if (type.Since <= current.Protocol.Minor)
-                {
-                    var message = settings.Codec.DecodeMessage(type, new BinaryReader(body));
-                    frames.WriteMessage(
-                        type.Id,
-                        null,
-                        writer => settings.Codec.EncodeMessage(message, writer)
-                    );
-                }
+                SendQueuedNotification(active!, type, body);
             }
             catch (Exception error) when (error is ChannelException || error is DecodeException) { }
-            finally
+        }
+        CancelCapacityRetry();
+        return true;
+    }
+
+    private void SendQueuedNotification(ActiveSession current, MessageType type, byte[] body)
+    {
+        var frames = transport.Begin(
+            GetRoute(current.Connection),
+            current.Protocol.Minor,
+            settings.MaxMessage
+        );
+        try
+        {
+            if (current.Protocol.Minor >= protocol.Version.Minor)
             {
-                transport.Commit();
+                frames.WriteEncodedMessage(type.Id, null, body);
+            }
+            else if (type.Since <= current.Protocol.Minor)
+            {
+                var message = settings.Codec.DecodeMessage(type, new BinaryReader(body));
+                frames.WriteMessage(
+                    type.Id,
+                    null,
+                    writer => settings.Codec.EncodeMessage(message, writer)
+                );
             }
         }
+        finally
+        {
+            transport.Commit();
+        }
+    }
+
+    /// <summary>Polls because drivers don't report when their queued bytes decrease.</summary>
+    private void RetryWithCapacity(Action task)
+    {
+        capacityRetryTimer ??= transport.Hub.Schedule(
+            CapacityRetryMilliseconds,
+            () =>
+            {
+                capacityRetryTimer = null;
+                try
+                {
+                    task();
+                }
+                catch (ChannelException)
+                {
+                    // A send from an `OnAck` handler can exceed the limit again, which must not terminate the hub.
+                }
+            }
+        );
+    }
+
+    private void CancelCapacityRetry()
+    {
+        capacityRetryTimer?.Dispose();
+        capacityRetryTimer = null;
     }
 
     private static uint GetConnectionId(byte[] random)

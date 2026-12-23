@@ -62,6 +62,8 @@ A `Hub` runs a thread's transports and channels. Their work runs as hub tasks, a
 - `Hub.Start` runs the hub on its own thread.
 - `Hub.RunReadyWork` runs due work on the calling thread; tests use it with a manual clock.
 
+`Transport.Receive` applies a batch's control frames and handles its messages for up to 1 ms or 1024 messages. The hub handles the remaining messages in later tasks, alternating between its transports, and drops them if their transport disconnects first.
+
 A channel's `Send` throws a `ChannelException` with `ErrorCode.Overload` once 16 MiB await transmission. Within a router's method, the hub ignores that exception and drops the message; a task passed to `Hub.Post` must catch it. A driver that queues batches implements `IQueuingDriver`, so its unwritten bytes count toward the limit.
 
 `StreamDriver.Dispose` disconnects the transport, then closes the stream after writing the batches already sent, or after 5 seconds.
@@ -143,6 +145,8 @@ dotnet test --project libs/duplex/dotnet/duplex-security/tests/Typeport.Duplex.S
 | `FixtureTests` | Reads and writes `libs/duplex/fixtures/binary.json`, lists fixtures for omitted features such as declared failures, handshakes, and security, and checks that every fixture is accounted for. |
 | `TagTests` | Checks tags, fields, and construction using `libs/duplex/fixtures/tags` and test support's `Generated/Sensor.Provider.g.cs`. |
 | `FragmentTests` | Handles a notification of another channel that arrives between fragments of an earlier notification. |
+| `SchedulingTests` | Yields to other transports after 1 ms or 1024 messages, and preserves arrival order across the yield. |
+| `QueuedBytesTests` | Counts a driver's queued bytes toward the 16 MiB limit, and delays the connection and its queued notifications at the limit. |
 | `TcpTests` (duplex-driver-stream) | Serves a raw TCP client. |
 | `RustClientTests` (duplex-driver-stream) | Builds and serves duplex-driver-stream's `tcp-user` example, a Rust core client, over TCP, without encryption and with signed Noise batches. |
 | `SecureSessionTests` (duplex-security) | Writes the secure fixtures of `binary.json`, and refuses changed, truncated and repeated messages and untrusted identities. |

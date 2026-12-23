@@ -22,7 +22,9 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
                 Effect::Connection {
                     connection,
                     session,
-                } => self.flush_queue(connection, &session),
+                } => {
+                    self.flush_queue(connection, &session);
+                }
                 Effect::Open { id, open } => self.handle_open(id, open),
                 Effect::End { connection, reason } => self.handle_end(connection, reason),
                 Effect::Close(reason) => self.handle_close(reason),
@@ -40,11 +42,13 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         self.fragments.borrow_mut().clear();
         self.remove_fragment_mark();
         self.deadline.take();
+        self.queue_retry.take();
         self.messages
             .borrow_mut()
             .release_all(&Error::ChannelEnd(reason));
     }
 
+    /// Drops the frame if the queued bytes exceed their limit.
     fn post_control(&self, control: &Control, connection: Option<ConnectionId>) {
         let minor = self
             .connection
@@ -65,6 +69,7 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
 
     fn handle_close(&self, reason: ErrorCode) {
         self.health_checks.take();
+        self.open_retry.take();
         self.deadline.take();
         if let Some(transport) = self.transport.upgrade() {
             transport.flush_all();
@@ -106,6 +111,21 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         let Some(transport) = self.transport.upgrade() else {
             return;
         };
+
+        if !transport.has_capacity() {
+            let this = std::rc::Weak::clone(&self.this);
+            let timer = transport.schedule_capacity_retry(move || {
+                if let Some(channel) = this.upgrade() {
+                    channel.open_retry.take();
+                    channel.handle_open_result(id, outcome);
+                }
+            });
+
+            self.open_retry.replace(Some(timer));
+
+            return;
+        }
+
         let random = transport.driver().random_bytes();
         let effects = self
             .connection

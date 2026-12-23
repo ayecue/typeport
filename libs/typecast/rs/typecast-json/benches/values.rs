@@ -66,6 +66,45 @@ fn benchmark_strings(criterion: &mut Criterion) {
     }
 }
 
+fn benchmark_escape_intervals(criterion: &mut Criterion) {
+    const SIZE: usize = 1 << 20;
+
+    for interval in [2_usize, 8, 16, 32, 64, 256, 1024, 1 << 16] {
+        for (name, run) in [("ascii", "a"), ("multilingual", "é東🙂")] {
+            let mut segment = run.repeat(interval.div_ceil(run.len()));
+
+            segment.push('\n');
+
+            let text = segment.repeat(SIZE / segment.len());
+
+            benchmark_value(
+                criterion,
+                &format!("string {name} escaped every {interval}"),
+                &text,
+            );
+        }
+    }
+
+    let run = "a".repeat(SIZE);
+
+    for (position, text) in [
+        ("start", format!("\n{run}")),
+        ("middle", format!("{run}\n{run}")),
+        ("end", format!("{run}\n")),
+    ] {
+        benchmark_value(
+            criterion,
+            &format!("string escaped at the {position}"),
+            &text,
+        );
+    }
+
+    let source =
+        "    if (value === \"text\") {\n        return parse(value);\n    }\n".repeat(1 << 14);
+
+    benchmark_value(criterion, "string source code", &source);
+}
+
 fn benchmark_numbers(criterion: &mut Criterion) {
     let count = 0..4096_u16;
 
@@ -104,6 +143,7 @@ criterion_group!(
     benches,
     benchmark_documents,
     benchmark_strings,
+    benchmark_escape_intervals,
     benchmark_numbers,
     benchmark_bytes
 );

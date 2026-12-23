@@ -50,6 +50,19 @@ internal static class FragmentSetup
             }
         );
 
+    public static byte[] EncodeSilence() =>
+        TestFrames.Encode(
+            Sensor.Sensor.Definition.ChannelId,
+            Role.Client,
+            Connection,
+            (_, encoder) =>
+                encoder.WriteMessage(
+                    Silence.MessageType.Id,
+                    null,
+                    writer => SilenceCodec.Write(writer, new Silence())
+                )
+        );
+
     internal sealed class LogRecorder(List<string> names) : CalculatorRouter
     {
         public override void HandleLog(Log message) => names.Add("log");

@@ -69,6 +69,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
   readonly #fragments = new ChunkAssembler();
   #nextDeadline: number | undefined;
   #cancelDeadlineTimer: (() => void) | undefined;
+  #cancelQueueRetry: (() => void) | undefined;
 
   constructor(
     protocol: P,
@@ -172,49 +173,56 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     }
   }
 
-  handleConnect(connection: number, session: Session, queue: readonly QueueItem[]): void {
-    const newest = this.#protocol.version.minor;
+  /** Returns false if items remain because the bytes awaiting transmission reached their limit. */
+  sendQueue(): boolean {
+    const connection = this.#connection;
+    const route = connection.getActiveRoute();
 
-    for (const { type, body, bundle, flow } of queue) {
-      if (flow === undefined) {
-        const frames = this.#transport.begin(
-          this.#routeOf(connection),
-          bundle,
-          session.minor,
-          this.#settings.maxMessage
-        );
+    if (route === undefined) return false;
 
-        try {
-          session.writePendingBody(frames, type, body, undefined, newest);
-        } catch {
-          continue;
-        } finally {
-          this.#transport.commit();
-        }
+    while (connection.queuedCount > 0) {
+      if (!this.#transport.hasCapacity) {
+        this.#cancelQueueRetry ??= this.#transport.scheduleCapacityRetry(() => {
+          this.#cancelQueueRetry = undefined;
+          this.sendQueue();
+        });
 
-        continue;
+        return false;
       }
 
-      flow.startDispatch();
-      try {
-        const frames = this.#beginFrame(connection, bundle, session.minor);
-
-        try {
-          session.writePendingBody(frames, type, body, flow.exchangeId, newest);
-        } finally {
-          this.#transport.commit();
-        }
-      } catch (error) {
-        flow.end(error instanceof ChannelError ? error : ChannelError.reject(ErrorCode.MalformedMessage));
-        continue;
-      }
-
-      flow.finishDispatch();
+      this.#sendQueueItem(route.connection, route.session, connection.dequeue()!);
     }
+
+    this.#cancelQueueRetry?.();
+    this.#cancelQueueRetry = undefined;
+
+    return true;
+  }
+
+  #sendQueueItem(connection: number, session: Session, { type, body, bundle, flow }: QueueItem): void {
+    flow?.startDispatch();
+    try {
+      const frames = this.#beginFrame(connection, bundle, session.minor);
+
+      try {
+        session.writePendingBody(frames, type, body, flow?.exchangeId, this.#protocol.version.minor);
+      } finally {
+        this.#transport.commit();
+      }
+    } catch (error) {
+      flow?.end(error instanceof ChannelError ? error : ChannelError.reject(ErrorCode.MalformedMessage));
+
+      return;
+    }
+
+    flow?.finishDispatch();
   }
 
   end(connection: number | undefined, reason: ErrorCode): void {
     if (connection !== undefined) this.#transport.release(this.#routeOf(connection));
+    this.#connection.clearQueue();
+    this.#cancelQueueRetry?.();
+    this.#cancelQueueRetry = undefined;
     this.#fragments.clear();
     this.#transport.removeFragmentMark(this);
     this.#cancelDeadlineTimer?.();
@@ -227,14 +235,19 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     for (const flow of this.#incomingFlows.drain()) flow.end(reason);
   }
 
+  /** Drops the frame if the queued bytes exceed their limit. */
   writeControl(control: Control, connection: number | undefined): void {
+    const transport = this.#transport;
+
+    if (!transport.hasCapacity) return;
+
     const minor = this.#connection.session?.core.minor ?? BinaryWriter.NEWEST_MINOR;
-    const frames = this.#transport.begin(this.#routeOf(connection), this.#settings.bundle, minor, NO_LIMIT);
+    const frames = transport.begin(this.#routeOf(connection), this.#settings.bundle, minor, NO_LIMIT);
 
     try {
       frames.writeControl(control);
     } finally {
-      this.#transport.commit();
+      transport.commit();
     }
   }
 
@@ -374,6 +387,8 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
 
       return;
     }
+
+    if (connection.queuedCount > 0 && !this.sendQueue()) throw ChannelError.reject(ErrorCode.Overload);
 
     const { session } = route;
     const validates = this.#settings.validates;

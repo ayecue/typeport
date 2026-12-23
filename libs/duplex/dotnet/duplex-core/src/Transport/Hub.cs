@@ -8,13 +8,21 @@ namespace Typeport.Duplex;
 
 public sealed class Hub
 {
+    private const int MaxMessagesPerCycle = 1024;
+    private const int MaxMessagesPerTurn = 16;
+    private const long MaxCycleMilliseconds = 1;
+
     private readonly object gate = new object();
     private readonly Queue<Action> tasks = new Queue<Action>();
     private readonly List<Timer> timers = new List<Timer>();
     private readonly List<Transport> toFlush = new List<Transport>();
+    private readonly Queue<Transport> transportsWithWork = new Queue<Transport>();
     private readonly Func<long> clock;
     private Thread? thread;
     private bool stopSignal;
+    private int receiveDepth;
+    private bool isCycleActive;
+    private bool isCycleScheduled;
 
     public Hub(Func<long>? clock = null)
     {
@@ -59,6 +67,83 @@ public sealed class Hub
         if (!toFlush.Contains(transport))
         {
             toFlush.Add(transport);
+        }
+    }
+
+    internal void BeginReceive() => receiveDepth++;
+
+    /// <summary>Runs a cycle immediately unless the previous one yielded to the tasks posted before it.</summary>
+    internal void EndReceive()
+    {
+        receiveDepth--;
+        if (receiveDepth == 0 && !isCycleActive && !isCycleScheduled)
+        {
+            RunCycle();
+        }
+    }
+
+    internal void AddTransportWithWork(Transport transport)
+    {
+        transportsWithWork.Enqueue(transport);
+        if (receiveDepth == 0 && !isCycleActive)
+        {
+            ScheduleCycle();
+        }
+    }
+
+    private void ScheduleCycle()
+    {
+        if (isCycleScheduled)
+        {
+            return;
+        }
+        isCycleScheduled = true;
+        Post(() =>
+        {
+            isCycleScheduled = false;
+            RunCycle();
+        });
+    }
+
+    private void RunCycle()
+    {
+        if (isCycleActive || transportsWithWork.Count == 0)
+        {
+            return;
+        }
+        isCycleActive = true;
+        try
+        {
+            var deadline = Now + MaxCycleMilliseconds;
+            var handledCount = 0;
+            do
+            {
+                var transport = transportsWithWork.Dequeue();
+                try
+                {
+                    handledCount += transport.HandleWork(
+                        Math.Min(MaxMessagesPerTurn, MaxMessagesPerCycle - handledCount),
+                        deadline
+                    );
+                }
+                finally
+                {
+                    if (transport.HasWork)
+                    {
+                        transportsWithWork.Enqueue(transport);
+                    }
+                }
+            } while (
+                transportsWithWork.Count > 0 && handledCount < MaxMessagesPerCycle && Now < deadline
+            );
+        }
+        finally
+        {
+            isCycleActive = false;
+            if (transportsWithWork.Count > 0)
+            {
+                ScheduleCycle();
+            }
         }
     }
 

@@ -2259,6 +2259,7 @@ dependencies = [
  "base64",
  "criterion",
  "itoa",
+ "memchr",
  "ryu",
  "thiserror",
  "typecast-binary",
