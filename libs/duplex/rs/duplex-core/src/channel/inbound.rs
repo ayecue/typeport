@@ -9,7 +9,7 @@ use super::message::{
 use super::router::StreamMode;
 use super::state::ChannelState;
 use crate::connection_id::ConnectionId;
-use crate::definition::ErrorCode;
+use crate::definition::{ErrorCode, FrameKind};
 use crate::driver::Driver;
 use crate::error::Error;
 use crate::frame::{CORE_MAJOR, Frame, FrameReader, Rejection};
@@ -464,6 +464,8 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
 
         if let Some(rejection) = rejection {
             self.reject_inbound(id, rejection);
+        } else if segment == MessageSegment::MessageEnd {
+            self.discard_deferred_credit(id, FrameKind::MessageCredit);
         }
     }
 

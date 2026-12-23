@@ -36,14 +36,19 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
     }
 
     pub(crate) fn start_input(&self, id: EntryId) {
-        let count = self
+        let grant = self
             .messages
             .borrow_mut()
             .get_mut(id)
-            .and_then(|message| message.input_mut()?.start());
+            .and_then(Message::input_mut)
+            .and_then(|input| Some((input.start()?, input.is_complete())));
+        let Some((count, is_complete)) = grant else {
+            return;
+        };
 
-        if let Some(count) = count {
-            self.write_credit(id, count);
+        self.write_credit(id, count);
+        if is_complete {
+            self.discard_deferred_credit(id, FrameKind::MessageCredit);
         }
     }
 
@@ -75,6 +80,14 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
                 count,
             },
         );
+    }
+
+    pub(super) fn discard_deferred_credit(&self, id: EntryId, kind: FrameKind) {
+        if let Some(message) = self.messages.borrow().get(id) {
+            self.deferred_frames
+                .borrow_mut()
+                .discard_credit(kind, message.exchange_id);
+        }
     }
 
     fn is_outbound(&self, id: EntryId) -> Option<bool> {

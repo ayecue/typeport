@@ -6,7 +6,7 @@ use super::message::RESPONSE_STREAM;
 use super::state::{ChannelState, FrameOptions};
 use crate::codec::Payload;
 use crate::connection_id::ConnectionId;
-use crate::definition::ErrorCode;
+use crate::definition::{ErrorCode, FrameKind};
 use crate::driver::Driver;
 use crate::error::Error;
 use crate::frame::Rejection;
@@ -151,6 +151,11 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         };
         let limit = self.limit_of(target.requirements);
         let frame_options = self.create_frame_options(&target, &session);
+
+        if ends {
+            self.discard_deferred_credit(id, FrameKind::MessageCredit);
+        }
+
         let result = self
             .validate_segment(target.requirements, segment, value, target.item_count)
             .and_then(|()| {
@@ -163,7 +168,11 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
 
         match &result {
             Ok(()) if ends => {
-                self.try_finish(id, &Error::ChannelEnd(ErrorCode::ClosedChannel), release);
+                self.messages.borrow_mut().try_finish(
+                    id,
+                    &Error::ChannelEnd(ErrorCode::ClosedChannel),
+                    release,
+                );
 
                 return Poll::Ready(result);
             }
@@ -267,15 +276,12 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
                 .map(|connection| (connection, message.exchange_id))
         };
 
+        self.discard_deferred_credit(id, FrameKind::MessageCredit);
         if let Some((connection, exchange_id)) = target {
             self.write_rejection(connection, exchange_id, rejection);
         }
 
-        self.try_finish(id, &error, false);
-    }
-
-    fn try_finish(&self, id: EntryId, error: &Error, release: bool) {
-        self.messages.borrow_mut().try_finish(id, error, release);
+        self.messages.borrow_mut().try_finish(id, &error, false);
     }
 
     pub(crate) fn write_rejection(

@@ -22,6 +22,10 @@ export class Inbox {
     return this.#items === undefined || this.#items.size === 0 ? this.#finalEvent : undefined;
   }
 
+  get isComplete(): boolean {
+    return this.#finalEvent !== undefined;
+  }
+
   get hasItems(): boolean {
     return this.#items !== undefined && this.#items.size > 0;
   }

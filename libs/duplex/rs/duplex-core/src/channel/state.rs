@@ -1,5 +1,4 @@
 use std::cell::{Cell, RefCell};
-use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
@@ -9,7 +8,7 @@ use typecast_stream::ChunkAssembler;
 
 use super::close::CloseFuture;
 use super::connection::{Connection, ConnectionState, Health, VersionTable};
-use super::deferral::DeferrableFrame;
+use super::deferral::DeferredFrames;
 use super::exchange::ChannelIo;
 use super::hooks::HookRegistry;
 use super::message::MessageTable;
@@ -42,7 +41,7 @@ pub(crate) struct ChannelState<P: Peer, D: Driver> {
     pub(super) fragments: RefCell<ChunkAssembler>,
     pub(super) deadline: RefCell<Option<(Duration, TimerOf<D>)>>,
     pub(super) open_retry: RefCell<Option<TimerOf<D>>>,
-    pub(super) deferred_frames: RefCell<VecDeque<DeferrableFrame>>,
+    pub(super) deferred_frames: RefCell<DeferredFrames>,
     pub(super) write_retry: RefCell<Option<TimerOf<D>>>,
     active: Cell<Option<ActiveSession>>,
 }

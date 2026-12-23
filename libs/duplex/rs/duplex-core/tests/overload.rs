@@ -3,14 +3,17 @@ use std::task::Poll;
 use std::time::Duration;
 
 use duplex_core::{Channel, ChannelOptions, Error, ErrorCode, Limits, ResponseStream, Role};
-use duplex_test_support::fixtures::calculator_client::{Add, Count, Log, Phase, Progress, User};
+use duplex_test_support::fixtures::calculator_client::{
+    Add, Count, Log, Phase, Progress, Sum, User,
+};
 use duplex_test_support::fixtures::calculator_provider::Calculator;
+use duplex_test_support::frames::Frame;
 use duplex_test_support::future::{poll, poll_ready_output};
 use duplex_test_support::{Memory, MemoryQueue, create_recorder};
 
 use crate::support::binary::create_progress;
 use crate::support::hub::create_message_recorder;
-use crate::support::streams::{WINDOW, create_send_recorder};
+use crate::support::streams::{WINDOW, create_send_recorder, store_sum_exchanges};
 
 const MAX_BUFFERED_BYTES: usize = 16 * 1024 * 1024;
 const CAPACITY_RETRY: Duration = Duration::from_millis(10);
@@ -46,6 +49,26 @@ fn send_log(user: &Channel<User, Memory>, text: &str) -> Result<(), Error> {
 fn advance_to_retry(queue: &MemoryQueue) {
     queue.advance(CAPACITY_RETRY);
     queue.deliver();
+}
+
+fn create_pair_with_incoming_limit(incoming_items: usize) -> ChannelPair {
+    Memory::create_pair_with_options(ChannelOptions {
+        health_check: None,
+        stream_window: Some(WINDOW),
+        limits: Limits {
+            incoming_items,
+            ..Limits::DEFAULT
+        },
+        ..ChannelOptions::default()
+    })
+}
+
+fn find_frames(queue: &MemoryQueue) -> Vec<Frame> {
+    queue
+        .queued_slices()
+        .into_iter()
+        .flat_map(|slice| slice.frames)
+        .collect()
 }
 
 fn take_items(stream: &mut ResponseStream<Phase, u64, u32>) -> Vec<u32> {
@@ -280,14 +303,7 @@ fn should_reject_a_request_after_an_overload() {
 
 #[test]
 fn should_drop_the_rejections_above_the_limit_of_incoming_items() {
-    let (user, calculator, queue) = Memory::create_pair_with_options(ChannelOptions {
-        health_check: None,
-        limits: Limits {
-            incoming_items: 2,
-            ..Limits::DEFAULT
-        },
-        ..ChannelOptions::default()
-    });
+    let (user, calculator, queue) = create_pair_with_incoming_limit(2);
     let _records = create_message_recorder(&calculator);
 
     queue.deliver();
@@ -310,4 +326,193 @@ fn should_drop_the_rejections_above_the_limit_of_incoming_items() {
     let rejection = Poll::Ready(Err(Error::Rejection(ErrorCode::Overload)));
 
     assert_eq!(results, [rejection.clone(), rejection, Poll::Pending]);
+}
+
+#[test]
+fn should_send_a_rejection_with_a_limit_of_zero_incoming_items() {
+    let (user, calculator, queue) = create_pair_with_incoming_limit(0);
+    let _records = create_message_recorder(&calculator);
+
+    queue.deliver();
+
+    let sum = user.send(&Add { a: 1, b: 2 }).expect("the request is sent");
+
+    queue.deliver();
+
+    assert_eq!(
+        poll(&mut pin!(sum)),
+        Poll::Ready(Err(Error::Rejection(ErrorCode::Overload)))
+    );
+}
+
+#[test]
+fn should_defer_credit_only_for_streams_without_an_end() {
+    const ENDED_STREAMS: usize = 5;
+
+    let (user, calculator, queue) = create_pair_with_incoming_limit(ENDED_STREAMS);
+    let (tasks, _send_records) = create_send_recorder(&calculator);
+
+    queue.deliver();
+    queue.stall(Role::Provider, MAX_BUFFERED_BYTES);
+
+    let (mut open_terms, open_sum) = user.send(&Sum {}).expect("the stream request is sent");
+
+    tasks.run(&queue);
+
+    let sums: Vec<_> = (0..ENDED_STREAMS)
+        .map(|_| {
+            let (mut terms, sum) = user.send(&Sum {}).expect("the stream request is sent");
+
+            tasks.run(&queue);
+            assert_eq!(poll_ready_output(terms.send(&1)), Ok(()));
+            poll_ready_output(terms.finish()).expect("the outgoing stream is finished");
+            tasks.run(&queue);
+
+            sum
+        })
+        .collect();
+
+    queue.resume(Role::Provider);
+    queue.advance(CAPACITY_RETRY);
+
+    let credits: Vec<_> = find_frames(&queue)
+        .into_iter()
+        .filter(|frame| matches!(frame, Frame::MessageCredit { .. }))
+        .collect();
+
+    tasks.run(&queue);
+    for term in [1, 2] {
+        assert_eq!(poll_ready_output(open_terms.send(&term)), Ok(()));
+    }
+
+    poll_ready_output(open_terms.finish()).expect("the outgoing stream is finished");
+    tasks.run(&queue);
+
+    assert_eq!(
+        credits,
+        [Frame::MessageCredit {
+            id: 0,
+            count: WINDOW - 1
+        }]
+    );
+    assert_eq!(poll_ready_output(open_sum), Ok(3));
+    for sum in sums {
+        assert_eq!(
+            poll(&mut pin!(sum)),
+            Poll::Ready(Err(Error::Rejection(ErrorCode::Overload)))
+        );
+    }
+}
+
+#[test]
+fn should_discard_the_deferred_credit_of_a_stream_canceled_by_its_sender() {
+    let (user, calculator, queue) = create_pair();
+    let (tasks, _send_records) = create_send_recorder(&calculator);
+
+    queue.deliver();
+    queue.stall(Role::Provider, MAX_BUFFERED_BYTES);
+
+    let exchange = user.send(&Sum {}).expect("the stream request is sent");
+
+    tasks.run(&queue);
+    drop(exchange);
+    tasks.run(&queue);
+    queue.resume(Role::Provider);
+    queue.advance(CAPACITY_RETRY);
+
+    let frames = find_frames(&queue);
+
+    assert!(
+        matches!(frames[..], [Frame::Failure { id: 0, .. }]),
+        "{frames:?}"
+    );
+}
+
+#[test]
+fn should_discard_the_deferred_credit_of_a_canceled_response_stream() {
+    let (user, calculator, queue) = create_pair();
+    let (tasks, _send_records) = create_send_recorder(&calculator);
+
+    queue.deliver();
+
+    let mut stream = user
+        .send(&Count { to: WINDOW * 2 })
+        .expect("the stream request is sent");
+
+    tasks.run(&queue);
+    queue.stall(Role::Client, MAX_BUFFERED_BYTES);
+    take_items(&mut stream);
+    drop(stream);
+    queue.resume(Role::Client);
+    queue.advance(CAPACITY_RETRY);
+
+    assert_eq!(find_frames(&queue), [Frame::Cancel { id: 0 }]);
+}
+
+#[test]
+fn should_defer_no_credit_for_a_stream_that_ended_before_its_handler_started() {
+    let (user, calculator, queue) = create_pair();
+    let exchanges = store_sum_exchanges(&calculator);
+
+    queue.deliver();
+    queue.stall(Role::Provider, MAX_BUFFERED_BYTES);
+
+    let (mut terms, _sum) = user.send(&Sum {}).expect("the stream request is sent");
+
+    assert_eq!(poll_ready_output(terms.send(&1)), Ok(()));
+    poll_ready_output(terms.finish()).expect("the outgoing stream is finished");
+    queue.deliver();
+    queue.resume(Role::Provider);
+    queue.advance(CAPACITY_RETRY);
+
+    assert_eq!(exchanges.borrow().len(), 1);
+    assert_eq!(find_frames(&queue), []);
+}
+
+#[test]
+fn should_discard_the_deferred_credit_of_a_stream_before_its_rejection() {
+    let (user, calculator, queue) = create_pair();
+    let _exchanges = store_sum_exchanges(&calculator);
+
+    queue.deliver();
+    queue.stall(Role::Provider, MAX_BUFFERED_BYTES);
+
+    let exchange = user.send(&Sum {}).expect("the stream request is sent");
+
+    queue.deliver();
+    drop(exchange);
+    queue.resume(Role::Provider);
+    queue.step();
+
+    let frames = find_frames(&queue);
+
+    assert!(
+        matches!(frames[..], [Frame::Failure { id: 0, .. }]),
+        "{frames:?}"
+    );
+}
+
+#[test]
+fn should_discard_the_deferred_credit_of_a_stream_before_its_response() {
+    let (user, calculator, queue) = create_pair();
+    let exchanges = store_sum_exchanges(&calculator);
+
+    queue.deliver();
+    queue.stall(Role::Provider, MAX_BUFFERED_BYTES);
+
+    let _exchange = user.send(&Sum {}).expect("the stream request is sent");
+
+    queue.deliver();
+    queue.resume(Role::Provider);
+
+    let (_terms, responder) = exchanges.borrow_mut().remove(0);
+
+    responder.respond(3);
+
+    let frames = find_frames(&queue);
+
+    assert!(
+        matches!(frames[..], [Frame::ResponseEnd { id: 0, .. }]),
+        "{frames:?}"
+    );
 }

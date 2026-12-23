@@ -69,6 +69,10 @@ impl InputHandle {
         }
     }
 
+    pub(crate) fn is_complete(&self) -> bool {
+        self.is_complete
+    }
+
     pub(crate) fn start(&mut self) -> Option<u32> {
         self.window.start()
     }

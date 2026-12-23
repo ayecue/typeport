@@ -163,8 +163,10 @@ public class QueuedBytesTests
         Assert.StartsWith("Failure(id 7, UnhandledMessage", Assert.Single(driver.ReadFrames()));
     }
 
-    [Fact]
-    public void Should_drop_the_rejections_above_their_limit()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Should_drop_only_deferred_rejections_above_their_limit(bool rejectAgainBeforeRetry)
     {
         const int MaxDeferredRejections = 16_384;
         var driver = new QueuingDriver();
@@ -178,12 +180,19 @@ public class QueuedBytesTests
         }
         hub.RunReadyWork();
         driver.QueuedBytes = 0;
+        if (rejectAgainBeforeRetry)
+        {
+            driver.Transport!.Receive(CreateRequestBatch(channel, MaxDeferredRejections + 1));
+        }
         now += CapacityRetryMilliseconds;
         hub.RunReadyWork();
         var frames = driver.ReadFrames();
 
-        Assert.Equal(MaxDeferredRejections, frames.Count);
-        Assert.StartsWith($"Failure(id {MaxDeferredRejections - 1},", frames[^1]);
+        Assert.Equal(MaxDeferredRejections + (rejectAgainBeforeRetry ? 1 : 0), frames.Count);
+        Assert.StartsWith(
+            $"Failure(id {MaxDeferredRejections - 1},",
+            frames[MaxDeferredRejections - 1]
+        );
     }
 
     [Fact]

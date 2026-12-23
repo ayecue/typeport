@@ -1,5 +1,5 @@
 import type { BinaryReader } from '@typeport/typecast-binary';
-import { ErrorCode, type Violation } from '../../definition.generated.js';
+import { ErrorCode, FrameKind, type Violation } from '../../definition.generated.js';
 import { ChannelError } from '../../errors.js';
 import type { Session } from '../../migration/session.js';
 import { MessageSegment, type IMessage } from '../../protocol/message.js';
@@ -24,6 +24,7 @@ export interface OutgoingHost {
   writeMessageSegment(exchangeId: number, type: IMessage, segment: MessageSegment, value: unknown): void;
   writeCancel(exchangeId: number): boolean;
   writeResponseCredit(exchangeId: number, count: number): void;
+  discardDeferredCredit(kind: FrameKind.ResponseCredit, exchangeId: number): void;
   withdraw(flow: OutgoingFlow): boolean;
   release(flow: OutgoingFlow): void;
   deferSettlement(flow: OutgoingFlow): boolean;
@@ -314,6 +315,7 @@ export class OutgoingFlow implements ResponseSource, StreamSink, EventListenerOb
   }
 
   receiveFinal(delivery: () => void): void {
+    this.#host.discardDeferredCredit(FrameKind.ResponseCredit, this.exchangeId);
     if (!this.#host.deferSettlement(this)) return delivery();
     this.enter(new DeliveryPendingState(delivery));
   }
@@ -405,6 +407,7 @@ export class OutgoingFlow implements ResponseSource, StreamSink, EventListenerOb
 
   cancelWith(error: ChannelError): void {
     this.enter(CANCEL_PENDING_STATE);
+    this.#host.discardDeferredCredit(FrameKind.ResponseCredit, this.exchangeId);
     this.deliverError(error);
     if (this.writeCancel()) return;
     this.enter(OUTCOME_STATE);

@@ -13,7 +13,7 @@ use super::message::{
 use super::state::{ChannelState, FrameOptions};
 use crate::codec::{MessagePayload, OutboundMessage, Payload};
 use crate::connection_id::ConnectionId;
-use crate::definition::{ErrorCode, Requirement, Violation};
+use crate::definition::{ErrorCode, FrameKind, Requirement, Violation};
 use crate::driver::Driver;
 use crate::error::Error;
 use crate::keys::{EntryId, Work};
@@ -260,6 +260,7 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
     }
 
     pub(crate) fn release_on_settle(&self, id: EntryId, event: Event, stream_error: &Error) {
+        self.discard_deferred_credit(id, FrameKind::ResponseCredit);
         if !self.has_queued_work() {
             self.messages
                 .borrow_mut()
@@ -321,6 +322,9 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         };
 
         if let Some((connection, _)) = route {
+            self.deferred_frames
+                .borrow_mut()
+                .discard_credit(FrameKind::ResponseCredit, exchange_id);
             self.write_or_defer(connection, DeferrableFrame::Cancel { exchange_id });
         }
     }

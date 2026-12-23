@@ -24,7 +24,7 @@ import {
   zeroRandomValues
 } from '../support/channel.js';
 import { encodeBody, type TestFrame, writeToHex } from '../support/frames.js';
-import { STREAM_OPTIONS, WINDOW } from '../support/streams.js';
+import { Counter, STREAM_OPTIONS, WINDOW } from '../support/streams.js';
 
 const MAX_BUFFERED_BYTES = 16 * 1024 * 1024;
 const CAPACITY_RETRY_MS = 10;
@@ -51,6 +51,16 @@ class StalledDriver extends MemoryDriver {
   }
 }
 
+class DeferredSummer extends provider.CalculatorRouter {
+  resolveSum: ((sum: bigint) => void) | undefined;
+
+  override handleSum(): Promise<bigint> {
+    return new Promise((resolve) => {
+      this.resolveSum = resolve;
+    });
+  }
+}
+
 async function createStalledProvider(capacity: number) {
   const driver = new StalledDriver();
   const calculator = new provider.CalculatorChannel(driver, NO_CHECKS);
@@ -62,7 +72,7 @@ async function createStalledProvider(capacity: number) {
   return { driver, calculator };
 }
 
-function progressFrame(index: number): TestFrame {
+function createProgressFrame(index: number): TestFrame {
   return {
     kind: FrameKind.Message,
     typeId: provider.Progress.id,
@@ -71,12 +81,24 @@ function progressFrame(index: number): TestFrame {
   };
 }
 
-function creditFrame(count: number): TestFrame {
+function createCreditFrame(count: number): TestFrame {
   return { kind: FrameKind.ResponseCredit, id: 0, count };
 }
 
-function itemFrame(item: number): TestFrame {
+function createItemFrame(item: number): TestFrame {
   return { kind: FrameKind.ResponseItem, id: 0, body: writeToHex((writer) => writer.writeU32(item)) };
+}
+
+function createSumFrame(id: number): TestFrame {
+  return { kind: FrameKind.Message, typeId: client.Sum.id, id, body: encodeBody(new client.Sum()) };
+}
+
+function createTermFrame(id: number, term: bigint): TestFrame {
+  return { kind: FrameKind.MessageItem, id, body: writeToHex((writer) => client.Sum.writeMessageItem(writer, term)) };
+}
+
+function createEndFrame(id: number): TestFrame {
+  return { kind: FrameKind.MessageEnd, id, body: '' };
 }
 
 function takeFrames(driver: MemoryDriver): TestFrame[] {
@@ -111,7 +133,7 @@ describe('a channel over an overloaded transport', () => {
 
     expect(acceptedDuringOverload).toEqual([]);
     expect(acceptedIds).toEqual([CONNECTION]);
-    expect(takeFrames(driver)).toEqual([ack(), progressFrame(0)]);
+    expect(takeFrames(driver)).toEqual([ack(), createProgressFrame(0)]);
   });
 
   it('should deliver the queued notifications in order after the overload', async () => {
@@ -133,7 +155,7 @@ describe('a channel over an overloaded transport', () => {
     expect(framesDuringOverload.length).toBeLessThan(11);
     expect([...framesDuringOverload, ...takeFrames(driver)]).toEqual([
       ack(),
-      ...[...indexes, 11].map((index) => progressFrame(index))
+      ...[...indexes, 11].map((index) => createProgressFrame(index))
     ]);
   });
 
@@ -165,7 +187,7 @@ describe('a channel over an overloaded transport', () => {
     driver.deliver(Role.Provider, NO_CONNECTION, open());
     await settle();
 
-    expect(takeFrames(driver)).toEqual([ack(), progressFrame(0), progressFrame(1)]);
+    expect(takeFrames(driver)).toEqual([ack(), createProgressFrame(0), createProgressFrame(1)]);
   });
 
   it('should discard the queued notifications with their connection', async () => {
@@ -185,7 +207,7 @@ describe('a channel over an overloaded transport', () => {
     await advanceToRetry();
 
     expect(framesDuringOverload).toEqual([ack()]);
-    expect(takeFrames(driver)).toEqual([ack(), progressFrame(1)]);
+    expect(takeFrames(driver)).toEqual([ack(), createProgressFrame(1)]);
   });
 
   it('should queue messages while the response to an open is delayed', async () => {
@@ -199,7 +221,7 @@ describe('a channel over an overloaded transport', () => {
     driver.queuedBytes = 0;
     await advanceToRetry();
 
-    expect(takeFrames(driver)).toEqual([ack(), progressFrame(0), progressFrame(1)]);
+    expect(takeFrames(driver)).toEqual([ack(), createProgressFrame(0), createProgressFrame(1)]);
   });
 
   it('should grant the initial credit of a queued request after the overload', async () => {
@@ -222,7 +244,7 @@ describe('a channel over an overloaded transport', () => {
     await advanceToRetry();
 
     expect(framesDuringOverload).toMatchObject([{ kind: FrameKind.Message, typeId: client.Count.id, id: 0 }]);
-    expect(takeFrames(driver)).toEqual([creditFrame(WINDOW - 1), logFrame('log')]);
+    expect(takeFrames(driver)).toEqual([createCreditFrame(WINDOW - 1), logFrame('log')]);
     stream.cancel();
   });
 
@@ -234,8 +256,12 @@ describe('a channel over an overloaded transport', () => {
     await settle();
     driver.take();
     driver.queuedBytes = MAX_BUFFERED_BYTES;
-    driver.deliver(Role.Client, CONNECTION, ...Array.from({ length: WINDOW / 2 }, (_, index) => itemFrame(index + 1)));
-    for await (const item of stream) if (items.push(item) === WINDOW / 2) break;
+    driver.deliver(
+      Role.Client,
+      CONNECTION,
+      ...Array.from({ length: WINDOW / 2 }, (_, index) => createItemFrame(index + 1))
+    );
+    while (items.length < WINDOW / 2) items.push((await stream.next()).value!);
     await settle();
 
     const framesDuringOverload = takeFrames(driver);
@@ -245,7 +271,7 @@ describe('a channel over an overloaded transport', () => {
 
     expect(items).toHaveLength(WINDOW / 2);
     expect(framesDuringOverload).toEqual([]);
-    expect(takeFrames(driver)).toContainEqual(creditFrame(WINDOW / 2));
+    expect(takeFrames(driver)).toContainEqual(createCreditFrame(WINDOW / 2));
   });
 
   it('should cancel a request after the overload', async () => {
@@ -302,6 +328,137 @@ describe('a channel over an overloaded transport', () => {
       { kind: FrameKind.Failure, id: 0 },
       { kind: FrameKind.Failure, id: 1 }
     ]);
+  });
+
+  it('should send a rejection with a limit of zero ready items', async () => {
+    const { driver } = await createConnectedProvider({ ...NO_CHECKS, limits: { readyItems: 0 } });
+
+    driver.deliver(Role.Provider, CONNECTION, addFrame(0, 1n, 2n));
+    await settle();
+
+    expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.Failure, id: 0, code: ErrorCode.Overload }]);
+  });
+
+  it('should defer credit only for streams without an end', async () => {
+    const endedIds = [1, 2, 3, 4, 5];
+    const { driver, calculator } = await createConnectedProvider({
+      ...STREAM_OPTIONS,
+      limits: { readyItems: endedIds.length }
+    });
+
+    calculator.use(new Counter());
+    driver.queuedBytes = MAX_BUFFERED_BYTES;
+    driver.deliver(Role.Provider, CONNECTION, createSumFrame(0));
+    for (const id of endedIds) {
+      driver.deliver(Role.Provider, CONNECTION, createSumFrame(id));
+      await settle();
+      driver.deliver(Role.Provider, CONNECTION, createTermFrame(id, 1n), createEndFrame(id));
+      await settle();
+      await settle();
+    }
+
+    driver.queuedBytes = 0;
+    await advanceToRetry();
+
+    expect(takeFrames(driver)).toMatchObject([
+      { kind: FrameKind.MessageCredit, id: 0, count: WINDOW - 1 },
+      ...endedIds.map((id) => ({ kind: FrameKind.Failure, id, code: ErrorCode.Overload }))
+    ]);
+  });
+
+  it('should discard the deferred credit of a stream canceled by its sender', async () => {
+    const { driver, calculator } = await createConnectedProvider(STREAM_OPTIONS);
+
+    calculator.use(new Counter());
+    driver.queuedBytes = MAX_BUFFERED_BYTES;
+    driver.deliver(Role.Provider, CONNECTION, createSumFrame(0));
+    await settle();
+    driver.deliver(Role.Provider, CONNECTION, { kind: FrameKind.Cancel, id: 0 });
+    await settle();
+    driver.queuedBytes = 0;
+    await advanceToRetry();
+
+    expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.Failure, id: 0, code: ErrorCode.Cancellation }]);
+  });
+
+  it('should discard the deferred credit of a stream before its rejection', async () => {
+    const { driver, calculator } = await createConnectedProvider(STREAM_OPTIONS);
+
+    calculator.use(new Counter());
+    driver.queuedBytes = MAX_BUFFERED_BYTES;
+    driver.deliver(Role.Provider, CONNECTION, createSumFrame(0));
+    await settle();
+    driver.queuedBytes = 0;
+    driver.deliver(Role.Provider, CONNECTION, { kind: FrameKind.Cancel, id: 0 });
+    await settle();
+
+    expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.Failure, id: 0, code: ErrorCode.Cancellation }]);
+  });
+
+  it('should discard the deferred credit of a stream before its response', async () => {
+    const { driver, calculator } = await createConnectedProvider(STREAM_OPTIONS);
+    const summer = new DeferredSummer();
+
+    calculator.use(summer);
+    driver.queuedBytes = MAX_BUFFERED_BYTES;
+    driver.deliver(Role.Provider, CONNECTION, createSumFrame(0));
+    await settle();
+    driver.queuedBytes = 0;
+    summer.resolveSum!(3n);
+    await settle();
+
+    expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.ResponseEnd, id: 0 }]);
+  });
+
+  it('should discard the deferred credit of a canceled response stream', async () => {
+    const { driver, user } = await createConnectedClient(STREAM_OPTIONS);
+
+    driver.queuedBytes = MAX_BUFFERED_BYTES - 1;
+
+    const stream = user.send(new client.Count({ to: WINDOW }));
+
+    await settle();
+    driver.take();
+    driver.queuedBytes = MAX_BUFFERED_BYTES;
+    driver.deliver(
+      Role.Client,
+      CONNECTION,
+      ...Array.from({ length: WINDOW / 2 }, (_, index) => createItemFrame(index + 1))
+    );
+
+    let count = 0;
+
+    for await (const _ of stream) if (++count === WINDOW / 2) break;
+    driver.queuedBytes = 0;
+    await advanceToRetry();
+
+    expect(takeFrames(driver)).toEqual([{ kind: FrameKind.Cancel, id: 0 }]);
+  });
+
+  it('should defer no credit for a stream that ended before its handler started', async () => {
+    const { driver, calculator } = await createConnectedProvider(STREAM_OPTIONS);
+
+    calculator.use(new DeferredSummer());
+    driver.queuedBytes = MAX_BUFFERED_BYTES;
+    driver.deliver(Role.Provider, CONNECTION, createSumFrame(0), createTermFrame(0, 1n), createEndFrame(0));
+    await settle();
+    driver.queuedBytes = 0;
+    await advanceToRetry();
+
+    expect(takeFrames(driver)).toEqual([]);
+  });
+
+  it('should grant no credit for items read after the end of their stream', async () => {
+    const { driver, calculator } = await createConnectedProvider({ ...NO_CHECKS, streamWindow: 2 });
+
+    calculator.use(new Counter());
+    driver.deliver(Role.Provider, CONNECTION, createSumFrame(0));
+    await settle();
+    driver.take();
+    driver.deliver(Role.Provider, CONNECTION, createTermFrame(0, 1n), createTermFrame(0, 2n), createEndFrame(0));
+    await vi.runAllTimersAsync();
+
+    expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.ResponseEnd, id: 0 }]);
   });
 
   it('should drop a ping, and complete a close', async () => {

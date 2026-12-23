@@ -14,6 +14,14 @@ import { CORE, type Inbound, type PeerOf, type Protocol, type Role } from '../pr
 import { MessageSegment, type AnyMessage, type IMessage } from '../protocol/message.js';
 import type { QueueItem } from './connection/context.js';
 import type { Connection } from './connection/index.js';
+import {
+  CancelFrame,
+  CreditFrame,
+  DeferredFrames,
+  RejectionFrame,
+  type CreditKind,
+  type DeferrableFrame
+} from './deferred-frames.js';
 import { IncomingFlow, type IncomingHost } from './flows/inbound.js';
 import { OutgoingFlow, type OutgoingHost } from './flows/outbound.js';
 import { IncomingFlowTable, OutgoingFlowTable } from './flows/tables.js';
@@ -21,7 +29,6 @@ import { Validation } from './flows/validation.js';
 import type { Bundle, ChannelSettings } from './options.js';
 import { RouteContext } from './router.js';
 import type { RouterChain } from './routes.js';
-import { Fifo } from './streams/fifo.js';
 import { NO_LIMIT } from '../const.js';
 
 export interface SendOptions {
@@ -30,11 +37,6 @@ export interface SendOptions {
 }
 
 const NOTIFICATION_CONTEXT = new RouteContext();
-
-interface DeferrableFrame {
-  readonly isStream: boolean;
-  write(frames: FrameEncoder): void;
-}
 
 interface NotificationHost {
   handleNotification(connection: number, remoteType: IMessage, body: BinaryReader): void;
@@ -73,7 +75,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
   readonly #incomingFlows = new IncomingFlowTable();
   #cachedRoute: Route | undefined;
   readonly #fragments = new ChunkAssembler();
-  readonly #deferredFrames = new Fifo<DeferrableFrame>();
+  readonly #deferredFrames: DeferredFrames;
   #nextDeadline: number | undefined;
   #cancelDeadlineTimer: (() => void) | undefined;
   #cancelWriteRetry: (() => void) | undefined;
@@ -93,6 +95,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     this.#connection = connection;
     this.#routerChain = routes;
     this.streamWindow = settings.streamWindow;
+    this.#deferredFrames = new DeferredFrames(settings.limits.readyItems);
   }
 
   get validatesInput(): boolean {
@@ -200,13 +203,32 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     return true;
   }
 
-  /**
-   * Writes a frame the peer waits for, such as credit, a cancellation or a rejection.
-   * An overload delays it instead of dropping it.
-   */
-  #writeOrDefer(write: DeferrableFrame['write'], isStream = false): void {
-    this.#deferredFrames.push({ write, isStream });
-    this.#flushDeferredFrames();
+  #writeOrDefer(connection: number, frame: DeferrableFrame): void {
+    const session = this.#findSession(connection);
+
+    if (session === undefined) return;
+
+    if (this.#flushDeferredFrames() && this.#transport.hasCapacity) {
+      this.#writeDeferrableFrame(connection, session, frame);
+
+      return;
+    }
+
+    frame.defer(this.#deferredFrames);
+    this.#scheduleWriteRetry();
+  }
+
+  #writeDeferrableFrame(connection: number, session: Session, frame: DeferrableFrame): void {
+    const transport = this.#transport;
+    const { bundle, maxMessage } = this.#settings;
+
+    frame.write(transport.begin(this.#routeOf(connection), bundle, session.minor, maxMessage));
+    try {
+      transport.commit(frame.isStream);
+    } catch (error) {
+      // A rejection over the message limit is dropped, and must not stop the remaining frames.
+      if (!(error instanceof ChannelError)) throw error;
+    }
   }
 
   /** Returns false if frames remain because the bytes awaiting transmission reached their limit. */
@@ -219,26 +241,14 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
 
     if (route === undefined) return true;
 
-    const transport = this.#transport;
-    const { bundle, maxMessage } = this.#settings;
-
     while (deferredFrames.size > 0) {
-      if (!transport.hasCapacity) {
+      if (!this.#transport.hasCapacity) {
         this.#scheduleWriteRetry();
 
         return false;
       }
 
-      const frame = deferredFrames.shift()!;
-      const frames = transport.begin(this.#routeOf(route.connection), bundle, route.session.minor, maxMessage);
-
-      frame.write(frames);
-      try {
-        transport.commit(frame.isStream);
-      } catch (error) {
-        // A rejection over the message limit is dropped, and must not stop the remaining frames.
-        if (!(error instanceof ChannelError)) throw error;
-      }
+      this.#writeDeferrableFrame(route.connection, route.session, deferredFrames.shift()!);
     }
 
     return true;
@@ -274,7 +284,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
   end(connection: number | undefined, reason: ErrorCode): void {
     if (connection !== undefined) this.#transport.release(this.#routeOf(connection));
     this.#connection.clearQueue();
-    this.#deferredFrames.drain();
+    this.#deferredFrames.clear();
     this.#cancelWriteRetry?.();
     this.#cancelWriteRetry = undefined;
     this.#fragments.clear();
@@ -346,21 +356,22 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
   }
 
   writeRejection(connection: number, exchangeId: number, code: ErrorCode, violation?: Violation): void {
-    if (this.#findSession(connection) === undefined) return;
-    // The peer controls the number of rejections, unlike that of credits and cancellations.
-    if (this.#deferredFrames.size >= this.#settings.limits.readyItems) return;
-    this.#writeOrDefer((frames) => frames.writeRejection(exchangeId, code, violation));
+    this.#writeOrDefer(connection, new RejectionFrame(exchangeId, code, violation));
   }
 
   writeResponseCredit(exchangeId: number, count: number): void {
     const connection = this.#connection.activeId;
 
     if (connection === undefined) return;
-    this.#writeCredit(connection, FrameKind.ResponseCredit, exchangeId, count);
+    this.#writeOrDefer(connection, new CreditFrame(FrameKind.ResponseCredit, exchangeId, count));
   }
 
   writeMessageCredit(connection: number, exchangeId: number, count: number): void {
-    this.#writeCredit(connection, FrameKind.MessageCredit, exchangeId, count);
+    this.#writeOrDefer(connection, new CreditFrame(FrameKind.MessageCredit, exchangeId, count));
+  }
+
+  discardDeferredCredit(kind: CreditKind, exchangeId: number): void {
+    this.#deferredFrames.discardCredit(kind, exchangeId);
   }
 
   writeCancel(exchangeId: number): boolean {
@@ -368,7 +379,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
 
     if (route === undefined) return false;
 
-    this.#writeOrDefer((frames) => frames.cancel(exchangeId));
+    this.#writeOrDefer(route.connection, new CancelFrame(exchangeId));
 
     return true;
   }
@@ -608,16 +619,6 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
 
   #getBodyLimit(type: IMessage): number {
     return this.#settings.validates && this.#role === DefinitionRole.Client ? type.limit : NO_LIMIT;
-  }
-
-  #writeCredit(
-    connection: number,
-    kind: FrameKind.ResponseCredit | FrameKind.MessageCredit,
-    exchangeId: number,
-    count: number
-  ): void {
-    if (this.#findSession(connection) === undefined) return;
-    this.#writeOrDefer((frames) => frames.writeCredit(kind, exchangeId, count), true);
   }
 
   #handleDeadline(): void {

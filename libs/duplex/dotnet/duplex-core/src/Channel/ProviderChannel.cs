@@ -538,13 +538,43 @@ public abstract class ProviderChannel
         Violation? violation = null
     )
     {
-        // The peer controls the number of rejections.
-        if (active?.Connection != connection || deferredRejections.Count >= MaxDeferredRejections)
+        if (active?.Connection != connection)
         {
             return;
         }
-        deferredRejections.Enqueue(new Rejection(exchangeId, code, violation));
-        SendDeferredRejections();
+        var rejection = new Rejection(exchangeId, code, violation);
+        if (SendDeferredRejections() && transport.HasCapacity)
+        {
+            SendRejection(rejection);
+            return;
+        }
+        // The peer controls the number of rejections.
+        if (deferredRejections.Count < MaxDeferredRejections)
+        {
+            deferredRejections.Enqueue(rejection);
+        }
+        RetryWithCapacity(() => SendQueue());
+    }
+
+    private void SendRejection(Rejection rejection)
+    {
+        try
+        {
+            var frames = transport.Begin(
+                GetRoute(active!.Connection),
+                active.Protocol.Minor,
+                settings.MaxMessage
+            );
+            try
+            {
+                frames.WriteRejection(rejection.ExchangeId, rejection.Code, rejection.Violation);
+            }
+            finally
+            {
+                transport.Commit();
+            }
+        }
+        catch (ChannelException) { }
     }
 
     /// <summary>Returns false if rejections remain because the bytes awaiting transmission reached their limit.</summary>
@@ -557,28 +587,7 @@ public abstract class ProviderChannel
                 RetryWithCapacity(() => SendQueue());
                 return false;
             }
-            var rejection = deferredRejections.Dequeue();
-            try
-            {
-                var frames = transport.Begin(
-                    GetRoute(active!.Connection),
-                    active.Protocol.Minor,
-                    settings.MaxMessage
-                );
-                try
-                {
-                    frames.WriteRejection(
-                        rejection.ExchangeId,
-                        rejection.Code,
-                        rejection.Violation
-                    );
-                }
-                finally
-                {
-                    transport.Commit();
-                }
-            }
-            catch (ChannelException) { }
+            SendRejection(deferredRejections.Dequeue());
         }
         return true;
     }
