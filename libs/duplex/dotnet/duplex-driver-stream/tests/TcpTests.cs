@@ -12,6 +12,29 @@ namespace Typeport.Duplex.Driver.Stream.Tests;
 public class TcpTests
 {
     [Fact]
+    public void Should_preserve_record_boundaries_across_direct_and_queued_writes()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var client = new TcpClient { ReceiveTimeout = (int)WaitLimit.TotalMilliseconds };
+        client.Connect((IPEndPoint)listener.LocalEndpoint);
+        using var server = listener.AcceptTcpClient();
+        using var driver = StreamDriver.CreateFromTcpClient(new Hub(), server);
+        var expected = new MemoryStream();
+        foreach (var size in new[] { 1, 127, 128, 2046, 2047, 16383, 16384, 16385, 32 })
+        {
+            var batch = new byte[size];
+            Array.Fill(batch, (byte)size);
+            expected.Write(Typecast.Binary.Envelope.LengthEnvelope.Instance.CreateHeader(size));
+            expected.Write(batch);
+            driver.Send(batch);
+        }
+        var received = new byte[expected.Length];
+        client.GetStream().ReadExactly(received);
+        Assert.Equal(expected.ToArray(), received);
+    }
+
+    [Fact]
     public void Should_serve_a_client_over_tcp()
     {
         var hub = new Hub();

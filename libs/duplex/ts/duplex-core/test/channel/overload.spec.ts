@@ -15,6 +15,7 @@ import {
   createProgress,
   createProvider,
   HEALTH_CHECK,
+  Logger,
   logFrame,
   MemoryDriver,
   NO_CHECKS,
@@ -23,7 +24,8 @@ import {
   settle,
   zeroRandomValues
 } from '../support/channel.js';
-import { encodeBody, type TestFrame, writeToHex } from '../support/frames.js';
+import { encodeBody, encodeFrame, encodeHex, type TestFrame, writeToHex } from '../support/frames.js';
+import { addResponse } from '../support/ordering.js';
 import { Counter, STREAM_OPTIONS, WINDOW } from '../support/streams.js';
 
 const MAX_BUFFERED_BYTES = 16 * 1024 * 1024;
@@ -114,6 +116,133 @@ async function advanceToRetry(): Promise<void> {
 }
 
 describe('a channel over an overloaded transport', () => {
+  it('should discard queued work when a new session reuses connection and exchange ids', async () => {
+    const { driver, calculator } = await createConnectedProvider();
+    const logger = new Logger();
+    let now = 0;
+
+    calculator.use(logger);
+    calculator.use(new Adder());
+    vi.spyOn(driver, 'getTime').mockImplementation(() => now++);
+    driver.deliver(Role.Provider, CONNECTION, logFrame('first'), logFrame('previous'), addFrame(0, 3n, 4n));
+    expect(logger.loggedTexts).toEqual(['first']);
+    driver.deliver(Role.Provider, CONNECTION, { kind: FrameKind.Close, reason: ErrorCode.ClosedChannel });
+    driver.deliver(Role.Provider, NO_CONNECTION, open());
+    driver.deliver(Role.Provider, CONNECTION, logFrame('current'), addFrame(0, 1n, 2n));
+    await vi.advanceTimersByTimeAsync(20);
+    expect(logger.loggedTexts).toEqual(['first', 'current']);
+    expect(takeFrames(driver)).toEqual([ack(), addResponse()]);
+  });
+
+  it('should reassemble a repeated Open independently of an active notification', async () => {
+    const { driver, calculator } = await createConnectedProvider();
+    const logger = new Logger();
+    const notification = encodeFrame(logFrame('in progress'));
+    const handshake = encodeFrame(open());
+
+    calculator.use(logger);
+    driver.deliver(Role.Provider, CONNECTION, {
+      kind: FrameKind.Fragment,
+      ends: false,
+      bytes: encodeHex(notification.subarray(0, 5))
+    });
+    driver.deliver(
+      Role.Provider,
+      NO_CONNECTION,
+      { kind: FrameKind.Fragment, ends: false, bytes: encodeHex(handshake.subarray(0, 5)) },
+      { kind: FrameKind.Fragment, ends: true, bytes: encodeHex(handshake.subarray(5)) }
+    );
+    await settle();
+    expect(takeFrames(driver)).toEqual([ack()]);
+    driver.deliver(Role.Provider, CONNECTION, {
+      kind: FrameKind.Fragment,
+      ends: true,
+      bytes: encodeHex(notification.subarray(5))
+    });
+    await settle();
+    expect(logger.loggedTexts).toEqual(['in progress']);
+  });
+
+  it('should ignore an oversized duplicate while the original request is pending', async () => {
+    const { driver, calculator } = await createConnectedProvider({ ...NO_CHECKS, maxMessage: 64 });
+
+    calculator.use(new Adder());
+    driver.deliver(Role.Provider, CONNECTION, addFrame(0, 1n, 2n), {
+      kind: FrameKind.Message,
+      typeId: client.Add.id,
+      id: 0,
+      body: '00'.repeat(128)
+    });
+    await settle();
+    expect(takeFrames(driver)).toEqual([addResponse()]);
+  });
+
+  it('should ignore oversized responses and fragments from another connection', async () => {
+    const { driver, user } = await createConnectedClient({ ...NO_CHECKS, maxMessage: 64 });
+    const reply = user.send(new client.Add({ a: 1n, b: 2n }));
+
+    await settle();
+    driver.take();
+
+    const bytes = encodeFrame(createProgressFrame(0));
+
+    driver.deliver(
+      Role.Client,
+      CONNECTION + 1,
+      { kind: FrameKind.ResponseEnd, id: 0, body: '00'.repeat(128) },
+      { kind: FrameKind.Fragment, ends: false, bytes: encodeHex(bytes.subarray(0, 8)) }
+    );
+    driver.deliver(Role.Client, NO_CONNECTION, {
+      kind: FrameKind.Fragment,
+      ends: false,
+      bytes: encodeHex(bytes.subarray(0, 8))
+    });
+    driver.deliver(Role.Client, CONNECTION, addResponse());
+    await expect(reply).resolves.toBe(3n);
+  });
+
+  it.each([FrameKind.ResponseEnd, FrameKind.Failure] as const)(
+    'should release the exchange after oversized terminal frame %s',
+    async (kind) => {
+      const { driver, user } = await createConnectedClient({
+        ...NO_CHECKS,
+        maxMessage: 64,
+        limits: { pendingItems: 1 }
+      });
+      const message = new client.Add({ a: 1n, b: 2n });
+      const frame = { kind, id: 0, code: undefined, body: '00'.repeat(128) };
+
+      for (const fragmented of [false, true]) {
+        const reply = user.send(message);
+
+        await settle();
+        expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.Message, id: 0 }]);
+        if (fragmented) {
+          const bytes = encodeFrame(frame);
+
+          driver.deliver(Role.Client, CONNECTION, {
+            kind: FrameKind.Fragment,
+            ends: false,
+            bytes: encodeHex(bytes.subarray(0, 32))
+          });
+          driver.deliver(Role.Client, CONNECTION, {
+            kind: FrameKind.Fragment,
+            ends: true,
+            bytes: encodeHex(bytes.subarray(32))
+          });
+        } else driver.deliver(Role.Client, CONNECTION, frame);
+        await expect(reply).rejects.toEqual(ChannelError.reject(ErrorCode.Overload));
+      }
+
+      const reply = user.send(message);
+
+      await settle();
+      expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.Message, id: 0 }]);
+      driver.deliver(Role.Client, CONNECTION, addResponse());
+      await expect(reply).resolves.toBe(3n);
+    }
+  );
+
   it('should accept a connection only once the ack can be written', async () => {
     const { driver, calculator } = await createProvider();
     const acceptedIds: number[] = [];
@@ -364,6 +493,26 @@ describe('a channel over an overloaded transport', () => {
       { kind: FrameKind.MessageCredit, id: 0, count: WINDOW - 1 },
       ...endedIds.map((id) => ({ kind: FrameKind.Failure, id, code: ErrorCode.Overload }))
     ]);
+  });
+
+  it.each([
+    [999, ErrorCode.Cancellation],
+    [1000, ErrorCode.Timeout]
+  ] as const)('should submit one rejection when a sender cancels after %i ms under overload', async (elapsed, code) => {
+    const { driver, calculator } = await createConnectedProvider(STREAM_OPTIONS);
+    const summer = new DeferredSummer();
+
+    calculator.use(summer);
+    driver.queuedBytes = MAX_BUFFERED_BYTES;
+    driver.deliver(Role.Provider, CONNECTION, createSumFrame(0));
+    await vi.advanceTimersByTimeAsync(elapsed);
+    driver.deliver(Role.Provider, CONNECTION, { kind: FrameKind.Cancel, id: 0 });
+    summer.resolveSum!(3n);
+    await vi.advanceTimersByTimeAsync(CAPACITY_RETRY_MS);
+    expect(takeFrames(driver)).toEqual([]);
+    driver.queuedBytes = 0;
+    await advanceToRetry();
+    expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.Failure, id: 0, code }]);
   });
 
   it('should discard the deferred credit of a stream canceled by its sender', async () => {

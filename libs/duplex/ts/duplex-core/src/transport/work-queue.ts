@@ -8,8 +8,6 @@ export interface Work {
 }
 
 class FragmentMark {
-  isComplete = false;
-
   constructor(readonly owner: object) {}
 }
 
@@ -18,6 +16,7 @@ export class WorkQueue implements Schedulable {
   readonly #hub: Hub;
   readonly #queue = new Fifo<Work>();
   readonly #backlog: (Work | FragmentMark)[] = [];
+  #activeFragmentMark: FragmentMark | undefined;
   #hasPendingTurn = false;
   #inPause = false;
 
@@ -31,9 +30,8 @@ export class WorkQueue implements Schedulable {
 
     if (backlog.length === 0) return this.#push(work);
 
-    const index = backlog.findIndex((entry) => entry instanceof FragmentMark && entry.isComplete);
-
-    backlog.splice(index === -1 ? backlog.length : index, 0, work);
+    if (this.#activeFragmentMark === undefined) backlog.push(work);
+    else backlog.splice(backlog.indexOf(this.#activeFragmentMark), 0, work);
   }
 
   #push(work: Work): void {
@@ -56,10 +54,9 @@ export class WorkQueue implements Schedulable {
   }
 
   fillFragmentMark(owner: object): void {
-    const mark = this.#backlog.find((entry) => entry instanceof FragmentMark && entry.owner === owner);
-
-    if (!(mark instanceof FragmentMark)) return;
-    mark.isComplete = true;
+    this.#activeFragmentMark = this.#backlog.find(
+      (entry): entry is FragmentMark => entry instanceof FragmentMark && entry.owner === owner
+    );
   }
 
   removeFragmentMark(owner: object): void {
@@ -67,6 +64,7 @@ export class WorkQueue implements Schedulable {
     const index = backlog.findIndex((entry) => entry instanceof FragmentMark && entry.owner === owner);
 
     if (index === -1) return;
+    if (this.#activeFragmentMark?.owner === owner) this.#activeFragmentMark = undefined;
     backlog.splice(index, 1);
 
     const count = backlog.findIndex((entry) => entry instanceof FragmentMark);
@@ -75,6 +73,7 @@ export class WorkQueue implements Schedulable {
   }
 
   clear(): void {
+    this.#activeFragmentMark = undefined;
     this.#backlog.length = 0;
     this.#hub.dropQueuedWork(this.#queue.drain().length);
   }

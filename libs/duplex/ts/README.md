@@ -215,13 +215,25 @@ when a 1 MiB request precedes it. Compare runs on an idle machine.
 ### Multiple TCP clients
 
 The [client benchmark](duplex-core/bench/clients/run.ts) starts a new server for each case.
-Each TCP connection has its own transport. By default all server transports run on the same thread.
-Separate Node processes drive the connections against either server:
+Each TCP connection has its own transport. By default a single thread runs the server's Duplex handlers.
+Separate Node processes drive the connections:
 
 ```sh
 pnpm --filter @typeport/duplex-core bench:clients node
 cargo build --release -p duplex-driver-stream --example clients --features security
 pnpm --filter @typeport/duplex-core bench:clients rust
+```
+
+For a comparison across all three servers, use the same generated `Log` and `Progress` notifications.
+Each client waits for `Progress` before sending another `Log`. The .NET provider supports only these
+cases in this harness. Its stream driver also uses a reader thread per socket. Use `ENCRYPTION=noise`
+for encrypted traffic. The .NET TLS benchmark uses its own certificate and runs separately.
+
+```sh
+dotnet build libs/duplex/dotnet/duplex-bench -c Release
+pnpm --filter @typeport/duplex-core bench:clients node notify-10 notify-500
+pnpm --filter @typeport/duplex-core bench:clients rust notify-10 notify-500
+pnpm --filter @typeport/duplex-core bench:clients dotnet notify-10 notify-500
 ```
 
 Append case names to select a subset, for example `node small-10 large paused`. Run on an idle machine with `ps` available and enough file descriptors for the server sockets. Each group uses
@@ -232,6 +244,7 @@ response postpones the next send, so throughput measures this closed-loop worklo
 | Case | Load on the server |
 |---|---|
 | `small-1`, `small-10`, `small-50`, `small-100`, `small-500` | Each client repeats a `Confirm` request with a 32-byte question. |
+| `notify-1`, `notify-10`, `notify-100`, `notify-500` | Each client sends `Log("a short log line")` and checks that the reply reports `Phase.Active`. These are the default cases for `dotnet`; select them explicitly for `node` or `rust`. |
 | `large`, `borrowed` | Ten small clients plus one repeating a 4 MiB question. `borrowed` uses the Rust server's `handle_ref` for all eleven clients. |
 | `paced`, `paced-utf8` | Same as `large`, with one 4 MiB question scheduled every 40 ms (100 MiB/s). Missed sends are skipped. `paced` uses ASCII; `paced-utf8` uses two-byte `é` characters followed by `x?` for the same encoded length. |
 | `paused` | Ten small clients plus one that stops reading while the server sends three 3 MiB `Log` notifications. The benchmark checks the driver's write queue during the pause and verifies delivery after the reader resumes. |

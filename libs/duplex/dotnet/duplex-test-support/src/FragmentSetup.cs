@@ -15,19 +15,17 @@ internal static class FragmentSetup
                 definition.ChannelId,
                 Role.Client,
                 0,
-                (_, encoder) =>
-                    encoder.WriteControl(
-                        new Control(FrameKind.Open)
-                        {
-                            Core = new VersionNumber(1, 0),
-                            Protocol = definition.Version,
-                            Fingerprint = definition
-                                .GetVersion(definition.Version.Minor)!
-                                .Fingerprint,
-                        }
-                    )
+                (_, encoder) => encoder.WriteControl(CreateOpen(definition))
             )
         );
+
+    public static Control CreateOpen(ProtocolDefinition definition) =>
+        new Control(FrameKind.Open)
+        {
+            Core = new VersionNumber(1, 0),
+            Protocol = definition.Version,
+            Fingerprint = definition.GetVersion(definition.Version.Minor)!.Fingerprint,
+        };
 
     public static byte[] EncodeFrame(Action<FrameEncoder> write)
     {
@@ -36,11 +34,16 @@ internal static class FragmentSetup
         return writer.ToArray();
     }
 
-    public static byte[] EncodeFragment(byte[] frame, int start, int end) =>
+    public static byte[] EncodeFragment(
+        byte[] frame,
+        int start,
+        int end,
+        uint connection = Connection
+    ) =>
         TestFrames.Encode(
             Calculation.Definition.ChannelId,
             Role.Client,
-            Connection,
+            connection,
             (writer, encoder) =>
             {
                 var payload = new byte[end - start + 1];

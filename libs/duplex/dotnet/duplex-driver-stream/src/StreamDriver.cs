@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Threading;
 using Typeport.Typecast.Binary.Envelope;
+using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 
 namespace Typeport.Duplex.Driver.Stream;
 
@@ -26,7 +27,7 @@ public sealed class StreamDriver : IQueuingDriver, IDisposable
     private readonly Socket? socket;
     private readonly object syncRoot = new object();
     private readonly Queue<byte[]> batchQueue = new Queue<byte[]>();
-    private byte[] record = Array.Empty<byte>();
+    private readonly BinaryWriter record = new();
     private long queuedBytes;
     private bool isClosing;
     private Thread? writer;
@@ -110,12 +111,12 @@ public sealed class StreamDriver : IQueuingDriver, IDisposable
     private bool TryWriteDirectly(byte[] batch)
     {
         // The count includes the batch being written, so at zero the writer thread is idle.
-        if (
-            socket == null
-            || QueuedBytes > 0
-            || batch.Length + LengthEnvelope.Instance.CreateHeader(batch.Length).Length
-                > MinWritableBytes
-        )
+        if (socket == null || QueuedBytes > 0 || batch.Length >= MinWritableBytes)
+        {
+            return false;
+        }
+        WriteHeader(batch.Length);
+        if (batch.Length + record.Size > MinWritableBytes)
         {
             return false;
         }
@@ -158,6 +159,7 @@ public sealed class StreamDriver : IQueuingDriver, IDisposable
         {
             for (var batch = DequeueBatch(); batch != null; batch = DequeueBatch())
             {
+                WriteHeader(batch.Length);
                 WriteRecord(batch);
                 Interlocked.Add(ref queuedBytes, -batch.Length);
             }
@@ -198,23 +200,22 @@ public sealed class StreamDriver : IQueuingDriver, IDisposable
         }
     }
 
+    private void WriteHeader(int length)
+    {
+        record.Reset();
+        LengthEnvelope.Instance.WriteHeader(record, length);
+    }
+
     private void WriteRecord(byte[] batch)
     {
-        var header = LengthEnvelope.Instance.CreateHeader(batch.Length);
         if (batch.Length > MaxJoinedBatchBytes)
         {
-            stream.Write(header, 0, header.Length);
+            stream.Write(record.Buffer, 0, record.Size);
             stream.Write(batch, 0, batch.Length);
             return;
         }
-        var length = header.Length + batch.Length;
-        if (record.Length < length)
-        {
-            record = new byte[Math.Max(length, record.Length * 2)];
-        }
-        Buffer.BlockCopy(header, 0, record, 0, header.Length);
-        Buffer.BlockCopy(batch, 0, record, header.Length, batch.Length);
-        stream.Write(record, 0, length);
+        record.WriteRaw(batch);
+        stream.Write(record.Buffer, 0, record.Size);
     }
 
     private void Read()

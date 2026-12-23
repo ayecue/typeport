@@ -39,19 +39,19 @@ export interface SendOptions {
 const NOTIFICATION_CONTEXT = new RouteContext();
 
 interface NotificationHost {
-  handleNotification(connection: number, remoteType: IMessage, body: BinaryReader): void;
+  handleNotification(session: Session, remoteType: IMessage, body: BinaryReader): void;
 }
 
 class NotificationWork implements Work {
   constructor(
     private readonly host: NotificationHost,
-    private readonly connection: number,
+    private readonly session: Session,
     private readonly remoteType: IMessage,
     private readonly body: BinaryReader
   ) {}
 
   proceed(): void {
-    this.host.handleNotification(this.connection, this.remoteType, this.body);
+    this.host.handleNotification(this.session, this.remoteType, this.body);
   }
 }
 
@@ -75,6 +75,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
   readonly #incomingFlows = new IncomingFlowTable();
   #cachedRoute: Route | undefined;
   readonly #fragments = new ChunkAssembler();
+  #handshakeFragments: ChunkAssembler | undefined;
   readonly #deferredFrames: DeferredFrames;
   #nextDeadline: number | undefined;
   #cancelDeadlineTimer: (() => void) | undefined;
@@ -165,13 +166,8 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
         }
 
         fragmentsOnly = false;
-        if (frameReader.lastFrameLength > maxMessage && !FrameReader.isControl(frame.kind)) {
-          this.#refuseOverLimit(
-            connection,
-            FrameReader.readHead(
-              batch.subarray(frameReader.lastFrameStart, frameReader.lastFrameStart + frameReader.lastFrameLength)
-            )
-          );
+        if (isCurrentCore && frameReader.lastFrameLength > maxMessage && !FrameReader.isControl(frame.kind)) {
+          this.#refuseOverLimit(connection, frame.kind, 'id' in frame ? frame.id : undefined);
         } else if (isCurrentCore || FrameReader.isStable(frame)) {
           this.#handleFrame(connection, frame);
         }
@@ -288,6 +284,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     this.#cancelWriteRetry?.();
     this.#cancelWriteRetry = undefined;
     this.#fragments.clear();
+    this.#handshakeFragments = undefined;
     this.#transport.removeFragmentMark(this);
     this.#cancelDeadlineTimer?.();
     this.#cancelDeadlineTimer = undefined;
@@ -498,7 +495,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     this.#connection.recordActivity();
     switch (frame.kind) {
       case FrameKind.Message:
-        if (frame.id === undefined) this.#receiveNotification(connection, session, frame.typeId, frame.body);
+        if (frame.id === undefined) this.#receiveNotification(session, frame.typeId, frame.body);
         else this.#receiveRequest(connection, session, frame.typeId, frame.id, frame.body);
 
         return;
@@ -526,7 +523,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     }
   }
 
-  #receiveNotification(connection: number, session: Session, typeId: number, body: BinaryReader): void {
+  #receiveNotification(session: Session, typeId: number, body: BinaryReader): void {
     let remoteType: IMessage;
 
     try {
@@ -535,13 +532,11 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
       return;
     }
 
-    this.#transport.enqueue(new NotificationWork(this, connection, remoteType, body.getRemainderReader()));
+    this.#transport.enqueue(new NotificationWork(this, session, remoteType, body.getRemainderReader()));
   }
 
-  handleNotification(connection: number, remoteType: IMessage, body: BinaryReader): void {
-    const session = this.#findSession(connection);
-
-    if (session === undefined) return;
+  handleNotification(session: Session, remoteType: IMessage, body: BinaryReader): void {
+    if (session !== this.#connection.session) return;
 
     let message: AnyMessage;
 
@@ -644,7 +639,22 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
   }
 
   #handleFragment(connection: number | undefined, core: number, bytes: Uint8Array, isLastPiece: boolean): void {
-    let hasRefusal = false;
+    if (connection === undefined) {
+      const fragments = (this.#handshakeFragments ??= new ChunkAssembler());
+      const outcome = fragments.add(bytes, isLastPiece, (first) => {
+        const head = FrameReader.readHead(first);
+
+        return head !== undefined && FrameReader.isControl(head.kind) ? head.length : undefined;
+      });
+
+      if (outcome.kind === ChunkOutcomeKind.Complete)
+        this.#readFrames(outcome.bytes, 0, outcome.bytes.length, connection, core);
+
+      return;
+    }
+
+    if (core !== CORE.major || connection !== this.#connection.activeId) return;
+
     let isNotification = false;
     let refusedHead: FrameHead | undefined;
     const outcome = this.#fragments.add(bytes, isLastPiece, (first) => {
@@ -656,7 +666,6 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
         return head.length;
       }
 
-      hasRefusal = true;
       refusedHead = head;
 
       return undefined;
@@ -669,7 +678,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
         return;
       case ChunkOutcomeKind.Refusal:
         this.#transport.removeFragmentMark(this);
-        if (hasRefusal) this.#refuseOverLimit(connection, refusedHead);
+        if (refusedHead !== undefined) this.#refuseOverLimit(connection, refusedHead.kind, refusedHead.id);
 
         return;
       case ChunkOutcomeKind.Complete:
@@ -679,19 +688,22 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     }
   }
 
-  #refuseOverLimit(connection: number | undefined, head: FrameHead | undefined): void {
-    if (connection === undefined || head?.id === undefined) return;
-    switch (head.kind) {
+  #refuseOverLimit(connection: number | undefined, kind: FrameKind, id: number | undefined): void {
+    if (connection === undefined || connection !== this.#connection.activeId || id === undefined) return;
+    switch (kind) {
       case FrameKind.Message:
-        return this.writeRejection(connection, head.id, ErrorCode.Overload);
+        if (this.#incomingFlows.get(id) !== undefined) return;
+
+        return this.writeRejection(connection, id, ErrorCode.Overload);
       case FrameKind.MessageItem:
       case FrameKind.MessageEnd:
-        return this.#incomingFlows.get(head.id)?.rejectAndCancel(ErrorCode.Overload);
+        return this.#incomingFlows.get(id)?.rejectAndCancel(ErrorCode.Overload);
       case FrameKind.ResponseStart:
       case FrameKind.ResponseItem:
+        return this.#outgoingFlows.get(id)?.cancel(ErrorCode.Overload);
       case FrameKind.ResponseEnd:
       case FrameKind.Failure:
-        return this.#outgoingFlows.get(head.id)?.cancel(ErrorCode.Overload);
+        return this.#outgoingFlows.get(id)?.handleRejection(ErrorCode.Overload);
       default:
         return;
     }

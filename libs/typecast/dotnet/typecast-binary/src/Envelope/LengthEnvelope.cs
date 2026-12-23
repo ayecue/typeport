@@ -22,6 +22,14 @@ public sealed class LengthEnvelope : IEnvelope
 
     public byte[] CreateHeader(int length)
     {
+        var writer = new BinaryWriter(8);
+        WriteHeader(writer, length);
+        return writer.ToArray();
+    }
+
+    /// <summary>Appends a record length to a reusable writer.</summary>
+    public void WriteHeader(BinaryWriter writer, int length)
+    {
         if (length < 0 || length > MaxRecordBytes)
         {
             throw new ArgumentOutOfRangeException(
@@ -31,9 +39,7 @@ public sealed class LengthEnvelope : IEnvelope
             );
         }
 
-        var writer = new BinaryWriter(8);
         writer.WriteLength(length);
-        return writer.ToArray();
     }
 
     public RecordSpan? FindRecord(byte[] bytes, int start, int end, int maxLength)

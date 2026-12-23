@@ -14,6 +14,9 @@ use duplex_test_support::{Memory, MemoryQueue, create_recorder};
 use crate::support::binary::create_progress;
 use crate::support::hub::create_message_recorder;
 use crate::support::streams::{WINDOW, create_send_recorder, store_sum_exchanges};
+use crate::support::{
+    CONNECTION, add_request, create_batch, create_log_recorder, post_frames, store_add_requests,
+};
 
 const MAX_BUFFERED_BYTES: usize = 16 * 1024 * 1024;
 const CAPACITY_RETRY: Duration = Duration::from_millis(10);
@@ -77,6 +80,167 @@ fn take_items(stream: &mut ResponseStream<Phase, u64, u32>) -> Vec<u32> {
         Poll::Pending => None,
     })
     .collect()
+}
+
+#[test]
+fn should_reassemble_a_repeated_open_independently_of_an_active_notification() {
+    let (user, calculator, queue) = create_pair();
+    let open = find_frames(&queue)
+        .into_iter()
+        .find(|frame| matches!(frame, Frame::Open { .. }))
+        .expect("client opens")
+        .to_bytes();
+    queue.deliver();
+    let logs = create_log_recorder(&calculator);
+    send_log(&user, "in progress").unwrap();
+    let log = find_frames(&queue)[0].to_bytes();
+    queue.take_batches();
+    let fragment = |connection, bytes: &[u8], is_last| {
+        let frame = Frame::Fragment {
+            bytes: bytes.to_vec(),
+            is_last,
+        };
+        queue.post(
+            Role::Provider,
+            create_batch(Role::Client, connection, vec![frame]).encode(),
+        );
+    };
+    fragment(CONNECTION, &log[..5], false);
+    fragment(0, &open[..5], false);
+    fragment(0, &open[5..], true);
+    for _ in 0..3 {
+        queue.step();
+    }
+    assert!(matches!(find_frames(&queue)[..], [Frame::Ack { .. }]));
+    fragment(CONNECTION, &log[5..], true);
+    queue.deliver();
+    assert_eq!(logs.borrow().as_slice(), ["in progress"]);
+}
+
+#[test]
+fn should_ignore_an_oversized_duplicate_while_the_original_request_is_pending() {
+    let (user, calculator, queue) =
+        Memory::create_connected_pair_with_options::<User, Calculator>(ChannelOptions {
+            max_message: Some(64),
+            ..ChannelOptions::default()
+        });
+    let requests = store_add_requests(&calculator);
+    let reply = user.send(&Add { a: 1, b: 2 }).unwrap();
+    queue.deliver();
+    let mut duplicate = add_request(0, 1, 2);
+    if let Frame::Message { body, .. } = &mut duplicate {
+        body.resize(128, 0);
+    }
+    queue.post(
+        Role::Provider,
+        create_batch(Role::Client, CONNECTION, vec![duplicate]).encode(),
+    );
+    queue.deliver();
+    requests.borrow_mut().take().unwrap().1.respond(3);
+    queue.deliver();
+    assert_eq!(poll_ready_output(reply), Ok(3));
+}
+
+#[test]
+fn should_ignore_oversized_responses_and_fragments_from_another_connection() {
+    let (user, _calculator, queue) =
+        Memory::create_connected_pair_with_options::<User, Calculator>(ChannelOptions {
+            max_message: Some(64),
+            ..ChannelOptions::default()
+        });
+    let reply = user.send(&Add { a: 2, b: 3 }).unwrap();
+    queue.run_tasks();
+    queue.take_batches();
+    let stale = vec![
+        Frame::ResponseEnd {
+            id: 0,
+            body: vec![0; 128],
+        },
+        Frame::Fragment {
+            is_last: false,
+            bytes: Frame::Message {
+                type_id: 0,
+                id: None,
+                body: vec![0; 40],
+            }
+            .to_bytes()[..8]
+                .to_vec(),
+        },
+    ];
+    for connection in [0, CONNECTION + 1] {
+        queue.post(
+            Role::Client,
+            create_batch(Role::Provider, connection, stale.clone()).encode(),
+        );
+    }
+    post_frames(
+        &queue,
+        vec![Frame::ResponseEnd {
+            id: 0,
+            body: vec![10],
+        }],
+    );
+    queue.deliver();
+    assert_eq!(poll_ready_output(reply), Ok(5));
+}
+
+#[test]
+fn should_release_the_exchange_after_an_oversized_final_response() {
+    let (user, _calculator, queue) =
+        Memory::create_connected_pair_with_options::<User, Calculator>(ChannelOptions {
+            max_message: Some(64),
+            limits: Limits {
+                pending_items: 1,
+                ..Limits::DEFAULT
+            },
+            ..ChannelOptions::default()
+        });
+    for frame in [
+        Frame::ResponseEnd {
+            id: 0,
+            body: vec![0; 128],
+        },
+        Frame::Failure {
+            id: 0,
+            code: 0,
+            body: vec![0; 128],
+        },
+    ] {
+        for fragmented in [false, true] {
+            let reply = user
+                .send(&Add { a: 2, b: 3 })
+                .expect("the previous exchange released its slot");
+            assert!(matches!(
+                find_frames(&queue)[..],
+                [Frame::Message { id: Some(0), .. }]
+            ));
+            queue.take_batches();
+            if fragmented {
+                let bytes = frame.to_bytes();
+                post_frames(
+                    &queue,
+                    vec![
+                        Frame::Fragment {
+                            is_last: false,
+                            bytes: bytes[..32].to_vec(),
+                        },
+                        Frame::Fragment {
+                            is_last: true,
+                            bytes: bytes[32..].to_vec(),
+                        },
+                    ],
+                );
+            } else {
+                post_frames(&queue, vec![frame.clone()]);
+            }
+            queue.deliver();
+            assert_eq!(
+                poll_ready_output(reply),
+                Err(Error::Rejection(ErrorCode::Overload))
+            );
+        }
+    }
+    assert!(user.send(&Add { a: 2, b: 3 }).is_ok());
 }
 
 #[test]
@@ -496,6 +660,33 @@ fn should_discard_the_deferred_credit_of_a_stream_that_ended_without_a_reader() 
 
     assert_eq!(frames, []);
     assert_eq!(poll_ready_output(sum), Ok(3));
+}
+
+#[test]
+fn should_submit_one_rejection_when_a_sender_cancels_near_the_deadline_under_overload() {
+    for (elapsed, expected) in [(999, ErrorCode::Cancellation), (1000, ErrorCode::Timeout)] {
+        let (user, calculator, queue) = create_pair();
+        let exchanges = store_sum_exchanges(&calculator);
+        queue.deliver();
+        queue.stall(Role::Provider, MAX_BUFFERED_BYTES);
+        let exchange = user.send(&Sum {}).expect("the stream request is sent");
+        queue.deliver();
+        let (_reader, responder) = exchanges.borrow_mut().remove(0);
+
+        queue.advance(Duration::from_millis(elapsed));
+        drop(exchange);
+        queue.deliver();
+        responder.respond(3);
+        queue.advance(CAPACITY_RETRY);
+        assert_eq!(find_frames(&queue), []);
+        queue.resume(Role::Provider);
+        queue.advance(CAPACITY_RETRY);
+        let frames = find_frames(&queue);
+        assert!(
+            matches!(frames[..], [Frame::Failure { id: 0, code, .. }] if code == u32::from(expected)),
+            "{frames:?}"
+        );
+    }
 }
 
 #[test]

@@ -1,11 +1,19 @@
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { Count, Phase, UserChannel } from '../../test/calculator.client.generated.js';
+import {
+  Count,
+  Phase,
+  UserChannel,
+  UserRouter,
+  type Progress,
+  Log as ClientLog
+} from '../../test/calculator.client.generated.js';
 import { CalculatorChannel, CalculatorRouter, Confirm, type Log } from '../../test/calculator.provider.generated.js';
 import { connectSocket, createClientTransport } from './encryption.js';
 
-export type Workload = 'small' | 'large' | 'paced' | 'paced-utf8' | 'paused' | 'churn' | 'stream' | 'slow';
+export type Workload =
+  'small' | 'large' | 'paced' | 'paced-utf8' | 'paused' | 'churn' | 'stream' | 'slow' | 'notifications';
 
 const port = Number(process.argv[2]);
 const workload = process.argv[3] as Workload;
@@ -16,6 +24,28 @@ const paced = workload === 'paced' || workload === 'paced-utf8';
 const options = { healthCheck: false } as const;
 const small = new Confirm({ question: `${'x'.repeat(31)}?` });
 const count = new Count({ to: 256 });
+
+class ProgressReader extends UserRouter {
+  readonly #log = new ClientLog({ text: 'a short log line' });
+  #resolve: (() => void) | undefined;
+
+  constructor(private readonly user: UserChannel) {
+    super();
+  }
+
+  run(): Promise<void> {
+    return new Promise((resolve) => {
+      this.#resolve = resolve;
+      this.user.send(this.#log);
+    });
+  }
+
+  override handleProgress(reply: Progress): void {
+    if (reply.phase !== Phase.Active || this.#resolve === undefined) throw new Error('unexpected Progress');
+    this.#resolve();
+    this.#resolve = undefined;
+  }
+}
 
 class Logs extends CalculatorRouter {
   receivedCount = 0;
@@ -66,6 +96,16 @@ async function createClient(): Promise<Client> {
   const close = async () => {
     socket.destroy();
   };
+
+  if (workload === 'notifications') {
+    const user = new UserChannel(transport, options);
+    const reader = new ProgressReader(user);
+
+    user.use(reader);
+    await reader.run();
+
+    return { run: () => reader.run(), close };
+  }
 
   if (workload === 'stream' || workload === 'slow') {
     const user = new UserChannel(transport, { ...options, streamWindow });

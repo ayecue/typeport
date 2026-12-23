@@ -52,7 +52,8 @@ const inFlight = Number(process.env.IN_FLIGHT ?? 1);
 const encryption = process.env.ENCRYPTION ?? 'none';
 const cipher = process.env.TLS_CIPHER ?? 'TLS_AES_256_GCM_SHA384';
 
-if (runtime !== 'node' && runtime !== 'rust') throw new Error('expected node or rust');
+if (runtime !== 'node' && runtime !== 'rust' && runtime !== 'dotnet') throw new Error('expected node, rust or dotnet');
+if (runtime === 'dotnet' && encryption === 'tls') throw new Error('the .NET TLS benchmark creates its own certificate');
 if (!Number.isSafeInteger(serverWorkers) || serverWorkers < 1 || (serverWorkers > 1 && runtime !== 'node'))
   throw new Error('expected a positive SERVER_WORKERS count (only Node supports multiple workers)');
 if (isolateBulk && serverWorkers !== 1) throw new Error('use either ISOLATE_BULK=1 or multiple SERVER_WORKERS');
@@ -76,8 +77,17 @@ function createCredentials(): string {
   return folder;
 }
 
-function spawnServerProcess(mode: 'streams' | 'send-all' | 'borrowed' | 'owned') {
+function spawnServerProcess(mode: 'streams' | 'send-all' | 'borrowed' | 'owned' | 'notifications') {
   const args = [mode];
+
+  if (runtime === 'dotnet') {
+    const dll = new URL(
+      '../../../../dotnet/duplex-bench/bin/Release/net10.0/Typeport.Duplex.Bench.dll',
+      import.meta.url
+    );
+
+    return spawn('dotnet', [fileURLToPath(dll), 'serve'], { stdio: ['pipe', 'pipe', 'inherit'] });
+  }
 
   if (runtime === 'rust') {
     const binary = new URL('../../../../../../target/release/examples/clients', import.meta.url);
@@ -140,11 +150,12 @@ function summarize(workload: Workload, samples: Float64Array[]) {
 }
 
 async function measure(name: string, groups: Group[]) {
-  const defaultMode = groups[0]![0] === 'stream' ? 'streams' : 'owned';
+  const workload = groups[0]![0];
+  const defaultMode = workload === 'stream' ? 'streams' : 'owned';
   const mode = name === 'borrowed' || name === 'send-all' ? name : defaultMode;
   const isBulk = (workload: Workload) => workload === 'large' || workload === 'paced' || workload === 'paced-utf8';
   const separate = isolateBulk && groups.some(([workload]) => isBulk(workload));
-  const servers = [spawnServerProcess(mode)];
+  const servers = [spawnServerProcess(workload === 'notifications' ? 'notifications' : mode)];
 
   if (separate) servers.push(spawnServerProcess(mode));
 
@@ -177,7 +188,9 @@ async function measure(name: string, groups: Group[]) {
       });
 
       const [address] = await once(lines, 'line');
-      const [, port, ...workerPids] = String(address).split(' ');
+      const [port, ...workerPids] = String(address)
+        .replace(/^port /u, '')
+        .split(' ');
 
       if (!port || (serverWorkers > 1 && workerPids.length !== serverWorkers))
         throw new Error('invalid server address');
@@ -260,7 +273,7 @@ async function measure(name: string, groups: Group[]) {
         serverWorkers,
         isolatedBulk: separate,
         streamWindow: streamWindow ?? 'default',
-        inFlight,
+        inFlight: groups.some(([kind]) => kind === 'small') ? inFlight : 1,
         encryption: encryption === 'tls' ? cipher : encryption,
         cpu,
         peakMiB: peak,
@@ -276,12 +289,18 @@ async function measure(name: string, groups: Group[]) {
 
 if (runtime === 'rust') cases.borrowed = cases.large!;
 
+const notifications: Record<string, Group[]> = Object.fromEntries(
+  [1, 10, 100, 500].map((n) => [`notify-${n}`, [['notifications', n]] as Group[]])
+);
+const available = runtime === 'dotnet' ? notifications : { ...cases, ...notifications };
+const defaults = runtime === 'dotnet' ? notifications : cases;
+
 const credentials = encryption === 'tls' ? createCredentials() : undefined;
 
 if (credentials) Object.assign(process.env, { TLS_CREDENTIALS: credentials, TLS_CIPHER: cipher });
 try {
-  for (const name of selected.length ? selected : Object.keys(cases)) {
-    const groups = cases[name];
+  for (const name of selected.length ? selected : Object.keys(defaults)) {
+    const groups = available[name];
 
     if (!groups) throw new Error(`unknown case: ${name}`);
     await measure(name, groups);

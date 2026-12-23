@@ -57,6 +57,7 @@ public sealed class Transport
     private readonly Queue<Action> work = new Queue<Action>();
     private bool isAwaitingTurn;
     private readonly List<BacklogEntry> backlog = new List<BacklogEntry>();
+    private object? fragmentOwner;
     private readonly ITransportSecurity? security;
     private readonly ISecureSession? session;
     private readonly Action<byte[]> send;
@@ -243,6 +244,7 @@ public sealed class Transport
         egress.Clear();
         work.Clear();
         backlog.Clear();
+        fragmentOwner = null;
         foreach (var endpoint in new List<IEndpoint>(endpoints.Values))
         {
             if (reason == ErrorCode.ConnectionLoss)
@@ -299,24 +301,22 @@ public sealed class Transport
             AddWork(task);
             return;
         }
-        var index = backlog.FindIndex(entry => entry.Owner != null && entry.IsFilled);
+        var index =
+            fragmentOwner == null ? -1 : backlog.FindIndex(entry => entry.Owner == fragmentOwner);
         backlog.Insert(index == -1 ? backlog.Count : index, new BacklogEntry(null, task));
     }
 
     /// <summary>Queues subsequent work behind the notification fragment owned by <paramref name="owner"/>.</summary>
     internal void AddFragmentMark(object owner) => backlog.Add(new BacklogEntry(owner, null));
 
-    internal void FillFragmentMark(object owner)
-    {
-        var index = backlog.FindIndex(entry => entry.Owner == owner);
-        if (index != -1)
-        {
-            backlog[index] = new BacklogEntry(owner, null, true);
-        }
-    }
+    internal void FillFragmentMark(object owner) => fragmentOwner = owner;
 
     internal void RemoveFragmentMark(object owner)
     {
+        if (fragmentOwner == owner)
+        {
+            fragmentOwner = null;
+        }
         var index = backlog.FindIndex(entry => entry.Owner == owner);
         if (index == -1)
         {
@@ -356,16 +356,13 @@ public sealed class Transport
 
 internal readonly struct BacklogEntry
 {
-    public BacklogEntry(object? owner, Action? task, bool isFilled = false)
+    public BacklogEntry(object? owner, Action? task)
     {
         Owner = owner;
         Task = task;
-        IsFilled = isFilled;
     }
 
     public object? Owner { get; }
 
     public Action? Task { get; }
-
-    public bool IsFilled { get; }
 }

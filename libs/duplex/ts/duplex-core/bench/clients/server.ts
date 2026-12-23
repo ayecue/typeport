@@ -3,7 +3,13 @@ import cluster from 'node:cluster';
 import { StreamDriver } from '../../../duplex-driver-stream/src/index.js';
 import type { ResponseWriter } from '../../src/index.js';
 import { type Confirm, Log, UserChannel, UserRouter } from '../../test/calculator.client.generated.js';
-import { CalculatorChannel, CalculatorRouter, type Count, Phase } from '../../test/calculator.provider.generated.js';
+import {
+  CalculatorChannel,
+  CalculatorRouter,
+  type Count,
+  Phase,
+  Progress
+} from '../../test/calculator.provider.generated.js';
 import { createServerTransport, createSocketServer } from './encryption.js';
 
 class Questions extends UserRouter {
@@ -37,6 +43,18 @@ function* generateNumbers(to: number) {
   for (let index = 1; index <= to; index++) yield index;
 }
 
+class LogResponder extends CalculatorRouter {
+  readonly #reply = new Progress({ phase: Phase.Active, doneShare: null, steps: [], counts: {} });
+
+  constructor(private readonly channel: CalculatorChannel) {
+    super();
+  }
+
+  override handleLog(): void {
+    this.channel.send(this.#reply);
+  }
+}
+
 class Counter extends CalculatorRouter {
   constructor(private readonly sendAll: boolean) {
     super();
@@ -54,6 +72,14 @@ class Counter extends CalculatorRouter {
 const server = createSocketServer((socket) => {
   const driver = StreamDriver.createFromTcp(socket);
   const transport = createServerTransport(driver);
+
+  if (process.argv[2] === 'notifications') {
+    const channel = new CalculatorChannel(transport, { healthCheck: false });
+
+    channel.use(new LogResponder(channel));
+
+    return;
+  }
 
   if (process.argv[2] === 'streams' || process.argv[2] === 'send-all') {
     new CalculatorChannel(transport, { healthCheck: false }).use(new Counter(process.argv[2] === 'send-all'));

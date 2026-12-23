@@ -40,6 +40,7 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         }
 
         self.fragments.borrow_mut().clear();
+        self.handshake_fragments.take();
         self.remove_fragment_mark();
         self.deadline.take();
         self.write_retry.take();

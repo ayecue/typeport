@@ -38,7 +38,6 @@ export class FrameReader {
   readonly #end: number;
   coreMinor = BinaryReader.NEWEST_MINOR;
   protocolMinor = BinaryReader.NEWEST_MINOR;
-  lastFrameStart = 0;
   lastFrameLength = 0;
 
   constructor(batch: Uint8Array, start: number, end: number) {
@@ -80,7 +79,6 @@ export class FrameReader {
       const end = ((byte & LAST_FRAME) === 0 ? reader.readLength() : reader.unreadLength) + reader.offset;
 
       if (end > sliceEnd) throw new RangeError(ERR_FRAME_TRUNCATION);
-      this.lastFrameStart = start;
       this.lastFrameLength = end - start;
 
       const kind = byte & FRAME_KIND_MASK;

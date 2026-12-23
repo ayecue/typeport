@@ -62,6 +62,68 @@ export class RejectionFrame implements DeferrableFrame {
   }
 }
 
+interface PendingCredit {
+  frame: CreditFrame;
+  previous: PendingCredit | undefined;
+  next: PendingCredit | undefined;
+}
+
+// Keep FIFO order without scanning deleted Map entries or retaining old tables across retries.
+class DeferredCredits {
+  readonly #grants = new Map<number, PendingCredit>();
+  #first: PendingCredit | undefined;
+  #last: PendingCredit | undefined;
+
+  get size(): number {
+    return this.#grants.size;
+  }
+
+  add(frame: CreditFrame): void {
+    const { exchangeId, kind, count } = frame;
+    const pending = this.#grants.get(exchangeId);
+
+    if (pending !== undefined) {
+      pending.frame = new CreditFrame(kind, exchangeId, pending.frame.count + count);
+
+      return;
+    }
+
+    const entry = { frame, previous: this.#last, next: undefined };
+
+    if (this.#last === undefined) this.#first = entry;
+    else this.#last.next = entry;
+    this.#last = entry;
+    this.#grants.set(exchangeId, entry);
+  }
+
+  discard(exchangeId: number): void {
+    const entry = this.#grants.get(exchangeId);
+
+    if (entry === undefined) return;
+    this.#remove(entry);
+  }
+
+  shift(): CreditFrame | undefined {
+    return this.#first === undefined ? undefined : this.#remove(this.#first);
+  }
+
+  #remove({ frame, previous, next }: PendingCredit): CreditFrame {
+    if (previous === undefined) this.#first = next;
+    else previous.next = next;
+    if (next === undefined) this.#last = previous;
+    else next.previous = previous;
+    this.#grants.delete(frame.exchangeId);
+
+    return frame;
+  }
+
+  clear(): void {
+    this.#grants.clear();
+    this.#first = undefined;
+    this.#last = undefined;
+  }
+}
+
 /**
  * Open exchanges bound the number of credits and cancellations. Rejections outlive their exchange,
  * so they need a limit.
@@ -69,8 +131,8 @@ export class RejectionFrame implements DeferrableFrame {
 export class DeferredFrames {
   readonly #rejectionLimit: number;
   readonly #credits = {
-    [FrameKind.ResponseCredit]: new Map<number, CreditFrame>(),
-    [FrameKind.MessageCredit]: new Map<number, CreditFrame>()
+    [FrameKind.ResponseCredit]: new DeferredCredits(),
+    [FrameKind.MessageCredit]: new DeferredCredits()
   };
 
   readonly #cancellations = new Fifo<CancelFrame>();
@@ -89,11 +151,8 @@ export class DeferredFrames {
     );
   }
 
-  addCredit({ kind, exchangeId, count }: CreditFrame): void {
-    const credits = this.#credits[kind];
-    const deferredCount = credits.get(exchangeId)?.count ?? 0;
-
-    credits.set(exchangeId, new CreditFrame(kind, exchangeId, deferredCount + count));
+  addCredit(frame: CreditFrame): void {
+    this.#credits[frame.kind].add(frame);
   }
 
   addCancellation(frame: CancelFrame): void {
@@ -106,13 +165,13 @@ export class DeferredFrames {
   }
 
   discardCredit(kind: CreditKind, exchangeId: number): void {
-    this.#credits[kind].delete(exchangeId);
+    this.#credits[kind].discard(exchangeId);
   }
 
   shift(): DeferrableFrame | undefined {
     return (
-      this.#shiftCredit(FrameKind.ResponseCredit) ??
-      this.#shiftCredit(FrameKind.MessageCredit) ??
+      this.#credits[FrameKind.ResponseCredit].shift() ??
+      this.#credits[FrameKind.MessageCredit].shift() ??
       this.#cancellations.shift() ??
       this.#rejections.shift()
     );
@@ -123,17 +182,5 @@ export class DeferredFrames {
     this.#credits[FrameKind.MessageCredit].clear();
     this.#cancellations.drain();
     this.#rejections.drain();
-  }
-
-  #shiftCredit(kind: CreditKind): CreditFrame | undefined {
-    const credits = this.#credits[kind];
-
-    for (const frame of credits.values()) {
-      credits.delete(frame.exchangeId);
-
-      return frame;
-    }
-
-    return undefined;
   }
 }

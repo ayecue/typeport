@@ -47,7 +47,8 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
                 continue;
             }
 
-            if frames.last_length() > self.settings.max_message
+            if matches_core_major
+                && frames.last_length() > self.settings.max_message
                 && !matches!(frame, Frame::Control(_))
             {
                 let (kind, id) = frame.kind_and_id();
@@ -159,7 +160,13 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         let (type_id, body) = match session.read_message(remote_type_id, body) {
             Ok(message) => message,
             Err(code) => {
-                if let Some(exchange_id) = exchange_id {
+                if let Some(exchange_id) = exchange_id
+                    && self
+                        .messages
+                        .borrow()
+                        .find_inbound_id(exchange_id)
+                        .is_none()
+                {
                     self.write_rejection(connection, exchange_id, code);
                 }
 

@@ -33,6 +33,34 @@ public class QueuedBytesTests
     }
 
     [Fact]
+    public void Should_ignore_an_oversized_duplicate_while_the_original_request_is_pending()
+    {
+        var driver = new QueuingDriver();
+        var channel = CreateChannel(driver, maxMessage: 64);
+        driver.Transport!.Receive(FixtureSetup.CreateOpenBatch());
+        hub.RunReadyWork();
+        driver.ReadFrames();
+        driver.Transport.Receive(
+            TestFrames.Encode(
+                Calculation.Definition.ChannelId,
+                Role.Client,
+                channel.Connection!.Value,
+                (_, encoder) =>
+                {
+                    encoder.WriteMessage(
+                        Add.MessageType.Id,
+                        0,
+                        writer => AddCodec.Write(writer, new Add(1, 2))
+                    );
+                    encoder.WriteEncodedMessage(Add.MessageType.Id, 0, new byte[128]);
+                }
+            )
+        );
+        hub.RunReadyWork();
+        Assert.StartsWith("Failure(id 0, UnhandledMessage", Assert.Single(driver.ReadFrames()));
+    }
+
+    [Fact]
     public void Should_keep_running_when_a_reply_or_control_frame_exceeds_the_limit()
     {
         var driver = new QueuingDriver();
@@ -213,6 +241,59 @@ public class QueuedBytesTests
         );
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Should_discard_pending_work_when_a_new_session_reuses_an_exchange_id(
+        bool reuseConnectionId
+    )
+    {
+        var driver = new QueuingDriver();
+        var logs = new List<string>();
+        var channel = Connect(driver, new FixtureSetup.Logger(logs));
+        var connection = channel.Connection!.Value;
+        driver.ReadFrames();
+        var transport = driver.Transport!;
+        transport.Receive(
+            TestFrames.Encode(
+                Calculation.Definition.ChannelId,
+                Role.Client,
+                connection,
+                (_, encoder) =>
+                {
+                    for (var index = 0; index < 1025; index++)
+                    {
+                        encoder.WriteMessage(
+                            Log.MessageType.Id,
+                            null,
+                            writer => LogCodec.Write(writer, new Log("previous"))
+                        );
+                    }
+                    encoder.WriteEncodedMessage(Add.MessageType.Id, 7, []);
+                }
+            )
+        );
+        Assert.Equal(1024, logs.Count);
+        transport.Receive(
+            CreateControlBatch(
+                channel,
+                new Control(FrameKind.Close) { Reason = ErrorCode.ClosedChannel }
+            )
+        );
+        if (!reuseConnectionId)
+            driver.RandomBytes[0] = 1;
+        transport.Receive(FixtureSetup.CreateOpenBatch());
+        Assert.Equal(reuseConnectionId, connection == channel.Connection);
+        transport.Receive(CreateRequestBatch(channel, 7));
+        hub.RunReadyWork();
+        var frames = driver.ReadFrames();
+        Assert.Equal(1024, logs.Count);
+        Assert.StartsWith(
+            "Failure(id 7, UnhandledMessage",
+            Assert.Single(frames, frame => frame.StartsWith("Failure"))
+        );
+    }
+
     [Fact]
     public void Should_discard_the_queued_notifications_with_their_connection()
     {
@@ -350,7 +431,9 @@ public class QueuedBytesTests
             return frames;
         }
 
-        public byte[] GetRandomBytes() => new byte[16];
+        public byte[] RandomBytes { get; } = new byte[16];
+
+        public byte[] GetRandomBytes() => RandomBytes;
     }
 
     private sealed class Responder : CalculatorRouter

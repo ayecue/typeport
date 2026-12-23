@@ -1,4 +1,6 @@
 //! Loopback server for `pnpm --filter @typeport/duplex-core bench:clients`.
+use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -7,7 +9,9 @@ use std::time::Duration;
 use duplex_core::{Channel, ChannelOptions, Driver, Security, SecurityRole, Transport};
 use duplex_driver_stream::StreamDriver;
 use duplex_test_support::fixtures::calculator_client::{Confirm, Log, User};
-use duplex_test_support::fixtures::calculator_provider::{Calculator, Count, Phase};
+use duplex_test_support::fixtures::calculator_provider::{
+    Calculator, Count, Log as IncomingLog, Phase, Progress,
+};
 use duplex_test_support::fixtures::count_to;
 use duplex_test_support::local::run_local;
 use tokio::net::{TcpListener, TcpStream};
@@ -80,6 +84,23 @@ impl Encryption {
 
 async fn serve(transport: Transport<StreamDriver>, mode: &str) {
     let options = ChannelOptions::without_health_checks();
+    if mode == "notifications" {
+        let channel = Rc::new(Channel::<Calculator, _>::new(&transport, options));
+        let weak = Rc::downgrade(&channel);
+        let reply = Progress {
+            phase: Phase::Active,
+            done_share: None,
+            steps: Cow::Borrowed(&[]),
+            counts: BTreeMap::new(),
+            note: None,
+            eta: None,
+        };
+        channel.subscribe::<IncomingLog>(move |_, _| {
+            weak.upgrade().unwrap().send(&reply).unwrap();
+        });
+        channel.close_event().await;
+        return;
+    }
     if matches!(mode, "streams" | "send-all") {
         let channel = Channel::<Calculator, _>::new(&transport, options);
         let send_all = mode == "send-all";

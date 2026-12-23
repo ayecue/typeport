@@ -63,6 +63,7 @@ public abstract class ProviderChannel
     private bool activitySinceCheck;
     private Health reportedHealth = Health.Healthy;
     private readonly Typecast.Stream.Read.ChunkAssembler fragments = new();
+    private Typecast.Stream.Read.ChunkAssembler? handshakeFragments;
 
     protected ProviderChannel(
         Transport transport,
@@ -282,6 +283,7 @@ public abstract class ProviderChannel
             OnEnd?.Invoke(reason);
         }
         fragments.Clear();
+        handshakeFragments = null;
         transport.RemoveFragmentMark(this);
         pendingExchangeIds.Clear();
     }
@@ -615,9 +617,10 @@ public abstract class ProviderChannel
                     && !FrameLayout.IsControl(frame.Kind)
                 )
                 {
-                    var bytes = new byte[reader.LastFrameLength];
-                    Array.Copy(batch, reader.LastFrameStart, bytes, 0, bytes.Length);
-                    RefuseOverLimit(connection, FrameReader.ReadHead(bytes));
+                    if (core == CoreVersion.Major)
+                    {
+                        RefuseOverLimit(connection, frame.Kind, frame.Id);
+                    }
                 }
                 else if (core == CoreVersion.Major || FrameLayout.IsStable(frame.Kind))
                 {
@@ -657,7 +660,7 @@ public abstract class ProviderChannel
             if (type != null)
             {
                 var body = frame.Body!.GetRemainder();
-                transport.Enqueue(() => HandleNotification(connection, type, body));
+                transport.Enqueue(() => HandleNotification(current, type, body));
             }
             return;
         }
@@ -673,17 +676,12 @@ public abstract class ProviderChannel
         }
         pendingExchangeIds.Add(exchangeId);
         var request = frame.Body!.GetRemainder();
-        transport.Enqueue(() => RejectRequest(connection, exchangeId, type, request));
+        transport.Enqueue(() => RejectRequest(current, exchangeId, type, request));
     }
 
-    private void HandleNotification(uint connection, MessageType type, BinaryReader body)
+    private void HandleNotification(ActiveSession session, MessageType type, BinaryReader body)
     {
-        var current = active;
-        if (
-            current == null
-            || current.Connection != connection
-            || type.Since > current.Protocol.Minor
-        )
+        if (active != session || type.Since > session.Protocol.Minor)
         {
             return;
         }
@@ -711,22 +709,18 @@ public abstract class ProviderChannel
     }
 
     private void RejectRequest(
-        uint connection,
+        ActiveSession session,
         uint exchangeId,
         MessageType type,
         BinaryReader body
     )
     {
-        if (!pendingExchangeIds.Remove(exchangeId))
+        if (active != session || !pendingExchangeIds.Remove(exchangeId))
         {
             return;
         }
-        var current = active;
-        if (current == null || current.Connection != connection)
-        {
-            return;
-        }
-        if (type.Since > current.Protocol.Minor)
+        var connection = session.Connection;
+        if (type.Since > session.Protocol.Minor)
         {
             WriteRejection(connection, exchangeId, ErrorCode.UnsupportedVersion);
             return;
@@ -772,7 +766,30 @@ public abstract class ProviderChannel
 
     private void HandleFragment(uint connection, byte core, byte[] bytes, bool ends)
     {
-        var hasRefusal = false;
+        if (connection == 0)
+        {
+            handshakeFragments ??= new();
+            var handshake = handshakeFragments.Add(
+                bytes,
+                ends,
+                first =>
+                {
+                    var header = FrameReader.ReadHead(first);
+                    return header is FrameHead control && FrameLayout.IsControl(control.Kind)
+                        ? control.Length
+                        : null;
+                }
+            );
+            if (handshake.Kind == Typecast.Stream.Read.ChunkOutcomeKind.Complete)
+            {
+                ReadFrames(handshake.Bytes!, 0, handshake.Bytes!.Length, connection, core);
+            }
+            return;
+        }
+        if (core != CoreVersion.Major || connection != active?.Connection)
+        {
+            return;
+        }
         var isNotification = false;
         FrameHead? refusedHead = null;
         var outcome = fragments.Add(
@@ -792,7 +809,6 @@ public abstract class ProviderChannel
                     isNotification = head.Value.Kind == FrameKind.Message && head.Value.Id == null;
                     return head.Value.Length;
                 }
-                hasRefusal = true;
                 refusedHead = head;
                 return null;
             }
@@ -807,9 +823,9 @@ public abstract class ProviderChannel
                 return;
             case Typecast.Stream.Read.ChunkOutcomeKind.Refusal:
                 transport.RemoveFragmentMark(this);
-                if (hasRefusal)
+                if (refusedHead is FrameHead head)
                 {
-                    RefuseOverLimit(connection, refusedHead);
+                    RefuseOverLimit(connection, head.Kind, head.Id);
                 }
                 return;
         }
@@ -819,11 +835,16 @@ public abstract class ProviderChannel
         transport.RemoveFragmentMark(this);
     }
 
-    private void RefuseOverLimit(uint connection, FrameHead? head)
+    private void RefuseOverLimit(uint connection, FrameKind kind, uint? id)
     {
-        if (head?.Id != null && head.Value.Kind == FrameKind.Message)
+        if (
+            connection == active?.Connection
+            && id != null
+            && kind == FrameKind.Message
+            && !pendingExchangeIds.Contains(id.Value)
+        )
         {
-            WriteRejection(connection, head.Value.Id.Value, ErrorCode.Overload);
+            WriteRejection(connection, id.Value, ErrorCode.Overload);
         }
     }
 
