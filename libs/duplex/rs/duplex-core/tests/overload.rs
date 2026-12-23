@@ -470,6 +470,35 @@ fn should_defer_no_credit_for_a_stream_that_ended_before_its_handler_started() {
 }
 
 #[test]
+fn should_discard_the_deferred_credit_of_a_stream_that_ended_without_a_reader() {
+    let (user, calculator, queue) = create_pair();
+    let exchanges = store_sum_exchanges(&calculator);
+
+    queue.deliver();
+    queue.stall(Role::Provider, MAX_BUFFERED_BYTES);
+
+    let (terms, sum) = user.send(&Sum {}).expect("the stream request is sent");
+
+    queue.deliver();
+
+    let (incoming_terms, responder) = exchanges.borrow_mut().remove(0);
+
+    drop(incoming_terms);
+    poll_ready_output(terms.finish()).expect("the outgoing stream is finished");
+    queue.deliver();
+    queue.resume(Role::Provider);
+    queue.advance(CAPACITY_RETRY);
+
+    let frames = find_frames(&queue);
+
+    responder.respond(3);
+    queue.deliver();
+
+    assert_eq!(frames, []);
+    assert_eq!(poll_ready_output(sum), Ok(3));
+}
+
+#[test]
 fn should_discard_the_deferred_credit_of_a_stream_before_its_rejection() {
     let (user, calculator, queue) = create_pair();
     let _exchanges = store_sum_exchanges(&calculator);

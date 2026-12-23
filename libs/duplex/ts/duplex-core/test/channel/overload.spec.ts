@@ -381,6 +381,21 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.Failure, id: 0, code: ErrorCode.Cancellation }]);
   });
 
+  it('should discard the deferred credit of a stream that ended without a reader', async () => {
+    const { driver, calculator } = await createConnectedProvider(STREAM_OPTIONS);
+
+    calculator.use(new DeferredSummer());
+    driver.queuedBytes = MAX_BUFFERED_BYTES;
+    driver.deliver(Role.Provider, CONNECTION, createSumFrame(0));
+    await settle();
+    driver.deliver(Role.Provider, CONNECTION, createEndFrame(0));
+    await settle();
+    driver.queuedBytes = 0;
+    await advanceToRetry();
+
+    expect(takeFrames(driver)).toEqual([]);
+  });
+
   it('should discard the deferred credit of a stream before its rejection', async () => {
     const { driver, calculator } = await createConnectedProvider(STREAM_OPTIONS);
 

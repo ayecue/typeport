@@ -408,6 +408,12 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         exchange_id: u32,
         body: Body,
     ) {
+        if segment == MessageSegment::MessageEnd {
+            self.deferred_frames
+                .borrow_mut()
+                .discard_credit(FrameKind::MessageCredit, exchange_id);
+        }
+
         let Some(FrameTarget {
             id,
             type_id,
@@ -464,8 +470,6 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
 
         if let Some(rejection) = rejection {
             self.reject_inbound(id, rejection);
-        } else if segment == MessageSegment::MessageEnd {
-            self.discard_deferred_credit(id, FrameKind::MessageCredit);
         }
     }
 
