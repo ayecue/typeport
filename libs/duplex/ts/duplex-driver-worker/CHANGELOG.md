@@ -1,5 +1,11 @@
 # duplex-driver-worker
 
+## 0.6.1 · 2026-12-23
+
+### Patch changes
+
+- reman-typeport, reman-es-typeport: The `reman-typeport` worker uses reman 1.3 and typeport 0.6. It keeps working with reman 1.2.
+
 ## 0.6.0 · 2026-12-23
 
 ### Patch changes

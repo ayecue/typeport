@@ -1,6 +1,6 @@
 # scripts/install-workers.sh points `typeport` at the worker built from this checkout.
 [catalogs]
-reman = "https://github.com/ayecue/reman/releases/download/v1.2.0/reman-catalog.json"
+reman = "https://github.com/ayecue/reman/releases/download/v1.3.0/reman-catalog.json"
 typeport = "https://github.com/ayecue/typeport/releases/latest/download/reman-catalog.json"
 
 [repository]
