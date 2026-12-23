@@ -1,9 +1,28 @@
 import { describe, expect, it } from 'vitest';
 
-import { JsonDecodeError, JsonLocation, JsonReader, JsonValue } from '../../src/index.js';
+import { JsonDecodeError, JsonLocation, JsonReader, JsonStruct, JsonValue } from '../../src/index.js';
 import { writeValue } from '../support/values.js';
 
 describe('JsonReader', () => {
+  it('distinguishes missing fields from inherited Object properties', () => {
+    class Example {
+      static readonly jsonFields = [
+        { property: 'toString', mandatory: true, codec: JsonValue.string },
+        { property: 'valueOf', fill: { constant: 7 }, codec: JsonValue.u32 },
+        { property: 'hasOwnProperty', codec: JsonValue.bool }
+      ];
+
+      static readonly jsonStruct: JsonStruct<Example> = new JsonStruct(Example, 'Example');
+      constructor(readonly body: Record<string, unknown>) {}
+    }
+    expect(() => Example.jsonStruct.read(JsonReader.parse('{}'))).toThrow('`toString` is missing');
+
+    const { body } = Example.jsonStruct.read(JsonReader.parse('{"toString":"ok"}'));
+
+    expect(body).toEqual({ toString: 'ok', valueOf: 7 });
+    expect(body['hasOwnProperty']).toBeUndefined();
+  });
+
   it('should read 64-bit integers from strings', () => {
     expect(writeValue(JsonValue.u64, 0xffff_ffff_ffff_ffffn)).toBe('"18446744073709551615"');
     expect(JsonValue.i64.read(JsonReader.parse('"-9007199254740993"'))).toBe(-9_007_199_254_740_993n);

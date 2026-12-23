@@ -2,7 +2,7 @@ use typecast_core::{Codec, Decode, Encode};
 use typecast_termbase::{Error, Termbase};
 
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typecast-termbase-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "minors.generated.rs"]
 mod schema;
 

@@ -42,11 +42,10 @@ export class ConnectionActive implements ConnectionHandler {
   ): void {
     context.resetChecks();
 
-    const queuedItems = context.drainQueue();
     const active = context.enter(new ConnectionActive(id, openId, session, ack, deprecation));
 
     if (ackFrame !== undefined) context.post(ackFrame);
-    context.listener.handleConnect(id, session, queuedItems);
+    context.listener.handleConnect();
     context.listener.handleEnter(active);
   }
 

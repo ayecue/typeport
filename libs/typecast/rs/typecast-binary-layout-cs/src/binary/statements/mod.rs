@@ -8,7 +8,7 @@ pub use property::Property;
 use typecast_binary_layout::{BinaryLayout, Bit, BlockPlan, FieldPlan, FieldValue, FieldsPlan};
 use typecast_cs::CsRequirementBuilder;
 use typedef_cs::{CsCode, CsLiteral, CsNumber, CsOwner, CsText, CsType, PropertyForm};
-use typedef_schema::{FillSource, ImportMinorTable, TypeRef, TypeShape};
+use typedef_schema::{FillSource, ImportMinorTable, StringEncoding, TypeRef, TypeShape};
 
 use crate::BinaryLayoutCodec;
 
@@ -278,11 +278,17 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
         match shape {
             TypeShape::Bool => code.write_line(format!("{WRITER}.WriteBool({value});")),
             TypeShape::Char => code.write_line(format!("{WRITER}.WriteChar({value});")),
-            TypeShape::String(requirements) if !requirements.is_any() => code.write_line(format!(
-                "{WRITER}.WriteValidatedString({value}, {});",
-                self.requirements.create_string_arguments(requirements)
-            )),
-            TypeShape::String(_) => code.write_line(format!("{WRITER}.WriteString({value});")),
+            TypeShape::String(encoding, requirements) => {
+                let suffix = Self::string_method_suffix(*encoding);
+                if requirements.is_any() {
+                    code.write_line(format!("{WRITER}.Write{suffix}({value});"));
+                } else {
+                    let arguments = self.requirements.create_string_arguments(requirements);
+                    code.write_line(format!(
+                        "{WRITER}.WriteValidated{suffix}({value}, {arguments});"
+                    ));
+                }
+            }
             TypeShape::Bytes(length) if !length.is_any() => code.write_line(format!(
                 "{WRITER}.WriteValidatedBytes({value}, {});",
                 CsRequirementBuilder::create_length_arguments(*length)
@@ -667,17 +673,26 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
         }
     }
 
+    fn string_method_suffix(encoding: StringEncoding) -> &'static str {
+        match encoding {
+            StringEncoding::Utf8 => "String",
+            StringEncoding::Utf16Le => "Utf16Le",
+        }
+    }
+
     pub fn read_expression(&self, shape: &TypeShape<'_>) -> Option<String> {
         Some(match shape {
             TypeShape::Bool => format!("{READER}.ReadBool()"),
             TypeShape::Char => format!("{READER}.ReadChar()"),
-            TypeShape::String(requirements) if !requirements.is_any() => {
-                format!(
-                    "{READER}.ReadValidatedString({})",
-                    self.requirements.create_string_arguments(requirements)
-                )
+            TypeShape::String(encoding, requirements) => {
+                let suffix = Self::string_method_suffix(*encoding);
+                if requirements.is_any() {
+                    format!("{READER}.Read{suffix}()")
+                } else {
+                    let arguments = self.requirements.create_string_arguments(requirements);
+                    format!("{READER}.ReadValidated{suffix}({arguments})")
+                }
             }
-            TypeShape::String(_) => format!("{READER}.ReadString()"),
             TypeShape::Bytes(length) if !length.is_any() => {
                 format!(
                     "{READER}.ReadValidatedBytes({})",

@@ -32,7 +32,7 @@ impl Validatable for Panel {
 impl Default for Panel {
     fn default() -> Self {
         Self {
-            limits: Default::default(),
+            limits: super::limits::Limits::default(),
             level: super::limits::Level::Info,
         }
     }
@@ -92,9 +92,7 @@ impl PanelJsonFieldTable {
             "level" => {
                 reader.read_field(&mut self.level, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }

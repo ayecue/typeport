@@ -99,7 +99,8 @@ impl<'a> RustSchemaModule<'a> {
             .codecs
             .json
             .then(|| JsonCodec::new(&rust, &validation, self.additions));
-        let mut builder = RustDeclarationBuilder::new(&rust, &validation);
+        let mut builder =
+            RustDeclarationBuilder::new(&rust, &validation).with_additions(self.additions);
 
         for codec in [
             binary.as_ref().map(|codec| codec as &dyn RustCodec),

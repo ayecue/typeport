@@ -46,7 +46,7 @@ impl<'s> RequirementTable<'s> {
     /// For a type outside the schema's declarations, such as a message field's.
     pub fn add_patterns_of(&mut self, ty: &'s TypeRef) {
         match ty {
-            TypeRef::String(requirements) => {
+            TypeRef::String(_, requirements) => {
                 if let Some(pattern) = &requirements.pattern
                     && !self.patterns.contains(&pattern.as_str())
                 {

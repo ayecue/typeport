@@ -26,11 +26,17 @@ impl RustMigrationBuilder<'_> {
             .resolve_target_types(direction)
             .map_declared_type(&conversion.to.name);
         let error = self.generate_error_type();
+        let docs = quote! {
+            /// # Errors
+            ///
+            /// Fails when the value has no counterpart in the target version.
+        };
 
         match conversion.kind {
             ConversionKind::Automatic => {}
             ConversionKind::Manual => {
                 return quote! {
+                    #docs
                     fn #method(&self, value: #from_type) -> #std_result<#to_type, #error>;
                 };
             }
@@ -42,6 +48,7 @@ impl RustMigrationBuilder<'_> {
                 );
 
                 return quote! {
+                    #docs
                     fn #method(&self, _value: #from_type) -> #std_result<#to_type, #error> {
                         #std_err(#error::new(#description))
                     }
@@ -52,6 +59,7 @@ impl RustMigrationBuilder<'_> {
         let (parameter, body) = self.generate_body(conversion);
 
         quote! {
+            #docs
             fn #method(&self, #parameter: #from_type) -> #std_result<#to_type, #error> {
                 #body
             }

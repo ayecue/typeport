@@ -13,7 +13,8 @@ import {
   Violation
 } from '../definition.generated.js';
 import type { VersionNumber } from '../protocol/index.js';
-import { MessageSegment } from '../protocol/message.js';
+import { MessageSegment, type AnyMessage, type IMessage } from '../protocol/message.js';
+import type { PayloadCodec } from '../protocol/payload-codec.js';
 import type { Control } from './control.js';
 
 export const MessageKey = {
@@ -62,7 +63,7 @@ export class FrameEncoder {
     this.lastFrameStart = start;
   }
 
-  writeMessage(typeId: number, id: number | undefined, write: (writer: BinaryWriter) => void): void {
+  writeMessage(typeId: number, id: number | undefined, codec: PayloadCodec, message: AnyMessage): void {
     const writer = this.#writer;
     const start = this.#startFrame(FrameKind.Message);
 
@@ -72,7 +73,7 @@ export class FrameEncoder {
 
       const bodyStart = writer.size;
 
-      write(writer);
+      codec.encodeMessage(message, writer);
       this.#enforceLimit(bodyStart);
     } catch (error) {
       writer.truncate(start);
@@ -92,7 +93,7 @@ export class FrameEncoder {
     this.#finishFrame(start);
   }
 
-  writeSegment(segment: MessageSegment, id: number, write: (writer: BinaryWriter) => void): void {
+  writeSegment(segment: MessageSegment, id: number, codec: PayloadCodec, type: IMessage, value: unknown): void {
     const writer = this.#writer;
     const start = this.#startFrame(FrameEncoder.#mapKind(segment));
 
@@ -102,7 +103,7 @@ export class FrameEncoder {
 
       const body = writer.size;
 
-      write(writer);
+      codec.encodeSegment(type, segment, value, writer);
       this.#enforceLimit(body);
     } catch (error) {
       writer.truncate(start);

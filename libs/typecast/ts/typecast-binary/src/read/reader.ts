@@ -46,7 +46,8 @@ import { FieldValidation } from '../values/validation.js';
 import type { Pattern } from '@typeport/typedef-core';
 import { ImportMinorMapping } from '@typeport/typecast-core';
 
-const decoder = new TextDecoder('utf-8', { fatal: true });
+const utf8Decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+const utf16LeDecoder = new TextDecoder('utf-16le', { fatal: true, ignoreBOM: true });
 const TEMP_BUFFER_VIEW = new DataView(new ArrayBuffer(F64_BYTES));
 const TEMP_BUFFER = new Uint8Array(TEMP_BUFFER_VIEW.buffer);
 
@@ -74,7 +75,7 @@ export class BinaryReader {
   enterImportMinor(minors: readonly number[]): number {
     const importerMinor = this.minor;
 
-    this.minor = new ImportMinorMapping(minors).resolve(importerMinor);
+    this.minor = ImportMinorMapping.resolve(minors, importerMinor);
 
     return importerMinor;
   }
@@ -194,6 +195,23 @@ export class BinaryReader {
 
   readLength(): number {
     return this.readVaruint();
+  }
+
+  readUtf16Le(): string {
+    const length = this.readLength();
+    const start = this.offset;
+
+    this.skip(length);
+
+    return utf16LeDecoder.decode(this.buffer.subarray(start, this.offset));
+  }
+
+  readValidatedUtf16Le(min: number, max: number, pattern?: Pattern): string {
+    const value = this.readUtf16Le();
+
+    if (this.validates) FieldValidation.validateText(this.path, value, min, max, pattern);
+
+    return value;
   }
 
   readString(): string {
@@ -393,19 +411,19 @@ export class BinaryReader {
 
     if (latin1Slice !== undefined && length > TINY_STRING_READ_LIMIT && length <= LATIN1_STRING_READ_LIMIT) {
       for (let index = start; index < end; index++)
-        if (bytes[index]! >= ASCII_LIMIT) return decoder.decode(bytes.subarray(start, end));
+        if (bytes[index]! >= ASCII_LIMIT) return utf8Decoder.decode(bytes.subarray(start, end));
 
       return latin1Slice.call(bytes, start, end);
     }
 
-    if (length > SHORT_STRING_READ_LIMIT) return decoder.decode(bytes.subarray(start, end));
+    if (length > SHORT_STRING_READ_LIMIT) return utf8Decoder.decode(bytes.subarray(start, end));
 
     let text = '';
 
     for (let index = start; index < end; index++) {
       const byte = bytes[index]!;
 
-      if (byte >= ASCII_LIMIT) return decoder.decode(bytes.subarray(start, end));
+      if (byte >= ASCII_LIMIT) return utf8Decoder.decode(bytes.subarray(start, end));
       text += String.fromCharCode(byte);
     }
 

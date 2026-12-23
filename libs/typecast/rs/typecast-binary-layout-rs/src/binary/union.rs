@@ -50,8 +50,12 @@ impl<'a> BinaryCodec<'a> {
                         writer.write_u32(#index);
                     }
                 },
-                PayloadPlan::Value(_) => {
-                    let write = self.generate_payload_write(plan);
+                PayloadPlan::Value(shape) => {
+                    let write = self.types.generate_encode(shape, &quote!(value));
+                    let write = match &plan.variant.payload {
+                        Payload::Value(ty) => self.types.import_minors().generate_write(ty, write),
+                        Payload::Unit | Payload::Fields(_) => write,
+                    };
 
                     quote! {
                         Self::#variant(value) => {
@@ -133,17 +137,6 @@ impl<'a> BinaryCodec<'a> {
             }
 
             #validated_decode
-        }
-    }
-
-    fn generate_payload_write(&self, plan: &VariantPlan<'_>) -> TokenStream2 {
-        let typecast_encode = self.types.rust().runtime().item(TYPECAST_ENCODE);
-        let codec = self.types.codec_items().codec;
-        let write = quote! { #typecast_encode::<#codec>::encode(value, writer)?; };
-
-        match &plan.variant.payload {
-            Payload::Value(ty) => self.types.import_minors().generate_write(ty, write),
-            Payload::Unit | Payload::Fields(_) => write,
         }
     }
 }

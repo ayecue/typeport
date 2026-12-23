@@ -14,6 +14,14 @@ import { CORE, type Inbound, type PeerOf, type Protocol, type Role } from '../pr
 import { MessageSegment, type AnyMessage, type IMessage } from '../protocol/message.js';
 import type { QueueItem } from './connection/context.js';
 import type { Connection } from './connection/index.js';
+import {
+  CancelFrame,
+  CreditFrame,
+  DeferredFrames,
+  RejectionFrame,
+  type CreditKind,
+  type DeferrableFrame
+} from './deferred-frames.js';
 import { IncomingFlow, type IncomingHost } from './flows/inbound.js';
 import { OutgoingFlow, type OutgoingHost } from './flows/outbound.js';
 import { IncomingFlowTable, OutgoingFlowTable } from './flows/tables.js';
@@ -31,19 +39,19 @@ export interface SendOptions {
 const NOTIFICATION_CONTEXT = new RouteContext();
 
 interface NotificationHost {
-  handleNotification(connection: number, remoteType: IMessage, body: BinaryReader): void;
+  handleNotification(session: Session, remoteType: IMessage, body: BinaryReader): void;
 }
 
 class NotificationWork implements Work {
   constructor(
     private readonly host: NotificationHost,
-    private readonly connection: number,
+    private readonly session: Session,
     private readonly remoteType: IMessage,
     private readonly body: BinaryReader
   ) {}
 
   proceed(): void {
-    this.host.handleNotification(this.connection, this.remoteType, this.body);
+    this.host.handleNotification(this.session, this.remoteType, this.body);
   }
 }
 
@@ -67,8 +75,11 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
   readonly #incomingFlows = new IncomingFlowTable();
   #cachedRoute: Route | undefined;
   readonly #fragments = new ChunkAssembler();
+  #handshakeFragments: ChunkAssembler | undefined;
+  readonly #deferredFrames: DeferredFrames;
   #nextDeadline: number | undefined;
   #cancelDeadlineTimer: (() => void) | undefined;
+  #cancelWriteRetry: (() => void) | undefined;
 
   constructor(
     protocol: P,
@@ -85,6 +96,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     this.#connection = connection;
     this.#routerChain = routes;
     this.streamWindow = settings.streamWindow;
+    this.#deferredFrames = new DeferredFrames(settings.limits.readyItems);
   }
 
   get validatesInput(): boolean {
@@ -124,14 +136,18 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     return handle;
   }
 
-  receive({ batch, slice, connection, core }: InboundSlice): void {
-    this.#readFrames(batch, slice.start, slice.end, connection, core);
+  receive({ batch, slice, connection, core }: InboundSlice): boolean {
+    return this.#readFrames(batch, slice.start, slice.end, connection, core);
   }
 
-  #readFrames(batch: Uint8Array, start: number, end: number, connection: number | undefined, core: number): void {
+  #readFrames(batch: Uint8Array, start: number, end: number, connection: number | undefined, core: number): boolean {
     const frameReader = new FrameReader(batch, start, end);
     const isCurrentCore = core === CORE.major;
     const maxMessage = this.#settings.maxMessage;
+
+    // The assembler copies fragments immediately. Other frames can leave a
+    // reader in the work queue or expose the batch to a custom payload codec.
+    let fragmentsOnly = true;
 
     try {
       for (;;) {
@@ -142,16 +158,16 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
 
         const frame = frameReader.readNext();
 
-        if (frame === undefined) return;
+        if (frame === undefined) return fragmentsOnly;
         if (frame.kind === FrameKind.Fragment) {
           this.#handleFragment(connection, core, frame.bytes, frame.isLastPiece);
-        } else if (frameReader.lastFrameLength > maxMessage && !FrameReader.isControl(frame.kind)) {
-          this.#refuseOverLimit(
-            connection,
-            FrameReader.readHead(
-              batch.subarray(frameReader.lastFrameStart, frameReader.lastFrameStart + frameReader.lastFrameLength)
-            )
-          );
+          frameReader.skipFrame();
+          continue;
+        }
+
+        fragmentsOnly = false;
+        if (isCurrentCore && frameReader.lastFrameLength > maxMessage && !FrameReader.isControl(frame.kind)) {
+          this.#refuseOverLimit(connection, frame.kind, 'id' in frame ? frame.id : undefined);
         } else if (isCurrentCore || FrameReader.isStable(frame)) {
           this.#handleFrame(connection, frame);
         }
@@ -159,54 +175,116 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
         frameReader.skipFrame();
       }
     } catch {
-      return;
+      return false;
     }
   }
 
-  handleConnect(connection: number, session: Session, queue: readonly QueueItem[]): void {
-    const newest = this.#protocol.version.minor;
+  /** Returns false if items remain because the bytes awaiting transmission reached their limit. */
+  sendQueue(): boolean {
+    const connection = this.#connection;
+    const route = connection.getActiveRoute();
 
-    for (const { type, body, bundle, flow } of queue) {
-      if (flow === undefined) {
-        const frames = this.#transport.begin(
-          this.#routeOf(connection),
-          bundle,
-          session.minor,
-          this.#settings.maxMessage
-        );
+    if (route === undefined) return false;
 
-        try {
-          session.writePendingBody(frames, type, body, undefined, newest);
-        } catch {
-          continue;
-        } finally {
-          this.#transport.commit();
-        }
+    while (connection.queuedCount > 0) {
+      if (!this.#flushDeferredFrames() || !this.#transport.hasCapacity) {
+        this.#scheduleWriteRetry();
 
-        continue;
+        return false;
       }
 
-      flow.startDispatch();
-      try {
-        const frames = this.#beginFrame(connection, bundle, session.minor);
-
-        try {
-          session.writePendingBody(frames, type, body, flow.exchangeId, newest);
-        } finally {
-          this.#transport.commit();
-        }
-      } catch (error) {
-        flow.end(error instanceof ChannelError ? error : ChannelError.reject(ErrorCode.MalformedMessage));
-        continue;
-      }
-
-      flow.finishDispatch();
+      this.#sendQueueItem(route.connection, route.session, connection.dequeue()!);
     }
+
+    return true;
+  }
+
+  #writeOrDefer(connection: number, frame: DeferrableFrame): void {
+    const session = this.#findSession(connection);
+
+    if (session === undefined) return;
+
+    if (this.#flushDeferredFrames() && this.#transport.hasCapacity) {
+      this.#writeDeferrableFrame(connection, session, frame);
+
+      return;
+    }
+
+    frame.defer(this.#deferredFrames);
+    this.#scheduleWriteRetry();
+  }
+
+  #writeDeferrableFrame(connection: number, session: Session, frame: DeferrableFrame): void {
+    const transport = this.#transport;
+    const { bundle, maxMessage } = this.#settings;
+
+    frame.write(transport.begin(this.#routeOf(connection), bundle, session.minor, maxMessage));
+    try {
+      transport.commit(frame.isStream);
+    } catch (error) {
+      // A rejection over the message limit is dropped, and must not stop the remaining frames.
+      if (!(error instanceof ChannelError)) throw error;
+    }
+  }
+
+  /** Returns false if frames remain because the bytes awaiting transmission reached their limit. */
+  #flushDeferredFrames(): boolean {
+    const deferredFrames = this.#deferredFrames;
+
+    if (deferredFrames.size === 0) return true;
+
+    const route = this.#connection.getActiveRoute();
+
+    if (route === undefined) return true;
+
+    while (deferredFrames.size > 0) {
+      if (!this.#transport.hasCapacity) {
+        this.#scheduleWriteRetry();
+
+        return false;
+      }
+
+      this.#writeDeferrableFrame(route.connection, route.session, deferredFrames.shift()!);
+    }
+
+    return true;
+  }
+
+  #scheduleWriteRetry(): void {
+    this.#cancelWriteRetry ??= this.#transport.scheduleCapacityRetry(() => {
+      this.#cancelWriteRetry = undefined;
+      if (!this.#flushDeferredFrames()) return;
+      this.sendQueue();
+    });
+  }
+
+  #sendQueueItem(connection: number, session: Session, { type, body, bundle, flow }: QueueItem): void {
+    flow?.startDispatch();
+    try {
+      const frames = this.#beginFrame(connection, bundle, session.minor);
+
+      try {
+        session.writePendingBody(frames, type, body, flow?.exchangeId, this.#protocol.version.minor);
+      } finally {
+        this.#transport.commit();
+      }
+    } catch (error) {
+      flow?.end(error instanceof ChannelError ? error : ChannelError.reject(ErrorCode.MalformedMessage));
+
+      return;
+    }
+
+    flow?.finishDispatch();
   }
 
   end(connection: number | undefined, reason: ErrorCode): void {
     if (connection !== undefined) this.#transport.release(this.#routeOf(connection));
+    this.#connection.clearQueue();
+    this.#deferredFrames.clear();
+    this.#cancelWriteRetry?.();
+    this.#cancelWriteRetry = undefined;
     this.#fragments.clear();
+    this.#handshakeFragments = undefined;
     this.#transport.removeFragmentMark(this);
     this.#cancelDeadlineTimer?.();
     this.#cancelDeadlineTimer = undefined;
@@ -218,14 +296,19 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     for (const flow of this.#incomingFlows.drain()) flow.end(reason);
   }
 
+  /** Drops the frame if the queued bytes exceed their limit. */
   writeControl(control: Control, connection: number | undefined): void {
+    const transport = this.#transport;
+
+    if (!transport.hasCapacity) return;
+
     const minor = this.#connection.session?.core.minor ?? BinaryWriter.NEWEST_MINOR;
-    const frames = this.#transport.begin(this.#routeOf(connection), this.#settings.bundle, minor, NO_LIMIT);
+    const frames = transport.begin(this.#routeOf(connection), this.#settings.bundle, minor, NO_LIMIT);
 
     try {
       frames.writeControl(control);
     } finally {
-      this.#transport.commit();
+      transport.commit();
     }
   }
 
@@ -270,31 +353,22 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
   }
 
   writeRejection(connection: number, exchangeId: number, code: ErrorCode, violation?: Violation): void {
-    const session = this.#findSession(connection);
-
-    if (session === undefined) return;
-    try {
-      const frames = this.#beginFrame(connection, this.#settings.bundle, session.minor);
-
-      try {
-        frames.writeRejection(exchangeId, code, violation);
-      } finally {
-        this.#transport.commit();
-      }
-    } catch {
-      return;
-    }
+    this.#writeOrDefer(connection, new RejectionFrame(exchangeId, code, violation));
   }
 
   writeResponseCredit(exchangeId: number, count: number): void {
     const connection = this.#connection.activeId;
 
     if (connection === undefined) return;
-    this.#writeCredit(connection, FrameKind.ResponseCredit, exchangeId, count);
+    this.#writeOrDefer(connection, new CreditFrame(FrameKind.ResponseCredit, exchangeId, count));
   }
 
   writeMessageCredit(connection: number, exchangeId: number, count: number): void {
-    this.#writeCredit(connection, FrameKind.MessageCredit, exchangeId, count);
+    this.#writeOrDefer(connection, new CreditFrame(FrameKind.MessageCredit, exchangeId, count));
+  }
+
+  discardDeferredCredit(kind: CreditKind, exchangeId: number): void {
+    this.#deferredFrames.discardCredit(kind, exchangeId);
   }
 
   writeCancel(exchangeId: number): boolean {
@@ -302,13 +376,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
 
     if (route === undefined) return false;
 
-    const frames = this.#beginFrame(route.connection, this.#settings.bundle, route.session.minor);
-
-    try {
-      frames.cancel(exchangeId);
-    } finally {
-      this.#transport.commit();
-    }
+    this.#writeOrDefer(route.connection, new CancelFrame(exchangeId));
 
     return true;
   }
@@ -366,20 +434,16 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
       return;
     }
 
+    if (connection.queuedCount > 0 && !this.sendQueue()) throw ChannelError.reject(ErrorCode.Overload);
+
     const { session } = route;
     const validates = this.#settings.validates;
     const limit = this.#getBodyLimit(type);
 
     if (flow === undefined) {
-      const frames = this.#transport.begin(
-        this.#routeOf(route.connection),
-        bundle,
-        session.minor,
-        this.#settings.maxMessage
-      );
+      const frames = this.#beginFrame(route.connection, bundle, session.minor, validates, limit);
 
       try {
-        frames.validate(validates, limit);
         session.writeMessage(frames, message, undefined);
       } finally {
         this.#transport.commit();
@@ -390,10 +454,9 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
 
     flow.startDispatch();
 
-    const frames = this.#beginFrame(route.connection, bundle, session.minor);
+    const frames = this.#beginFrame(route.connection, bundle, session.minor, validates, limit);
 
     try {
-      frames.validate(validates, limit);
       session.writeMessage(frames, message, flow.exchangeId);
     } finally {
       this.#transport.commit();
@@ -402,10 +465,12 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     flow.finishDispatch();
   }
 
-  #beginFrame(connection: number, bundle: Bundle, minor: number): FrameEncoder {
+  #beginFrame(connection: number, bundle: Bundle, minor: number, validates = false, limit = NO_LIMIT): FrameEncoder {
+    if (!this.#flushDeferredFrames()) throw ChannelError.reject(ErrorCode.Overload);
+
     const frames = this.#transport.begin(this.#routeOf(connection), bundle, minor, this.#settings.maxMessage);
 
-    frames.validate(false, NO_LIMIT);
+    frames.validate(validates, limit);
 
     return frames;
   }
@@ -430,7 +495,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     this.#connection.recordActivity();
     switch (frame.kind) {
       case FrameKind.Message:
-        if (frame.id === undefined) this.#receiveNotification(connection, session, frame.typeId, frame.body);
+        if (frame.id === undefined) this.#receiveNotification(session, frame.typeId, frame.body);
         else this.#receiveRequest(connection, session, frame.typeId, frame.id, frame.body);
 
         return;
@@ -458,7 +523,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     }
   }
 
-  #receiveNotification(connection: number, session: Session, typeId: number, body: BinaryReader): void {
+  #receiveNotification(session: Session, typeId: number, body: BinaryReader): void {
     let remoteType: IMessage;
 
     try {
@@ -467,13 +532,11 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
       return;
     }
 
-    this.#transport.enqueue(new NotificationWork(this, connection, remoteType, body.getRemainderReader()));
+    this.#transport.enqueue(new NotificationWork(this, session, remoteType, body.getRemainderReader()));
   }
 
-  handleNotification(connection: number, remoteType: IMessage, body: BinaryReader): void {
-    const session = this.#findSession(connection);
-
-    if (session === undefined) return;
+  handleNotification(session: Session, remoteType: IMessage, body: BinaryReader): void {
+    if (session !== this.#connection.session) return;
 
     let message: AnyMessage;
 
@@ -540,42 +603,17 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
   ): void {
     const validates = this.#settings.validates;
     const limit = this.#getBodyLimit(type);
-    const frames = this.#beginFrame(connection, this.#settings.bundle, session.minor);
+    const frames = this.#beginFrame(connection, this.#settings.bundle, session.minor, validates, limit);
 
     try {
-      frames.validate(validates, limit);
       session.writeSegment(frames, segment, exchangeId, type, value);
     } finally {
-      this.#transport.commit();
+      this.#transport.commit(type.hasMessageStream || type.hasResponseStream);
     }
   }
 
   #getBodyLimit(type: IMessage): number {
     return this.#settings.validates && this.#role === DefinitionRole.Client ? type.limit : NO_LIMIT;
-  }
-
-  #writeCredit(
-    connection: number,
-    kind: FrameKind.ResponseCredit | FrameKind.MessageCredit,
-    exchangeId: number,
-    count: number
-  ): void {
-    const session = this.#findSession(connection);
-
-    if (session === undefined) return;
-
-    const frames = this.#transport.begin(
-      this.#routeOf(connection),
-      this.#settings.bundle,
-      session.minor,
-      this.#settings.maxMessage
-    );
-
-    try {
-      frames.writeCredit(kind, exchangeId, count);
-    } finally {
-      this.#transport.commit();
-    }
   }
 
   #handleDeadline(): void {
@@ -601,7 +639,22 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
   }
 
   #handleFragment(connection: number | undefined, core: number, bytes: Uint8Array, isLastPiece: boolean): void {
-    let hasRefusal = false;
+    if (connection === undefined) {
+      const fragments = (this.#handshakeFragments ??= new ChunkAssembler());
+      const outcome = fragments.add(bytes, isLastPiece, (first) => {
+        const head = FrameReader.readHead(first);
+
+        return head !== undefined && FrameReader.isControl(head.kind) ? head.length : undefined;
+      });
+
+      if (outcome.kind === ChunkOutcomeKind.Complete)
+        this.#readFrames(outcome.bytes, 0, outcome.bytes.length, connection, core);
+
+      return;
+    }
+
+    if (core !== CORE.major || connection !== this.#connection.activeId) return;
+
     let isNotification = false;
     let refusedHead: FrameHead | undefined;
     const outcome = this.#fragments.add(bytes, isLastPiece, (first) => {
@@ -613,7 +666,6 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
         return head.length;
       }
 
-      hasRefusal = true;
       refusedHead = head;
 
       return undefined;
@@ -626,7 +678,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
         return;
       case ChunkOutcomeKind.Refusal:
         this.#transport.removeFragmentMark(this);
-        if (hasRefusal) this.#refuseOverLimit(connection, refusedHead);
+        if (refusedHead !== undefined) this.#refuseOverLimit(connection, refusedHead.kind, refusedHead.id);
 
         return;
       case ChunkOutcomeKind.Complete:
@@ -636,19 +688,22 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     }
   }
 
-  #refuseOverLimit(connection: number | undefined, head: FrameHead | undefined): void {
-    if (connection === undefined || head?.id === undefined) return;
-    switch (head.kind) {
+  #refuseOverLimit(connection: number | undefined, kind: FrameKind, id: number | undefined): void {
+    if (connection === undefined || connection !== this.#connection.activeId || id === undefined) return;
+    switch (kind) {
       case FrameKind.Message:
-        return this.writeRejection(connection, head.id, ErrorCode.Overload);
+        if (this.#incomingFlows.get(id) !== undefined) return;
+
+        return this.writeRejection(connection, id, ErrorCode.Overload);
       case FrameKind.MessageItem:
       case FrameKind.MessageEnd:
-        return this.#incomingFlows.get(head.id)?.rejectAndCancel(ErrorCode.Overload);
+        return this.#incomingFlows.get(id)?.rejectAndCancel(ErrorCode.Overload);
       case FrameKind.ResponseStart:
       case FrameKind.ResponseItem:
+        return this.#outgoingFlows.get(id)?.cancel(ErrorCode.Overload);
       case FrameKind.ResponseEnd:
       case FrameKind.Failure:
-        return this.#outgoingFlows.get(head.id)?.cancel(ErrorCode.Overload);
+        return this.#outgoingFlows.get(id)?.handleRejection(ErrorCode.Overload);
       default:
         return;
     }

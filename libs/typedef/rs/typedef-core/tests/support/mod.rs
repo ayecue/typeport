@@ -1,13 +1,13 @@
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typedef-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "conversion.generated.rs"]
 pub mod conversion;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typedef-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "declarations.generated.rs"]
 pub mod declarations;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typedef-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "migration.generated.rs"]
 pub mod migration;
 pub mod upgrade;

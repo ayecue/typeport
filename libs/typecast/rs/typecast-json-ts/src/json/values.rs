@@ -46,10 +46,10 @@ impl<'a> JsonCodec<'_, 'a> {
         match shape {
             TypeShape::Bool => create_value_member("bool"),
             TypeShape::Char => create_value_member("char"),
-            TypeShape::String(requirements) if requirements.is_any() => {
+            TypeShape::String(_, requirements) if requirements.is_any() => {
                 create_value_member("string")
             }
-            TypeShape::String(requirements) => create_length_check(
+            TypeShape::String(_, requirements) => create_length_check(
                 create_value_member("string"),
                 self.requirements.create_string_arguments(requirements),
             ),

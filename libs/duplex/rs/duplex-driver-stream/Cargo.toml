@@ -34,12 +34,21 @@ windows-sys = { workspace = true, optional = true, features = ["Win32_Foundation
 [dev-dependencies]
 duplex-test-support = { workspace = true, features = ["tokio"] }
 tokio = { workspace = true, features = ["rt", "io-util", "io-std", "net", "sync", "time", "macros"] }
+tokio-rustls.workspace = true
 typeport-generator-core = { path = "../../../generator/core" }
 typeport-generator-ts = { path = "../../../generator/ts" }
 
 [[test]]
 name = "main"
 path = "tests/main.rs"
+
+[[example]]
+name = "clients"
+required-features = ["security"]
+
+[[example]]
+name = "tcp-user"
+required-features = ["security"]
 
 [[example]]
 name = "stdio-calculator"

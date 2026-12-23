@@ -1,7 +1,7 @@
 use std::any::Any;
 use std::rc::Rc;
 
-use typecast_core::Codec;
+use typecast_core::{BorrowDecode, Codec};
 
 use super::MessageDispatch as Dispatch;
 use super::pipeline::{HandlerContainer, Pipeline};
@@ -9,7 +9,7 @@ use crate::codec::InboundMessage;
 use crate::definition::ErrorCode;
 use crate::driver::Driver;
 use crate::frame::Rejection;
-use crate::protocol::{Exchange, Message, Peer};
+use crate::protocol::{Exchange, Message, Peer, RequestMessage};
 
 type Responder<M> = <<M as Message>::Exchange as Exchange>::Responder;
 type Handler<M> = dyn Fn(M, Responder<M>, NextMessage<M>);
@@ -61,9 +61,10 @@ impl<P: Peer, D: Driver> MessageHandler<P, D> {
         let chain: Rc<Pipeline<Handler<M>>> = Rc::default();
         let route = Rc::clone(&chain);
 
-        Self {
-            dispatch: Rc::new(move |channel, id, body, reads| {
-                match body.decode_message::<C, M>() {
+        Self::with_dispatch::<M>(
+            chain,
+            Rc::new(
+                move |channel, id, body, reads| match body.decode_message::<C, M>() {
                     Ok(message) => {
                         let exchange = channel.start_exchange(id, reads);
                         let responder = M::create_responder(&exchange);
@@ -75,8 +76,51 @@ impl<P: Peer, D: Driver> MessageHandler<P, D> {
                         Rejection::from_error(&error),
                         M::Exchange::RESPONDER_REFS,
                     ),
+                },
+            ),
+        )
+    }
+
+    pub(crate) fn new_borrowed<C: Codec, M>(
+        handler: impl for<'a> Fn(M::Ref<'a>, Responder<M>, NextMessage<M>) + 'static,
+    ) -> Self
+    where
+        M: InboundMessage<C> + RequestMessage + 'static,
+        for<'a> M::Ref<'a>: BorrowDecode<'a, C>,
+    {
+        let chain: Rc<Pipeline<Handler<M>>> = Rc::default();
+        let route = Rc::clone(&chain);
+
+        Self::with_dispatch::<M>(
+            chain,
+            Rc::new(move |channel, id, body, reads| {
+                match body.decode_request_ref::<C, M::Ref<'_>>() {
+                    Ok(message) => {
+                        let exchange = channel.start_exchange(id, reads);
+                        let responder = M::create_responder(&exchange);
+
+                        handler(
+                            message,
+                            responder,
+                            NextMessage::select_first(route.handlers()),
+                        );
+                    }
+                    Err(error) => channel.handle_message_rejection(
+                        id,
+                        Rejection::from_error(&error),
+                        M::Exchange::RESPONDER_REFS,
+                    ),
                 }
             }),
+        )
+    }
+
+    fn with_dispatch<M: Message + 'static>(
+        chain: Rc<Pipeline<Handler<M>>>,
+        dispatch: Dispatch<P, D>,
+    ) -> Self {
+        Self {
+            dispatch,
             chain,
             meta: MessageHandlerMeta {
                 stream_mode: if M::Exchange::HAS_MESSAGE_STREAM {

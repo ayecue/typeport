@@ -78,7 +78,13 @@ impl CsSchemaModule<'_, '_> {
         .filter_map(|(is_selected, namespace)| is_selected.then_some(namespace))
         .collect();
 
-        code.write_runtime_markers(&runtimes);
+        code.write_versioned_runtime_markers(&runtimes, |namespace| {
+            if namespace == "Typeport.Typecast.Binary" && module.schema.uses_utf16_le() {
+                typedef_schema::UTF16_LE_MARKER
+            } else {
+                typedef_schema::GENERATED_CODE_MARKER
+            }
+        });
         code.write_line(format!(
             "namespace {};",
             self.options.create_namespace(&module.module.name)

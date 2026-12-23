@@ -34,10 +34,8 @@ impl RustIdent for str {
     }
 
     fn to_binding_ident(&self) -> Ident {
-        match self {
-            "reader" | "writer" | "validation" | "flags" => format_ident!("field_{}", self),
-            _ => self.to_snake_ident(),
-        }
+        // `reader` and `field_reader` must remain distinct.
+        format_ident!("field_{}", Name::from_snake(self).to_snake())
     }
 }
 

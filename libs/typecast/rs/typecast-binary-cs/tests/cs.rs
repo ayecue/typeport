@@ -18,18 +18,23 @@ fn create_fixture(name: &str, file: &str) -> GeneratedFixture {
 
 #[test]
 fn should_generate_the_binary_codec_of_the_fixture() {
-    let fixture = create_fixture("declarations", "Declarations");
-    let schema = fixture.read_schema(DECLARATION_RENAMES);
-    let module = SchemaModule::from_schema(
-        ModuleName::new("declarations"),
-        &schema,
-        "libs/typedef/fixtures/declarations.schema",
-    )
-    .with_codecs(CodecSet::new(["binary"]));
-    let options = CsOptions::default().with_namespace("Typeport.Typecast.Binary.Tests.{Name}");
-    let files = CsGenerator.generate_schema(&module, &options).unwrap();
+    for (name, file, renames) in [
+        ("declarations", "Declarations", DECLARATION_RENAMES),
+        ("strings", "Strings", &[]),
+    ] {
+        let fixture = create_fixture(name, file);
+        let schema = fixture.read_schema(renames);
+        let module = SchemaModule::from_schema(
+            ModuleName::new(name),
+            &schema,
+            format!("libs/typedef/fixtures/{name}.schema"),
+        )
+        .with_codecs(CodecSet::new(["binary"]));
+        let options = CsOptions::default().with_namespace("Typeport.Typecast.Binary.Tests.{Name}");
+        let files = CsGenerator.generate_schema(&module, &options).unwrap();
 
-    fixture.assert_up_to_date(&files[0].text);
+        fixture.assert_up_to_date(&files[0].text);
+    }
 }
 
 #[test]

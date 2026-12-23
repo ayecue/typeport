@@ -11,57 +11,94 @@ export class HttpDriver extends Driver {
   readonly transport: string;
   readonly capabilities = Capabilities.CLIENT | Capabilities.PERSISTENT;
   readonly streamWindow = HTTP_STREAM_WINDOW;
-  readonly #url: string;
-  readonly #downstream: DownstreamReader;
-  readonly #fetch: typeof fetch;
-  #transportId: string | undefined;
-  #queue: Uint8Array[] = [];
-  #postScheduleState = false;
-  readonly #startPost = (): void => {
-    this.#postScheduleState = false;
-    void this.#post();
-  };
+  readonly #options: HttpOptions;
+  readonly #maxPostBytes: number;
+  #connection: HttpConnection | undefined;
 
-  #postState = false;
-  #lastBatch = 0;
-  #receiver: Receiver | undefined;
-  #controller: AbortController | undefined;
-
-  constructor({ url, downstream, fetch: fetchFunction }: HttpOptions) {
+  constructor(options: HttpOptions) {
     super();
-    this.#downstream = downstreamReaderFactories[downstream]();
-    this.transport = this.#downstream.transport;
-    this.#url = url;
-    this.#fetch = fetchFunction ?? globalThis.fetch.bind(globalThis);
+    this.#options = options;
+    this.#maxPostBytes = options.maxPostBytes ?? 16 * 1024 * 1024;
+    if (!Number.isSafeInteger(this.#maxPostBytes) || this.#maxPostBytes <= 0)
+      throw new RangeError('maxPostBytes must be a positive integer');
+    this.transport = downstreamReaderFactories[options.downstream]().transport;
   }
 
   open(receiver: Receiver): () => void {
-    this.#controller?.abort();
+    this.#connection?.close();
 
-    const controller = new AbortController();
+    const connection = new HttpConnection(this.#options, this.#maxPostBytes, receiver);
 
-    this.#controller = controller;
-    this.#receiver = receiver;
-    this.#transportId = undefined;
-    this.#lastBatch = 0;
+    this.#connection = connection;
 
-    return () => this.#stop(controller);
+    return () => {
+      if (this.#connection === connection) this.#connection = undefined;
+      connection.close();
+    };
   }
 
   send(batch: Uint8Array): void {
-    this.#queue.push(LengthEnvelope.instance.createHeader(batch.byteLength), batch);
-    if (this.#postScheduleState) return;
-    this.#postScheduleState = true;
-    queueMicrotask(this.#startPost);
+    this.#connection?.send(batch);
+  }
+
+  override getQueuedBytes(): number {
+    return this.#connection?.queuedBytes ?? 0;
+  }
+}
+
+class HttpConnection {
+  readonly #controller = new AbortController();
+  readonly #downstream: DownstreamReader;
+  readonly #fetch: typeof fetch;
+  readonly #url: string;
+  #transportId: string | undefined;
+  #lastBatch = 0;
+  #posting = false;
+  #queue: { parts: Uint8Array[]; size: number }[] = [];
+  queuedBytes = 0;
+
+  constructor(
+    options: HttpOptions,
+    readonly maxPostBytes: number,
+    readonly receiver: Receiver
+  ) {
+    this.#url = options.url;
+    this.#downstream = downstreamReaderFactories[options.downstream]();
+    this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
+  }
+
+  close(): void {
+    this.#queue = [];
+    this.queuedBytes = 0;
+    this.#controller.abort();
+  }
+
+  send(batch: Uint8Array): void {
+    if (this.#controller.signal.aborted) return;
+
+    const header = LengthEnvelope.instance.createHeader(batch.byteLength);
+    const size = header.byteLength + batch.byteLength;
+
+    if (size > this.maxPostBytes) return this.#disconnect();
+
+    let post = this.#queue.at(-1);
+
+    if (post === undefined || post.size + size > this.maxPostBytes) {
+      post = { parts: [], size: 0 };
+      this.#queue.push(post);
+    }
+
+    post.parts.push(header, batch);
+    post.size += size;
+    this.queuedBytes += size;
+    if (this.#posting) return;
+    this.#posting = true;
+    queueMicrotask(() => void this.#post());
   }
 
   async #post(): Promise<void> {
-    const controller = this.#controller;
-
-    if (this.#postState || controller === undefined) return;
-    this.#postState = true;
     try {
-      while (this.#queue.length > 0) {
+      for (let post = this.#queue.shift(); post !== undefined; post = this.#queue.shift()) {
         const headers: Record<string, string> = {
           [RECEIVED_HEADER]: String(this.#lastBatch),
           'content-type': BATCHES_CONTENT_TYPE
@@ -69,47 +106,47 @@ export class HttpDriver extends Driver {
 
         if (this.#transportId !== undefined) headers[TRANSPORT_HEADER] = this.#transportId;
 
-        const init: RequestInit = { method: 'POST', headers, body: HttpDriver.#concat(this.#queue.splice(0)) };
+        const init: RequestInit = { method: 'POST', headers, body: HttpConnection.#concat(post.parts, post.size) };
 
-        await this.#fetchWith(controller, this.#url, init, async (response) => {
+        await this.#fetchWith(this.#url, init, async (response) => {
           ServerError.ensureOk(response);
-          if (this.#transportId === undefined)
-            this.#handleOpen(controller, ServerError.readTransportId(response, TRANSPORT_HEADER));
+          if (this.#transportId === undefined) {
+            this.#transportId = ServerError.readTransportId(response, TRANSPORT_HEADER);
+            void this.#readDownstream(this.#transportId);
+          }
+
           if (response.status === NO_CONTENT) return;
           RecordReader.read(new Uint8Array(await response.arrayBuffer()), this.#handleBatch);
         });
+        if (this.#controller.signal.aborted) return;
+        this.queuedBytes -= post.size;
       }
     } catch {
-      this.#disconnect(controller);
+      this.#disconnect();
     } finally {
-      this.#postState = false;
+      this.#posting = false;
     }
   }
 
-  #handleOpen(controller: AbortController, transportId: string): void {
-    if (this.#controller !== controller) return;
-    this.#transportId = transportId;
-    void this.#readDownstream(controller, transportId);
-  }
-
-  async #readDownstream(controller: AbortController, transportId: string): Promise<void> {
+  async #readDownstream(transportId: string): Promise<void> {
     try {
-      while (!controller.signal.aborted) {
+      while (!this.#controller.signal.aborted) {
         const { url, init } = this.#downstream.buildRequest(this.#url, transportId, this.#lastBatch);
 
-        await this.#fetchWith(controller, url, init, (response) => this.#downstream.read(response, this.#handleBatch));
+        await this.#fetchWith(url, init, (response) => this.#downstream.read(response, this.#handleBatch));
       }
     } catch {
-      this.#disconnect(controller);
+      this.#disconnect();
     }
   }
 
   async #fetchWith(
-    controller: AbortController,
     url: string,
     init: RequestInit,
     handleResponse: (response: Response) => Promise<void>
   ): Promise<void> {
+    const controller = this.#controller;
+
     if (controller.signal.aborted) throw controller.signal.reason;
 
     const requestController = new AbortController();
@@ -117,37 +154,28 @@ export class HttpDriver extends Driver {
 
     controller.signal.addEventListener('abort', abortRequest, { once: true });
     try {
-      await handleResponse(await this.#fetch(url, { ...init, signal: requestController.signal }));
+      const response = await this.#fetch(url, { ...init, signal: requestController.signal });
+
+      if (!controller.signal.aborted) await handleResponse(response);
     } finally {
       controller.signal.removeEventListener('abort', abortRequest);
     }
   }
 
   readonly #handleBatch = (sequence: number, batch: Uint8Array): void => {
-    if (sequence !== this.#lastBatch + 1) return;
+    if (this.#controller.signal.aborted || sequence !== this.#lastBatch + 1) return;
     this.#lastBatch = sequence;
-    this.#receiver?.receive(batch);
+    this.receiver.receive(batch);
   };
 
-  #disconnect(controller: AbortController): void {
-    if (controller.signal.aborted) return;
-
-    const receiver = this.#receiver;
-
-    this.#stop(controller);
-    receiver?.handleDisconnect();
+  #disconnect(): void {
+    if (this.#controller.signal.aborted) return;
+    this.close();
+    this.receiver.handleDisconnect();
   }
 
-  #stop(controller: AbortController): void {
-    controller.abort();
-    if (this.#controller !== controller) return;
-    this.#controller = undefined;
-    this.#receiver = undefined;
-    this.#queue = [];
-  }
-
-  static #concat(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
-    const concatenation = new Uint8Array(parts.reduce((length, part) => length + part.byteLength, 0));
+  static #concat(parts: Uint8Array[], size: number): Uint8Array<ArrayBuffer> {
+    const concatenation = new Uint8Array(size);
     let offset = 0;
 
     for (const part of parts) {

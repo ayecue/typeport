@@ -9,7 +9,7 @@ impl SchemaCheck<'_> {
         match ty {
             TypeRef::Bool
             | TypeRef::Char
-            | TypeRef::String(_)
+            | TypeRef::String(..)
             | TypeRef::Bytes(_)
             | TypeRef::Number(..) => Ok(()),
             TypeRef::List(item, _) => self.verify_type(item, span),
@@ -36,7 +36,7 @@ impl SchemaCheck<'_> {
         };
 
         match key {
-            TypeRef::String(_) => self.verify_type(key, span),
+            TypeRef::String(..) => self.verify_type(key, span),
             TypeRef::Declaration(name) if is_enumeration(name) => Ok(()),
             TypeRef::Declaration(name) if !self.types.contains_key(name.as_str()) => {
                 self.verify_type(key, span)

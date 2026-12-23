@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../src/Typeport.Duplex.Driver.Stream.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-security/src/Typeport.Duplex.Security.csproj" />
     <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-test-support/src/Typeport.Duplex.TestSupport.csproj" />
   </ItemGroup>
 

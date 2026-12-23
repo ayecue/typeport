@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ChannelError, ErrorCode, type ResponseWriter } from '../../../src/index.js';
 import * as client from '../../calculator.client.generated.js';
@@ -19,6 +19,79 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('streams', () => {
+  it('should finish sendAll when its last item uses the last available credit', async () => {
+    const { user, link } = await createConnectedChannels();
+    const { stream, response } = user.send(new client.Sum());
+
+    // No delivery has taken place: only the initial credit is available.
+    await stream.sendAll([7n]);
+    await stream.sendAll([]);
+    await stream.end(undefined);
+    await exchange(link);
+    await expect(response).resolves.toBe(7n);
+  });
+
+  it('should stop reading the iterable when a blocked sendAll is cancelled', async () => {
+    const { user } = await createConnectedChannels();
+    const { stream, response } = user.send(new client.Sum());
+    const items = [1n, 2n, 3n].values();
+    const pending = stream.sendAll(items);
+
+    stream.cancel();
+    await expect(response).rejects.toEqual(ChannelError.reject(ErrorCode.Cancellation));
+    await expect(pending).rejects.toEqual(ChannelError.reject(ErrorCode.Cancellation));
+    expect(items.next().value).toBe(3n);
+  });
+
+  it('should exclude time waiting for response credit during sendAll', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+
+    const link = new MemoryLink();
+    const options = { ...NO_CHECKS, streamWindow: 1 };
+    const user = new client.UserChannel(link.client, options);
+
+    new provider.CalculatorChannel(link.provider, options).use(new BatchCounter());
+    link.deliver();
+
+    const stream = user.send(new client.Count({ to: 2 }));
+
+    link.deliver();
+    await vi.advanceTimersByTimeAsync(2000);
+    link.deliver();
+    await expect(stream.next()).resolves.toEqual({ done: false, value: 1 });
+    link.deliver();
+    await vi.advanceTimersByTimeAsync(0);
+    link.deliver();
+    await expect(stream.next()).resolves.toEqual({ done: false, value: 2 });
+    await expect(stream.end()).resolves.toBe(3n);
+  });
+
+  it('should wake concurrent readers in order on the same inbox', async () => {
+    const { user, link } = await createConnectedChannels();
+    const stream = user.send(new client.Count({ to: 2 }));
+    const reads = Promise.all([stream.next(), stream.next(), stream.next()]);
+
+    await exchange(link);
+    await expect(reads).resolves.toEqual([
+      { done: false, value: 1 },
+      { done: false, value: 2 },
+      { done: true, value: undefined }
+    ]);
+  });
+
+  it('should not send more credit when draining a completed response', async () => {
+    const { link, user } = await createConnectedChannels();
+    const stream = user.send(new client.Count({ to: WINDOW }));
+
+    await exchange(link);
+
+    const batches = link.deliveredBatches.length;
+
+    await expect(stream.end()).resolves.toBe(BigInt((WINDOW * (WINDOW + 1)) / 2));
+    await exchange(link);
+    expect(link.deliveredBatches).toHaveLength(batches);
+  });
+
   it('should stream a response: its start, its items and its end', async () => {
     const { link, user } = await createConnectedChannels();
     const stream = user.send(new client.Count({ to: 3 }));

@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-core",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Typed messages between the client and the provider of a protocol over any driver: the TypeScript side of the duplex-core crate",
   "license": "MIT",
   "repository": {
@@ -27,6 +27,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "bench": "node --expose-gc --conditions=source --import tsx bench/run.ts",
+    "bench:tcp": "node --conditions=source --import tsx bench/tcp.ts",
+    "bench:clients": "node --conditions=source --import tsx bench/clients/run.ts",
     "profile": "node --expose-gc --conditions=source --import tsx bench/profile.ts"
   },
   "devDependencies": {

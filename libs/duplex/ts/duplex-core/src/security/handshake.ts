@@ -1,4 +1,3 @@
-import { ed25519 } from '@noble/curves/ed25519.js';
 import { concatBytes } from '@noble/hashes/utils.js';
 
 import {
@@ -11,6 +10,7 @@ import {
   SIGNATURE_LENGTH,
   SIGNS_BATCHES
 } from '../const.js';
+import { resolveCrypto } from './crypto.js';
 import { CipherState, KeyPair, SymmetricState } from './noise.js';
 
 export enum SecurityRole {
@@ -175,7 +175,7 @@ export class Handshake {
       if (
         remote.length !== KEY_LENGTH ||
         signature.length !== SIGNATURE_LENGTH ||
-        !ed25519.verify(signature, signatureInput, remote)
+        !resolveCrypto().verify(signature, signatureInput, remote)
       ) {
         throw new Refusal('a forged identity signature');
       }
@@ -195,9 +195,9 @@ export class Handshake {
 
     if (identity === undefined) return Uint8Array.of(flags);
 
-    const signature = ed25519.sign(Handshake.#createSignatureInput(this.#state.hash), identity);
+    const signature = resolveCrypto().sign(Handshake.#createSignatureInput(this.#state.hash), identity);
 
-    return concatBytes(Uint8Array.of(flags | IDENTITY_FLAG), ed25519.getPublicKey(identity), signature);
+    return concatBytes(Uint8Array.of(flags | IDENTITY_FLAG), resolveCrypto().deriveIdentityKey(identity), signature);
   }
 
   static #createSignatureInput(hash: Uint8Array): Uint8Array {

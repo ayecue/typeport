@@ -68,7 +68,7 @@ impl<'a> ProtocolBuilder<'a> {
                     }
                 }
             } else {
-                let reference = self.generate_notification_ref(message, &quote!('_));
+                let reference = self.message_ref_type(message, &quote!('_));
 
                 quote! {
                     fn #method(&self, message: #reference, next: #duplex_next_notification<#body>) {
@@ -105,7 +105,7 @@ impl<'a> ProtocolBuilder<'a> {
             if message.has_response() {
                 quote! {
                     {
-                        let dispatch = #std_rc::clone(&dispatch);
+                        let dispatch = #std_rc::clone(dispatch);
                         channel.handle(move |message: #body, responder, next| {
                             #std_rc::clone(&dispatch).dispatch_message(message, responder, next);
                         });
@@ -114,7 +114,7 @@ impl<'a> ProtocolBuilder<'a> {
             } else {
                 quote! {
                     {
-                        let dispatch = #std_rc::clone(&dispatch);
+                        let dispatch = #std_rc::clone(dispatch);
                         channel.subscribe::<#body>(move |message, next| {
                             dispatch.dispatch_notification::<#body>(message, next);
                         });
@@ -157,7 +157,9 @@ impl<'a> ProtocolBuilder<'a> {
                 Some(quote! {
                     {
                         let router = #std_rc::clone(&router);
-                        channel.handle_connect(move |open_payload, connection| router.handle_connect(open_payload, connection));
+                        channel.handle_connect(move |open_payload, connection| {
+                            router.handle_connect(open_payload, connection);
+                        });
                     }
                 }),
             )
@@ -189,7 +191,7 @@ impl<'a> ProtocolBuilder<'a> {
             quote! {
                 pub fn attach_dispatch<D: #duplex_driver, T: #duplex_dispatch, C: #typecast_codec>(
                     channel: &#duplex_channel<#peer, D, C>,
-                    dispatch: #std_rc<T>,
+                    dispatch: &#std_rc<T>,
                 )
                 where
                     #(#bounds)*

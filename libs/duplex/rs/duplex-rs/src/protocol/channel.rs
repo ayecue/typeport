@@ -70,6 +70,10 @@ impl<'a> ProtocolBuilder<'a> {
             });
         let declarations = messages.iter().map(|(method, body, handle)| {
             quote! {
+                /// # Errors
+                ///
+                /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+                /// doesn't encode.
                 fn #method(&self, message: &#body) -> #handle;
             }
         });
@@ -82,6 +86,10 @@ impl<'a> ProtocolBuilder<'a> {
         });
 
         quote! {
+            #[allow(
+                clippy::trivially_copy_pass_by_ref,
+                reason = "every message is sent by reference, whatever its size"
+            )]
             pub trait #channel {
                 #(#declarations)*
             }

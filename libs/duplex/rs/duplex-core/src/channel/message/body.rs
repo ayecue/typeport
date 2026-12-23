@@ -1,16 +1,32 @@
 use std::ops::Range;
 use std::rc::Rc;
 
-use typecast_core::Codec;
+use typecast_core::{BorrowDecode, Codec};
 use typedef_core::Validation;
 
-use crate::codec::{InboundMessage, InboundNotification, ValueCodec};
+use crate::codec::{InboundMessage, InboundNotification, PayloadCodec, ValueCodec};
 use crate::definition::{Requirement, Violation};
 use crate::error::Error;
 
 #[derive(Debug, Clone)]
+pub(crate) enum BodyBuffer {
+    Batch(Rc<[u8]>),
+    // Retain the assembler's allocation. Converting a Vec to Rc<[u8]> copies every byte.
+    Chunk(Rc<Vec<u8>>),
+}
+
+impl BodyBuffer {
+    pub(crate) fn as_slice(&self) -> &[u8] {
+        match self {
+            Self::Batch(bytes) => bytes,
+            Self::Chunk(bytes) => bytes,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub(crate) struct Body {
-    batch: Rc<[u8]>,
+    buffer: BodyBuffer,
     start: u32,
     end: u32,
     minor: u16,
@@ -22,20 +38,28 @@ impl Body {
     pub(crate) fn from_chunk(bytes: Vec<u8>) -> Self {
         let length = bytes.len();
 
-        Self::new(bytes.into(), 0..length, typecast_core::NEWEST_MINOR)
+        Self::new(
+            BodyBuffer::Chunk(Rc::new(bytes)),
+            0..length,
+            typecast_core::NEWEST_MINOR,
+        )
     }
 
     pub(crate) fn bytes(&self) -> &[u8] {
-        &self.batch[self.start as usize..self.end as usize]
+        &self.buffer.as_slice()[self.start as usize..self.end as usize]
+    }
+
+    pub(crate) fn len(&self) -> u32 {
+        self.end - self.start
     }
 
     pub(crate) fn minor(&self) -> u16 {
         self.minor
     }
 
-    pub(crate) fn new(batch: Rc<[u8]>, range: Range<usize>, minor: u16) -> Self {
+    pub(crate) fn new(buffer: BodyBuffer, range: Range<usize>, minor: u16) -> Self {
         Self {
-            batch,
+            buffer,
             start: u32::try_from(range.start).unwrap_or(u32::MAX),
             end: u32::try_from(range.end).unwrap_or(u32::MAX),
             minor,
@@ -49,7 +73,7 @@ impl Body {
         validation: &'static Validation,
         limit: u32,
     ) -> Result<(), Error> {
-        if self.end - self.start > limit {
+        if self.len() > limit {
             return Err(Error::Invalid(Violation {
                 path: Vec::new(),
                 requirement: Requirement::Limit,
@@ -74,5 +98,11 @@ impl Body {
 
     pub(crate) fn decode_message<C: Codec, M: InboundMessage<C>>(&self) -> Result<M, Error> {
         M::decode_body(self.bytes(), self.minor, self.validates, self.validation)
+    }
+
+    pub(crate) fn decode_request_ref<'a, C: Codec, T: BorrowDecode<'a, C>>(
+        &'a self,
+    ) -> Result<T, Error> {
+        C::decode_ref_with_validation(self.bytes(), self.minor, self.validates, self.validation)
     }
 }

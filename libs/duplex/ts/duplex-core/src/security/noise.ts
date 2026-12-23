@@ -1,10 +1,9 @@
-import { chacha20poly1305 } from '@noble/ciphers/chacha.js';
-import { x25519 } from '@noble/curves/ed25519.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { concatBytes } from '@noble/hashes/utils.js';
 
 import { COUNTER_OFFSET, NO_BYTES, NONCE_LENGTH, PROTOCOL_NAME } from '../const.js';
+import { resolveCrypto } from './crypto.js';
 
 export class CipherState {
   readonly #key: Uint8Array | undefined;
@@ -14,24 +13,22 @@ export class CipherState {
     this.#key = key;
   }
 
-  encrypt(associatedData: Uint8Array, plaintext: Uint8Array): Uint8Array {
-    if (this.#key === undefined) return plaintext.slice();
+  encrypt(associatedData: Uint8Array, plaintext: Uint8Array, prefix: Uint8Array = NO_BYTES): Uint8Array {
+    if (this.#key === undefined) return concatBytes(prefix, plaintext);
 
-    const ciphertext = chacha20poly1305(this.#key, CipherState.#createNonce(this.#counter), associatedData).encrypt(
-      plaintext
-    );
+    const nonce = CipherState.#createNonce(this.#counter);
+    const ciphertext = resolveCrypto().encrypt(this.#key, nonce, associatedData, plaintext, prefix);
 
     this.#counter++;
 
     return ciphertext;
   }
 
-  decrypt(associatedData: Uint8Array, ciphertext: Uint8Array): Uint8Array | undefined {
-    if (this.#key === undefined) return ciphertext.slice();
+  decrypt(associatedData: Uint8Array, ciphertext: Uint8Array, prefix: Uint8Array = NO_BYTES): Uint8Array | undefined {
+    if (this.#key === undefined) return concatBytes(prefix, ciphertext);
     try {
-      const plaintext = chacha20poly1305(this.#key, CipherState.#createNonce(this.#counter), associatedData).decrypt(
-        ciphertext
-      );
+      const nonce = CipherState.#createNonce(this.#counter);
+      const plaintext = resolveCrypto().decrypt(this.#key, nonce, associatedData, ciphertext, prefix);
 
       this.#counter++;
 
@@ -111,10 +108,10 @@ export class KeyPair {
 
   constructor(secret: Uint8Array) {
     this.#secret = secret;
-    this.publicKey = x25519.getPublicKey(secret);
+    this.publicKey = resolveCrypto().deriveExchangeKey(secret);
   }
 
   getSharedSecret(publicKey: Uint8Array): Uint8Array {
-    return x25519.getSharedSecret(this.#secret, publicKey);
+    return resolveCrypto().agree(this.#secret, publicKey);
   }
 }

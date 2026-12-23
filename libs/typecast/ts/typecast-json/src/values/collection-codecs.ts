@@ -75,7 +75,7 @@ export class JsonMapCodec<K extends number, V> implements JsonValueCodec<Readonl
     writer.beginObject();
 
     for (const [key, value] of entries) {
-      writer.writeKey(this.key.getText(key));
+      writer.writeKey(this.key.getText(key, writer.minor));
       this.value.write(writer, value);
     }
 

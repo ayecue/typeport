@@ -14,6 +14,12 @@ public interface IDriver
     byte[] GetRandomBytes();
 }
 
+public interface IQueuingDriver : IDriver
+{
+    /// <summary>Counts toward the limit on bytes awaiting transmission.</summary>
+    long QueuedBytes { get; }
+}
+
 internal readonly struct InboundSlice
 {
     public InboundSlice(byte[] batch, Slice slice, uint connection, byte core)
@@ -47,13 +53,29 @@ public sealed class Transport
     private readonly Dictionary<ulong, IEndpoint> endpoints = new Dictionary<ulong, IEndpoint>();
     private readonly InboundAliasTable aliases = new InboundAliasTable();
     private readonly Egress egress = new Egress();
+    private readonly IQueuingDriver? queuingDriver;
     private readonly Queue<Action> work = new Queue<Action>();
+    private bool isAwaitingTurn;
     private readonly List<BacklogEntry> backlog = new List<BacklogEntry>();
+    private object? fragmentOwner;
+    private readonly ITransportSecurity? security;
+    private readonly ISecureSession? session;
+    private readonly Action<byte[]> send;
 
-    public Transport(Hub hub, IDriver driver)
+    public Transport(Hub hub, IDriver driver, ITransportSecurity? security = null)
     {
         Hub = hub;
         Driver = driver;
+        queuingDriver = driver as IQueuingDriver;
+        this.security = security;
+        session = security?.CreateSession(BatchWriter.CoreMajor);
+        send = session == null ? driver.Send : batch => driver.Send(session.Seal(batch));
+
+        var handshake = session?.StartHandshake();
+        if (handshake != null)
+        {
+            hub.Post(() => SendHandshake(handshake));
+        }
     }
 
     public Hub Hub { get; }
@@ -62,7 +84,14 @@ public sealed class Transport
 
     public ErrorCode? EndReason { get; private set; }
 
-    internal bool IsIdle => egress.IsEmpty;
+    /// <summary>Batches queued until the handshake completes are excluded.</summary>
+    internal bool IsIdle => !CanSend || egress.IsEmpty;
+
+    internal bool HasCapacity => egress.HasCapacity(queuingDriver?.QueuedBytes ?? 0);
+
+    internal bool HasWork => work.Count > 0;
+
+    private bool CanSend => EndReason == null && session?.IsReady != false;
 
     public void Receive(byte[] batch)
     {
@@ -70,16 +99,91 @@ public sealed class Transport
         {
             return;
         }
-        var reader = BatchReader.CreateFromBytes(batch);
-        if (reader != null)
+        var openedBatch = session == null ? batch : ReceiveSecured(session, batch);
+        var reader = openedBatch == null ? null : BatchReader.CreateFromBytes(openedBatch);
+        if (reader == null)
         {
-            RouteBatch(batch, reader);
+            return;
         }
-        while (work.Count > 0)
+        Hub.BeginReceive();
+        try
         {
-            work.Dequeue()();
+            RouteBatch(openedBatch!, reader);
+        }
+        finally
+        {
+            Hub.EndReceive();
         }
     }
+
+    /// <summary>Handles at least one message, then stops at <paramref name="deadline"/>.</summary>
+    internal int HandleWork(int limit, long deadline)
+    {
+        var handledCount = 0;
+        try
+        {
+            while (work.Count > 0 && handledCount < limit)
+            {
+                if (handledCount > 0 && Hub.Now >= deadline)
+                {
+                    break;
+                }
+                handledCount++;
+                work.Dequeue()();
+            }
+        }
+        finally
+        {
+            isAwaitingTurn = work.Count > 0;
+        }
+        return handledCount;
+    }
+
+    private void AddWork(Action task)
+    {
+        work.Enqueue(task);
+        if (!isAwaitingTurn)
+        {
+            isAwaitingTurn = true;
+            Hub.AddTransportWithWork(this);
+        }
+    }
+
+    private byte[]? ReceiveSecured(ISecureSession session, byte[] received)
+    {
+        if (!session.TryReceive(received, out var batch, out var reply))
+        {
+            End(ErrorCode.Insecure);
+            return null;
+        }
+        if (reply != null)
+        {
+            Driver.Send(reply);
+        }
+        if (batch == null)
+        {
+            FlushAll();
+        }
+        return batch;
+    }
+
+    private void SendHandshake(byte[] handshake)
+    {
+        if (EndReason == null)
+        {
+            Driver.Send(handshake);
+        }
+    }
+
+    /// <summary>Code generated before 0.6 does not specify whether batches must be signed, so it is rejected.</summary>
+    internal bool MatchesSecurity(ProtocolDefinition protocol) =>
+        protocol.Security == null
+        || (
+            security != null
+            && security.Level >= protocol.Security
+            && protocol.RequiresSignedBatches is { } requiresSignedBatches
+            && (!requiresSignedBatches || security.SignsBatches)
+        );
 
     private void RouteBatch(byte[] batch, BatchReader reader)
     {
@@ -140,6 +244,7 @@ public sealed class Transport
         egress.Clear();
         work.Clear();
         backlog.Clear();
+        fragmentOwner = null;
         foreach (var endpoint in new List<IEndpoint>(endpoints.Values))
         {
             if (reason == ErrorCode.ConnectionLoss)
@@ -174,7 +279,7 @@ public sealed class Transport
     }
 
     internal FrameEncoder Begin(SliceRoute route, ushort minor, long maxFrame) =>
-        egress.Begin(route, minor, maxFrame);
+        egress.Begin(route, minor, maxFrame, queuingDriver?.QueuedBytes ?? 0);
 
     internal void Commit()
     {
@@ -193,27 +298,25 @@ public sealed class Transport
     {
         if (backlog.Count == 0)
         {
-            work.Enqueue(task);
+            AddWork(task);
             return;
         }
-        var index = backlog.FindIndex(entry => entry.Owner != null && entry.IsFilled);
+        var index =
+            fragmentOwner == null ? -1 : backlog.FindIndex(entry => entry.Owner == fragmentOwner);
         backlog.Insert(index == -1 ? backlog.Count : index, new BacklogEntry(null, task));
     }
 
     /// <summary>Queues subsequent work behind the notification fragment owned by <paramref name="owner"/>.</summary>
     internal void AddFragmentMark(object owner) => backlog.Add(new BacklogEntry(owner, null));
 
-    internal void FillFragmentMark(object owner)
-    {
-        var index = backlog.FindIndex(entry => entry.Owner == owner);
-        if (index != -1)
-        {
-            backlog[index] = new BacklogEntry(owner, null, true);
-        }
-    }
+    internal void FillFragmentMark(object owner) => fragmentOwner = owner;
 
     internal void RemoveFragmentMark(object owner)
     {
+        if (fragmentOwner == owner)
+        {
+            fragmentOwner = null;
+        }
         var index = backlog.FindIndex(entry => entry.Owner == owner);
         if (index == -1)
         {
@@ -227,7 +330,7 @@ public sealed class Transport
         }
         for (var position = 0; position < count; position++)
         {
-            work.Enqueue(backlog[position].Task!);
+            AddWork(backlog[position].Task!);
         }
         backlog.RemoveRange(0, count);
     }
@@ -236,16 +339,15 @@ public sealed class Transport
 
     internal void Flush()
     {
-        if (EndReason != null)
+        if (CanSend)
         {
-            return;
+            egress.Flush(send);
         }
-        egress.Flush(Driver.Send);
     }
 
     internal void FlushAll()
     {
-        while (EndReason == null && !egress.IsEmpty)
+        while (!IsIdle)
         {
             Flush();
         }
@@ -254,16 +356,13 @@ public sealed class Transport
 
 internal readonly struct BacklogEntry
 {
-    public BacklogEntry(object? owner, Action? task, bool isFilled = false)
+    public BacklogEntry(object? owner, Action? task)
     {
         Owner = owner;
         Task = task;
-        IsFilled = isFilled;
     }
 
     public object? Owner { get; }
 
     public Action? Task { get; }
-
-    public bool IsFilled { get; }
 }

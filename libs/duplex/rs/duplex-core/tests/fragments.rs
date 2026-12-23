@@ -3,15 +3,114 @@ use std::pin::pin;
 use std::rc::Rc;
 use std::task::Poll;
 
-use duplex_core::{ChannelOptions, Role};
+use duplex_core::{ChannelOptions, Message, Role};
 use duplex_test_support::fixtures::calculator_client;
-use duplex_test_support::fixtures::calculator_provider::Log;
-use duplex_test_support::future::poll;
+use duplex_test_support::fixtures::calculator_provider::{Confirm, Log};
+use duplex_test_support::frames::Frame;
+use duplex_test_support::future::{poll, poll_ready_output};
 
 use crate::support::fragments::{CrossedChannelContainer, LONG_LOG_LENGTH, store_add_responders};
 use crate::support::streams::{WINDOW, create_send_recorder};
 use crate::support::validation::create_progress;
-use crate::support::{create_log, create_log_recorder};
+use crate::support::{create_log, create_log_recorder, post_frames};
+
+#[test]
+fn should_borrow_a_fragmented_request_and_forward_an_owned_request() {
+    let channels = CrossedChannelContainer::create(ChannelOptions::default());
+    let question = format!("{}?", "界".repeat(90_000));
+    let expected = question.clone();
+    channels
+        .user
+        .handle_ref::<calculator_client::Confirm>(move |message, response, next| {
+            if message.question.ends_with('?') {
+                response.respond(message.question == expected);
+            } else {
+                next.call(message.into_owned(), response);
+            }
+        })
+        .unwrap();
+    channels.user.handle(
+        |message: calculator_client::Confirm<'static>, response, _| {
+            response.respond(message.question == "forward");
+        },
+    );
+    assert!(
+        channels
+            .user
+            .handle_ref::<calculator_client::Confirm>(|_, _, _| panic!("duplicate handler"))
+            .is_err()
+    );
+    let replies = [question, "forward".to_owned()].map(|question| {
+        channels
+            .calculator
+            .send(&Confirm {
+                question: question.into(),
+            })
+            .unwrap()
+    });
+    channels.queue.deliver();
+    for reply in replies {
+        assert_eq!(poll_ready_output(reply), Ok(true));
+    }
+}
+
+#[test]
+fn should_reject_invalid_or_trailing_bytes_before_calling_a_borrowed_handler() {
+    let channels = CrossedChannelContainer::create(ChannelOptions::default());
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let received = Rc::clone(&calls);
+    channels
+        .user
+        .handle_ref::<calculator_client::Confirm>(move |message, response, _| {
+            received.borrow_mut().push(message.question.to_owned());
+            response.respond(true);
+        })
+        .unwrap();
+
+    for body in [vec![1, 0xff], vec![1, b'a', 0], vec![1, b'b']] {
+        post_frames(
+            &channels.queue,
+            vec![Frame::Message {
+                type_id: Confirm::ID,
+                id: Some(0),
+                body,
+            }],
+        );
+        channels.queue.deliver();
+    }
+    assert_eq!(*calls.borrow(), ["b"]);
+}
+
+#[test]
+fn should_reassemble_consecutive_requests_before_delivering_their_responses() {
+    let channels = CrossedChannelContainer::create(ChannelOptions::default());
+    let questions = ["abc".repeat(90_000), "ü".repeat(65_536), "done".to_owned()];
+    let expected = RefCell::new(questions.clone().into_iter());
+
+    channels.user.handle(
+        move |request: calculator_client::Confirm<'static>, response, _next| {
+            let question = expected
+                .borrow_mut()
+                .next()
+                .expect("a request was expected");
+
+            response.respond(request.question == question);
+        },
+    );
+    let responses = questions.map(|question| {
+        channels
+            .calculator
+            .send(&Confirm {
+                question: question.into(),
+            })
+            .expect("the request is sent")
+    });
+
+    channels.queue.deliver();
+    for response in responses {
+        assert_eq!(poll_ready_output(response), Ok(true));
+    }
+}
 
 #[test]
 fn should_deliver_a_response_after_a_notification_of_another_channel_still_in_fragments() {

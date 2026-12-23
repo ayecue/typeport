@@ -1,4 +1,5 @@
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::Args;
@@ -138,12 +139,32 @@ impl GenerateCommand {
         targets: &[Target],
     ) -> Result<ExitCode, GenerationError> {
         let mut files: Vec<OutputFile> = Vec::new();
+        let mut destinations = HashMap::<PathBuf, (usize, usize)>::new();
+        let current = std::env::current_dir().map_err(|source| GenerationError::Io {
+            path: PathBuf::from("."),
+            source,
+        })?;
 
-        for target in targets {
-            files.extend(registry.generate(target)?);
+        for (index, target) in targets.iter().enumerate() {
+            for file in registry.generate(target)? {
+                let path = Self::resolve_destination(&current.join(&file.path));
+                if let Some(&(previous, producer)) = destinations.get(&path) {
+                    if files[previous].text != file.text {
+                        return Err(GenerationError::Definition(format!(
+                            "{}: conflicting output from target {} ({}) and target {} ({})",
+                            path.display(),
+                            producer + 1,
+                            targets[producer].language,
+                            index + 1,
+                            target.language
+                        )));
+                    }
+                    continue;
+                }
+                destinations.insert(path, (files.len(), index));
+                files.push(file);
+            }
         }
-
-        let current = std::env::current_dir().unwrap_or_default();
 
         if self.check {
             let stale: Vec<_> = files
@@ -175,6 +196,26 @@ impl GenerateCommand {
         }
 
         Ok(ExitCode::SUCCESS)
+    }
+
+    /// Resolve existing symlinks before normalizing `..` in output folders that do not exist yet.
+    fn resolve_destination(path: &Path) -> PathBuf {
+        let mut destination = PathBuf::new();
+        for part in path.components() {
+            match part {
+                Component::ParentDir => {
+                    destination.pop();
+                }
+                Component::CurDir => {}
+                _ => {
+                    destination.push(part);
+                    if let Ok(resolved) = destination.canonicalize() {
+                        destination = resolved;
+                    }
+                }
+            }
+        }
+        destination
     }
 
     fn describe_command() -> String {

@@ -1,3 +1,4 @@
+mod cipher;
 mod handshake;
 mod noise;
 
@@ -115,8 +116,8 @@ pub(crate) enum ReceiveOutcome {
 }
 
 enum State {
-    Handshake(Handshake),
-    Ready(HandshakeOutcome),
+    Handshake(Box<Handshake>),
+    Ready(Box<HandshakeOutcome>),
     Failure,
 }
 
@@ -139,7 +140,7 @@ impl SecureSession {
             .then(|| Self::create_handshake_batch(&handshake.start()));
         let secure = Self {
             security,
-            state: State::Handshake(handshake),
+            state: State::Handshake(Box::new(handshake)),
         };
 
         Ok((secure, first))
@@ -149,23 +150,25 @@ impl SecureSession {
         matches!(self.state, State::Ready(_))
     }
 
-    pub(crate) fn seal(&mut self, batch: &[u8]) -> Option<Vec<u8>> {
+    /// Returns `None` before the handshake completes, or for a malformed header.
+    pub(crate) fn seal(&mut self, bytes: &mut Vec<u8>, start: usize) -> Option<()> {
         let State::Ready(outcome) = &mut self.state else {
             return None;
         };
-        let header = Self::measure_header(batch)?;
-        let (header, body) = batch.split_at(header);
-        let mut envelope = header.to_vec();
+        let header = Self::measure_header(&bytes[start..])?;
+        let (header, body) = bytes[start..].split_at_mut(header);
 
-        envelope.extend(outcome.send_cipher.encrypt(header, body));
+        if let Some(tag) = outcome.send_cipher.seal(header, body) {
+            bytes.extend_from_slice(&tag);
+        }
         if outcome.signs_batches {
             let identity = self.security.identity.as_ref()?;
-            let signature = identity.sign(&[BATCH_CONTEXT, &envelope].concat());
+            let signature = identity.sign(&[BATCH_CONTEXT, &bytes[start..]].concat());
 
-            envelope.extend(signature);
+            bytes.extend_from_slice(&signature);
         }
 
-        Some(envelope)
+        Some(())
     }
 
     pub(crate) fn receive(&mut self, envelope: &[u8]) -> ReceiveOutcome {
@@ -180,7 +183,7 @@ impl SecureSession {
         let State::Ready(outcome) = &mut self.state else {
             return ReceiveOutcome::NoOutput;
         };
-        let mut ciphertext = &envelope[header..];
+        let mut end = envelope.len();
 
         if outcome.signs_batches {
             let Some(remote) = &outcome.remote else {
@@ -195,14 +198,18 @@ impl SecureSession {
                 return self.fail();
             }
 
-            ciphertext = &envelope[header..split];
+            end = split;
         }
 
-        match outcome
-            .receive_cipher
-            .decrypt(&envelope[..header], ciphertext)
-        {
-            Some(body) => ReceiveOutcome::Batch([&envelope[..header], &body].concat()),
+        let mut batch = envelope[..end].to_vec();
+        let (ad, body) = batch.split_at_mut(header);
+
+        match outcome.receive_cipher.open(ad, body) {
+            Some(length) => {
+                batch.truncate(header + length);
+
+                ReceiveOutcome::Batch(batch)
+            }
             None => self.fail(),
         }
     }
@@ -215,7 +222,7 @@ impl SecureSession {
         match handshake.read(&self.security, message) {
             Ok(Step::Send(reply)) => ReceiveOutcome::Reply(Self::create_handshake_batch(&reply)),
             Ok(Step::Complete(reply, outcome)) => {
-                self.state = State::Ready(*outcome);
+                self.state = State::Ready(outcome);
 
                 reply.map_or(ReceiveOutcome::NoOutput, |reply| {
                     ReceiveOutcome::Reply(Self::create_handshake_batch(&reply))

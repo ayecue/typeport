@@ -1,6 +1,6 @@
 use oxc_ast::ast::{BinaryOperator, Expression, Statement};
 use typecast_binary_layout::{BlockPlan, FieldPlan, FieldValue, FieldsPlan};
-use typedef_schema::{Length, Name, TypeShape};
+use typedef_schema::{Length, Name, StringEncoding, TypeShape};
 use typedef_ts::TsName;
 
 use super::{ABSENT, BinaryStatementBuilder, PRESENT, Side};
@@ -200,19 +200,19 @@ impl<'a> BinaryStatementBuilder<'_, 'a> {
             TypeShape::Char => vec![ts.create_expression_statement(
                 self.create_writer_call("writeChar", vec![ts.create_path(value)]),
             )],
-            TypeShape::String(requirements) if !requirements.is_any() => {
+            TypeShape::String(encoding, requirements) => {
+                let method = match (encoding, requirements.is_any()) {
+                    (StringEncoding::Utf8, true) => "writeString",
+                    (StringEncoding::Utf8, false) => "writeValidatedString",
+                    (StringEncoding::Utf16Le, true) => "writeUtf16Le",
+                    (StringEncoding::Utf16Le, false) => "writeValidatedUtf16Le",
+                };
                 let mut arguments = vec![ts.create_path(value)];
 
-                arguments.extend(self.requirements.create_string_arguments(requirements));
-
-                vec![ts.create_expression_statement(
-                    self.create_writer_call("writeValidatedString", arguments),
-                )]
-            }
-            TypeShape::String(_) => {
-                vec![ts.create_expression_statement(
-                    self.create_writer_call("writeString", vec![ts.create_path(value)]),
-                )]
+                if !requirements.is_any() {
+                    arguments.extend(self.requirements.create_string_arguments(requirements));
+                }
+                vec![ts.create_expression_statement(self.create_writer_call(method, arguments))]
             }
             TypeShape::Bytes(length) if !length.is_any() => {
                 let mut arguments = vec![ts.create_path(value)];
@@ -308,7 +308,7 @@ impl<'a> BinaryStatementBuilder<'_, 'a> {
             } => {
                 let record = self.create_local(RECORD);
                 let keys =
-                    matches!(**key_shape, TypeShape::String(_)).then(|| self.create_local(KEYS));
+                    matches!(**key_shape, TypeShape::String(..)).then(|| self.create_local(KEYS));
                 let key = self.create_local(KEY);
                 let local = self.create_local(ITEM);
                 let validates = self.requires(key_shape) || self.requires(item);

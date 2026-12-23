@@ -3,8 +3,8 @@ use duplex_protocol::{
     Stream,
 };
 use typedef_schema::{
-    Length, Literal, NumberKind, Payload, Range, StringRequirements, TypeKind, TypeRef, Value,
-    Version,
+    Length, Literal, NumberKind, Payload, Range, StringEncoding, StringRequirements, TypeKind,
+    TypeRef, Value, Version,
 };
 
 use crate::support::{
@@ -73,7 +73,7 @@ fn should_read_fields_with_their_modifiers() {
             (
                 "item",
                 false,
-                &TypeRef::String(StringRequirements::default())
+                &TypeRef::String(StringEncoding::Utf8, StringRequirements::default())
             ),
             (
                 "count",
@@ -84,7 +84,10 @@ fn should_read_fields_with_their_modifiers() {
             (
                 "note",
                 false,
-                &TypeRef::Nullable(Box::new(TypeRef::String(StringRequirements::default())))
+                &TypeRef::Nullable(Box::new(TypeRef::String(
+                    StringEncoding::Utf8,
+                    StringRequirements::default()
+                )))
             ),
         ]
     );
@@ -116,7 +119,10 @@ fn should_read_the_payloads_of_variants() {
     assert!(matches!(&variants[0].payload, Payload::Fields(fields) if fields.len() == 2));
     assert_eq!(
         variants[1].payload,
-        Payload::Value(TypeRef::String(StringRequirements::default()))
+        Payload::Value(TypeRef::String(
+            StringEncoding::Utf8,
+            StringRequirements::default()
+        ))
     );
     assert_eq!(variants[2].payload, Payload::Unit);
 }

@@ -18,6 +18,7 @@ export class WebSocketDriver extends Driver {
   readonly #WebSocket: typeof WebSocket;
   #socket: WebSocket | undefined;
   #pendingBatches: Uint8Array[] = [];
+  #pendingBytes = 0;
   #receiver: Receiver | undefined;
 
   constructor({ url, maxPendingBytes, WebSocket: SocketConstructor }: WebSocketOptions) {
@@ -36,6 +37,7 @@ export class WebSocketDriver extends Driver {
     this.#socket = socket;
     this.#receiver = receiver;
     socket.onopen = () => {
+      this.#pendingBytes = 0;
       for (const batch of this.#pendingBatches.splice(0)) this.send(batch);
     };
 
@@ -53,19 +55,24 @@ export class WebSocketDriver extends Driver {
     };
   }
 
+  override getQueuedBytes(): number {
+    return this.#pendingBytes + (this.#socket?.bufferedAmount ?? 0);
+  }
+
   send(batch: Uint8Array): void {
     const socket = this.#socket;
 
     if (socket === undefined) return;
-    if (socket.readyState === socket.CONNECTING) {
-      this.#pendingBatches.push(batch);
+    if (socket.readyState !== socket.CONNECTING && socket.readyState !== socket.OPEN) return;
+    if (this.getQueuedBytes() + batch.byteLength > this.#maxPendingBytes) {
+      this.#disconnect(socket);
 
       return;
     }
 
-    if (socket.readyState !== socket.OPEN) return;
-    if (socket.bufferedAmount + batch.byteLength > this.#maxPendingBytes) {
-      this.#disconnect(socket);
+    if (socket.readyState === socket.CONNECTING) {
+      this.#pendingBytes += batch.byteLength;
+      this.#pendingBatches.push(batch);
 
       return;
     }
@@ -88,6 +95,7 @@ export class WebSocketDriver extends Driver {
     this.#socket = undefined;
     this.#receiver = undefined;
     this.#pendingBatches = [];
+    this.#pendingBytes = 0;
     if (socket === undefined) return;
     socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
     if (socket.readyState !== socket.CONNECTING && socket.readyState !== socket.OPEN) return;

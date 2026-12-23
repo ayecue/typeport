@@ -27,7 +27,6 @@ export class Outbox {
   #error: ChannelError | undefined;
   #pendingItems: Fifo<PendingItem> | undefined;
   #drainWaiters: Emitter<() => void> | undefined;
-  #creditWaiters: Emitter<() => void> | undefined;
 
   constructor(sink: ItemSink, segment: MessageSegment) {
     this.#sink = sink;
@@ -50,40 +49,37 @@ export class Outbox {
   }
 
   send(item: unknown): Promise<void> {
-    if (this.#closeState || this.#error !== undefined) return Promise.reject(this.error);
+    try {
+      return this.#writeOrQueue(item) ?? RESOLVED_WRITE;
+    } catch (error) {
+      return Promise.reject(error as Error);
+    }
+  }
+
+  async sendAll(items: Iterable<unknown>): Promise<void> {
+    if (this.#closeState || this.#error !== undefined) throw this.error;
+    for (const item of items) {
+      const pending = this.#writeOrQueue(item);
+
+      if (pending === undefined) continue;
+      await pending;
+    }
+  }
+
+  #writeOrQueue(item: unknown): Promise<void> | undefined {
+    if (this.#closeState || this.#error !== undefined) throw this.error;
     if (this.#credit === 0 || !this.isEmpty) {
       const pendingItems = (this.#pendingItems ??= new Fifo());
 
-      if (pendingItems.size >= MAX_PENDING_ITEMS) return Promise.reject(ChannelError.reject(ErrorCode.Overload));
+      if (pendingItems.size >= MAX_PENDING_ITEMS) throw ChannelError.reject(ErrorCode.Overload);
 
       return new Promise((resolve, reject) => pendingItems.push({ item, resolve, reject }));
     }
 
     this.#credit--;
-    try {
-      this.#sink.writeSegment(this.#segment, item);
-    } catch (error) {
-      return Promise.reject(error as Error);
-    }
+    this.#sink.writeSegment(this.#segment, item);
 
-    return RESOLVED_WRITE;
-  }
-
-  async sendAll(items: Iterable<unknown>): Promise<void> {
-    const iterator = items[Symbol.iterator]();
-
-    for (;;) {
-      if (this.#closeState || this.#error !== undefined) throw this.error;
-      while (this.#credit > 0 && this.isEmpty) {
-        const next = iterator.next();
-
-        if (next.done === true) return;
-        this.#credit--;
-        this.#sink.writeSegment(this.#segment, next.value);
-      }
-
-      await new Promise<void>((resolve) => (this.#creditWaiters ??= new Emitter()).emitter.add(resolve));
-    }
+    return undefined;
   }
 
   end(): Promise<void> {
@@ -98,11 +94,7 @@ export class Outbox {
 
     const pendingItems = this.#pendingItems;
 
-    if (pendingItems === undefined) {
-      this.#wakeDrainWaiters();
-
-      return this.#wakeCreditWaiters();
-    }
+    if (pendingItems === undefined) return this.#wakeDrainWaiters();
 
     while (this.#credit > 0 && pendingItems.size > 0) {
       const pendingItem = pendingItems.shift()!;
@@ -116,8 +108,8 @@ export class Outbox {
       }
     }
 
-    if (pendingItems.size === 0) this.#wakeDrainWaiters();
-    this.#wakeCreditWaiters();
+    if (pendingItems.size > 0) return;
+    this.#wakeDrainWaiters();
   }
 
   close(): void {
@@ -133,15 +125,6 @@ export class Outbox {
 
     if (pendingItems !== undefined) for (const pendingItem of pendingItems.drain()) pendingItem.reject(this.#error);
     this.#wakeDrainWaiters();
-    this.#wakeCreditWaiters();
-  }
-
-  #wakeCreditWaiters(): void {
-    const waiters = this.#creditWaiters;
-
-    if (waiters === undefined || (this.#credit === 0 && this.#error === undefined)) return;
-    this.#creditWaiters = undefined;
-    waiters.emit();
   }
 
   #wakeDrainWaiters(): void {

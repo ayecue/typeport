@@ -27,12 +27,17 @@ impl BinaryTypeMapper<'_> {
         ]);
         let codec = self.codec_items().codec;
         let is_borrowed_form = form == Form::Ref;
+        let layout = self.string_layout(shape);
 
         if !self.validation.requires(shape) {
-            return if is_borrowed_form {
-                quote!(#typecast_borrow_decode::<#codec>::decode_ref(reader)?)
+            let decode = if is_borrowed_form {
+                quote!(#typecast_borrow_decode::<#codec>::decode_ref)
             } else {
-                quote!(#typecast_decode::<#codec>::decode(reader)?)
+                quote!(#typecast_decode::<#codec>::decode)
+            };
+            return match layout {
+                Some(layout) => quote!(reader.with_string_layout(#layout, #decode)?),
+                None => quote!(#decode(reader)?),
             };
         }
 
@@ -54,6 +59,10 @@ impl BinaryTypeMapper<'_> {
             ))
         };
 
+        let read = match layout {
+            Some(layout) => quote!(reader.with_string_layout(#layout, |reader| #read)),
+            None => read,
+        };
         quote! {{
             const VALIDATION: #typedef_validation = #validation;
             #read #field_position?

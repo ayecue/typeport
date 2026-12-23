@@ -1,9 +1,41 @@
 use typecast_binary::Binary;
-use typecast_core::{Codec, ValidatedDecode};
-use typecast_json::{Json, JsonReader};
+use typecast_core::{Codec, Encode, ValidatedDecode};
+use typecast_json::{Json, JsonReader, JsonWriter};
 use typedef_core::Validation;
 
 use crate::support::{gauge, limits, panel, ruler, screen};
+
+#[test]
+fn should_preserve_custom_and_borrowed_record_keys() {
+    #[derive(PartialEq, Eq, PartialOrd, Ord)]
+    struct Key;
+    impl typedef_core::RecordKey for Key {
+        fn as_key(&self) -> &'static str {
+            "custom"
+        }
+    }
+    let entries = std::collections::BTreeMap::from([(Key, true)]);
+    let borrowed = std::collections::BTreeMap::from([("custom", true)]);
+    assert_eq!(
+        Json::to_bytes(&entries).unwrap(),
+        Json::to_bytes(&borrowed).unwrap()
+    );
+}
+
+#[test]
+fn should_check_enum_keys_and_values_at_the_effective_minor() {
+    let entries = std::collections::BTreeMap::from([(ruler::Unit::Inch, true)]);
+    let mut writer = Json::create_writer(Vec::new(), 0);
+    assert!(Encode::<Json>::encode(&ruler::Unit::Inch, &mut writer).is_err());
+    assert!(Encode::<Json>::encode(&entries, &mut writer).is_err());
+    let mut writer = Json::create_writer(Vec::new(), 0);
+    writer
+        .write_at_minor(1, |writer| Encode::<Json>::encode(&entries, writer))
+        .expect("available at 1");
+    assert_eq!(writer.minor(), 0);
+    assert_eq!(Json::into_bytes(writer), br#"{"Inch":true}"#);
+    assert_eq!(JsonWriter::default().minor(), JsonWriter::new().minor());
+}
 
 #[test]
 fn should_encode_types_from_a_schema_import_with_its_codecs() {

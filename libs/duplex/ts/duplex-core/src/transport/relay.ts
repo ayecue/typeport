@@ -47,7 +47,7 @@ export class Relay implements Endpoint {
       { kind: SliceKeyKind.NoAlias, route: { from: this.#remote, channel: this.#channel, connection } },
       batch.subarray(slice.start, slice.end)
     );
-    this.#post();
+    this.#post(writer.finish());
   }
 
   handleDisconnect(): void {
@@ -91,19 +91,20 @@ export class Relay implements Endpoint {
     const encoder = new FrameEncoder(frames);
 
     encoder.writeControl({ kind: FrameKind.Close, reason });
-    new BatchWriter(this.#batchWriter, CORE.major, ONE_SLICE).writeSlice(
+
+    const writer = new BatchWriter(this.#batchWriter, CORE.major, ONE_SLICE);
+
+    writer.writeSlice(
       { kind: SliceKeyKind.NoAlias, route: { from: this.#remote, channel: this.#channel, connection } },
       frames.getBytes(),
       0,
       frames.size,
       encoder.lastFrameStart!
     );
-    this.#post();
+    this.#post(writer.finish());
   }
 
-  #post(): void {
-    const bytes = this.#batchWriter.copyBytes();
-
+  #post(bytes: Uint8Array): void {
     this.#localPort.postMessage(bytes, [bytes.buffer]);
   }
 

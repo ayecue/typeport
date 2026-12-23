@@ -78,14 +78,21 @@ impl Encode<Binary> for Ruler {
 }
 
 impl Decode<Binary> for Ruler {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let length: u32 = Decode::<Binary>::decode(reader)?;
-        let marks: u32 = if reader.minor() >= 1 {
+        let field_length: u32 = Decode::<Binary>::decode(reader)?;
+        let field_marks: u32 = if reader.minor() >= 1 {
             Decode::<Binary>::decode(reader)?
         } else {
             5
         };
-        Ok(Self { length, marks })
+        Ok(Self {
+            length: field_length,
+            marks: field_marks,
+        })
     }
 }
 
@@ -132,9 +139,7 @@ impl RulerJsonFieldTable {
             "marks" => {
                 reader.read_field(&mut self.marks, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -252,6 +257,12 @@ impl Metadata for Unit {
 }
 
 impl RecordKey for Unit {
+    fn key_minor(&self) -> u16 {
+        match self {
+            Self::Centimeter => 0,
+            Self::Inch => 1,
+        }
+    }
     fn as_key(&self) -> &str {
         match *self {
             Self::Centimeter => "Centimeter",
@@ -262,7 +273,7 @@ impl RecordKey for Unit {
 
 impl FromStr for Unit {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Centimeter" => Self::Centimeter,

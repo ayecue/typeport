@@ -1,12 +1,28 @@
+using Typeport.Typecast.Json.Errors;
 using Typeport.Typecast.Json.Read;
 using Typeport.Typecast.Json.Tests.GaugeSchema;
 using Typeport.Typecast.Json.Tests.RulerSchema;
+using Typeport.Typecast.Json.Values;
 using Typeport.Typecast.Json.Write;
 
 namespace Typeport.Typecast.Json.Tests;
 
 public class ImportMinorTests
 {
+    [Fact]
+    public void ShouldCheckEnumKeysAndValuesAtTheImportedMinor()
+    {
+        var record = JsonValue.CreateRecord(UnitCodec.Json, JsonValue.Bool);
+        var entries = new Dictionary<Unit, bool> { [Unit.Inch] = true };
+        var writer = new JsonWriter { Minor = 0 };
+        Assert.Throws<JsonEncodeException>(() => UnitCodec.Json.Write(writer, Unit.Inch));
+        Assert.Throws<JsonEncodeException>(() => record.Write(writer, entries));
+        writer.Clear();
+        new JsonImportCodec<IReadOnlyDictionary<Unit, bool>>(record, 1).Write(writer, entries);
+        Assert.Equal("{\"Inch\":true}", writer.GetText());
+        Assert.Equal(0, writer.Minor);
+    }
+
     [Fact]
     public void ShouldWriteTheImportedTypesAtTheMinorOfTheirSchemaThatTheMinorImports()
     {

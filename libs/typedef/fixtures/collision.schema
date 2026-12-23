@@ -5,6 +5,18 @@
 enum Binary {
     Off,
     On,
+    Err,
+}
+
+struct Bindings {
+    reader: u32,
+    field_reader: u32,
+    field_writer: string,
+    writer: u32,
+    validation: u32,
+    field_validation: string,
+    field_flags: u32,
+    flags: u32,
 }
 
 /// `String` of the prelude, which the type's own `text` has.

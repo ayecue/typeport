@@ -17,9 +17,10 @@ export function write(
   route: Route,
   payload: Uint8Array,
   maxFrame = Number.POSITIVE_INFINITY,
-  bundle = Bundle.COMMON
+  bundle = Bundle.COMMON,
+  queuedBytes = 0
 ): void {
-  const frames = egress.begin(route, bundle, 0, maxFrame);
+  const frames = egress.begin(route, bundle, 0, maxFrame, queuedBytes);
 
   try {
     frames.writeRawFrame(0, payload);

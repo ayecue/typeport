@@ -40,7 +40,7 @@ impl<T: Encode<Binary>> Encode<Binary> for [T] {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), Error> {
         writer.write_length(self.len())?;
 
-        self.iter().try_for_each(|item| item.encode(writer))
+        T::encode_items(self, writer)
     }
 }
 
@@ -53,13 +53,8 @@ impl<T: Encode<Binary>> Encode<Binary> for Vec<T> {
 impl<T: Decode<Binary>> Decode<Binary> for Vec<T> {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, Error> {
         let (length, capacity) = reader.read_length_and_capacity()?;
-        let mut items = Vec::with_capacity(capacity);
 
-        for _ in 0..length {
-            items.push(T::decode(reader)?);
-        }
-
-        Ok(items)
+        T::decode_items(reader, length, capacity)
     }
 }
 
@@ -67,10 +62,11 @@ impl<K: Encode<Binary>, V: Encode<Binary>> Encode<Binary> for BTreeMap<K, V> {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), Error> {
         writer.write_length(self.len())?;
 
+        let (key_layout, value_layout) = writer.string_layout.record_layouts();
         self.iter().try_for_each(|(key, value)| {
-            key.encode(writer)?;
+            writer.with_string_layout(key_layout, |writer| key.encode(writer))?;
 
-            value.encode(writer)
+            writer.with_string_layout(value_layout, |writer| value.encode(writer))
         })
     }
 }
@@ -78,12 +74,13 @@ impl<K: Encode<Binary>, V: Encode<Binary>> Encode<Binary> for BTreeMap<K, V> {
 impl<K: Decode<Binary> + Ord, V: Decode<Binary>> Decode<Binary> for BTreeMap<K, V> {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, Error> {
         let (length, _) = reader.read_length_and_capacity()?;
+        let (key_layout, value_layout) = reader.string_layout.record_layouts();
         let mut entries = BTreeMap::new();
 
         for _ in 0..length {
-            let key = K::decode(reader)?;
+            let key = reader.with_string_layout(key_layout, K::decode)?;
 
-            entries.insert(key, V::decode(reader)?);
+            entries.insert(key, reader.with_string_layout(value_layout, V::decode)?);
         }
 
         Ok(entries)

@@ -4,6 +4,7 @@ use typecast_core::Codec;
 use typedef_core::Validation;
 
 use super::SendOptions;
+use super::deferral::DeferrableFrame;
 use super::exchange::{ItemSource, OutgoingExchange};
 use super::message::{
     Event, Flow, INITIAL_CREDIT, MESSAGE_STREAM, Message, OutboundState, PendingBody,
@@ -12,7 +13,7 @@ use super::message::{
 use super::state::{ChannelState, FrameOptions};
 use crate::codec::{MessagePayload, OutboundMessage, Payload};
 use crate::connection_id::ConnectionId;
-use crate::definition::{ErrorCode, Requirement, Violation};
+use crate::definition::{ErrorCode, FrameKind, Requirement, Violation};
 use crate::driver::Driver;
 use crate::error::Error;
 use crate::keys::{EntryId, Work};
@@ -43,6 +44,13 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         }
 
         let route = self.active_target()?;
+
+        if let Some((connection, session)) = &route
+            && self.messages.borrow().queued_count() > 0
+            && !self.flush_queue(*connection, session)
+        {
+            return Err(Error::Rejection(ErrorCode::Overload));
+        }
 
         if !M::Exchange::HAS_RESPONSE {
             match route {
@@ -192,13 +200,22 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         }
     }
 
-    pub(crate) fn flush_queue(&self, connection: ConnectionId, session: &Session) {
-        let queued_ids = self.messages.borrow_mut().take_next();
+    /// Returns false if messages remain because the bytes awaiting transmission reached their limit.
+    pub(crate) fn flush_queue(&self, connection: ConnectionId, session: &Session) -> bool {
+        let Some(transport) = self.transport.upgrade() else {
+            return true;
+        };
 
-        for id in queued_ids {
-            let Some((type_id, exchange_id, pending_body)) = self.messages.borrow_mut().dequeue(id)
-            else {
-                continue;
+        while self.messages.borrow().queued_count() > 0 {
+            if !self.flush_deferred_frames() || !transport.has_capacity() {
+                self.schedule_write_retry(&transport);
+
+                return false;
+            }
+
+            let next = self.messages.borrow_mut().dequeue();
+            let Some((id, type_id, exchange_id, pending_body)) = next else {
+                break;
             };
             let write = MessageWrite {
                 type_id,
@@ -238,9 +255,12 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
                 messages.try_remove(id);
             }
         }
+
+        true
     }
 
     pub(crate) fn release_on_settle(&self, id: EntryId, event: Event, stream_error: &Error) {
+        self.discard_deferred_credit(id, FrameKind::ResponseCredit);
         if !self.has_queued_work() {
             self.messages
                 .borrow_mut()
@@ -301,16 +321,11 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
             exchange_id
         };
 
-        if let Some((connection, session)) = route {
-            let frame_options = FrameOptions {
-                connection,
-                bundle: self.settings.bundle,
-                minor: session.minor(),
-                is_exchange_start: false,
-            };
-            let _ = self.write_message_frame(id, &frame_options, |frames| {
-                frames.write_cancel(exchange_id)
-            });
+        if let Some((connection, _)) = route {
+            self.deferred_frames
+                .borrow_mut()
+                .discard_credit(FrameKind::ResponseCredit, exchange_id);
+            self.write_or_defer(connection, DeferrableFrame::Cancel { exchange_id });
         }
     }
 

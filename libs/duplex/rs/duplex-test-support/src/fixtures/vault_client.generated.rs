@@ -35,11 +35,11 @@ impl Metadata for Vault {
 
 impl Protocol for Vault {
     const CHANNEL: &'static str = "vault";
-    const CHANNEL_ID: u32 = 1162439599;
+    const CHANNEL_ID: u32 = 1_162_439_599;
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 1468975434,
+            fingerprint: 1_468_975_434,
             status: VersionStatus::Current,
         },
     ];
@@ -86,13 +86,13 @@ pub struct Reveal<'a> {
     pub name: Cow<'a, str>,
 }
 
-impl<'a> Validatable for Reveal<'a> {
+impl Validatable for Reveal<'_> {
     fn validate(&self, _: &Validation) -> Result<(), ValidationError> {
         Ok(())
     }
 }
 
-impl<'a> Metadata for Reveal<'a> {
+impl Metadata for Reveal<'_> {
     const TAGS: &'static [Tag] = &[];
     const FIELDS: &'static [FieldMetadata] = &[
         FieldMetadata {
@@ -102,7 +102,7 @@ impl<'a> Metadata for Reveal<'a> {
     ];
 }
 
-impl<'a> FieldAccess for Reveal<'a> {
+impl FieldAccess for Reveal<'_> {
     fn fields(&self) -> &'static [FieldMetadata] {
         Self::FIELDS
     }
@@ -114,13 +114,13 @@ impl<'a> FieldAccess for Reveal<'a> {
     }
 }
 
-impl<'a> AsValueRef for Reveal<'a> {
+impl AsValueRef for Reveal<'_> {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
     }
 }
 
-impl<'a> Encode<Binary> for Reveal<'a> {
+impl Encode<Binary> for Reveal<'_> {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         Encode::<Binary>::encode(&self.name, writer)?;
         Ok(())
@@ -129,12 +129,12 @@ impl<'a> Encode<Binary> for Reveal<'a> {
 
 impl<'a> Decode<Binary> for Reveal<'a> {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let name: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
-        Ok(Self { name })
+        let field_name: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
+        Ok(Self { name: field_name })
     }
 }
 
-impl<'a> ValidatedDecode<Binary> for Reveal<'a> {
+impl ValidatedDecode<Binary> for Reveal<'_> {
     fn decode_with_validation(
         reader: &mut BinaryReader<'_>,
         _: &Validation,
@@ -150,7 +150,15 @@ impl Message for Reveal<'_> {
     type Exchange = ValueResponse<String, Infallible>;
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "every message is sent by reference, whatever its size"
+)]
 pub trait AskerChannel {
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_reveal(
         &self,
         message: &Reveal<'_>,

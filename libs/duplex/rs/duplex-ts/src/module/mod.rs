@@ -156,7 +156,13 @@ impl Display for Module<'_> {
             ]
         };
 
-        body.extend(ts.create_marker_imports(&runtimes));
+        body.extend(ts.create_versioned_marker_imports(&runtimes, |package| {
+            if package == imports::TYPECAST_BINARY && plan.layout.uses_utf16_le() {
+                typedef_schema::UTF16_LE_MARKER
+            } else {
+                typedef_schema::GENERATED_CODE_MARKER
+            }
+        }));
 
         if self.declares_types() && plan.definition.has_imported_types() {
             let imports = self.imports.unwrap_or_else(|| {

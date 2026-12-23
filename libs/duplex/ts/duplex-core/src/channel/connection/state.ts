@@ -2,7 +2,7 @@ import type { ErrorCode } from '../../definition.generated.js';
 import type { Control } from '../../frame/control.js';
 import type { Session } from '../../migration/session.js';
 import type { ConnectionActive } from './active.js';
-import type { ConnectionContext, QueueItem } from './context.js';
+import type { ConnectionContext } from './context.js';
 import type { ConnectionEnd, ConnectionFailure } from './end.js';
 import type { Health } from './health.js';
 import type { ConnectionInit } from './init.js';
@@ -29,7 +29,7 @@ export type ConnectionState = ConnectionInit | ConnectionActive | ConnectionFail
 
 export interface ConnectionListener {
   handleControlOut(control: Control, connection: number | undefined): void;
-  handleConnect(connection: number, session: Session, queue: readonly QueueItem[]): void;
+  handleConnect(): void;
   handleOpen(id: number, open: unknown): void;
   handleEnd(connection: number | undefined, reason: ErrorCode): void;
   handleClose(reason: ErrorCode): void;

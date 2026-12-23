@@ -78,8 +78,8 @@ reman release publish --env-file .env --packages <folder>
 
 Unity loads one assembly per plugin, so a plugin compiles the runtimes into its own assembly instead of referencing
 their DLLs. `Typeport.Typedef.Core.Sources`, `Typeport.Typecast.{Core,Binary,Json,Stream,Termbase}.Sources`,
-`Typeport.Duplex.Core.Sources` and `Typeport.Duplex.Driver.Stream.Sources` carry the `.cs` files of their projects as
-content files with the build action `Compile`, under `contentFiles/cs/any/<project>/`, and no assembly; each depends on
+`Typeport.Duplex.Core.Sources`, `Typeport.Duplex.Driver.Stream.Sources` and `Typeport.Duplex.Security.Sources` contain
+the `.cs` files of their projects as content files with the build action `Compile`, under `contentFiles/cs/any/<project>/`, and no assembly; each depends on
 the source packages of the projects its project references, with `include="All"` so that their content files reach the
 project too. Their projects are `libs/*/dotnet/<project>/sources/*.Sources.csproj`, beside each `src/`. Each NuGet
 package of a library has its source package, and `make test-packages` fails for one without; `Typeport.Tools`, which

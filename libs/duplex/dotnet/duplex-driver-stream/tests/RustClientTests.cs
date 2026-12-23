@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using Typeport.Duplex.Driver.Stream.Tests.Support;
+using Typeport.Duplex.Security;
 using Typeport.Duplex.TestSupport;
 using Typeport.Duplex.TestSupport.Calculator;
 using static Typeport.Duplex.Driver.Stream.Tests.Support.RustClientSetup;
@@ -10,9 +11,19 @@ namespace Typeport.Duplex.Driver.Stream.Tests;
 
 public class RustClientTests
 {
-    [Fact]
-    public async Task Should_serve_the_rust_core_over_tcp()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Should_serve_the_rust_core_over_tcp(bool isSecure)
     {
+        var security = isSecure
+            ? new NoiseSecurity(
+                SecurityRole.Responder,
+                ProviderIdentity,
+                NoiseSecurity.CreatePinnedKeyVerifier(NoiseSecurity.DerivePublicKey(UserIdentity)),
+                signsBatches: true
+            )
+            : null;
         var hub = new Hub();
         hub.Start();
         var logTexts = new BlockingCollection<string>();
@@ -29,7 +40,8 @@ public class RustClientTests
                     new ChannelOptions()
                 );
                 channel.OnClose += closeReasons.Add;
-            }
+            },
+            security
         );
         provider.Start();
         var start = new ProcessStartInfo(
@@ -39,10 +51,13 @@ public class RustClientTests
                 "--quiet",
                 "-p",
                 "duplex-driver-stream",
+                "--features",
+                "security",
                 "--example",
                 "tcp-user",
                 "--",
                 provider.Endpoint.Port.ToString(),
+                isSecure ? "secure" : "clear",
             ]
         )
         {

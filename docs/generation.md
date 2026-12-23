@@ -10,7 +10,9 @@ and `cargo install typeport-cli` installs it for Rust projects. Checked-in files
 ## `typeport.toml`
 
 `typeport generate` without a language reads the `typeport.toml` in the current folder or the nearest folder above it.
-Paths are relative to the file.
+Paths are relative to the file. If two targets generate different contents for the same destination,
+both `generate` and `generate --check` report the conflict before writing any files. Identical outputs
+for one destination are checked or written once.
 
 ```toml
 # The folders imports are found in, for every target; without them, a folder's imports are its siblings.
@@ -281,6 +283,17 @@ before can't use the new runtime or the reverse: a runtime type, method or name 
 removed or changes its signature, or generated code starts calling something older runtimes lack. The new marker is
 `GENERATED_CODE_<major>_<minor>` of the first release with the new contract. Runtimes may export the markers of several
 contracts while they still serve code generated for them. Releases that change neither side don't change the marker.
+
+Rust Duplex bindings that implement `RequestMessage` for [borrowed requests](protocols.md#borrowing-request-data-in-rust)
+require `duplex_core::GENERATED_CODE_0_6`. The runtime also exports `GENERATED_CODE_0_1` for existing
+bindings.
+
+C# providers of protocols that declare `security` require `Typeport.Duplex.GeneratedCode_0_6`, since the module now
+specifies whether batches must be signed. Without this contract, the channel closes as `Insecure`.
+
+Generated binary modules using `string<utf16le>` require the 0.6 contract of the binary runtime in each language.
+The Rust modules also require the 0.6 contract of `typecast-core` and, for protocols, `duplex-core`. Spelling a
+default string as `string<utf8>` leaves the required contracts unchanged.
 
 ## Generated files in CI
 

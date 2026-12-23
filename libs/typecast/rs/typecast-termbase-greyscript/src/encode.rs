@@ -141,7 +141,7 @@ impl<'a> GreyScriptCodec<'a> {
         }
 
         match &field.ty {
-            TypeShape::String(_) => {
+            TypeShape::String(..) => {
                 prefix_statements.push(format!(
                     "if {name}.is_match(_ESCAPE_PATTERN) then {name} = _escape({name})"
                 ));
@@ -158,7 +158,7 @@ impl<'a> GreyScriptCodec<'a> {
                     TypeShape::Struct(struct_name) if self.has_scalar_fields(struct_name) => {
                         runs.push(NumberRun::StructJoins(name.to_owned()));
                     }
-                    TypeShape::String(_) => {
+                    TypeShape::String(..) => {
                         let text_elements = format!("_{name}");
 
                         prefix_statements.push(format!("{text_elements} = _escape_list({name})"));
@@ -309,7 +309,7 @@ impl<'a> GreyScriptCodec<'a> {
     fn write_parameter_type(&self, shape: &TypeShape<'a>) -> Result<String, UnsupportedItem> {
         match shape {
             TypeShape::Bool | TypeShape::Number(..) => Ok("number".to_owned()),
-            TypeShape::String(_) => Ok("string".to_owned()),
+            TypeShape::String(..) => Ok("string".to_owned()),
             TypeShape::Enumeration(name) => Ok((*name).to_owned()),
             TypeShape::List(item, _) => Ok(format!("list<{}>", self.write_entry_type(item)?)),
             shape => Err(UnsupportedItem(format!(
@@ -321,7 +321,7 @@ impl<'a> GreyScriptCodec<'a> {
     fn write_entry_type(&self, shape: &TypeShape<'a>) -> Result<String, UnsupportedItem> {
         match shape {
             TypeShape::Bool | TypeShape::Number(..) => Ok("number".to_owned()),
-            TypeShape::String(_) => Ok("string".to_owned()),
+            TypeShape::String(..) => Ok("string".to_owned()),
             TypeShape::Enumeration(name) => Ok((*name).to_owned()),
             TypeShape::Struct(name) => {
                 let fields = self

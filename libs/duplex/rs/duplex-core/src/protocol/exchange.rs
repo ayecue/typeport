@@ -2,6 +2,7 @@ use std::fmt::Debug;
 
 use typecast_core::{Codec, ValidatedDecode, ValidatedEncode};
 
+use super::Message;
 use crate::channel::{
     IncomingExchange, IncomingStream, OutgoingExchange, PendingResponse, Responder, ResponseStream,
     StreamResponder, StreamWriter,
@@ -26,8 +27,8 @@ pub trait Exchange: 'static {
 
 #[doc(hidden)]
 pub trait ExchangeCodec<C: Codec>: Exchange {
-    fn create_handle(exchange: Option<OutgoingExchange>) -> Self::Handle;
-    fn create_responder(exchange: &IncomingExchange) -> Self::Responder;
+    fn create_handle<M: Message>(exchange: Option<OutgoingExchange>) -> Self::Handle;
+    fn create_responder<M: Message>(exchange: &IncomingExchange) -> Self::Responder;
 }
 
 #[doc(hidden)]
@@ -56,9 +57,9 @@ impl Exchange for NoResponse {
 }
 
 impl<C: Codec> ExchangeCodec<C> for NoResponse {
-    fn create_handle(_: Option<OutgoingExchange>) {}
+    fn create_handle<M: Message>(_: Option<OutgoingExchange>) {}
 
-    fn create_responder(_: &IncomingExchange) {}
+    fn create_responder<M: Message>(_: &IncomingExchange) {}
 }
 
 impl<R: 'static, F: Debug + 'static> Exchange for ValueResponse<R, F> {
@@ -81,16 +82,20 @@ where
     R: ValidatedEncode<C> + ValidatedDecode<C> + 'static,
     F: ValidatedEncode<C> + ValidatedDecode<C> + Debug + 'static,
 {
-    fn create_handle(exchange: Option<OutgoingExchange>) -> Self::Handle {
+    fn create_handle<M: Message>(exchange: Option<OutgoingExchange>) -> Self::Handle {
         PendingResponse::new(
             exchange.expect("a message with a response has an id"),
-            ValueCodec::new::<C>(),
-            ValueCodec::new::<C>(),
+            ValueCodec::new::<C>(M::RESPONSE_END_LAYOUT),
+            ValueCodec::new::<C>(M::FAILURE_LAYOUT),
         )
     }
 
-    fn create_responder(exchange: &IncomingExchange) -> Self::Responder {
-        Responder::new(exchange, ValueCodec::new::<C>(), ValueCodec::new::<C>())
+    fn create_responder<M: Message>(exchange: &IncomingExchange) -> Self::Responder {
+        Responder::new(
+            exchange,
+            ValueCodec::new::<C>(M::RESPONSE_END_LAYOUT),
+            ValueCodec::new::<C>(M::FAILURE_LAYOUT),
+        )
     }
 }
 
@@ -118,15 +123,15 @@ where
     I: ValidatedEncode<C> + ValidatedDecode<C> + 'static,
     F: ValidatedEncode<C> + ValidatedDecode<C> + Debug + 'static,
 {
-    fn create_handle(exchange: Option<OutgoingExchange>) -> Self::Handle {
+    fn create_handle<M: Message>(exchange: Option<OutgoingExchange>) -> Self::Handle {
         ResponseStream::new(
             exchange.expect("a message with a response has an id"),
-            StreamCodec::new::<C>(),
+            StreamCodec::new::<C, M>(),
         )
     }
 
-    fn create_responder(exchange: &IncomingExchange) -> Self::Responder {
-        StreamResponder::new(exchange, StreamCodec::new::<C>())
+    fn create_responder<M: Message>(exchange: &IncomingExchange) -> Self::Responder {
+        StreamResponder::new(exchange, StreamCodec::new::<C, M>())
     }
 }
 
@@ -151,17 +156,25 @@ where
     I: ValidatedEncode<C> + ValidatedDecode<C> + 'static,
     X: ExchangeCodec<C>,
 {
-    fn create_handle(exchange: Option<OutgoingExchange>) -> Self::Handle {
+    fn create_handle<M: Message>(exchange: Option<OutgoingExchange>) -> Self::Handle {
         let exchange = exchange.expect("a message with a stream has an id");
-        let writer = StreamWriter::new(&exchange, ValueCodec::new::<C>(), ValueCodec::new::<C>());
+        let writer = StreamWriter::new(
+            &exchange,
+            ValueCodec::new::<C>(M::MESSAGE_END_LAYOUT),
+            ValueCodec::new::<C>(M::MESSAGE_ITEM_LAYOUT),
+        );
 
-        (writer, X::create_handle(Some(exchange)))
+        (writer, X::create_handle::<M>(Some(exchange)))
     }
 
-    fn create_responder(exchange: &IncomingExchange) -> Self::Responder {
+    fn create_responder<M: Message>(exchange: &IncomingExchange) -> Self::Responder {
         (
-            IncomingStream::new(exchange, ValueCodec::new::<C>(), ValueCodec::new::<C>()),
-            X::create_responder(exchange),
+            IncomingStream::new(
+                exchange,
+                ValueCodec::new::<C>(M::MESSAGE_END_LAYOUT),
+                ValueCodec::new::<C>(M::MESSAGE_ITEM_LAYOUT),
+            ),
+            X::create_responder::<M>(exchange),
         )
     }
 }

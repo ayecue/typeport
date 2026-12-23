@@ -20,14 +20,16 @@ export const FLUSH_BYTES = 64 * 1024;
 export const SETTLE_ROUNDS = 1024;
 export const CYCLE_ITEM_LIMIT = 1024;
 export const CYCLE_TIME_LIMIT_MS = 1;
-export const CLOCK_READ_INTERVAL = 64;
 export const TURN_ITEM_LIMIT = 16;
 export const PAUSE_THRESHOLD = 4096;
 export const RESUME_THRESHOLD = 1024;
 export const MAX_BUFFERED_BYTES = 16 * 1024 * 1024;
+export const CAPACITY_RETRY_MS = 10;
 export const MAX_PENDING_ITEMS = 4096;
 export const MIN_FRAGMENT_BYTES = 16 * 1024;
 export const FRAGMENT_HEAD_BYTES = 2;
+// Below 16 KiB, creating views for Buffer.concat costs more than it saves.
+export const NATIVE_BATCH_MIN_BYTES = 16 * 1024;
 export const LAST_PIECE_FLAG = 1;
 export const NO_LIMIT = Number.POSITIVE_INFINITY;
 

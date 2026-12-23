@@ -205,7 +205,7 @@ impl Schema {
             (TypeRef::Nullable(_), Literal::Null) => return Ok(Value::Null),
             (TypeRef::Nullable(inner), _) => return self.resolve_value(literal, inner),
             (TypeRef::Bool, Literal::Bool(value)) => Ok(Value::Bool(*value)),
-            (TypeRef::String(_), Literal::Text(text)) => Ok(Value::Text(text.clone())),
+            (TypeRef::String(..), Literal::Text(text)) => Ok(Value::Text(text.clone())),
             (TypeRef::Char, Literal::Text(text)) => {
                 let mut chars = text.chars();
 
@@ -394,7 +394,7 @@ impl Schema {
                     requirement: *length,
                 })
             }
-            (TypeRef::String(requirements), Value::Text(text)) => {
+            (TypeRef::String(_, requirements), Value::Text(text)) => {
                 let length = requirements.length;
 
                 if !length.contains(text.len() as u64) {
@@ -521,7 +521,7 @@ impl TypeRef {
         match self {
             Self::Bool => "bool".to_owned(),
             Self::Char => "char".to_owned(),
-            Self::String(_) => "string".to_owned(),
+            Self::String(encoding, _) => encoding.type_name().to_owned(),
             Self::Bytes(_) => "bytes".to_owned(),
             Self::Number(kind, _) => kind.keyword().to_owned(),
             Self::List(item, _) => format!("list<{}>", item.keyword()),

@@ -87,7 +87,7 @@ impl<'s> RustValidation<'s> {
             self.runtime.items([STD_SOME, STD_NONE, TYPEDEF_VALIDATION]);
 
         match shape {
-            TypeShape::String(requirements) => {
+            TypeShape::String(_, requirements) => {
                 let pattern = match &requirements.pattern {
                     Some(pattern) => {
                         let index = self

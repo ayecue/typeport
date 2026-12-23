@@ -1,6 +1,7 @@
 import { StreamError, type Envelope } from '@typeport/typecast-core';
 
 const INITIAL_CAPACITY = 4 * 1024;
+const MAX_REUSABLE_PAYLOAD_BYTES = 128 * 1024;
 
 export class RecordStream {
   static readonly DEFAULT_MAX_RECORD_BYTES = 64 * 1024 * 1024;
@@ -10,6 +11,9 @@ export class RecordStream {
   #buffer: Uint8Array | undefined;
   #start = 0;
   #end = 0;
+  #payload: Uint8Array | undefined;
+  #reusablePayload: Uint8Array | undefined;
+  #received = 0;
 
   constructor(envelope: Envelope, maxRecordBytes = RecordStream.DEFAULT_MAX_RECORD_BYTES) {
     this.#envelope = envelope;
@@ -45,20 +49,50 @@ export class RecordStream {
     }
   }
 
-  /** @throws {StreamError} for an oversized or malformed record, after resetting the stream. */
-  process(bytes: Uint8Array, receive: (record: Uint8Array) => void): void {
+  /**
+   * For records assembled in a private array, `receiveReusable` replaces `receive`.
+   * Return true only if the callback retains no view into that array: the next
+   * record of the same size may overwrite it.
+   * @throws {StreamError} for an oversized or malformed record, after resetting the stream.
+   */
+  process(
+    bytes: Uint8Array,
+    receive: (record: Uint8Array) => void,
+    receiveReusable?: (record: Uint8Array) => boolean
+  ): void {
+    const payload = this.#payload;
+
+    if (payload !== undefined) {
+      const remaining = payload.length - this.#received;
+
+      if (bytes.length < remaining) {
+        payload.set(bytes, this.#received);
+        this.#received += bytes.length;
+
+        return;
+      }
+
+      payload.set(bytes.subarray(0, remaining), this.#received);
+      this.#payload = undefined;
+      if (receiveReusable === undefined || payload.length > MAX_REUSABLE_PAYLOAD_BYTES) receive(payload);
+      else if (receiveReusable(payload) === true) this.#reusablePayload = payload;
+      if (remaining === bytes.length) return;
+      bytes = bytes.subarray(remaining);
+    }
+
     if (this.#start === this.#end) {
-      const consumedLength = this.#readRecords(bytes, 0, bytes.byteLength, receive, false);
+      const consumedLength = this.#readRecords(bytes, 0, bytes.byteLength, receive, 0);
 
       if (consumedLength < bytes.byteLength) this.#append(bytes.subarray(consumedLength));
 
       return;
     }
 
+    const previousLength = this.#end - this.#start;
     const buffer = this.#append(bytes);
 
     try {
-      this.#start = this.#readRecords(buffer, this.#start, this.#end, receive, true);
+      this.#start = this.#readRecords(buffer, this.#start, this.#end, receive, previousLength);
     } catch (error) {
       this.#start = this.#end = 0;
       throw error;
@@ -73,23 +107,48 @@ export class RecordStream {
     start: number,
     end: number,
     receive: (record: Uint8Array) => void,
-    copies: boolean
+    previousLength: number
   ): number {
+    const copies = previousLength > 0;
     let offset = start;
 
     for (;;) {
-      const span = this.#envelope.findRecord(bytes, offset, end, this.#maxRecordBytes);
+      const span =
+        offset === start && previousLength > 0 && this.#envelope.resumeRecord !== undefined
+          ? this.#envelope.resumeRecord(bytes, offset, end, this.#maxRecordBytes, previousLength)
+          : this.#envelope.findRecord(bytes, offset, end, this.#maxRecordBytes);
 
       if (span === undefined) {
+        if (offset === end) return end;
         if (end - offset > this.#maxRecordBytes + this.#envelope.maxHeaderBytes)
           throw StreamError.createRecordSize(end - offset, this.#maxRecordBytes);
 
-        return offset;
+        return this.#startPayload(bytes, offset, end) ? end : offset;
       }
 
       receive(copies ? bytes.slice(span.start, span.end) : bytes.subarray(span.start, span.end));
       offset = span.next;
     }
+  }
+
+  #startPayload(bytes: Uint8Array, offset: number, end: number): boolean {
+    const header = this.#envelope.readRecordHeader?.(bytes, offset, end, this.#maxRecordBytes);
+
+    if (header === undefined) return false;
+
+    const length = header.end - header.start;
+    const received = end - header.start;
+
+    // Keep growing with the input until at least half a large payload has
+    // arrived. A header must not trigger a large allocation by itself.
+    if (length > Math.max(INITIAL_CAPACITY, received * 2)) return false;
+
+    this.#payload = this.#reusablePayload?.length === length ? this.#reusablePayload : new Uint8Array(length);
+    this.#reusablePayload = undefined;
+    this.#payload.set(bytes.subarray(header.start, end));
+    this.#received = received;
+
+    return true;
   }
 
   #append(bytes: Uint8Array): Uint8Array {

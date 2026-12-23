@@ -29,7 +29,7 @@ export class Session {
 
     if (type.since > this.minor) throw ChannelError.createUnavailable();
     try {
-      frames.writeMessage(type.id, exchangeId, (writer) => this.codec.encodeMessage(migratedMessage, writer));
+      frames.writeMessage(type.id, exchangeId, this.codec, migratedMessage);
     } catch (error) {
       throw ChannelError.convertError(error);
     }
@@ -59,9 +59,7 @@ export class Session {
     const rewrittenValue = path === undefined ? value : path.migrateDown(segment, type, value);
 
     try {
-      frames.writeSegment(segment, exchangeId, (writer) =>
-        this.codec.encodeSegment(migratedType, segment, rewrittenValue, writer)
-      );
+      frames.writeSegment(segment, exchangeId, this.codec, migratedType, rewrittenValue);
     } catch (error) {
       throw ChannelError.convertError(error);
     }

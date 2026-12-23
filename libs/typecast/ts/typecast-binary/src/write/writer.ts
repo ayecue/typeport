@@ -55,8 +55,20 @@ import {
 } from '../encoding/const.js';
 
 const encoder = new TextEncoder();
+const isWellFormed = (String.prototype as { isWellFormed?: (this: string) => boolean }).isWellFormed;
 
-const NodeBuffer = (globalThis as { Buffer?: { prototype: { utf8Write?: unknown } } }).Buffer;
+const NodeBuffer = (
+  globalThis as {
+    Buffer?: {
+      prototype: { utf8Write?: unknown };
+      from(
+        buffer: ArrayBufferLike,
+        offset: number,
+        length: number
+      ): { write(text: string, encoding: 'utf16le'): number };
+    };
+  }
+).Buffer;
 const utf8Write = NodeBuffer?.prototype.utf8Write as
   ((this: Uint8Array, value: string, offset: number, length: number) => number) | undefined;
 const shortStringLimit = utf8Write === undefined ? SHORT_STRING_WRITE_LIMIT : SHORT_STRING_WRITE_LIMIT_UTF8;
@@ -78,7 +90,7 @@ export class BinaryWriter {
   enterImportMinor(minors: readonly number[]): number {
     const importerMinor = this.minor;
 
-    this.minor = new ImportMinorMapping(minors).resolve(importerMinor);
+    this.minor = ImportMinorMapping.resolve(minors, importerMinor);
 
     return importerMinor;
   }
@@ -200,6 +212,12 @@ export class BinaryWriter {
   }
 
   private writeRawVaruint(value: number): void {
+    if (value < CONTINUATION) {
+      this.writeByte(value);
+
+      return;
+    }
+
     this.ensureCapacity(MAX_U64_BYTES);
 
     const buffer = this.buffer;
@@ -245,19 +263,55 @@ export class BinaryWriter {
     this.writeRawVaruint(BinaryWriter.requireInteger(length, 0, U32_MAX));
   }
 
+  writeUtf16Le(value: string): void {
+    if (isWellFormed === undefined ? LONE_SURROGATE.test(value) : !isWellFormed.call(value))
+      throw new TypeError(ERR_LONE_SURROGATE);
+
+    const length = value.length * Uint16Array.BYTES_PER_ELEMENT;
+
+    this.writeLength(length);
+    this.ensureCapacity(length);
+    if (NodeBuffer !== undefined) {
+      NodeBuffer.from(this.buffer.buffer, this.buffer.byteOffset + this.offset, length).write(value, 'utf16le');
+      this.offset += length;
+
+      return;
+    }
+
+    for (let index = 0; index < value.length; index++) {
+      const unit = value.charCodeAt(index);
+
+      this.buffer[this.offset++] = unit;
+      this.buffer[this.offset++] = unit >>> 8;
+    }
+  }
+
+  writeValidatedUtf16Le(value: string, min: number, max: number, pattern?: Pattern): void {
+    this.writeUtf16Le(value);
+    if (!this.validates) return;
+
+    FieldValidation.validateText(this.path, value, min, max, pattern);
+  }
+
   writeString(value: string): void {
     if (value.length <= shortStringLimit && this.writeAscii(value)) return;
-    if (LONE_SURROGATE.test(value)) throw new TypeError(ERR_LONE_SURROGATE);
-    this.ensureCapacity(MAX_U32_BYTES + value.length * MAX_UTF8_BYTES_PER_UNIT);
+    if (isWellFormed === undefined ? LONE_SURROGATE.test(value) : !isWellFormed.call(value))
+      throw new TypeError(ERR_LONE_SURROGATE);
 
-    const payloadStart = this.offset + MAX_U32_BYTES;
+    const maxLength = value.length * MAX_UTF8_BYTES_PER_UNIT;
+
+    this.ensureCapacity(Math.max(MAX_U64_BYTES, MAX_U32_BYTES + maxLength));
+
+    // Reserve the widest possible header for this string, so even the longest
+    // encoding cannot overwrite the first bytes of the payload.
+    const payloadStart = this.offset + BinaryWriter.getVaruintSize(Math.min(maxLength, U32_MAX));
     const byteLength =
       utf8Write === undefined
         ? encoder.encodeInto(value, this.buffer.subarray(payloadStart)).written
         : utf8Write.call(this.buffer, value, payloadStart, this.buffer.length - payloadStart);
 
     this.writeRawVaruint(byteLength);
-    this.buffer.copyWithin(this.offset, payloadStart, payloadStart + byteLength);
+    if (this.offset !== payloadStart) this.buffer.copyWithin(this.offset, payloadStart, payloadStart + byteLength);
     this.offset += byteLength;
   }
 
@@ -379,6 +433,14 @@ export class BinaryWriter {
     this.offset = offset;
   }
 
+  private static getVaruintSize(length: number): number {
+    let size = 1;
+
+    for (let remainder = length >>> SHIFT; remainder > 0; remainder >>>= SHIFT) size++;
+
+    return size;
+  }
+
   finishLength(offset: number): void {
     const length = this.offset - offset - 1;
 
@@ -389,10 +451,7 @@ export class BinaryWriter {
       return;
     }
 
-    let size = 1;
-
-    for (let remainder = length >>> SHIFT; remainder > 0; remainder >>>= SHIFT) size++;
-
+    const size = BinaryWriter.getVaruintSize(length);
     const end = this.offset;
 
     this.ensureCapacity(size - 1);
@@ -420,8 +479,17 @@ export class BinaryWriter {
     this.offset = 0;
   }
 
+  /** Copies the prefix bytes and reserves capacity for the remaining payload. */
+  static fromPrefix(prefix: BinaryWriter, remaining: number): BinaryWriter {
+    const writer = new BinaryWriter(prefix.offset + remaining);
+
+    writer.writeRawRange(prefix.buffer, 0, prefix.offset);
+
+    return writer;
+  }
+
   getBytes(): Uint8Array {
-    return this.buffer.subarray(0, this.offset);
+    return this.offset === this.buffer.length ? this.buffer : this.buffer.subarray(0, this.offset);
   }
 
   copyBytes(): Uint8Array {

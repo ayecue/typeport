@@ -27,18 +27,24 @@ impl ChunkAssembler {
             self.refuses = self.limit.is_none();
         }
 
-        let fits = self
-            .limit
-            .is_some_and(|limit| self.bytes.len() + chunk.len() <= limit);
-
-        if self.refuses || !fits {
+        let length = self.bytes.len() + chunk.len();
+        let Some(limit) = self.limit.filter(|&limit| length <= limit) else {
             self.bytes.clear();
             self.limit = None;
             self.refuses = !is_last_chunk;
 
             return ChunkOutcome::Refusal;
-        }
+        };
 
+        if length > self.bytes.capacity() {
+            // Once at least half the record has arrived, include its tail in
+            // this allocation. A header must not trigger a large reserve by itself.
+            if is_last_chunk {
+                self.bytes.reserve_exact(chunk.len());
+            } else if limit - length <= length {
+                self.bytes.reserve_exact(limit - self.bytes.len());
+            }
+        }
         self.bytes.extend_from_slice(chunk);
         if !is_last_chunk {
             return ChunkOutcome::Incomplete;

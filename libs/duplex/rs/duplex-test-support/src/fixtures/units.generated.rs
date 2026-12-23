@@ -77,15 +77,23 @@ impl Encode<Binary> for Length {
 }
 
 impl Decode<Binary> for Length {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value: u32 = Decode::<Binary>::decode(reader)?;
-        let unit: Unit = Decode::<Binary>::decode(reader)?;
-        let precision: u8 = if reader.minor() >= 1 {
+        let field_value: u32 = Decode::<Binary>::decode(reader)?;
+        let field_unit: Unit = Decode::<Binary>::decode(reader)?;
+        let field_precision: u8 = if reader.minor() >= 1 {
             Decode::<Binary>::decode(reader)?
         } else {
             0
         };
-        Ok(Self { value, unit, precision })
+        Ok(Self {
+            value: field_value,
+            unit: field_unit,
+            precision: field_precision,
+        })
     }
 }
 
@@ -149,6 +157,12 @@ impl Metadata for Unit {
 }
 
 impl RecordKey for Unit {
+    fn key_minor(&self) -> u16 {
+        match self {
+            Self::Metre => 0,
+            Self::Inch => 1,
+        }
+    }
     fn as_key(&self) -> &str {
         match *self {
             Self::Metre => "Metre",
@@ -159,7 +173,7 @@ impl RecordKey for Unit {
 
 impl FromStr for Unit {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Metre" => Self::Metre,

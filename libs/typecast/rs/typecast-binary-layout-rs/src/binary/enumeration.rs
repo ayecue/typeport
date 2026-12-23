@@ -3,7 +3,7 @@ use quote::quote;
 use typecast_binary_layout::MemberPlan;
 use typecast_rs::runtime::{TYPECAST_DECODE, TYPECAST_ENCODE};
 use typedef_rs::runtime::{STD_ERR, STD_OK, STD_RESULT};
-use typedef_rs::{RustIdent, ToLiteral};
+use typedef_rs::{MatchBranchTable, RustIdent, ToLiteral};
 
 use super::BinaryCodec;
 use crate::CodecRefTable;
@@ -37,14 +37,19 @@ impl BinaryCodec<'_> {
         } = self.types.codec_items();
         let ident = name.to_pascal_ident();
         let guard = members.iter().any(|plan| plan.since > 0).then(|| {
-            let idents = members
+            let since_values: MatchBranchTable = members
                 .iter()
-                .map(|plan| plan.member.name.to_pascal_ident());
-            let since_values = members.iter().map(|plan| plan.since.to_literal());
+                .map(|plan| {
+                    let ident = plan.member.name.to_pascal_ident();
+                    let since = plan.since.to_literal();
+
+                    (quote!(Self::#ident), quote!(#since))
+                })
+                .collect();
 
             quote! {
                 let since = match self {
-                    #(Self::#idents => #since_values,)*
+                    #since_values
                 };
                 if writer.minor() < since {
                     return #std_err(#error::Encode(#encode_failure::Unavailable));

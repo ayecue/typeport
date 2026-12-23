@@ -127,6 +127,31 @@ public sealed class BinaryReader
 
     public int ReadLength() => (int)ReadVaruint(int.MaxValue);
 
+    public string ReadUtf16Le()
+    {
+        var length = ReadLength();
+        var start = Offset;
+        Skip(length);
+        try
+        {
+            return BinaryWriter.Utf16Le.GetString(buffer, start, length);
+        }
+        catch (ArgumentException error)
+        {
+            throw new DecodeException($"a string that isn't UTF-16LE: {error.Message}");
+        }
+    }
+
+    public string ReadValidatedUtf16Le(long min, long max, Pattern? pattern)
+    {
+        var value = ReadUtf16Le();
+        if (Validates)
+        {
+            FieldValidation.ValidateText(path, value, min, max, pattern);
+        }
+        return value;
+    }
+
     public string ReadString()
     {
         var length = ReadLength();

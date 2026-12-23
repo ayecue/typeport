@@ -175,6 +175,25 @@ internal static class FixtureSetup
             note
         );
 
+    internal static byte[] CreateOpenBatch() =>
+        TestFrames.Encode(
+            Calculation.Definition.ChannelId,
+            Role.Client,
+            0,
+            (_, encoder) =>
+                encoder.WriteControl(
+                    new Control(FrameKind.Open)
+                    {
+                        Id = 7,
+                        Core = new VersionNumber(1, 0),
+                        Protocol = Calculation.Definition.Version,
+                        Fingerprint = Calculation
+                            .Definition.GetVersion(Calculation.Definition.Version.Minor)!
+                            .Fingerprint,
+                    }
+                )
+        );
+
     internal static readonly Dictionary<string, Message> Bodies = new()
     {
         ["logBody"] = new Log("adding"),

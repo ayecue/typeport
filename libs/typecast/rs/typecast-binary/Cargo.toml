@@ -13,12 +13,24 @@ autotests = false
 doctest = false
 
 [dependencies]
+simdutf8.workspace = true
 thiserror.workspace = true
 typecast-core.workspace = true
 typedef-core.workspace = true
 
+[dev-dependencies]
+criterion.workspace = true
+
 [lints]
 workspace = true
+
+[[bench]]
+name = "lists"
+harness = false
+
+[[bench]]
+name = "strings"
+harness = false
 
 [[test]]
 name = "main"

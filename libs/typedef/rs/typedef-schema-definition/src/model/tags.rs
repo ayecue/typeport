@@ -1,4 +1,6 @@
-use super::{DocumentationRef, Literal, Span, StringRequirements, TypeOrigin, TypeRef};
+use super::{
+    DocumentationRef, Literal, Span, StringEncoding, StringRequirements, TypeOrigin, TypeRef,
+};
 use crate::version::Version;
 
 pub const TYPEDEF_SCHEMA: &str = "typedef";
@@ -149,7 +151,10 @@ impl TagDeclaration {
             Self {
                 docs: DocumentationRef::default(),
                 name: JSON_NAME_TAG.to_owned(),
-                ty: Some(TypeRef::String(StringRequirements::default())),
+                ty: Some(TypeRef::String(
+                    StringEncoding::Utf8,
+                    StringRequirements::default(),
+                )),
                 places: vec![TagPlace::Field, TagPlace::Member, TagPlace::Variant],
                 repeatable: false,
                 is_const: true,

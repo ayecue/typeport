@@ -1,6 +1,9 @@
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
+use std::time::Duration;
+
+use duplex_scheduler::Clock;
 
 use super::{Endpoint, TransportState};
 use crate::driver::Driver;
@@ -11,10 +14,7 @@ const PAUSE_ABOVE: usize = 4096;
 const RESUME_BELOW: usize = 1024;
 
 enum BacklogEntry {
-    Mark {
-        endpoint: EndpointId,
-        is_complete: bool,
-    },
+    Mark(EndpointId),
     Work(EndpointId, Work),
 }
 
@@ -22,6 +22,7 @@ enum BacklogEntry {
 pub(super) struct WorkQueue {
     queue: RefCell<VecDeque<(EndpointId, Work)>>,
     backlog: RefCell<VecDeque<BacklogEntry>>,
+    active_fragment_owner: Cell<Option<EndpointId>>,
     in_hub_queue: Cell<bool>,
     in_pause: Cell<bool>,
 }
@@ -37,25 +38,17 @@ impl<D: Driver> TransportState<D> {
         self.work_queue
             .backlog
             .borrow_mut()
-            .push_back(BacklogEntry::Mark {
-                endpoint,
-                is_complete: false,
-            });
+            .push_back(BacklogEntry::Mark(endpoint));
     }
 
     pub(crate) fn fill_fragment_mark(&self, endpoint: EndpointId) {
-        if let Some(BacklogEntry::Mark { is_complete, .. }) = self
-            .work_queue
-            .backlog
-            .borrow_mut()
-            .iter_mut()
-            .find(|entry| Self::is_mark_of(entry, endpoint))
-        {
-            *is_complete = true;
-        }
+        self.work_queue.active_fragment_owner.set(Some(endpoint));
     }
 
     pub(crate) fn remove_fragment_mark(&self, endpoint: EndpointId) {
+        if self.work_queue.active_fragment_owner.get() == Some(endpoint) {
+            self.work_queue.active_fragment_owner.set(None);
+        }
         let ready_entries: Vec<_> = {
             let mut backlog = self.work_queue.backlog.borrow_mut();
             let Some(index) = backlog
@@ -69,7 +62,7 @@ impl<D: Driver> TransportState<D> {
 
             let count = backlog
                 .iter()
-                .position(|entry| matches!(entry, BacklogEntry::Mark { .. }))
+                .position(|entry| matches!(entry, BacklogEntry::Mark(_)))
                 .unwrap_or(backlog.len());
 
             backlog.drain(..count).collect()
@@ -87,20 +80,17 @@ impl<D: Driver> TransportState<D> {
             let mut backlog = self.work_queue.backlog.borrow_mut();
 
             if !backlog.is_empty() {
-                let index = backlog
-                    .iter()
-                    .position(|entry| {
-                        matches!(
-                            entry,
-                            BacklogEntry::Mark {
-                                endpoint: owner,
-                                is_complete: true,
-                            } if *owner == endpoint
-                        )
-                    })
-                    .unwrap_or(backlog.len());
-
-                backlog.insert(index, BacklogEntry::Work(endpoint, work));
+                // Only the reassembled notification belongs at the position of its first fragment.
+                let entry = BacklogEntry::Work(endpoint, work);
+                if self.work_queue.active_fragment_owner.get() == Some(endpoint)
+                    && let Some(index) = backlog
+                        .iter()
+                        .position(|item| Self::is_mark_of(item, endpoint))
+                {
+                    backlog.insert(index, entry);
+                } else {
+                    backlog.push_back(entry);
+                }
 
                 return;
             }
@@ -110,7 +100,7 @@ impl<D: Driver> TransportState<D> {
     }
 
     fn is_mark_of(entry: &BacklogEntry, endpoint: EndpointId) -> bool {
-        matches!(entry, BacklogEntry::Mark { endpoint: owner, .. } if *owner == endpoint)
+        matches!(entry, BacklogEntry::Mark(owner) if *owner == endpoint)
     }
 
     fn push_work(&self, endpoint: EndpointId, work: Work) {
@@ -135,17 +125,21 @@ impl<D: Driver> TransportState<D> {
         let count = std::mem::take(&mut *self.work_queue.queue.borrow_mut()).len();
 
         self.work_queue.backlog.borrow_mut().clear();
+        self.work_queue.active_fragment_owner.set(None);
 
         self.hub.release(count);
     }
 
-    pub(super) fn process_next(&self, limit: usize) -> ProcessResult {
+    pub(super) fn process_next(&self, limit: usize, budget: Duration) -> ProcessResult {
         let mut turn = Turn {
             transport: self,
             count: 0,
             is_complete: false,
         };
         let mut current: Option<(EndpointId, Option<Rc<dyn Endpoint>>)> = None;
+        let clock = self.driver.scheduler();
+        let start = clock.now();
+        let mut elapsed = Duration::ZERO;
 
         while turn.count < limit {
             let next = self.work_queue.queue.borrow_mut().pop_front();
@@ -165,6 +159,13 @@ impl<D: Driver> TransportState<D> {
             if let Some((_, Some(resolved_endpoint))) = &current {
                 resolved_endpoint.process(work);
             }
+            if self.hub.incoming_count() <= turn.count {
+                break;
+            }
+            elapsed = clock.now().saturating_sub(start);
+            if elapsed >= budget {
+                break;
+            }
         }
 
         turn.is_complete = true;
@@ -182,6 +183,7 @@ impl<D: Driver> TransportState<D> {
         ProcessResult {
             count: turn.count,
             has_next,
+            elapsed,
         }
     }
 }

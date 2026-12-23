@@ -8,7 +8,7 @@ use std::collections::VecDeque;
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
-pub(crate) use body::Body;
+pub(crate) use body::{Body, BodyBuffer};
 pub(crate) use stream::{Event, InputHandle, OutputHandle};
 pub(crate) use table::{Arrival, MessageTable};
 use typecast_binary::BinaryWriter;
@@ -242,14 +242,12 @@ impl Message {
         self.flow = Flow::Inbound(InboundState::Complete);
     }
 
-    pub(crate) fn defer_response_item(&mut self, event: Event) -> Result<(), Event> {
-        if !matches!(self.flow, Flow::Outbound(OutboundState::Response(_))) {
-            return Err(event);
-        }
-
+    pub(crate) fn defer_response_item(&mut self, event: Event) {
+        debug_assert!(matches!(
+            self.flow,
+            Flow::Outbound(OutboundState::Response(_))
+        ));
         self.pending_events.push_back(event);
-
-        Ok(())
     }
 
     pub(crate) fn deliver_response_item(&mut self) -> Option<bool> {

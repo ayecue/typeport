@@ -8,13 +8,23 @@ namespace Typeport.Duplex;
 
 public sealed class Hub
 {
+    private const int MaxMessagesPerCycle = 1024;
+    private const int MaxMessagesPerTurn = 16;
+    private const long MaxCycleMilliseconds = 1;
+
     private readonly object gate = new object();
     private readonly Queue<Action> tasks = new Queue<Action>();
     private readonly List<Timer> timers = new List<Timer>();
     private readonly List<Transport> toFlush = new List<Transport>();
+    private readonly Queue<Transport> transportsWithWork = new Queue<Transport>();
     private readonly Func<long> clock;
+    private long nextTimerDue = long.MaxValue;
+    private bool isTimerNext;
     private Thread? thread;
     private bool stopSignal;
+    private int receiveDepth;
+    private bool isCycleActive;
+    private bool isCycleScheduled;
 
     public Hub(Func<long>? clock = null)
     {
@@ -49,6 +59,7 @@ public sealed class Hub
         lock (gate)
         {
             timers.Add(timer);
+            nextTimerDue = Math.Min(nextTimerDue, timer.Due);
             Monitor.Pulse(gate);
         }
         return timer;
@@ -62,32 +73,128 @@ public sealed class Hub
         }
     }
 
+    internal void BeginReceive() => receiveDepth++;
+
+    /// <summary>Runs a cycle immediately unless the previous one yielded to the tasks posted before it.</summary>
+    internal void EndReceive()
+    {
+        receiveDepth--;
+        if (receiveDepth == 0 && !isCycleActive && !isCycleScheduled)
+        {
+            RunCycle();
+        }
+    }
+
+    internal void AddTransportWithWork(Transport transport)
+    {
+        transportsWithWork.Enqueue(transport);
+        if (receiveDepth == 0 && !isCycleActive)
+        {
+            ScheduleCycle();
+        }
+    }
+
+    private void ScheduleCycle()
+    {
+        if (isCycleScheduled)
+        {
+            return;
+        }
+        isCycleScheduled = true;
+        Post(() =>
+        {
+            isCycleScheduled = false;
+            RunCycle();
+        });
+    }
+
+    private void RunCycle()
+    {
+        if (isCycleActive || transportsWithWork.Count == 0)
+        {
+            return;
+        }
+        isCycleActive = true;
+        try
+        {
+            var deadline = Now + MaxCycleMilliseconds;
+            var handledCount = 0;
+            do
+            {
+                var transport = transportsWithWork.Dequeue();
+                try
+                {
+                    handledCount += transport.HandleWork(
+                        Math.Min(MaxMessagesPerTurn, MaxMessagesPerCycle - handledCount),
+                        deadline
+                    );
+                }
+                finally
+                {
+                    if (transport.HasWork)
+                    {
+                        transportsWithWork.Enqueue(transport);
+                    }
+                }
+            } while (
+                transportsWithWork.Count > 0 && handledCount < MaxMessagesPerCycle && Now < deadline
+            );
+        }
+        finally
+        {
+            isCycleActive = false;
+            if (transportsWithWork.Count > 0)
+            {
+                ScheduleCycle();
+            }
+        }
+    }
+
+    /// <summary>Alternates between tasks and due timers, so neither can delay the other indefinitely.</summary>
+    private Action? TakeNextTask()
+    {
+        lock (gate)
+        {
+            var task = isTimerNext || tasks.Count == 0 ? TakeDueTimerTask() : null;
+            isTimerNext = task == null;
+            return task ?? (tasks.Count > 0 ? tasks.Dequeue() : null);
+        }
+    }
+
+    private Action? TakeDueTimerTask()
+    {
+        var now = Now;
+        if (now < nextTimerDue)
+        {
+            return null;
+        }
+        Timer? earliest = null;
+        foreach (var timer in timers)
+        {
+            if (earliest == null || timer.Due < earliest.Due)
+            {
+                earliest = timer;
+            }
+        }
+        if (earliest == null || earliest.Due > now)
+        {
+            // The timer that was due next has been disposed.
+            nextTimerDue = earliest?.Due ?? long.MaxValue;
+            return null;
+        }
+        if (earliest.Period == null)
+        {
+            timers.Remove(earliest);
+        }
+        return earliest.Fire(now);
+    }
+
     public bool RunReadyWork()
     {
         var performedWork = false;
         for (; ; )
         {
-            Action? task = null;
-            lock (gate)
-            {
-                if (tasks.Count > 0)
-                {
-                    task = tasks.Dequeue();
-                }
-                else
-                {
-                    var now = Now;
-                    var due = timers.Find(timer => timer.Due <= now);
-                    if (due != null)
-                    {
-                        task = due.Fire();
-                        if (due.Period == null)
-                        {
-                            timers.Remove(due);
-                        }
-                    }
-                }
-            }
+            var task = TakeNextTask();
             if (task == null)
             {
                 if (toFlush.Count == 0)
@@ -150,13 +257,10 @@ public sealed class Hub
                 {
                     continue;
                 }
-                var wait = Timeout.Infinite;
-                foreach (var timer in timers)
-                {
-                    var remainingDelay = (int)Math.Min(Math.Max(timer.Due - Now, 0), int.MaxValue);
-                    wait =
-                        wait == Timeout.Infinite ? remainingDelay : Math.Min(wait, remainingDelay);
-                }
+                var wait =
+                    nextTimerDue == long.MaxValue
+                        ? Timeout.Infinite
+                        : (int)Math.Min(Math.Max(nextTimerDue - Now, 0), int.MaxValue);
                 if (wait != 0)
                 {
                     Monitor.Wait(gate, wait);
@@ -182,11 +286,14 @@ public sealed class Hub
 
         public long? Period { get; }
 
-        public Action Fire()
+        /// <summary>Skips missed interval executions because consecutive health checks would find no activity in between.</summary>
+        public Action Fire(long now)
         {
             if (Period != null)
             {
-                Due += Math.Max(Period.Value, 1);
+                var period = Math.Max(Period.Value, 1);
+                var next = Due + period;
+                Due = next > now ? next : now + period;
             }
             return task;
         }

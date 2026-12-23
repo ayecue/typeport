@@ -2,7 +2,7 @@ use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use typecast_rs::runtime::{TYPECAST_DECODE, TYPECAST_ENCODE};
 use typedef_rs::runtime::{STD_ERR, STD_OK, STD_RESULT};
-use typedef_rs::{RustIdent, ToLiteral};
+use typedef_rs::{MatchBranchTable, RustIdent, ToLiteral};
 use typedef_schema::{Member, TypeDeclaration};
 
 use super::JsonCodec;
@@ -57,13 +57,19 @@ impl JsonCodec<'_> {
             .iter()
             .any(|member| self.additions.resolve_member_minor(member) > 0)
             .then(|| {
-                let since_values = members
+                let since_values: MatchBranchTable = members
                     .iter()
-                    .map(|member| self.additions.resolve_member_minor(member).to_literal());
+                    .zip(&idents)
+                    .map(|(member, ident)| {
+                        let since = self.additions.resolve_member_minor(member).to_literal();
+
+                        (quote!(Self::#ident), quote!(#since))
+                    })
+                    .collect();
 
                 quote! {
                     let since = match self {
-                        #(Self::#idents => #since_values,)*
+                        #since_values
                     };
                     if writer.minor() < since {
                         return #std_err(#json_error::Encode(#json_encode_failure::Unavailable));

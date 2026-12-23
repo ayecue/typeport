@@ -76,10 +76,17 @@ impl Encode<Binary> for Credentials {
 }
 
 impl Decode<Binary> for Credentials {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let user: String = Decode::<Binary>::decode(reader)?;
-        let token: String = Decode::<Binary>::decode(reader)?;
-        Ok(Self { user, token })
+        let field_user: String = Decode::<Binary>::decode(reader)?;
+        let field_token: String = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            user: field_user,
+            token: field_token,
+        })
     }
 }
 
@@ -99,12 +106,19 @@ pub struct CredentialsRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for CredentialsRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let user: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let token: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        Ok(Self { user, token })
+        let field_user: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_token: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        Ok(Self {
+            user: field_user,
+            token: field_token,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -114,7 +128,7 @@ impl<'a> BorrowDecode<'a, Binary> for CredentialsRef<'a> {
     }
 }
 
-impl<'a> CredentialsRef<'a> {
+impl CredentialsRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Credentials {
         Credentials {
@@ -172,8 +186,8 @@ impl Encode<Binary> for Session {
 
 impl Decode<Binary> for Session {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let greeting: String = Decode::<Binary>::decode(reader)?;
-        Ok(Self { greeting })
+        let field_greeting: String = Decode::<Binary>::decode(reader)?;
+        Ok(Self { greeting: field_greeting })
     }
 }
 
@@ -195,8 +209,8 @@ impl<'a> BorrowDecode<'a, Binary> for SessionRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let greeting: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        Ok(Self { greeting })
+        let field_greeting: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        Ok(Self { greeting: field_greeting })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -206,7 +220,7 @@ impl<'a> BorrowDecode<'a, Binary> for SessionRef<'a> {
     }
 }
 
-impl<'a> SessionRef<'a> {
+impl SessionRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Session {
         Session {
@@ -262,7 +276,7 @@ impl RecordKey for Denial {
 
 impl FromStr for Denial {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "UnknownUser" => Self::UnknownUser,
@@ -349,11 +363,11 @@ impl Metadata for Login {
 
 impl Protocol for Login {
     const CHANNEL: &'static str = "login";
-    const CHANNEL_ID: u32 = 3380555570;
+    const CHANNEL_ID: u32 = 3_380_555_570;
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 838829641,
+            fingerprint: 838_829_641,
             status: VersionStatus::Current,
         },
     ];
@@ -471,7 +485,15 @@ impl Message for Whoami {
     type Exchange = ValueResponse<String, Infallible>;
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "every message is sent by reference, whatever its size"
+)]
 pub trait MemberChannel {
+    /// # Errors
+    ///
+    /// Fails when the channel doesn't take the message: it is closed or at a limit, or the message
+    /// doesn't encode.
     fn send_whoami(
         &self,
         message: &Whoami,

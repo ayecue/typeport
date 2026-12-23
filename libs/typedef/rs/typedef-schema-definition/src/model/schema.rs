@@ -20,6 +20,25 @@ pub struct Schema {
 }
 
 impl Schema {
+    #[must_use]
+    pub fn uses_utf16_le(&self) -> bool {
+        let fields_use_utf16 =
+            |fields: &[Field]| fields.iter().any(|field| field.ty.uses_utf16_le());
+        self.types
+            .iter()
+            .any(|declaration| match &declaration.kind {
+                TypeKind::Struct { fields, .. } => fields_use_utf16(fields),
+                TypeKind::Union(variants) => {
+                    variants.iter().any(|variant| match &variant.payload {
+                        Payload::Unit => false,
+                        Payload::Fields(fields) => fields_use_utf16(fields),
+                        Payload::Value(ty) => ty.uses_utf16_le(),
+                    })
+                }
+                TypeKind::Enumeration(_) => false,
+            })
+    }
+
     pub fn parse(source: &str) -> Result<Self, DefinitionError> {
         Self::parse_in(source, &mut NoImportResolver)
     }
@@ -99,7 +118,7 @@ impl Schema {
             }
             TypeRef::Bool
             | TypeRef::Char
-            | TypeRef::String(_)
+            | TypeRef::String(..)
             | TypeRef::Bytes(_)
             | TypeRef::Number(..) => {}
         }

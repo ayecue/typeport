@@ -182,11 +182,28 @@ impl Member {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum StringEncoding {
+    #[default]
+    Utf8,
+    Utf16Le,
+}
+
+impl StringEncoding {
+    #[must_use]
+    pub fn type_name(self) -> &'static str {
+        match self {
+            Self::Utf8 => "string",
+            Self::Utf16Le => "string<utf16le>",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum TypeRef {
     Bool,
     Char,
-    String(StringRequirements),
+    String(StringEncoding, StringRequirements),
     Bytes(Length),
     Number(NumberKind, Range),
     List(Box<TypeRef>, Length),
@@ -201,6 +218,17 @@ pub enum TypeRef {
 }
 
 impl TypeRef {
+    /// Tests this value's inline encoding. Declared types have their own codecs.
+    #[must_use]
+    pub fn uses_utf16_le(&self) -> bool {
+        match self {
+            Self::String(encoding, _) => *encoding == StringEncoding::Utf16Le,
+            Self::List(item, _) | Self::Nullable(item) => item.uses_utf16_le(),
+            Self::Record { key, value, .. } => key.uses_utf16_le() || value.uses_utf16_le(),
+            _ => false,
+        }
+    }
+
     #[must_use]
     pub fn non_null(&self) -> &Self {
         match self {
@@ -214,12 +242,13 @@ impl TypeRef {
         matches!(self, Self::Nullable(_))
     }
 
+    /// Whether a constant has the required value type, independent of wire encoding and bounds.
     #[must_use]
     pub fn is_same_type(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Bool, Self::Bool)
             | (Self::Char, Self::Char)
-            | (Self::String(_), Self::String(_))
+            | (Self::String(..), Self::String(..))
             | (Self::Bytes(_), Self::Bytes(_)) => true,
             (Self::Number(kind, _), Self::Number(other, _)) => kind == other,
             (Self::List(item, _), Self::List(other, _))
@@ -241,7 +270,7 @@ impl TypeRef {
     pub fn has_requirements(&self) -> bool {
         match self {
             Self::Bool | Self::Char | Self::Declaration(_) => false,
-            Self::String(requirements) => !requirements.is_any(),
+            Self::String(_, requirements) => !requirements.is_any(),
             Self::Bytes(length) => !length.is_any(),
             Self::Number(_, bounds) => !bounds.is_any(),
             Self::List(item, length) => !length.is_any() || item.has_requirements(),
@@ -255,7 +284,7 @@ impl TypeRef {
     /// The keyword `record<V>` abbreviates: a record with `string` keys of any length.
     #[must_use]
     pub fn is_any_string(&self) -> bool {
-        matches!(self, Self::String(requirements) if requirements.is_any())
+        matches!(self, Self::String(StringEncoding::Utf8, requirements) if requirements.is_any())
     }
 }
 

@@ -87,18 +87,23 @@ impl<'a> Ts<'a> {
 
     /// A runtime without the contract marker fails to typecheck and to load.
     pub fn create_marker_imports(&self, packages: &[(&str, &str)]) -> Vec<Statement<'a>> {
+        self.create_versioned_marker_imports(packages, |_| GENERATED_CODE_MARKER)
+    }
+
+    pub fn create_versioned_marker_imports(
+        &self,
+        packages: &[(&str, &str)],
+        marker_for: impl Fn(&str) -> &'static str,
+    ) -> Vec<Statement<'a>> {
         let mut statements = Vec::new();
         let mut aliases = Vec::new();
 
         for (package, specifier) in packages {
-            let alias = Self::create_marker_alias(package);
+            let marker = marker_for(package);
+            let alias = Self::create_marker_alias(package, marker);
             let specifier_node = ImportDeclarationSpecifier::new_import_specifier(
                 SPAN,
-                ModuleExportName::new_identifier_name(
-                    SPAN,
-                    self.allocate_text(GENERATED_CODE_MARKER),
-                    self,
-                ),
+                ModuleExportName::new_identifier_name(SPAN, self.allocate_text(marker), self),
                 self.create_binding(&alias),
                 ImportOrExportKind::Value,
                 self,
@@ -123,11 +128,11 @@ impl<'a> Ts<'a> {
         statements
     }
 
-    fn create_marker_alias(package: &str) -> String {
+    fn create_marker_alias(package: &str, marker: &str) -> String {
         let name = package.rsplit('/').next().unwrap_or(package);
-        let version = GENERATED_CODE_MARKER.trim_start_matches("GENERATED_CODE");
+        let version_suffix = marker.trim_start_matches("GENERATED_CODE");
 
-        format!("{}{version}", name.to_uppercase().replace('-', "_"))
+        format!("{}{version_suffix}", name.to_uppercase().replace('-', "_"))
     }
 
     pub fn create_namespace_import(&self, namespace: &str, source: &str) -> Statement<'a> {

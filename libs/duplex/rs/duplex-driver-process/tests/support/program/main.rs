@@ -4,7 +4,7 @@ mod settings;
 mod sleeper;
 mod thread_state;
 #[rustfmt::skip]
-#[allow(clippy::pedantic, reason = "generated code, as typeport-generator-rs writes it")]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "../protocol/work_provider.generated.rs"]
 mod work_provider;
 

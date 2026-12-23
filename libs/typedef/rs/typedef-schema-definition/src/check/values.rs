@@ -113,7 +113,7 @@ impl SchemaCheck<'_> {
 
     pub(super) fn accepts_literals(schema: &Schema, ty: &TypeRef) -> bool {
         match ty {
-            TypeRef::Bool | TypeRef::Char | TypeRef::String(_) | TypeRef::Number(..) => true,
+            TypeRef::Bool | TypeRef::Char | TypeRef::String(..) | TypeRef::Number(..) => true,
             TypeRef::Declaration(name) => matches!(
                 schema
                     .find_declaration(name)

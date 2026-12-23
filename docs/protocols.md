@@ -54,6 +54,7 @@ Documentation comments are copied into generated code. Types, variants, members,
 - `T?` is nullable. `name?: T` is an optional field, distinct from null. `flatten name: Struct` embeds the struct's fields in its holder.
 - `struct B extends A { ... }` declares the fields of `A` first, then its own, in one layout. Generated Rust structs have every field; TypeScript and C# classes extend the class of `A`. A struct extends one struct and can't change which in a minor version.
 - `fixed32` and `fixed64` are unsigned fixed-width integers. TypeScript uses `bigint` for all 64-bit integers and `Uint8Array` for bytes.
+- [String encodings](schemas.md#string-encodings) apply to message fields, handshake payloads, responses and stream items. For example, `message Read { path: string } -> Stream<string<utf16le>>` uses UTF-8 for the path and UTF-16LE for each response item. Message limits count wire bytes; string requirements count UTF-8 bytes.
 - Enum members have explicit unique values below 2³² or implicit sequential values.
 - `const NAME: T = value;` declares a scalar or enum constant. Constants cannot reference other constants.
 - `name: T = value` supplies a default for older peers and generated constructors. Defaults may be literals, enum members, constants, null, lists of them such as `["src", "gs"]`, and records of them such as `{ "name": 1 }` or `{ Warning: 1 }` for enumeration keys; bytes and unions only allow null; a struct also allows `{}` when each of its fields is optional or has a default. A defaulted field is neither optional nor flattened.
@@ -210,6 +211,11 @@ Rust, TypeScript, and C# conformance tests read and write every fixture in [`lib
 
 Core layouts, behavior, and executable scenarios live in [`libs/duplex/`](../libs/duplex/). See [`libs/duplex/SPEC.md`](../libs/duplex/SPEC.md) for hubs, transports, batching, security, connections, streams, limits, and backpressure.
 
+The Rust, TypeScript and .NET hubs check the [incoming processing budget](../libs/duplex/SPEC.md#incoming-processing)
+between handlers. When a handler exhausts the 1 ms budget, the hub yields before starting the
+next queued handler. A single synchronous decode or handler can still take longer than 1 ms
+and delay other connections on the same thread.
+
 | Transport                       | Rust                               | TypeScript                                 |
 | ------------------------------- | ---------------------------------- | ------------------------------------------ |
 | Worker                          | `duplex-driver-web`                | `@typeport/duplex-driver-worker`           |
@@ -223,3 +229,25 @@ Core layouts, behavior, and executable scenarios live in [`libs/duplex/`](../lib
 Rust drivers enable no feature by default; the [driver features](../libs/duplex/README.md#driver-features) list what a program enables, such as `stdio` of `duplex-driver-stream` for duplex over standard input and output.
 
 Drivers advertise `CLIENT`, `PROVIDER`, and `PERSISTENT` capabilities. Channels require a compatible driver. Protocols whose clients receive unsolicited messages require `PERSISTENT`. Driver packages document transport-specific setup and limits; TypeScript packages are indexed in the [TypeScript guide](../libs/duplex/ts/README.md#packages).
+
+### Borrowing request data in Rust
+
+`Channel::handle` and generated routers receive owned requests. For an incoming request with fields
+that can borrow from the frame, the Rust generator also supplies a view such as `ConfirmRef<'a>`.
+Register `handle_ref` on the receiving channel to use it:
+
+```rust
+user.handle_ref::<Confirm>(|message, response, next| {
+    if message.question.ends_with('?') {
+        response.respond(true);
+    } else {
+        next.call(message.into_owned(), response);
+    }
+})?;
+```
+
+Here `message.question` is an `&str` valid for the duration of the callback. A handler can retain
+the responder independently. Call `into_owned()` to retain the request or forward it to a regular
+handler. Register the borrowed handler first, before attaching a router for that request.
+`handle_ref` returns `HandlerAlreadyRegistered` if the request already has a handler. Both forms
+use the negotiated minor, input validation settings and the same rejection rules.

@@ -1,7 +1,7 @@
 use typecast_binary::BinaryWriter;
 use typecast_core::{
-    BorrowDecode, Codec, CodecError, CodecFailure, Decode, Encode, NEWEST_MINOR, ValidatedDecode,
-    ValidatedEncode,
+    BorrowDecode, Codec, CodecError, CodecFailure, Decode, Encode, NEWEST_MINOR, StringLayout,
+    ValidatedDecode, ValidatedEncode,
 };
 use typedef_core::{Validation, ValidationError};
 
@@ -16,17 +16,41 @@ pub(crate) trait PayloadCodec: Codec {
     fn encode_into<T: Encode<Self> + ?Sized>(
         value: &T,
         frames: &mut BinaryWriter,
+        layout: &'static StringLayout,
     ) -> Result<(), Error> {
         let mut writer = Self::create_writer(frames.replace_bytes(Vec::new()), frames.minor());
-        let result = value.encode(&mut writer);
+        let result = Self::write_with_layout(&mut writer, layout, |writer| value.encode(writer));
 
         frames.replace_bytes(Self::into_bytes(writer));
 
         result.map_err(Error::from_codec_error)
     }
 
-    fn encode_to_bytes<T: Encode<Self> + ?Sized>(value: &T) -> Result<Vec<u8>, Error> {
-        Self::to_bytes(value).map_err(Error::from_codec_error)
+    fn encode_to_bytes<T: Encode<Self> + ?Sized>(
+        value: &T,
+        layout: &'static StringLayout,
+    ) -> Result<Vec<u8>, Error> {
+        if matches!(layout, StringLayout::Utf8) {
+            return Self::to_bytes(value).map_err(Error::from_codec_error);
+        }
+        let mut writer = Self::create_writer(Vec::new(), NEWEST_MINOR);
+        Self::write_with_layout(&mut writer, layout, |writer| value.encode(writer))
+            .map_err(Error::from_codec_error)?;
+        Ok(Self::into_bytes(writer))
+    }
+
+    fn decode_handshake<T: Decode<Self>>(
+        bytes: &[u8],
+        layout: &'static StringLayout,
+    ) -> Result<T, Error> {
+        if matches!(layout, StringLayout::Utf8) {
+            return Self::from_bytes(bytes).map_err(Error::from_codec_error);
+        }
+        let mut reader = Self::create_reader(bytes, NEWEST_MINOR, false);
+        let value = Self::read_with_layout(&mut reader, layout, T::decode)
+            .map_err(Error::from_codec_error)?;
+        Self::verify_end(&reader).map_err(Error::from_codec_error)?;
+        Ok(value)
     }
 
     fn decode_with_validation<T: ValidatedDecode<Self>>(
@@ -34,10 +58,28 @@ pub(crate) trait PayloadCodec: Codec {
         minor: u16,
         validates: bool,
         validation: &Validation,
+        layout: &'static StringLayout,
     ) -> Result<T, Error> {
         let mut reader = Self::create_reader(body, minor, validates);
-        let value =
-            T::decode_with_validation(&mut reader, validation).map_err(Error::from_codec_error)?;
+        let value = Self::read_with_layout(&mut reader, layout, |reader| {
+            T::decode_with_validation(reader, validation)
+        })
+        .map_err(Error::from_codec_error)?;
+
+        Self::verify_end(&reader).map_err(Error::from_codec_error)?;
+
+        Ok(value)
+    }
+
+    fn decode_ref_with_validation<'a, T: BorrowDecode<'a, Self>>(
+        body: &'a [u8],
+        minor: u16,
+        validates: bool,
+        validation: &Validation,
+    ) -> Result<T, Error> {
+        let mut reader = Self::create_reader(body, minor, validates);
+        let value = T::decode_ref_with_validation(&mut reader, validation)
+            .map_err(Error::from_codec_error)?;
 
         Self::verify_end(&reader).map_err(Error::from_codec_error)?;
 
@@ -53,17 +95,20 @@ pub(crate) trait PayloadCodec: Codec {
 
         Self::verify_end(&reader).map_err(Error::from_codec_error)?;
 
-        Self::encode_into(&value, frames)
+        Self::encode_into(&value, frames, &StringLayout::Utf8)
     }
 }
 
 impl<C: Codec> PayloadCodec for C {}
 
+type DecodeValue<T> = fn(&[u8], u16, bool, &Validation, &'static StringLayout) -> Result<T, Error>;
+
 pub(crate) struct ValueCodec<T> {
+    layout: &'static StringLayout,
     validate: fn(&T, &Validation) -> Result<(), ValidationError>,
-    encode_into: fn(&T, &mut BinaryWriter) -> Result<(), Error>,
-    encode_to_bytes: fn(&T) -> Result<Vec<u8>, Error>,
-    decode: fn(&[u8], u16, bool, &Validation) -> Result<T, Error>,
+    encode_into: fn(&T, &mut BinaryWriter, &'static StringLayout) -> Result<(), Error>,
+    encode_to_bytes: fn(&T, &'static StringLayout) -> Result<Vec<u8>, Error>,
+    decode: DecodeValue<T>,
 }
 
 impl<T> Clone for ValueCodec<T> {
@@ -75,11 +120,12 @@ impl<T> Clone for ValueCodec<T> {
 impl<T> Copy for ValueCodec<T> {}
 
 impl<T> ValueCodec<T> {
-    pub(crate) fn new<C: Codec>() -> Self
+    pub(crate) fn new<C: Codec>(layout: &'static StringLayout) -> Self
     where
         T: ValidatedDecode<C> + ValidatedEncode<C>,
     {
         Self {
+            layout,
             validate: T::validate,
             encode_into: C::encode_into::<T>,
             encode_to_bytes: C::encode_to_bytes::<T>,
@@ -94,7 +140,7 @@ impl<T> ValueCodec<T> {
         validates: bool,
         validation: &Validation,
     ) -> Result<T, Error> {
-        (self.decode)(body, minor, validates, validation)
+        (self.decode)(body, minor, validates, validation, self.layout)
     }
 
     pub(crate) fn encode_payload(self, value: &T) -> CodecPayload<'_, T> {
@@ -118,7 +164,7 @@ impl<S, E, I, F> Clone for StreamCodec<S, E, I, F> {
 impl<S, E, I, F> Copy for StreamCodec<S, E, I, F> {}
 
 impl<S, E, I, F> StreamCodec<S, E, I, F> {
-    pub(crate) fn new<C: Codec>() -> Self
+    pub(crate) fn new<C: Codec, M: Message>() -> Self
     where
         S: ValidatedDecode<C> + ValidatedEncode<C>,
         E: ValidatedDecode<C> + ValidatedEncode<C>,
@@ -126,10 +172,10 @@ impl<S, E, I, F> StreamCodec<S, E, I, F> {
         F: ValidatedDecode<C> + ValidatedEncode<C>,
     {
         Self {
-            start: ValueCodec::new::<C>(),
-            end: ValueCodec::new::<C>(),
-            item: ValueCodec::new::<C>(),
-            failure: ValueCodec::new::<C>(),
+            start: ValueCodec::new::<C>(M::RESPONSE_START_LAYOUT),
+            end: ValueCodec::new::<C>(M::RESPONSE_END_LAYOUT),
+            item: ValueCodec::new::<C>(M::RESPONSE_ITEM_LAYOUT),
+            failure: ValueCodec::new::<C>(M::FAILURE_LAYOUT),
         }
     }
 }
@@ -154,11 +200,11 @@ impl<T> Payload for CodecPayload<'_, T> {
     }
 
     fn encode_into(&self, frames: &mut BinaryWriter) -> Result<(), Error> {
-        (self.codec.encode_into)(self.value, frames)
+        (self.codec.encode_into)(self.value, frames, self.codec.layout)
     }
 
     fn encode_to_bytes(&self) -> Result<Vec<u8>, Error> {
-        (self.codec.encode_to_bytes)(self.value)
+        (self.codec.encode_to_bytes)(self.value, self.codec.layout)
     }
 }
 
@@ -226,11 +272,11 @@ where
     M::Exchange: ExchangeCodec<C>,
 {
     fn encode_into(&self, frames: &mut BinaryWriter) -> Result<(), Error> {
-        C::encode_into(self, frames)
+        C::encode_into(self, frames, &StringLayout::Utf8)
     }
 
     fn encode_body(&self) -> Result<Vec<u8>, Error> {
-        C::encode_to_bytes(self)
+        C::encode_to_bytes(self, &StringLayout::Utf8)
     }
 
     fn transcode(body: &[u8], frames: &mut BinaryWriter) -> Result<(), Error> {
@@ -238,7 +284,7 @@ where
     }
 
     fn create_handle(exchange: Option<OutgoingExchange>) -> HandleOf<Self> {
-        <M::Exchange as ExchangeCodec<C>>::create_handle(exchange)
+        <M::Exchange as ExchangeCodec<C>>::create_handle::<M>(exchange)
     }
 }
 
@@ -265,11 +311,11 @@ where
         validates: bool,
         validation: &Validation,
     ) -> Result<Self, Error> {
-        C::decode_with_validation(body, minor, validates, validation)
+        C::decode_with_validation(body, minor, validates, validation, &StringLayout::Utf8)
     }
 
     fn create_responder(exchange: &IncomingExchange) -> ResponderOf<Self> {
-        <M::Exchange as ExchangeCodec<C>>::create_responder(exchange)
+        <M::Exchange as ExchangeCodec<C>>::create_responder::<M>(exchange)
     }
 }
 
@@ -294,16 +340,7 @@ where
         validates: bool,
         validation: &Validation,
     ) -> Result<Self::Ref<'a>, Error> {
-        let mut reader = C::create_reader(body, minor, validates);
-        let value = <N::Ref<'a> as BorrowDecode<'a, C>>::decode_ref_with_validation(
-            &mut reader,
-            validation,
-        )
-        .map_err(Error::from_codec_error)?;
-
-        C::verify_end(&reader).map_err(Error::from_codec_error)?;
-
-        Ok(value)
+        C::decode_ref_with_validation(body, minor, validates, validation)
     }
 }
 
@@ -331,27 +368,27 @@ where
     (): Encode<C>,
 {
     fn decode_open(bytes: &[u8]) -> Result<Pr::Open, Error> {
-        C::from_bytes(bytes).map_err(Error::from_codec_error)
+        C::decode_handshake(bytes, Pr::OPEN_LAYOUT)
     }
 
     fn encode_ack(ack: &Pr::Ack) -> Result<Vec<u8>, Error> {
-        C::encode_to_bytes(ack)
+        C::encode_to_bytes(ack, Pr::ACK_LAYOUT)
     }
 
     fn decode_ack(bytes: &[u8]) -> Result<Pr::Ack, Error> {
-        C::from_bytes(bytes).map_err(Error::from_codec_error)
+        C::decode_handshake(bytes, Pr::ACK_LAYOUT)
     }
 
     fn create_unit_ack() -> Result<Pr::Ack, Error> {
-        Self::decode_ack(&C::encode_to_bytes(&())?)
+        Self::decode_ack(&C::encode_to_bytes(&(), &StringLayout::Utf8)?)
     }
 
     fn encode_refusal(refusal: &Pr::Refusal) -> Result<Vec<u8>, Error> {
-        C::encode_to_bytes(refusal)
+        C::encode_to_bytes(refusal, Pr::REFUSAL_LAYOUT)
     }
 
     fn decode_refusal(bytes: &[u8]) -> Result<Pr::Refusal, Error> {
-        C::from_bytes(bytes).map_err(Error::from_codec_error)
+        C::decode_handshake(bytes, Pr::REFUSAL_LAYOUT)
     }
 }
 

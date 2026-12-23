@@ -129,6 +129,59 @@ Generated declarations expose definition tags without affecting their binary lay
 
 Use `Tag.find`, `Tag.findAll` and `FieldMetadata.findByTag` from `@typeport/typedef-core` to query this metadata. Tag declaration rules are canonical in [`docs/protocols.md`](../../../docs/protocols.md#tags).
 
+## Receiving batches over Node streams
+
+`StreamDriver` normally calls `Receiver.receive(batch)`. A receiver can also implement
+`receiveReusable(batch)` for batches assembled across reads. The driver calls one method per
+batch. Return `true` only if no code will read those bytes again. The transport can release a
+batch of fragments once the message assembler has copied them. The transport retains the batch if any
+endpoint needs the original bytes, an endpoint lacks `receiveReusable`, or the session is secure.
+See [record storage](../../../docs/codecs.md#streams-of-records) for the reuse limit. Drivers still own
+every outbound batch passed to `Driver.send`.
+
+### Batching writes
+
+Send independent requests on the same connection before awaiting their responses. For example,
+given a bounded set of `Add` requests, `await Promise.all(requests.map(request => user.send(request)))`
+lets their frames share a batch. Choose a concurrency limit that fits the channel's pending-message
+limit and the application's latency budget. Requests on different sockets always require separate writes.
+
+The Node stream driver schedules stream segments and credit updates after the current promise
+continuations. This lets a response end share a write with its last items, and lets a reader that
+consumes several items at once send its credit updates together. The receiver still grants credit at
+half the window. A full batch or channel close flushes immediately. A continuous chain of awaited
+writes also flushes after 1,024 further writes while the callback is pending.
+
+Custom drivers can implement `Driver.deferStreamFlush(flush)` to run `flush` once after the current
+promise jobs. The transport calls this hook from a deferred task. Drivers that omit it keep the
+standard microtask scheduling.
+
+### Serving TCP connections on multiple Node processes
+
+Use [Node's cluster module](https://nodejs.org/api/cluster.html) to share a listening port.
+Create the `StreamDriver`, channels and routers inside each worker's connection callback. For
+example, with a generated `CalculatorChannel` and an application `Calculator` router:
+
+```ts
+import cluster from 'node:cluster';
+import { createServer } from 'node:net';
+import { StreamDriver } from '@typeport/duplex-driver-stream';
+
+if (cluster.isPrimary) {
+  for (let i = 0; i < 2; i++) cluster.fork();
+} else {
+  createServer((socket) => {
+    const driver = StreamDriver.createFromTcp(socket);
+    new CalculatorChannel(driver).use(new Calculator());
+  }).listen(8080, '127.0.0.1');
+}
+```
+
+Each worker has its own hub, memory and event loop. It decodes and handles a connection's messages
+in order without copying decoded values between processes. Application state shared by multiple
+clients needs explicit coordination across workers. Node distributes new connections without migrating existing connections. If bulk traffic needs to be isolated from latency-sensitive requests, use
+separate listener processes and direct each class of traffic to its own port.
+
 ## Worker channels
 
 `WorkerHost` declares each channel once and exposes the typed result as `host.channels`:
@@ -150,6 +203,113 @@ host.channels.io.closeEvent.then((reason) => showFailure(reason));
 `OutputRouter` and `KeyboardInput` stand for the page's own routers of the io protocol's messages. The host sends its own `MessagePort` first, followed by ports for relays declared with `{ relays: [{ transport, protocol, peer }] }`. The message data is a `Uint32Array` of relayed channel ids. `host.transport` can also carry channels not listed in the declarations. Closing the host or a worker failure closes declared and relayed connections with the host's reason.
 
 In the worker, call `await WorkerScope.accept(self)` while the script starts. Open a channel over `scope.findTransport(protocol)` to select its relayed transport or fall back to `scope.transport`; use `scope.findPortTransport(protocol)` when a missing relay should return `undefined`. Rust workers use the equivalent `duplex-driver-web::WorkerScope::accept()` API.
+
+## Measuring request latency
+
+Run `pnpm --filter @typeport/duplex-core bench:tcp` to measure requests over TCP loopback on Node.
+The benchmark warms up each connection and reports median and p95 times in microseconds, measured
+from the start of the first send. `submit` ends when all sends have returned, `complete` when all
+responses have arrived. `first small reply` tracks the first 32-byte request in a burst, including
+when a 1 MiB request precedes it. Compare runs on an idle machine.
+
+### Multiple TCP clients
+
+The [client benchmark](duplex-core/bench/clients/run.ts) starts a new server for each case.
+Each TCP connection has its own transport. By default a single thread runs the server's Duplex handlers.
+Separate Node processes drive the connections:
+
+```sh
+pnpm --filter @typeport/duplex-core bench:clients node
+cargo build --release -p duplex-driver-stream --example clients --features security
+pnpm --filter @typeport/duplex-core bench:clients rust
+```
+
+For a comparison across all three servers, use the same generated `Log` and `Progress` notifications.
+Each client waits for `Progress` before sending another `Log`. The .NET provider supports only these
+cases in this harness. Its stream driver also uses a reader thread per socket. Use `ENCRYPTION=noise`
+for encrypted traffic. The .NET TLS benchmark uses its own certificate and runs separately.
+
+```sh
+dotnet build libs/duplex/dotnet/duplex-bench -c Release
+pnpm --filter @typeport/duplex-core bench:clients node notify-10 notify-500
+pnpm --filter @typeport/duplex-core bench:clients rust notify-10 notify-500
+pnpm --filter @typeport/duplex-core bench:clients dotnet notify-10 notify-500
+```
+
+Append case names to select a subset, for example `node small-10 large paused`. Run on an idle machine with `ps` available and enough file descriptors for the server sockets. Each group uses
+up to `WORKERS` processes (default 5), with one outstanding operation per connection by default. Clients run
+for one second to warm up, then count completions over `DURATION_MS` (default 3000). A slower
+response postpones the next send, so throughput measures this closed-loop workload.
+
+| Case | Load on the server |
+|---|---|
+| `small-1`, `small-10`, `small-50`, `small-100`, `small-500` | Each client repeats a `Confirm` request with a 32-byte question. |
+| `notify-1`, `notify-10`, `notify-100`, `notify-500` | Each client sends `Log("a short log line")` and checks that the reply reports `Phase.Active`. These are the default cases for `dotnet`; select them explicitly for `node` or `rust`. |
+| `large`, `borrowed` | Ten small clients plus one repeating a 4 MiB question. `borrowed` uses the Rust server's `handle_ref` for all eleven clients. |
+| `paced`, `paced-utf8` | Same as `large`, with one 4 MiB question scheduled every 40 ms (100 MiB/s). Missed sends are skipped. `paced` uses ASCII; `paced-utf8` uses two-byte `é` characters followed by `x?` for the same encoded length. |
+| `paused` | Ten small clients plus one that stops reading while the server sends three 3 MiB `Log` notifications. The benchmark checks the driver's write queue during the pause and verifies delivery after the reader resumes. |
+| `streams`, `send-all`, `mixed` | Ten clients read `Count` responses of 256 items. `send-all` uses `sendAll` or `send_all` in place of individual sends. `mixed` adds two readers that wait 5 ms after every 16 items except the last group. Clients check item order and the final sum. |
+| `churn` | Ten small clients plus one that connects, sends a request, disconnects, and waits 10 ms before reconnecting. |
+
+`Confirm` goes from the calculator to the user, so the TCP caller has the protocol's provider
+role in the question cases. For `Count` the caller has the client role. All sockets use loopback
+with health checks off, so the results leave out wide-area network effects.
+
+Each output line is a JSON object. Within each workload group, `perSecond` counts completed
+requests, entire streams, or reconnect cycles. `p50`, `p95` and `p99` are pooled round-trip times
+in **milliseconds**, with individual counts and percentiles under `clients`. Churn includes the
+TCP connection and Duplex handshake and excludes the 10 ms wait. `fairness` is Jain's index
+for client completion counts within the group (1 means equal counts). Compare the small clients
+with `small-10` and the fast stream readers with `streams` to see how much other clients affect them.
+
+`STREAM_WINDOW` sets the receive window for all stream readers. The benchmark uses 16 to
+exercise credit replenishment. Set `STREAM_WINDOW=default` to let the channel choose its normal
+window (4096 for this protocol over TCP). The slow readers still pause every 16 items.
+
+`IN_FLIGHT` sets the number of concurrent requests on each **small-request** connection.
+Each completed request is replaced immediately. Latency is measured per request, and fairness
+still compares sockets. To maintain a total of 500 outstanding requests while changing how many
+can share a batch, compare:
+
+```sh
+pnpm --filter @typeport/duplex-core bench:clients node small-500
+IN_FLIGHT=5 pnpm --filter @typeport/duplex-core bench:clients node small-100
+IN_FLIGHT=10 pnpm --filter @typeport/duplex-core bench:clients node small-50
+```
+
+Set `SERVER_WORKERS` to run a [clustered Node server](duplex-core/bench/clients/server.ts):
+
+```sh
+SERVER_WORKERS=2 pnpm --filter @typeport/duplex-core bench:clients node large paced-utf8 small-500 streams
+```
+
+For workloads with one large sender (`large`, `paced`, `paced-utf8` and Rust `borrowed`), use
+`ISOLATE_BULK=1` to connect that sender to a second server on a separate port. The other ten
+connections share the first server. This lets you compare two dedicated listeners with two
+workers sharing one port. Leave `SERVER_WORKERS` at 1 for the dedicated listeners. Check both
+the slowest client's count and group throughput: one worker can be busy while another is idle.
+
+```sh
+ISOLATE_BULK=1 pnpm --filter @typeport/duplex-core bench:clients node large paced-utf8
+```
+
+Set `ENCRYPTION=noise` to use Duplex's own [security](../SPEC.md#security) with pinned identities on
+both sides, or `ENCRYPTION=tls` to run Duplex over TLS 1.3, where the client verifies a certificate
+created for the run by `openssl`. `TLS_CIPHER` selects the TLS cipher suite, by default
+`TLS_AES_256_GCM_SHA384`. The Node clients can limit the throughput of either
+server, so compare `cpu` as well.
+
+```sh
+ENCRYPTION=noise pnpm --filter @typeport/duplex-core bench:clients rust small-10 large churn
+ENCRYPTION=tls TLS_CIPHER=TLS_CHACHA20_POLY1305_SHA256 pnpm --filter @typeport/duplex-core bench:clients node small-10
+```
+
+`cpu` measures server CPU time as a percentage of one core, including runtime threads.
+With multiple processes, the samples sum CPU time and RSS across all servers, including the
+cluster primary when present. Shared memory may appear in more than one process's RSS.
+`peakMiB` is the highest resident memory sample taken about every 250 ms. Both use `ps` and
+exclude the load generators; CPU precision depends on the platform's `ps` time resolution.
+`queued` contains driver queue samples in bytes for the paused socket.
 
 ## Regenerating checked-in modules
 

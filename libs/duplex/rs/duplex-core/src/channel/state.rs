@@ -8,6 +8,7 @@ use typecast_stream::ChunkAssembler;
 
 use super::close::CloseFuture;
 use super::connection::{Connection, ConnectionState, Health, VersionTable};
+use super::deferral::DeferredFrames;
 use super::exchange::ChannelIo;
 use super::hooks::HookRegistry;
 use super::message::MessageTable;
@@ -38,7 +39,11 @@ pub(crate) struct ChannelState<P: Peer, D: Driver> {
     pub(super) hooks: HookRegistry<P::Protocol>,
     pub(super) close_emitters: RefCell<Vec<oneshot::Sender<ErrorCode>>>,
     pub(super) fragments: RefCell<ChunkAssembler>,
+    pub(super) handshake_fragments: RefCell<Option<Box<ChunkAssembler>>>,
     pub(super) deadline: RefCell<Option<(Duration, TimerOf<D>)>>,
+    pub(super) open_retry: RefCell<Option<TimerOf<D>>>,
+    pub(super) deferred_frames: RefCell<DeferredFrames>,
+    pub(super) write_retry: RefCell<Option<TimerOf<D>>>,
     active: Cell<Option<ActiveSession>>,
 }
 
@@ -110,7 +115,11 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
                     hooks: HookRegistry::default(),
                     close_emitters: RefCell::default(),
                     fragments: RefCell::default(),
+                    handshake_fragments: RefCell::default(),
                     deadline: RefCell::new(None),
+                    open_retry: RefCell::new(None),
+                    deferred_frames: RefCell::default(),
+                    write_retry: RefCell::new(None),
                     active: Cell::new(None),
                     handshake,
                 })
@@ -341,6 +350,10 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
             .transport
             .upgrade()
             .ok_or(Error::ChannelEnd(ErrorCode::ConnectionLoss))?;
+
+        if !self.flush_deferred_frames() {
+            return Err(Error::Rejection(ErrorCode::Overload));
+        }
 
         transport.write(
             Self::create_route(connection),

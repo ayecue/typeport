@@ -79,7 +79,7 @@ impl Encode<Binary> for Conversion {
 
 impl Decode<Binary> for Conversion {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let length: super::units::Length = reader
+        let field_length: super::units::Length = reader
             .read_at_minor(
                 ImportMinorMapping(&[1]).resolve(reader.minor()),
                 |reader| {
@@ -87,7 +87,7 @@ impl Decode<Binary> for Conversion {
                     Ok(value)
                 },
             )?;
-        Ok(Self { length })
+        Ok(Self { length: field_length })
     }
 }
 
@@ -129,11 +129,11 @@ impl Metadata for Measure {
 
 impl Protocol for Measure {
     const CHANNEL: &'static str = "measure";
-    const CHANNEL_ID: u32 = 280966367;
+    const CHANNEL_ID: u32 = 280_966_367;
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 826856009,
+            fingerprint: 826_856_009,
             status: VersionStatus::Current,
         },
     ];
@@ -228,7 +228,7 @@ impl Encode<Binary> for Normalize {
 
 impl Decode<Binary> for Normalize {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let length: super::units::Length = reader
+        let field_length: super::units::Length = reader
             .read_at_minor(
                 ImportMinorMapping(&[1]).resolve(reader.minor()),
                 |reader| {
@@ -236,7 +236,7 @@ impl Decode<Binary> for Normalize {
                     Ok(value)
                 },
             )?;
-        Ok(Self { length })
+        Ok(Self { length: field_length })
     }
 }
 
@@ -286,14 +286,14 @@ pub trait MeterRouter: 'static {
 
 pub fn attach_dispatch<D: Driver, T: Dispatch, C: Codec>(
     channel: &Channel<Meter, D, C>,
-    dispatch: Rc<T>,
+    dispatch: &Rc<T>,
 )
 where
     Normalize: Message<Sender = User, Exchange = ValueResponse<Conversion, Infallible>>
         + InboundMessage<C>,
 {
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Normalize, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
@@ -301,6 +301,10 @@ where
     }
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "every message is sent by reference, whatever its size"
+)]
 pub trait MeterChannel {}
 
 impl<D: Driver, C: Codec> MeterChannel for Channel<Meter, D, C> {}

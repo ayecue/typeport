@@ -43,11 +43,11 @@ impl InputHandle {
         }
 
         if let Event::Item(body) = &event {
-            self.window.record_receipt(body.bytes().len());
+            self.window.record_receipt(body.len());
         }
 
         self.is_complete = event.ends();
-        if self.next.is_none() {
+        if self.next.is_none() && self.later.is_empty() {
             self.next = Some(event);
         } else {
             self.later.push_back(event);
@@ -59,12 +59,8 @@ impl InputHandle {
     }
 
     pub(crate) fn poll(&mut self, context: &mut Context<'_>) -> Poll<Event> {
-        match self.next.take() {
-            Some(event) => {
-                self.next = self.later.pop_front();
-
-                Poll::Ready(event)
-            }
+        match self.next.take().or_else(|| self.later.pop_front()) {
+            Some(event) => Poll::Ready(event),
             None => {
                 self.waker = Some(context.waker().clone());
 
@@ -73,11 +69,19 @@ impl InputHandle {
         }
     }
 
+    pub(crate) fn is_complete(&self) -> bool {
+        self.is_complete
+    }
+
     pub(crate) fn start(&mut self) -> Option<u32> {
         self.window.start()
     }
 
     pub(crate) fn consume_item(&mut self) -> Option<u32> {
+        if self.is_complete {
+            return None;
+        }
+
         self.window.consume_item()
     }
 }

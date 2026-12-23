@@ -48,6 +48,39 @@ public class ValueTests
         Assert.Throws<JsonDecodeException>(() => JsonValue.Bytes.Read(JsonReader.Parse("\"*\"")));
     }
 
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("plain é東", "plain é東")]
+    [InlineData("\"start", "\\\"start")]
+    [InlineData("end\\", "end\\\\")]
+    [InlineData("a\n\r\t\b\fb\u0001c", "a\\n\\r\\t\\b\\fb\\u0001c")]
+    [InlineData("a😀b😀\"😀", "a😀b😀\\\"😀")]
+    public void ShouldEscapeOnlyTheCharactersThatNeedIt(string value, string content)
+    {
+        Assert.Equal($"\"{content}\"", JsonWriter.FormatStringLiteral(value));
+    }
+
+    [Fact]
+    public void ShouldWriteTextThatGrowsWhenEscaped()
+    {
+        var controls = new string('\u0001', 1000);
+        var quotes = new string('"', 1000);
+        var expected = string.Concat(Enumerable.Repeat("\\u0001", 1000).Append("é😀"));
+
+        Assert.Equal($"\"{expected}\"", JsonWriter.FormatStringLiteral(controls + "é😀"));
+        Assert.Equal(
+            quotes,
+            JsonValue.String.Read(JsonReader.Parse(JsonText.Write(JsonValue.String, quotes)))
+        );
+    }
+
+    [Fact]
+    public void ShouldEscapeUnpairedSurrogates()
+    {
+        Assert.Equal("\"a\\ud83d\"", JsonWriter.FormatStringLiteral("a\ud83d"));
+        Assert.Equal("\"\\ude00\\ud83db\"", JsonWriter.FormatStringLiteral("\ude00\ud83db"));
+    }
+
     [Fact]
     public void ShouldReadEscapesAndSurrogatePairs()
     {
@@ -162,6 +195,16 @@ public class ValueTests
             );
 
         Assert.Equal("[[3],[]]", writer.GetText());
+    }
+
+    [Fact]
+    public void ShouldFindANewlineAtANonzeroOffsetWithTheMaximumLimit()
+    {
+        var bytes = Encoding.UTF8.GetBytes("1\n2\n");
+        Assert.Equal(
+            new RecordSpan(2, 3, 4),
+            NewlineEnvelope.Instance.FindRecord(bytes, 2, bytes.Length, int.MaxValue)
+        );
     }
 
     [Fact]

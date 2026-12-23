@@ -1,10 +1,33 @@
-use duplex_core::{Channel, ChannelOptions, ErrorCode};
+use duplex_core::{Channel, ChannelOptions, Driver, ErrorCode};
 use duplex_driver_websocket::{WebSocketOptions, WebSocketServer};
 use duplex_test_support::fixtures::calculator_provider;
 use duplex_test_support::local::run_local;
+use futures_util::StreamExt;
 use tokio_tungstenite::tungstenite::http::StatusCode;
 
 use crate::support::server::{connect, extract_refusal_status};
+
+#[test]
+fn should_count_outstanding_batches_until_flushed() {
+    run_local(async {
+        let mut server = WebSocketServer::bind("127.0.0.1:0", WebSocketOptions::default())
+            .await
+            .expect("server binds");
+        let mut client = connect(server.local_addr(), "/duplex", None)
+            .await
+            .expect("connects");
+        let transport = server.accept().await.expect("accepts");
+        let driver = transport.driver();
+        driver.send(vec![1, 2].into());
+        driver.send(vec![3].into());
+        assert_eq!(driver.queued_bytes(), 3);
+        for expected in [vec![1, 2], vec![3]] {
+            let message = client.next().await.expect("a message").expect("receives");
+            assert_eq!(message.into_data(), expected);
+        }
+        assert_eq!(driver.queued_bytes(), 0);
+    });
+}
 
 #[test]
 fn should_refuse_pages_of_origins_it_does_not_allow_and_other_paths() {

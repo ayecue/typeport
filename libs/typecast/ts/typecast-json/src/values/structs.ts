@@ -71,7 +71,7 @@ export class JsonStruct<T> {
   read(reader: JsonReader): T {
     const object = reader.readObject();
     const fields = this.#getFieldTable();
-    const body: Record<string, unknown> = {};
+    const body: Record<string, unknown> = Object.create(null);
 
     for (const [key, value] of object.getEntries()) {
       const text = key.readString();
@@ -87,7 +87,7 @@ export class JsonStruct<T> {
     }
 
     for (const field of fields.values()) {
-      if (field.property in body || field.fill === undefined) continue;
+      if (Object.hasOwn(body, field.property) || field.fill === undefined) continue;
 
       const fill = field.fill;
 
@@ -104,7 +104,7 @@ export class JsonStruct<T> {
     }
 
     for (const field of fields.values()) {
-      if (field.mandatory === true && !(field.property in body))
+      if (field.mandatory === true && !Object.hasOwn(body, field.property))
         throw object.fail(`the field \`${field.key ?? field.property}\` is missing`);
     }
 

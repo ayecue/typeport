@@ -4,6 +4,7 @@ export class ReceiveWindow {
   readonly #maxWindow: number;
   readonly #itemSize: number | undefined;
   #largestItemSize = 0;
+  #needsResize = false;
   #window: number;
   #remainingCredit = INITIAL_CREDIT;
 
@@ -16,6 +17,7 @@ export class ReceiveWindow {
   recordReceipt(bytes: number): void {
     if (this.#itemSize !== undefined || bytes <= this.#largestItemSize) return;
     this.#largestItemSize = bytes;
+    this.#needsResize = true;
   }
 
   getInitialGrant(): number {
@@ -24,8 +26,11 @@ export class ReceiveWindow {
 
   ackItem(): number {
     if (this.#remainingCredit > 0) this.#remainingCredit--;
-    if (this.#itemSize === undefined && this.#largestItemSize > 0)
+    if (this.#needsResize) {
       this.#window = this.#getWindow(this.#largestItemSize);
+      this.#needsResize = false;
+    }
+
     if (this.#remainingCredit > Math.floor(this.#window / 2)) return 0;
 
     return this.#grant();

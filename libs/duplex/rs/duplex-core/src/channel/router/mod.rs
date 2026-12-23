@@ -9,7 +9,7 @@ pub use message::NextMessage;
 pub(crate) use message::{MessageHandler, MessageHandlerMeta, StreamMode};
 pub use notification::NextNotification;
 pub(crate) use notification::NotificationHandler;
-use typecast_core::Codec;
+use typecast_core::{BorrowDecode, Codec};
 
 use super::connection::PendingConnection;
 use super::message::Body;
@@ -17,7 +17,11 @@ use super::state::ChannelState;
 use crate::codec::{InboundMessage, InboundNotification};
 use crate::driver::Driver;
 use crate::keys::EntryId;
-use crate::protocol::{Exchange, Message, NotificationMessage, Peer, Protocol};
+use crate::protocol::{Exchange, Message, NotificationMessage, Peer, Protocol, RequestMessage};
+
+#[derive(Debug, thiserror::Error)]
+#[error("a borrowed request handler must be registered before any other handler for this request")]
+pub struct HandlerAlreadyRegistered;
 
 pub(crate) type NotificationDispatch = Rc<dyn Fn(&Body)>;
 pub(crate) type MessageDispatch<P, D> = Rc<dyn Fn(&ChannelState<P, D>, EntryId, &Body, bool)>;
@@ -62,6 +66,23 @@ impl<P: Peer, D: Driver> HandlerTable<P, D> {
         Self::find_slot(&mut self.messages.borrow_mut(), M::ID)
             .get_or_insert_with(MessageHandler::new::<C, M>)
             .add::<M>(handler);
+    }
+
+    pub(crate) fn handle_ref<C: Codec, M>(
+        &self,
+        handler: impl for<'a> Fn(M::Ref<'a>, Responder<M>, NextMessage<M>) + 'static,
+    ) -> Result<(), HandlerAlreadyRegistered>
+    where
+        M: InboundMessage<C> + RequestMessage<Sender = P::Remote> + 'static,
+        for<'a> M::Ref<'a>: BorrowDecode<'a, C>,
+    {
+        let mut messages = self.messages.borrow_mut();
+        let slot = Self::find_slot(&mut messages, M::ID);
+        if slot.is_some() {
+            return Err(HandlerAlreadyRegistered);
+        }
+        *slot = Some(MessageHandler::new_borrowed::<C, M>(handler));
+        Ok(())
     }
 
     pub(crate) fn handle_connect(&self, handler: ConnectDispatch<P::Protocol>) {

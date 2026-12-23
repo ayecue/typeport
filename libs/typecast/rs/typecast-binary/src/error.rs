@@ -26,6 +26,8 @@ pub enum DecodeFailure {
     InvalidFlags,
     #[error("invalid UTF-8")]
     InvalidUtf8,
+    #[error("invalid UTF-16LE")]
+    InvalidUtf16Le,
     /// For example, the failure of a request that declares no failures.
     #[error("a value of a type without values")]
     Uninhabited,

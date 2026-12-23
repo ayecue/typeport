@@ -1,9 +1,12 @@
+import { BinaryWriter } from '@typeport/typecast-binary';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ConnectionStateKind } from '../../src/channel/connection/state.js';
 import { NO_CONNECTION } from '../../src/const.js';
+import { FrameKind } from '../../src/definition.generated.js';
+import { BatchWriter } from '../../src/frame/batch.js';
 import { SliceKeyKind } from '../../src/frame/route.js';
-import { Bundle, EntropyUnavailable, ErrorCode, Transport, Role, Security } from '../../src/index.js';
+import { Bundle, CORE, EntropyUnavailable, ErrorCode, Transport, Role, Security } from '../../src/index.js';
 import { SecurityRole } from '../../src/security/handshake.js';
 import * as client from '../calculator.client.generated.js';
 import * as provider from '../calculator.provider.generated.js';
@@ -13,15 +16,22 @@ import * as service from '../login.provider.generated.js';
 import {
   ack,
   Adder,
+  CHANNEL,
+  CONNECTION,
+  createBatch,
+  logFrame,
+  Logger,
   MemoryDriver,
+  MemoryLink,
   NO_CHECKS,
+  open,
   PortDriver,
   restoreMocksAndTimers,
   settle,
   waitForSettlement,
   zeroRandomValues
 } from '../support/channel.js';
-import { TestAliases } from '../support/frames.js';
+import { encode, encodeFrame, encodeHex, TestAliases } from '../support/frames.js';
 import { Doorman } from '../support/login.js';
 
 beforeEach(zeroRandomValues);
@@ -29,6 +39,91 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('a transport', () => {
+  it('releases fragment storage only after copying the bytes into the assembled message', () => {
+    const link = new MemoryLink();
+    const logger = new Logger();
+    const calculator = new provider.CalculatorChannel(link.provider, NO_CHECKS);
+
+    calculator.use(logger);
+
+    const receiver = link.provider.receiver!;
+
+    receiver.receive(encode(createBatch(Role.Client, NO_CONNECTION, open())));
+
+    const frame = encodeFrame(logFrame('first notification'));
+    const first = encode(
+      createBatch(Role.Client, CONNECTION, {
+        kind: FrameKind.Fragment,
+        ends: false,
+        bytes: encodeHex(frame.subarray(0, -2))
+      })
+    );
+
+    expect(receiver.receiveReusable!(first)).toBe(true);
+    first.fill(0);
+
+    const complete = encode(createBatch(Role.Client, CONNECTION, logFrame('second notification')));
+
+    expect(receiver.receiveReusable!(complete)).toBe(false);
+    expect(logger.loggedTexts).toEqual([]);
+
+    const last = encode(
+      createBatch(Role.Client, CONNECTION, {
+        kind: FrameKind.Fragment,
+        ends: true,
+        bytes: encodeHex(frame.subarray(-2))
+      })
+    );
+
+    expect(receiver.receiveReusable!(last)).toBe(true);
+    expect(logger.loggedTexts).toEqual(['first notification', 'second notification']);
+  });
+
+  it.each([true, false])('keeps mixed batches when the retaining slice comes first: %s', (retainedFirst) => {
+    const link = new MemoryLink();
+    const transport = new Transport(link.provider);
+    const retained: Uint8Array[] = [];
+
+    new provider.CalculatorChannel(transport, NO_CHECKS);
+    transport.attach(CHANNEL + 1, Role.Provider, {
+      receive: ({ batch }) => retained.push(batch),
+      handleDisconnect() {},
+      close() {}
+    });
+
+    const batch = new BatchWriter(new BinaryWriter(), CORE.major, 2);
+    const channels = retainedFirst ? [CHANNEL + 1, CHANNEL] : [CHANNEL, CHANNEL + 1];
+    const bytes = encodeFrame(logFrame('a fragment'));
+
+    for (const channel of channels) {
+      const route = { from: Role.Client, channel, connection: CONNECTION };
+
+      batch.writeFragment({ kind: SliceKeyKind.NoAlias, route }, bytes, 0, bytes.length, true);
+    }
+
+    const payload = batch.finish();
+
+    expect(link.provider.receiver!.receiveReusable!(payload)).toBe(false);
+    expect(retained).toEqual([payload]);
+  });
+
+  it('defers pending fragments and small writes to the scheduled flush', async () => {
+    const driver = new MemoryDriver();
+    const user = new client.UserChannel(driver, NO_CHECKS);
+
+    await settle();
+    driver.deliver(Role.Client, NO_CONNECTION, ack());
+    driver.postedBatches.splice(0);
+    user.send(new client.Log({ text: 'x'.repeat(256 * 1024) }));
+    expect(driver.postedBatches).toHaveLength(1);
+    for (let index = 0; index < 8; index++) user.send(new client.Log({ text: 'small' }));
+    expect(driver.postedBatches).toHaveLength(1);
+    user.send(new client.Log({ text: 'x'.repeat(64 * 1024) }));
+    expect(driver.postedBatches).toHaveLength(2);
+    await waitForSettlement();
+    expect(driver.postedBatches.length).toBeGreaterThanOrEqual(6);
+  });
+
   it('should write what its channels send in one task as one batch', async () => {
     const driver = new MemoryDriver();
     const user = new client.UserChannel(driver, NO_CHECKS);

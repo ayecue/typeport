@@ -70,7 +70,7 @@ impl RecordKey for Channel {
 
 impl FromStr for Channel {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Screen" => Self::Screen,
@@ -271,17 +271,21 @@ impl Encode<Binary> for Limits {
 }
 
 impl Decode<Binary> for Limits {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let text_per_line: u32 = Decode::<Binary>::decode(reader)?;
-        let tags_per_line: Option<u32> = if flags[0] & 1 != 0 {
+        let field_text_per_line: u32 = Decode::<Binary>::decode(reader)?;
+        let field_tags_per_line: Option<u32> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
         Ok(Self {
-            text_per_line,
-            tags_per_line,
+            text_per_line: field_text_per_line,
+            tags_per_line: field_tags_per_line,
         })
     }
 }
@@ -313,6 +317,7 @@ impl<'de> BorrowDecode<'de, Binary> for Limits {
 #[derive(Default)]
 pub struct LimitsJsonFieldTable {
     text_per_line: Option<u32>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     tags_per_line: Option<Option<u32>>,
 }
 
@@ -329,9 +334,7 @@ impl LimitsJsonFieldTable {
             "tagsPerLine" => {
                 reader.read_field(&mut self.tags_per_line, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -439,6 +442,10 @@ impl Metadata for Output {
 }
 
 impl AsValueRef for Output {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn as_value_ref(&self) -> ValueRef<'_> {
         match self {
             Self::Text(value) => {
@@ -449,7 +456,7 @@ impl AsValueRef for Output {
                     values: vec![AsValueRef::as_value_ref(value)],
                 }
             }
-            Self::Append { path, append } => {
+            Self::Append { path: field_path, append: field_append } => {
                 ValueRef::Variant {
                     name: "Append",
                     tags: &[],
@@ -464,7 +471,8 @@ impl AsValueRef for Output {
                         },
                     ],
                     values: vec![
-                        AsValueRef::as_value_ref(path), AsValueRef::as_value_ref(append)
+                        AsValueRef::as_value_ref(field_path),
+                        AsValueRef::as_value_ref(field_append)
                     ],
                 }
             }
@@ -481,20 +489,24 @@ impl AsValueRef for Output {
 }
 
 impl Encode<Binary> for Output {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         match self {
             Self::Text(value) => {
                 writer.write_u32(0);
                 Encode::<Binary>::encode(value, writer)?;
             }
-            Self::Append { path, append } => {
+            Self::Append { path: field_path, append: field_append } => {
                 writer.write_u32(1);
                 let mut flags = [0; 1];
-                if *append {
+                if *field_append {
                     flags[0] |= 1;
                 }
                 writer.write_raw(&flags);
-                Encode::<Binary>::encode(path, writer)?;
+                Encode::<Binary>::encode(field_path, writer)?;
             }
             Self::Nothing => {
                 writer.write_u32(2);
@@ -505,15 +517,22 @@ impl Encode<Binary> for Output {
 }
 
 impl Decode<Binary> for Output {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         Ok(
             match reader.read_u32()? {
                 0 => Self::Text(Decode::<Binary>::decode(reader)?),
                 1 => {
                     let flags = [reader.read_flags(1)?];
-                    let path: String = Decode::<Binary>::decode(reader)?;
-                    let append: bool = flags[0] & 1 != 0;
-                    Self::Append { path, append }
+                    let field_path: String = Decode::<Binary>::decode(reader)?;
+                    let field_append: bool = flags[0] & 1 != 0;
+                    Self::Append {
+                        path: field_path,
+                        append: field_append,
+                    }
                 }
                 2 => Self::Nothing,
                 index => {
@@ -546,6 +565,10 @@ pub enum OutputRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for OutputRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
@@ -554,9 +577,14 @@ impl<'a> BorrowDecode<'a, Binary> for OutputRef<'a> {
                 0 => Self::Text(BorrowDecode::<Binary>::decode_ref(reader)?),
                 1 => {
                     let flags = [reader.read_flags(1)?];
-                    let path: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-                    let append: bool = flags[0] & 1 != 0;
-                    Self::Append { path, append }
+                    let field_path: &'a str = BorrowDecode::<
+                        Binary,
+                    >::decode_ref(reader)?;
+                    let field_append: bool = flags[0] & 1 != 0;
+                    Self::Append {
+                        path: field_path,
+                        append: field_append,
+                    }
                 }
                 2 => Self::Nothing,
                 index => {
@@ -578,15 +606,19 @@ impl<'a> BorrowDecode<'a, Binary> for OutputRef<'a> {
     }
 }
 
-impl<'a> OutputRef<'a> {
+impl OutputRef<'_> {
     #[must_use]
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     pub fn into_owned(self) -> Output {
         match self {
             Self::Text(value) => Output::Text(String::from(value)),
-            Self::Append { path, append } => {
+            Self::Append { path: field_path, append: field_append } => {
                 Output::Append {
-                    path: String::from(path),
-                    append,
+                    path: String::from(field_path),
+                    append: field_append,
                 }
             }
             Self::Nothing => Output::Nothing,
@@ -595,6 +627,10 @@ impl<'a> OutputRef<'a> {
 }
 
 impl Encode<Json> for Output {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn encode(&self, writer: &mut JsonWriter) -> Result<(), typecast_json::Error> {
         writer.begin_object();
         match self {
@@ -602,13 +638,13 @@ impl Encode<Json> for Output {
                 writer.write_key("Text");
                 Encode::<Json>::encode(value, writer)?;
             }
-            Self::Append { path, append } => {
+            Self::Append { path: field_path, append: field_append } => {
                 writer.write_key("Append");
                 writer.begin_object();
                 writer.write_key("path");
-                Encode::<Json>::encode(path, writer)?;
+                Encode::<Json>::encode(field_path, writer)?;
                 writer.write_key("append");
-                Encode::<Json>::encode(append, writer)?;
+                Encode::<Json>::encode(field_append, writer)?;
                 writer.end_object();
             }
             Self::Nothing => {
@@ -642,9 +678,7 @@ impl OutputAppendJsonFieldTable {
             "append" => {
                 reader.read_field(&mut self.append, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -753,6 +787,7 @@ impl ValidatedDecode<Json> for Output {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[allow(clippy::struct_field_names, reason = "the schema names these fields")]
 pub struct Daemon {
     pub seed: String,
     pub daemon_port: u16,
@@ -860,33 +895,37 @@ impl Encode<Binary> for Daemon {
 }
 
 impl Decode<Binary> for Daemon {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(3)?];
-        let seed: String = Decode::<Binary>::decode(reader)?;
-        let daemon_port: u16 = Decode::<Binary>::decode(reader)?;
-        let idle_timeout: u32 = Decode::<Binary>::decode(reader)?;
-        let limits: Limits = Decode::<Binary>::decode(reader)?;
-        let channels: Vec<Channel> = Decode::<Binary>::decode(reader)?;
-        let aliases: BTreeMap<String, String> = Decode::<Binary>::decode(reader)?;
-        let output: Option<Output> = if flags[0] & 1 != 0 {
+        let field_seed: String = Decode::<Binary>::decode(reader)?;
+        let field_daemon_port: u16 = Decode::<Binary>::decode(reader)?;
+        let field_idle_timeout: u32 = Decode::<Binary>::decode(reader)?;
+        let field_limits: Limits = Decode::<Binary>::decode(reader)?;
+        let field_channels: Vec<Channel> = Decode::<Binary>::decode(reader)?;
+        let field_aliases: BTreeMap<String, String> = Decode::<Binary>::decode(reader)?;
+        let field_output: Option<Output> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let history: Option<Vec<Output>> = if flags[0] & 2 != 0 {
+        let field_history: Option<Vec<Output>> = if flags[0] & 2 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
         Ok(Self {
-            seed,
-            daemon_port,
-            idle_timeout,
-            limits,
-            channels,
-            aliases,
-            output,
-            history,
+            seed: field_seed,
+            daemon_port: field_daemon_port,
+            idle_timeout: field_idle_timeout,
+            limits: field_limits,
+            channels: field_channels,
+            aliases: field_aliases,
+            output: field_output,
+            history: field_history,
         })
     }
 }
@@ -913,37 +952,41 @@ pub struct DaemonRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for DaemonRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(3)?];
-        let seed: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let daemon_port: u16 = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let idle_timeout: u32 = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let limits: Limits = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let channels: Vec<Channel> = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let aliases: BTreeMap<&'a str, &'a str> = BorrowDecode::<
+        let field_seed: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_daemon_port: u16 = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_idle_timeout: u32 = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_limits: Limits = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_channels: Vec<Channel> = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_aliases: BTreeMap<&'a str, &'a str> = BorrowDecode::<
             Binary,
         >::decode_ref(reader)?;
-        let output: Option<OutputRef<'a>> = if flags[0] & 1 != 0 {
+        let field_output: Option<OutputRef<'a>> = if flags[0] & 1 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let history: Option<Vec<OutputRef<'a>>> = if flags[0] & 2 != 0 {
+        let field_history: Option<Vec<OutputRef<'a>>> = if flags[0] & 2 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
         Ok(Self {
-            seed,
-            daemon_port,
-            idle_timeout,
-            limits,
-            channels,
-            aliases,
-            output,
-            history,
+            seed: field_seed,
+            daemon_port: field_daemon_port,
+            idle_timeout: field_idle_timeout,
+            limits: field_limits,
+            channels: field_channels,
+            aliases: field_aliases,
+            output: field_output,
+            history: field_history,
         })
     }
     fn decode_ref_with_validation(
@@ -954,7 +997,7 @@ impl<'a> BorrowDecode<'a, Binary> for DaemonRef<'a> {
     }
 }
 
-impl<'a> DaemonRef<'a> {
+impl DaemonRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Daemon {
         Daemon {
@@ -968,10 +1011,10 @@ impl<'a> DaemonRef<'a> {
                 .into_iter()
                 .map(|(key, value)| (String::from(key), String::from(value)))
                 .collect(),
-            output: self.output.map(|value| value.into_owned()),
+            output: self.output.map(OutputRef::into_owned),
             history: self
                 .history
-                .map(|value| value.into_iter().map(|item| item.into_owned()).collect()),
+                .map(|value| value.into_iter().map(OutputRef::into_owned).collect()),
         }
     }
 }
@@ -985,6 +1028,7 @@ pub struct DaemonJsonFieldTable {
     limits: Option<Limits>,
     channels: Option<Vec<Channel>>,
     aliases: Option<BTreeMap<String, String>>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     output: Option<Option<Output>>,
     history: Option<Vec<Output>>,
 }
@@ -1020,9 +1064,7 @@ impl DaemonJsonFieldTable {
             "history" => {
                 reader.read_field(&mut self.history, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -1224,8 +1266,8 @@ impl Encode<Binary> for Sum {
 
 impl Decode<Binary> for Sum {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let terms: Vec<i64> = Decode::<Binary>::decode(reader)?;
-        Ok(Self { terms })
+        let field_terms: Vec<i64> = Decode::<Binary>::decode(reader)?;
+        Ok(Self { terms: field_terms })
     }
 }
 
@@ -1264,15 +1306,12 @@ impl SumJsonFieldTable {
         key: &str,
         reader: &mut JsonReader<'_>,
     ) -> Result<bool, typecast_json::Error> {
-        match key {
-            "terms" => {
-                reader.read_field(&mut self.terms, &Validation::Any)?;
-            }
-            _ => {
-                return Ok(false);
-            }
+        if key == "terms" {
+            reader.read_field(&mut self.terms, &Validation::Any)?;
+            Ok(true)
+        } else {
+            Ok(false)
         }
-        Ok(true)
     }
 }
 

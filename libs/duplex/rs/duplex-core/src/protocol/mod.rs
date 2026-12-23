@@ -5,6 +5,7 @@ use std::fmt::Debug;
 pub use exchange::{
     Exchange, ExchangeCodec, NoResponse, StreamExchange, StreamResponse, ValueResponse,
 };
+use typecast_core::StringLayout;
 use typedef_core::{Validatable, Validation};
 
 use crate::channel::TransportFlavour;
@@ -24,6 +25,9 @@ pub trait Protocol: Sized + 'static {
     const FLAVOURS: &'static [TransportFlavour];
     #[doc(hidden)]
     const HANDSHAKE: bool;
+    const OPEN_LAYOUT: &'static StringLayout = &StringLayout::Utf8;
+    const ACK_LAYOUT: &'static StringLayout = &StringLayout::Utf8;
+    const REFUSAL_LAYOUT: &'static StringLayout = &StringLayout::Utf8;
     #[doc(hidden)]
     const SECURITY: SecurityLevel;
     #[doc(hidden)]
@@ -80,11 +84,22 @@ pub trait Message: Validatable {
     const TIMEOUT: Option<std::time::Duration> = None;
     #[doc(hidden)]
     const REQUIREMENTS: &'static MessageRequirementTable = &MessageRequirementTable::NONE;
+    const MESSAGE_ITEM_LAYOUT: &'static StringLayout = &StringLayout::Utf8;
+    const MESSAGE_END_LAYOUT: &'static StringLayout = &StringLayout::Utf8;
+    const RESPONSE_START_LAYOUT: &'static StringLayout = &StringLayout::Utf8;
+    const RESPONSE_ITEM_LAYOUT: &'static StringLayout = &StringLayout::Utf8;
+    const RESPONSE_END_LAYOUT: &'static StringLayout = &StringLayout::Utf8;
+    const FAILURE_LAYOUT: &'static StringLayout = &StringLayout::Utf8;
     type Sender: Peer;
     type Exchange: Exchange;
 }
 
 pub trait NotificationMessage: Message<Exchange = NoResponse> {
+    type Ref<'a>;
+}
+
+/// A request whose decoded fields can borrow from the incoming frame.
+pub trait RequestMessage: Message {
     type Ref<'a>;
 }
 

@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use duplex_protocol::{MigrationPlan, MigrationPlanError, Plan, Role};
 use typecast_binary_layout::{FieldValue, Presence};
 use typedef_schema::{
-    EntryKind, NumberKind, Range, Rename, StringRequirements, TypeShape, Version, VersionMigration,
+    EntryKind, NumberKind, Range, Rename, StringEncoding, StringRequirements, TypeShape, Version,
+    VersionMigration,
 };
 
 use crate::support::plan::{OLDER_SOURCE, create_bit};
@@ -31,7 +32,10 @@ fn should_lay_out_booleans_and_presences_in_the_flags() {
         [
             (
                 Presence::default(),
-                FieldValue::Value(TypeShape::String(&StringRequirements::default()))
+                FieldValue::Value(TypeShape::String(
+                    StringEncoding::Utf8,
+                    &StringRequirements::default()
+                ))
             ),
             (
                 Presence::default(),
@@ -49,7 +53,10 @@ fn should_lay_out_booleans_and_presences_in_the_flags() {
                     present: None,
                     non_null: Some(create_bit(0, 4))
                 },
-                FieldValue::Value(TypeShape::String(&StringRequirements::default()))
+                FieldValue::Value(TypeShape::String(
+                    StringEncoding::Utf8,
+                    &StringRequirements::default()
+                ))
             ),
         ]
     );

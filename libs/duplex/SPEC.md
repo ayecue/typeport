@@ -77,7 +77,7 @@ Apply malformed or unknown input as follows:
 - Preserve bundle order by oldest frame and channel order by first pending write. Closing flushes all batches.
 - Queue messages until connected. Drop a notification newer than the negotiated minor; fail a request newer than it as `UnsupportedVersion`.
 - Fail or reject traffic above configured limits as `Overload`.
-- Fail new writes when at least 16 MiB is awaiting transport transmission.
+- Fail new writes when at least 16 MiB is awaiting transport transmission, counting the batches a driver has queued but not yet written. At this limit, a provider delays its response to an `Open`, messages queued before the connection stay queued in order, and credit, cancellations, and rejections are deferred. Retry the delayed response, queued messages, and deferred frames every 10 ms. Until the `Ack` is sent or received, new messages join the queue, up to its limit. Afterwards, they fail as `Overload` until the queued messages and deferred frames are written. If the connection ends first, both are discarded. Add up the deferred credit of a stream, and discard it once the stream ends or is canceled or rejected. While the number of deferred rejections equals the limit on incoming messages, drop further rejections that cannot be written immediately.
 
 Default channel limits are:
 
@@ -157,3 +157,4 @@ Both peers must check alike. Configure health checks in the definition's flavour
 - Providers validate client messages, streams, and responses against declared types, requirements, limits, and item counts. Invalid requests are rejected with `Invalid` and a `Violation`; invalid notifications are dropped. Senders validate unless disabled; clients do not validate provider traffic.
 - Timeouts come from the message definition or transport flavour. They measure from arrival or latest stream activity, excluding time waiting for response credit. Receivers reject timed-out requests as `Timeout`; senders cancel their own.
 - Unsupported versions, malformed segments, duplicate pending ids, oversized traffic, and responses for ended connections are rejected, cancelled, or dropped according to their frame direction and the scenarios.
+- Check the route and pending exchange id before refusing oversized traffic. Ignore duplicate requests while the original is pending. An oversized `ResponseEnd` or `Failure` settles the exchange as `Overload`; an oversized `ResponseStart` or `ResponseItem` cancels the still-open response stream.

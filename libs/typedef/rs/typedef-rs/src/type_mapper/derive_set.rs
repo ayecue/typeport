@@ -44,7 +44,7 @@ impl<'s> RustTypeMapper<'s> {
                 copy: true,
                 eq: !kind.is_float(),
             },
-            TypeShape::String(_) | TypeShape::Bytes(_) => DeriveSet::ALL.without_copy(),
+            TypeShape::String(..) | TypeShape::Bytes(_) => DeriveSet::ALL.without_copy(),
             TypeShape::List(item, _) => self.resolve_derives(item).without_copy(),
             TypeShape::Record { value, .. } => self.resolve_derives(value).without_copy(),
             TypeShape::Nullable(inner) => self.resolve_derives(inner),

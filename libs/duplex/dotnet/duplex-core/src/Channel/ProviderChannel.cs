@@ -43,6 +43,8 @@ public abstract class ProviderChannel
     private static readonly VersionNumber CoreVersion = new VersionNumber(1, 0);
     private const uint ConnectionMultiplier = 0x93d765dd;
     private const int ConnectionRotation = 15;
+    private const long CapacityRetryMilliseconds = 10;
+    private const int MaxDeferredRejections = 16_384;
 
     private readonly Transport transport;
     private readonly ProtocolDefinition protocol;
@@ -51,14 +53,17 @@ public abstract class ProviderChannel
     private readonly Action detach;
     private readonly Queue<(MessageType Type, byte[] Body)> queue =
         new Queue<(MessageType, byte[])>();
+    private readonly Queue<Rejection> deferredRejections = new Queue<Rejection>();
     private readonly HashSet<uint> pendingExchangeIds = new HashSet<uint>();
     private IDisposable? healthCheckTimer;
+    private IDisposable? capacityRetryTimer;
     private ActiveSession? active;
     private Control? ack;
     private uint missedChecks;
     private bool activitySinceCheck;
     private Health reportedHealth = Health.Healthy;
     private readonly Typecast.Stream.Read.ChunkAssembler fragments = new();
+    private Typecast.Stream.Read.ChunkAssembler? handshakeFragments;
 
     protected ProviderChannel(
         Transport transport,
@@ -173,6 +178,10 @@ public abstract class ProviderChannel
             queue.Enqueue((type, writer.ToArray()));
             return;
         }
+        if (!SendQueue())
+        {
+            throw ChannelException.CreateRejection(ErrorCode.Overload);
+        }
         var frames = transport.Begin(
             GetRoute(active.Connection),
             active.Protocol.Minor,
@@ -203,7 +212,9 @@ public abstract class ProviderChannel
         {
             return;
         }
-        var endReason = protocol.Security != null ? ErrorCode.Insecure : transport.EndReason;
+        var endReason = transport.MatchesSecurity(protocol)
+            ? transport.EndReason
+            : ErrorCode.Insecure;
         if (endReason != null)
         {
             Close(endReason.Value, false);
@@ -263,12 +274,16 @@ public abstract class ProviderChannel
 
     private void EndConnection(uint? connection, ErrorCode reason)
     {
+        CancelCapacityRetry();
+        queue.Clear();
+        deferredRejections.Clear();
         if (connection != null)
         {
             transport.Release(GetRoute(connection.Value));
             OnEnd?.Invoke(reason);
         }
         fragments.Clear();
+        handshakeFragments = null;
         transport.RemoveFragmentMark(this);
         pendingExchangeIds.Clear();
     }
@@ -344,6 +359,16 @@ public abstract class ProviderChannel
             }
             return;
         }
+        var isAnotherOpenPending = capacityRetryTimer != null;
+        if (isAnotherOpenPending)
+        {
+            return;
+        }
+        if (!transport.HasCapacity)
+        {
+            RetryWithCapacity(() => Negotiate(open, null));
+            return;
+        }
         var negotiatedVersion = open.Protocol.SelectLowerMinor(version);
         var core = CoreVersion.SelectLowerMinor(open.Core);
         var connection = GetConnectionId(transport.Driver.GetRandomBytes());
@@ -386,39 +411,84 @@ public abstract class ProviderChannel
         );
     }
 
-    private void SendQueue()
+    /// <summary>Returns false if notifications remain because the bytes awaiting transmission reached their limit.</summary>
+    private bool SendQueue()
     {
-        var current = active!;
+        if (!SendDeferredRejections())
+        {
+            return false;
+        }
         while (queue.Count > 0)
         {
+            if (!transport.HasCapacity)
+            {
+                RetryWithCapacity(() => SendQueue());
+                return false;
+            }
             var (type, body) = queue.Dequeue();
-            var frames = transport.Begin(
-                GetRoute(current.Connection),
-                current.Protocol.Minor,
-                settings.MaxMessage
-            );
             try
             {
-                if (current.Protocol.Minor >= protocol.Version.Minor)
-                {
-                    frames.WriteEncodedMessage(type.Id, null, body);
-                }
-                else if (type.Since <= current.Protocol.Minor)
-                {
-                    var message = settings.Codec.DecodeMessage(type, new BinaryReader(body));
-                    frames.WriteMessage(
-                        type.Id,
-                        null,
-                        writer => settings.Codec.EncodeMessage(message, writer)
-                    );
-                }
+                SendQueuedNotification(active!, type, body);
             }
             catch (Exception error) when (error is ChannelException || error is DecodeException) { }
-            finally
+        }
+        CancelCapacityRetry();
+        return true;
+    }
+
+    private void SendQueuedNotification(ActiveSession current, MessageType type, byte[] body)
+    {
+        var frames = transport.Begin(
+            GetRoute(current.Connection),
+            current.Protocol.Minor,
+            settings.MaxMessage
+        );
+        try
+        {
+            if (current.Protocol.Minor >= protocol.Version.Minor)
             {
-                transport.Commit();
+                frames.WriteEncodedMessage(type.Id, null, body);
+            }
+            else if (type.Since <= current.Protocol.Minor)
+            {
+                var message = settings.Codec.DecodeMessage(type, new BinaryReader(body));
+                frames.WriteMessage(
+                    type.Id,
+                    null,
+                    writer => settings.Codec.EncodeMessage(message, writer)
+                );
             }
         }
+        finally
+        {
+            transport.Commit();
+        }
+    }
+
+    /// <summary>Polls because drivers don't report when their queued bytes decrease.</summary>
+    private void RetryWithCapacity(Action task)
+    {
+        capacityRetryTimer ??= transport.Hub.Schedule(
+            CapacityRetryMilliseconds,
+            () =>
+            {
+                capacityRetryTimer = null;
+                try
+                {
+                    task();
+                }
+                catch (ChannelException)
+                {
+                    // A send from an `OnAck` handler can exceed the limit again, which must not terminate the hub.
+                }
+            }
+        );
+    }
+
+    private void CancelCapacityRetry()
+    {
+        capacityRetryTimer?.Dispose();
+        capacityRetryTimer = null;
     }
 
     private static uint GetConnectionId(byte[] random)
@@ -441,21 +511,26 @@ public abstract class ProviderChannel
     private SliceRoute GetRoute(uint connection) =>
         new SliceRoute(Role.Provider, protocol.ChannelId, connection);
 
+    /// <summary>Drops the frame if the queued bytes exceed their limit.</summary>
     private void WriteControl(Control control, uint connection)
     {
-        var frames = transport.Begin(
-            GetRoute(connection),
-            active?.Core.Minor ?? BinaryWriter.NewestMinor,
-            long.MaxValue
-        );
         try
         {
-            frames.WriteControl(control);
+            var frames = transport.Begin(
+                GetRoute(connection),
+                active?.Core.Minor ?? BinaryWriter.NewestMinor,
+                long.MaxValue
+            );
+            try
+            {
+                frames.WriteControl(control);
+            }
+            finally
+            {
+                transport.Commit();
+            }
         }
-        finally
-        {
-            transport.Commit();
-        }
+        catch (ChannelException) { }
     }
 
     private void WriteRejection(
@@ -465,21 +540,36 @@ public abstract class ProviderChannel
         Violation? violation = null
     )
     {
-        var current = active;
-        if (current == null || current.Connection != connection)
+        if (active?.Connection != connection)
         {
             return;
         }
+        var rejection = new Rejection(exchangeId, code, violation);
+        if (SendDeferredRejections() && transport.HasCapacity)
+        {
+            SendRejection(rejection);
+            return;
+        }
+        // The peer controls the number of rejections.
+        if (deferredRejections.Count < MaxDeferredRejections)
+        {
+            deferredRejections.Enqueue(rejection);
+        }
+        RetryWithCapacity(() => SendQueue());
+    }
+
+    private void SendRejection(Rejection rejection)
+    {
         try
         {
             var frames = transport.Begin(
-                GetRoute(connection),
-                current.Protocol.Minor,
+                GetRoute(active!.Connection),
+                active.Protocol.Minor,
                 settings.MaxMessage
             );
             try
             {
-                frames.WriteRejection(exchangeId, code, violation);
+                frames.WriteRejection(rejection.ExchangeId, rejection.Code, rejection.Violation);
             }
             finally
             {
@@ -487,6 +577,21 @@ public abstract class ProviderChannel
             }
         }
         catch (ChannelException) { }
+    }
+
+    /// <summary>Returns false if rejections remain because the bytes awaiting transmission reached their limit.</summary>
+    private bool SendDeferredRejections()
+    {
+        while (deferredRejections.Count > 0)
+        {
+            if (!transport.HasCapacity)
+            {
+                RetryWithCapacity(() => SendQueue());
+                return false;
+            }
+            SendRejection(deferredRejections.Dequeue());
+        }
+        return true;
     }
 
     private void ReadFrames(byte[] batch, int start, int end, uint connection, byte core)
@@ -512,9 +617,10 @@ public abstract class ProviderChannel
                     && !FrameLayout.IsControl(frame.Kind)
                 )
                 {
-                    var bytes = new byte[reader.LastFrameLength];
-                    Array.Copy(batch, reader.LastFrameStart, bytes, 0, bytes.Length);
-                    RefuseOverLimit(connection, FrameReader.ReadHead(bytes));
+                    if (core == CoreVersion.Major)
+                    {
+                        RefuseOverLimit(connection, frame.Kind, frame.Id);
+                    }
                 }
                 else if (core == CoreVersion.Major || FrameLayout.IsStable(frame.Kind))
                 {
@@ -554,7 +660,7 @@ public abstract class ProviderChannel
             if (type != null)
             {
                 var body = frame.Body!.GetRemainder();
-                transport.Enqueue(() => HandleNotification(connection, type, body));
+                transport.Enqueue(() => HandleNotification(current, type, body));
             }
             return;
         }
@@ -570,17 +676,12 @@ public abstract class ProviderChannel
         }
         pendingExchangeIds.Add(exchangeId);
         var request = frame.Body!.GetRemainder();
-        transport.Enqueue(() => RejectRequest(connection, exchangeId, type, request));
+        transport.Enqueue(() => RejectRequest(current, exchangeId, type, request));
     }
 
-    private void HandleNotification(uint connection, MessageType type, BinaryReader body)
+    private void HandleNotification(ActiveSession session, MessageType type, BinaryReader body)
     {
-        var current = active;
-        if (
-            current == null
-            || current.Connection != connection
-            || type.Since > current.Protocol.Minor
-        )
+        if (active != session || type.Since > session.Protocol.Minor)
         {
             return;
         }
@@ -597,26 +698,29 @@ public abstract class ProviderChannel
         {
             return;
         }
-        router.Notify(message);
+        try
+        {
+            router.Notify(message);
+        }
+        catch (ChannelException)
+        {
+            // A send from a handler can exceed the peer's queue limit, which must not terminate the hub.
+        }
     }
 
     private void RejectRequest(
-        uint connection,
+        ActiveSession session,
         uint exchangeId,
         MessageType type,
         BinaryReader body
     )
     {
-        if (!pendingExchangeIds.Remove(exchangeId))
+        if (active != session || !pendingExchangeIds.Remove(exchangeId))
         {
             return;
         }
-        var current = active;
-        if (current == null || current.Connection != connection)
-        {
-            return;
-        }
-        if (type.Since > current.Protocol.Minor)
+        var connection = session.Connection;
+        if (type.Since > session.Protocol.Minor)
         {
             WriteRejection(connection, exchangeId, ErrorCode.UnsupportedVersion);
             return;
@@ -662,7 +766,30 @@ public abstract class ProviderChannel
 
     private void HandleFragment(uint connection, byte core, byte[] bytes, bool ends)
     {
-        var hasRefusal = false;
+        if (connection == 0)
+        {
+            handshakeFragments ??= new();
+            var handshake = handshakeFragments.Add(
+                bytes,
+                ends,
+                first =>
+                {
+                    var header = FrameReader.ReadHead(first);
+                    return header is FrameHead control && FrameLayout.IsControl(control.Kind)
+                        ? control.Length
+                        : null;
+                }
+            );
+            if (handshake.Kind == Typecast.Stream.Read.ChunkOutcomeKind.Complete)
+            {
+                ReadFrames(handshake.Bytes!, 0, handshake.Bytes!.Length, connection, core);
+            }
+            return;
+        }
+        if (core != CoreVersion.Major || connection != active?.Connection)
+        {
+            return;
+        }
         var isNotification = false;
         FrameHead? refusedHead = null;
         var outcome = fragments.Add(
@@ -682,7 +809,6 @@ public abstract class ProviderChannel
                     isNotification = head.Value.Kind == FrameKind.Message && head.Value.Id == null;
                     return head.Value.Length;
                 }
-                hasRefusal = true;
                 refusedHead = head;
                 return null;
             }
@@ -697,9 +823,9 @@ public abstract class ProviderChannel
                 return;
             case Typecast.Stream.Read.ChunkOutcomeKind.Refusal:
                 transport.RemoveFragmentMark(this);
-                if (hasRefusal)
+                if (refusedHead is FrameHead head)
                 {
-                    RefuseOverLimit(connection, refusedHead);
+                    RefuseOverLimit(connection, head.Kind, head.Id);
                 }
                 return;
         }
@@ -709,12 +835,33 @@ public abstract class ProviderChannel
         transport.RemoveFragmentMark(this);
     }
 
-    private void RefuseOverLimit(uint connection, FrameHead? head)
+    private void RefuseOverLimit(uint connection, FrameKind kind, uint? id)
     {
-        if (head?.Id != null && head.Value.Kind == FrameKind.Message)
+        if (
+            connection == active?.Connection
+            && id != null
+            && kind == FrameKind.Message
+            && !pendingExchangeIds.Contains(id.Value)
+        )
         {
-            WriteRejection(connection, head.Value.Id.Value, ErrorCode.Overload);
+            WriteRejection(connection, id.Value, ErrorCode.Overload);
         }
+    }
+
+    private sealed class Rejection
+    {
+        public Rejection(uint exchangeId, ErrorCode code, Violation? violation)
+        {
+            ExchangeId = exchangeId;
+            Code = code;
+            Violation = violation;
+        }
+
+        public uint ExchangeId { get; }
+
+        public ErrorCode Code { get; }
+
+        public Violation? Violation { get; }
     }
 
     private sealed class ActiveSession

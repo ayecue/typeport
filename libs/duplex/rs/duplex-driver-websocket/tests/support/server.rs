@@ -9,7 +9,7 @@ pub async fn connect(
     address: SocketAddr,
     path: &str,
     origin: Option<&str>,
-) -> Result<impl Sized, Error> {
+) -> Result<tokio_tungstenite::WebSocketStream<TcpStream>, Error> {
     let stream = TcpStream::connect(address)
         .await
         .expect("the tcp connection to the server succeeds");

@@ -1,6 +1,6 @@
 {
   "name": "@typeport/typecast-stream",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Records of byte streams for typecast codecs: incremental reads and chunk assembly",
   "license": "MIT",
   "repository": {
@@ -31,7 +31,8 @@
     "@typeport/typecast-core": "workspace:*"
   },
   "devDependencies": {
-    "@typeport/typecast-binary": "workspace:*"
+    "@typeport/typecast-binary": "workspace:*",
+    "@typeport/typecast-json": "workspace:*"
   },
   "publishConfig": {
     "access": "public",

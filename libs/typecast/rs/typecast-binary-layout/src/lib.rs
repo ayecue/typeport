@@ -29,6 +29,7 @@ pub struct BinaryLayout<'s> {
     flag_width: FlagWidth,
     types: Vec<TypePlan<'s>>,
     requirements: RequirementTable<'s>,
+    uses_utf16_le: bool,
 }
 
 impl<'s> BinaryLayout<'s> {
@@ -65,6 +66,7 @@ impl<'s> BinaryLayout<'s> {
                 .map(|declaration| TypePlan::new(schema, additions, flag_width, declaration))
                 .collect(),
             requirements: RequirementTable::new(schema),
+            uses_utf16_le: schema.uses_utf16_le(),
         })
     }
 
@@ -106,6 +108,17 @@ impl<'s> BinaryLayout<'s> {
         fields.sort_by_key(|field| field.order);
 
         FieldsPlan::new(self.schema, self.additions, self.flag_width, &fields)
+    }
+
+    #[must_use]
+    pub fn uses_utf16_le(&self) -> bool {
+        self.uses_utf16_le
+    }
+
+    /// For a payload encoded outside the schema's declared types.
+    pub fn add_payload(&mut self, ty: &'s TypeRef) {
+        self.uses_utf16_le |= ty.uses_utf16_le();
+        self.add_patterns_of(ty);
     }
 
     pub fn add_patterns_of(&mut self, ty: &'s TypeRef) {

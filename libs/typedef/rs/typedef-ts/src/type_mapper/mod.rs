@@ -50,12 +50,12 @@ impl<'t, 'a> TsTypeMapper<'t, 'a> {
 
         match shape {
             TypeShape::Bool => ts.create_boolean_type(),
-            TypeShape::Char | TypeShape::String(_) => ts.create_string_type(),
+            TypeShape::Char | TypeShape::String(..) => ts.create_string_type(),
             TypeShape::Number(kind, _) if kind.is_64_bit_integer() => ts.create_bigint_type(),
             TypeShape::Number(..) => ts.create_number_type(),
             TypeShape::Bytes(_) => ts.create_type(BYTES, Vec::new()),
             TypeShape::List(item, _) => ts.create_array_type(self.map_type(item)),
-            TypeShape::Record { key, value, .. } if matches!(**key, TypeShape::String(_)) => {
+            TypeShape::Record { key, value, .. } if matches!(**key, TypeShape::String(..)) => {
                 ts.create_type(RECORD, vec![ts.create_string_type(), self.map_type(value)])
             }
             TypeShape::Record { key, value, .. } => {
@@ -111,7 +111,7 @@ impl<'t, 'a> TsTypeMapper<'t, 'a> {
                     .collect(),
             ),
             (Value::Record(entries), TypeShape::Record { key, value, .. })
-                if matches!(**key, TypeShape::String(_)) =>
+                if matches!(**key, TypeShape::String(..)) =>
             {
                 ts.create_text_keyed_object(
                     entries

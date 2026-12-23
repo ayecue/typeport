@@ -1,5 +1,6 @@
 use std::task::{Context, Poll};
 
+use super::deferral::DeferrableFrame;
 use super::exchange::{ChannelIo, ItemSource};
 use super::message::{Event, Flow, Message, OutboundState, OutputHandle};
 use super::state::ChannelState;
@@ -35,14 +36,19 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
     }
 
     pub(crate) fn start_input(&self, id: EntryId) {
-        let count = self
+        let grant = self
             .messages
             .borrow_mut()
             .get_mut(id)
-            .and_then(|message| message.input_mut()?.start());
+            .and_then(Message::input_mut)
+            .and_then(|input| Some((input.start()?, input.is_complete())));
+        let Some((count, is_complete)) = grant else {
+            return;
+        };
 
-        if let Some(count) = count {
-            self.write_credit(id, count);
+        self.write_credit(id, count);
+        if is_complete {
+            self.discard_deferred_credit(id, FrameKind::MessageCredit);
         }
     }
 
@@ -65,15 +71,23 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         let Some((kind, connection, exchange_id)) = target else {
             return;
         };
-        let Some(session) = self.find_session(connection) else {
-            return;
-        };
-        let _ = self.write_frame(
-            self.settings.bundle,
-            Some(connection),
-            session.minor(),
-            |frames| frames.write_credit(kind, exchange_id, count),
+
+        self.write_or_defer(
+            connection,
+            DeferrableFrame::Credit {
+                kind,
+                exchange_id,
+                count,
+            },
         );
+    }
+
+    pub(super) fn discard_deferred_credit(&self, id: EntryId, kind: FrameKind) {
+        if let Some(message) = self.messages.borrow().get(id) {
+            self.deferred_frames
+                .borrow_mut()
+                .discard_credit(kind, message.exchange_id);
+        }
     }
 
     fn is_outbound(&self, id: EntryId) -> Option<bool> {

@@ -53,6 +53,12 @@ impl Metadata for Side {
 }
 
 impl RecordKey for Side {
+    fn key_minor(&self) -> u16 {
+        match self {
+            Self::Top | Self::Bottom => 0,
+            Self::Left => 1,
+        }
+    }
     fn as_key(&self) -> &str {
         match *self {
             Self::Top => "Top",
@@ -64,7 +70,7 @@ impl RecordKey for Side {
 
 impl FromStr for Side {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Top" => Self::Top,
@@ -124,7 +130,7 @@ impl Decode<Termbase> for Side {
         let value: u32 = Decode::<Termbase>::decode(reader)?;
         Self::try_from(value)
             .map_err(|value| {
-                reader.create_error(format_args!("is {}, not a member of `Side`", value))
+                reader.create_error(format_args!("is {value}, not a member of `Side`"))
             })
     }
 }
@@ -195,16 +201,20 @@ impl Encode<Termbase> for Point {
 }
 
 impl Decode<Termbase> for Point {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(
         reader: &mut TermbaseReader<'_>,
     ) -> Result<Self, typecast_termbase::Error> {
         reader.enter_field("x");
-        let x: i32 = Decode::<Termbase>::decode(reader)?;
+        let field_x: i32 = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("y");
-        let y: i32 = Decode::<Termbase>::decode(reader)?;
+        let field_y: i32 = Decode::<Termbase>::decode(reader)?;
         reader.exit();
-        let z: i32 = if reader.minor() >= 1 {
+        let field_z: i32 = if reader.minor() >= 1 {
             reader.enter_field("z");
             let value = Decode::<Termbase>::decode(reader)?;
             reader.exit();
@@ -212,7 +222,11 @@ impl Decode<Termbase> for Point {
         } else {
             7
         };
-        Ok(Self { x, y, z })
+        Ok(Self {
+            x: field_x,
+            y: field_y,
+            z: field_z,
+        })
     }
 }
 
@@ -325,38 +339,41 @@ impl Encode<Termbase> for Note {
 }
 
 impl Decode<Termbase> for Note {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(
         reader: &mut TermbaseReader<'_>,
     ) -> Result<Self, typecast_termbase::Error> {
         reader.enter_field("title");
-        let title: String = Decode::<Termbase>::decode(reader)?;
+        let field_title: String = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("side");
-        let side: Side = Decode::<Termbase>::decode(reader)?;
+        let field_side: Side = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("is_wide");
-        let is_wide: bool = Decode::<Termbase>::decode(reader)?;
+        let field_is_wide: bool = Decode::<Termbase>::decode(reader)?;
         reader.exit();
-        let heading: String = if reader.minor() >= 1 {
+        let field_heading: String = if reader.minor() >= 1 {
             reader.enter_field("heading");
             let value = Decode::<Termbase>::decode(reader)?;
             reader.exit();
             value
         } else {
-            title.clone()
+            field_title.clone()
         };
-        let rank: u8 = if reader.minor() >= 1 {
+        let field_rank: u8 = if reader.minor() >= 1 {
             reader.enter_field("rank");
             let value = Decode::<Termbase>::decode(reader)?;
             reader.exit();
             value
+        } else if field_is_wide {
+            2
         } else {
-            match is_wide {
-                true => 2,
-                false => 1,
-            }
+            1
         };
-        let count: u32 = if reader.minor() >= 1 {
+        let field_count: u32 = if reader.minor() >= 1 {
             reader.enter_field("count");
             let value = Decode::<Termbase>::decode(reader)?;
             reader.exit();
@@ -364,7 +381,7 @@ impl Decode<Termbase> for Note {
         } else {
             3
         };
-        let tags: Vec<String> = if reader.minor() >= 1 {
+        let field_tags: Vec<String> = if reader.minor() >= 1 {
             reader.enter_field("tags");
             let value = Decode::<Termbase>::decode(reader)?;
             reader.exit();
@@ -372,7 +389,7 @@ impl Decode<Termbase> for Note {
         } else {
             vec!["new".into()]
         };
-        let limit: Option<u32> = if reader.minor() >= 1 {
+        let field_limit: Option<u32> = if reader.minor() >= 1 {
             reader.enter_field("limit");
             let value = Decode::<Termbase>::decode(reader)?;
             reader.exit();
@@ -381,14 +398,14 @@ impl Decode<Termbase> for Note {
             None
         };
         Ok(Self {
-            title,
-            side,
-            is_wide,
-            heading,
-            rank,
-            count,
-            tags,
-            limit,
+            title: field_title,
+            side: field_side,
+            is_wide: field_is_wide,
+            heading: field_heading,
+            rank: field_rank,
+            count: field_count,
+            tags: field_tags,
+            limit: field_limit,
         })
     }
 }
@@ -411,9 +428,13 @@ impl Metadata for Shape {
 }
 
 impl AsValueRef for Shape {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn as_value_ref(&self) -> ValueRef<'_> {
         match self {
-            Self::Dot { at, size } => {
+            Self::Dot { at: field_at, size: field_size } => {
                 ValueRef::Variant {
                     name: "Dot",
                     tags: &[],
@@ -428,11 +449,12 @@ impl AsValueRef for Shape {
                         },
                     ],
                     values: vec![
-                        AsValueRef::as_value_ref(at), AsValueRef::as_value_ref(size)
+                        AsValueRef::as_value_ref(field_at),
+                        AsValueRef::as_value_ref(field_size)
                     ],
                 }
             }
-            Self::Mark { at, side } => {
+            Self::Mark { at: field_at, side: field_side } => {
                 ValueRef::Variant {
                     name: "Mark",
                     tags: &[],
@@ -447,11 +469,12 @@ impl AsValueRef for Shape {
                         },
                     ],
                     values: vec![
-                        AsValueRef::as_value_ref(at), AsValueRef::as_value_ref(side)
+                        AsValueRef::as_value_ref(field_at),
+                        AsValueRef::as_value_ref(field_side)
                     ],
                 }
             }
-            Self::Ring { at, radius } => {
+            Self::Ring { at: field_at, radius: field_radius } => {
                 ValueRef::Variant {
                     name: "Ring",
                     tags: &[],
@@ -466,7 +489,8 @@ impl AsValueRef for Shape {
                         },
                     ],
                     values: vec![
-                        AsValueRef::as_value_ref(at), AsValueRef::as_value_ref(radius)
+                        AsValueRef::as_value_ref(field_at),
+                        AsValueRef::as_value_ref(field_radius)
                     ],
                 }
             }
@@ -475,30 +499,34 @@ impl AsValueRef for Shape {
 }
 
 impl Encode<Termbase> for Shape {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn encode(
         &self,
         writer: &mut TermbaseWriter,
     ) -> Result<(), typecast_termbase::Error> {
         match self {
-            Self::Dot { at, size } => {
+            Self::Dot { at: field_at, size: field_size } => {
                 writer.write_integer(0);
-                Encode::<Termbase>::encode(at, writer)?;
+                Encode::<Termbase>::encode(field_at, writer)?;
                 if writer.minor() >= 1 {
-                    Encode::<Termbase>::encode(size, writer)?;
+                    Encode::<Termbase>::encode(field_size, writer)?;
                 }
             }
-            Self::Mark { at, side } => {
+            Self::Mark { at: field_at, side: field_side } => {
                 writer.write_integer(1);
-                Encode::<Termbase>::encode(at, writer)?;
-                Encode::<Termbase>::encode(side, writer)?;
+                Encode::<Termbase>::encode(field_at, writer)?;
+                Encode::<Termbase>::encode(field_side, writer)?;
             }
-            Self::Ring { at, radius } => {
+            Self::Ring { at: field_at, radius: field_radius } => {
                 if writer.minor() < 1 {
                     return Err(writer.create_unavailable_error("Shape.Ring", 1));
                 }
                 writer.write_integer(2);
-                Encode::<Termbase>::encode(at, writer)?;
-                Encode::<Termbase>::encode(radius, writer)?;
+                Encode::<Termbase>::encode(field_at, writer)?;
+                Encode::<Termbase>::encode(field_radius, writer)?;
             }
         }
         Ok(())
@@ -506,6 +534,10 @@ impl Encode<Termbase> for Shape {
 }
 
 impl Decode<Termbase> for Shape {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(
         reader: &mut TermbaseReader<'_>,
     ) -> Result<Self, typecast_termbase::Error> {
@@ -515,9 +547,9 @@ impl Decode<Termbase> for Shape {
                 match index {
                     0 => {
                         reader.enter_field("at");
-                        let at: Point = Decode::<Termbase>::decode(reader)?;
+                        let field_at: Point = Decode::<Termbase>::decode(reader)?;
                         reader.exit();
-                        let size: u32 = if reader.minor() >= 1 {
+                        let field_size: u32 = if reader.minor() >= 1 {
                             reader.enter_field("size");
                             let value = Decode::<Termbase>::decode(reader)?;
                             reader.exit();
@@ -525,25 +557,34 @@ impl Decode<Termbase> for Shape {
                         } else {
                             1
                         };
-                        Self::Dot { at, size }
+                        Self::Dot {
+                            at: field_at,
+                            size: field_size,
+                        }
                     }
                     1 => {
                         reader.enter_field("at");
-                        let at: Point = Decode::<Termbase>::decode(reader)?;
+                        let field_at: Point = Decode::<Termbase>::decode(reader)?;
                         reader.exit();
                         reader.enter_field("side");
-                        let side: Side = Decode::<Termbase>::decode(reader)?;
+                        let field_side: Side = Decode::<Termbase>::decode(reader)?;
                         reader.exit();
-                        Self::Mark { at, side }
+                        Self::Mark {
+                            at: field_at,
+                            side: field_side,
+                        }
                     }
                     2 => {
                         reader.enter_field("at");
-                        let at: Point = Decode::<Termbase>::decode(reader)?;
+                        let field_at: Point = Decode::<Termbase>::decode(reader)?;
                         reader.exit();
                         reader.enter_field("radius");
-                        let radius: u32 = Decode::<Termbase>::decode(reader)?;
+                        let field_radius: u32 = Decode::<Termbase>::decode(reader)?;
                         reader.exit();
-                        Self::Ring { at, radius }
+                        Self::Ring {
+                            at: field_at,
+                            radius: field_radius,
+                        }
                     }
                     index => {
                         return Err(
@@ -577,9 +618,17 @@ impl Metadata for Report {
 }
 
 impl AsValueRef for Report {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn as_value_ref(&self) -> ValueRef<'_> {
         match self {
-            Self::Status { note, points, level } => {
+            Self::Status {
+                note: field_note,
+                points: field_points,
+                level: field_level,
+            } => {
                 ValueRef::Variant {
                     name: "Status",
                     tags: &[],
@@ -598,12 +647,13 @@ impl AsValueRef for Report {
                         },
                     ],
                     values: vec![
-                        AsValueRef::as_value_ref(note), AsValueRef::as_value_ref(points),
-                        AsValueRef::as_value_ref(level)
+                        AsValueRef::as_value_ref(field_note),
+                        AsValueRef::as_value_ref(field_points),
+                        AsValueRef::as_value_ref(field_level)
                     ],
                 }
             }
-            Self::Alert { message } => {
+            Self::Alert { message: field_message } => {
                 ValueRef::Variant {
                     name: "Alert",
                     tags: &[],
@@ -613,7 +663,7 @@ impl AsValueRef for Report {
                             tags: &[],
                         },
                     ],
-                    values: vec![AsValueRef::as_value_ref(message)],
+                    values: vec![AsValueRef::as_value_ref(field_message)],
                 }
             }
         }
@@ -621,25 +671,33 @@ impl AsValueRef for Report {
 }
 
 impl Encode<Termbase> for Report {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn encode(
         &self,
         writer: &mut TermbaseWriter,
     ) -> Result<(), typecast_termbase::Error> {
         match self {
-            Self::Status { note, points, level } => {
+            Self::Status {
+                note: field_note,
+                points: field_points,
+                level: field_level,
+            } => {
                 writer.write_integer(0);
-                Encode::<Termbase>::encode(note, writer)?;
-                Encode::<Termbase>::encode(points, writer)?;
+                Encode::<Termbase>::encode(field_note, writer)?;
+                Encode::<Termbase>::encode(field_points, writer)?;
                 if writer.minor() >= 1 {
-                    Encode::<Termbase>::encode(level, writer)?;
+                    Encode::<Termbase>::encode(field_level, writer)?;
                 }
             }
-            Self::Alert { message } => {
+            Self::Alert { message: field_message } => {
                 if writer.minor() < 1 {
                     return Err(writer.create_unavailable_error("Report.Alert", 1));
                 }
                 writer.write_integer(1);
-                Encode::<Termbase>::encode(message, writer)?;
+                Encode::<Termbase>::encode(field_message, writer)?;
             }
         }
         Ok(())
@@ -647,6 +705,10 @@ impl Encode<Termbase> for Report {
 }
 
 impl Decode<Termbase> for Report {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(
         reader: &mut TermbaseReader<'_>,
     ) -> Result<Self, typecast_termbase::Error> {
@@ -656,12 +718,14 @@ impl Decode<Termbase> for Report {
                 match index {
                     0 => {
                         reader.enter_field("note");
-                        let note: Note = Decode::<Termbase>::decode(reader)?;
+                        let field_note: Note = Decode::<Termbase>::decode(reader)?;
                         reader.exit();
                         reader.enter_field("points");
-                        let points: Vec<Point> = Decode::<Termbase>::decode(reader)?;
+                        let field_points: Vec<Point> = Decode::<
+                            Termbase,
+                        >::decode(reader)?;
                         reader.exit();
-                        let level: Side = if reader.minor() >= 1 {
+                        let field_level: Side = if reader.minor() >= 1 {
                             reader.enter_field("level");
                             let value = Decode::<Termbase>::decode(reader)?;
                             reader.exit();
@@ -670,16 +734,18 @@ impl Decode<Termbase> for Report {
                             Side::Bottom
                         };
                         Self::Status {
-                            note,
-                            points,
-                            level,
+                            note: field_note,
+                            points: field_points,
+                            level: field_level,
                         }
                     }
                     1 => {
                         reader.enter_field("message");
-                        let message: String = Decode::<Termbase>::decode(reader)?;
+                        let field_message: String = Decode::<Termbase>::decode(reader)?;
                         reader.exit();
-                        Self::Alert { message }
+                        Self::Alert {
+                            message: field_message,
+                        }
                     }
                     index => {
                         return Err(
@@ -753,15 +819,22 @@ impl Encode<Termbase> for Sample {
 }
 
 impl Decode<Termbase> for Sample {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(
         reader: &mut TermbaseReader<'_>,
     ) -> Result<Self, typecast_termbase::Error> {
         reader.enter_field("shapes");
-        let shapes: Vec<Shape> = Decode::<Termbase>::decode(reader)?;
+        let field_shapes: Vec<Shape> = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("reports");
-        let reports: Vec<Report> = Decode::<Termbase>::decode(reader)?;
+        let field_reports: Vec<Report> = Decode::<Termbase>::decode(reader)?;
         reader.exit();
-        Ok(Self { shapes, reports })
+        Ok(Self {
+            shapes: field_shapes,
+            reports: field_reports,
+        })
     }
 }

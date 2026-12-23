@@ -48,7 +48,7 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
                     self.convert(direction, from, to, &|| entry(1)),
                 ]);
 
-                if matches!(**from_key, TypeShape::String(_)) {
+                if matches!(**from_key, TypeShape::String(..)) {
                     return ts.create_method_call(
                         ts.create_id(OBJECT),
                         "fromEntries",

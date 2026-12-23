@@ -1,5 +1,3 @@
-import { Emitter } from '@typeport/emitter';
-
 import { Fifo } from './fifo.js';
 
 export enum FinalEventKind {
@@ -17,10 +15,15 @@ export class Inbox {
   #startValue: unknown = NOTHING;
   #items: Fifo<unknown> | undefined;
   #finalEvent: FinalEvent | undefined;
-  #waiters: Emitter<() => void> | undefined;
+  #pending: Promise<void> | undefined;
+  #wake: (() => void) | undefined;
 
   get finalEvent(): FinalEvent | undefined {
     return this.#items === undefined || this.#items.size === 0 ? this.#finalEvent : undefined;
+  }
+
+  get isComplete(): boolean {
+    return this.#finalEvent !== undefined;
   }
 
   get hasItems(): boolean {
@@ -60,14 +63,15 @@ export class Inbox {
   }
 
   wait(): Promise<void> {
-    return new Promise((resolve) => (this.#waiters ??= new Emitter()).emitter.add(resolve));
+    return (this.#pending ??= new Promise<void>((resolve) => {
+      this.#wake = resolve;
+    }));
   }
 
   #wakeWaiters(): void {
-    const waiters = this.#waiters;
-
-    if (waiters === undefined) return;
-    this.#waiters = undefined;
-    waiters.emit();
+    if (this.#wake === undefined) return;
+    this.#pending = undefined;
+    this.#wake();
+    this.#wake = undefined;
   }
 }

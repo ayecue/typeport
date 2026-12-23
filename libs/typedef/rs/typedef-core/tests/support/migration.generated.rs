@@ -64,7 +64,7 @@ pub mod older {
 
     impl FromStr for Channel {
         type Err = MemberTextError;
-        fn from_str(text: &str) -> Result<Self, Self::Err> {
+        fn from_str(text: &str) -> Result<Self, MemberTextError> {
             Ok(
                 match text {
                     "Screen" => Self::Screen,
@@ -167,6 +167,10 @@ pub mod older {
     }
 
     impl AsValueRef for Output {
+        #[allow(
+            clippy::similar_names,
+            reason = "bindings preserve the schema's field names"
+        )]
         fn as_value_ref(&self) -> ValueRef<'_> {
             match self {
                 Self::Text(value) => {
@@ -177,7 +181,7 @@ pub mod older {
                         values: vec![AsValueRef::as_value_ref(value)],
                     }
                 }
-                Self::File { path, append } => {
+                Self::File { path: field_path, append: field_append } => {
                     ValueRef::Variant {
                         name: "File",
                         tags: &[],
@@ -192,7 +196,8 @@ pub mod older {
                             },
                         ],
                         values: vec![
-                            AsValueRef::as_value_ref(path), AsValueRef::as_value_ref(append)
+                            AsValueRef::as_value_ref(field_path),
+                            AsValueRef::as_value_ref(field_append)
                         ],
                     }
                 }
@@ -393,7 +398,7 @@ pub mod newer {
 
     impl FromStr for Channel {
         type Err = MemberTextError;
-        fn from_str(text: &str) -> Result<Self, Self::Err> {
+        fn from_str(text: &str) -> Result<Self, MemberTextError> {
             Ok(
                 match text {
                     "Screen" => Self::Screen,
@@ -504,6 +509,10 @@ pub mod newer {
     }
 
     impl AsValueRef for Output {
+        #[allow(
+            clippy::similar_names,
+            reason = "bindings preserve the schema's field names"
+        )]
         fn as_value_ref(&self) -> ValueRef<'_> {
             match self {
                 Self::Text(value) => {
@@ -514,7 +523,7 @@ pub mod newer {
                         values: vec![AsValueRef::as_value_ref(value)],
                     }
                 }
-                Self::Append { path, append } => {
+                Self::Append { path: field_path, append: field_append } => {
                     ValueRef::Variant {
                         name: "Append",
                         tags: &[],
@@ -529,7 +538,8 @@ pub mod newer {
                             },
                         ],
                         values: vec![
-                            AsValueRef::as_value_ref(path), AsValueRef::as_value_ref(append)
+                            AsValueRef::as_value_ref(field_path),
+                            AsValueRef::as_value_ref(field_append)
                         ],
                     }
                 }
@@ -546,6 +556,7 @@ pub mod newer {
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+    #[allow(clippy::struct_field_names, reason = "the schema names these fields")]
     pub struct Daemon {
         pub seed: String,
         pub daemon_port: u16,
@@ -667,6 +678,9 @@ pub mod newer {
 }
 
 pub trait Migration {
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn up_channel(
         &self,
         value: older::Channel,
@@ -679,6 +693,9 @@ pub trait Migration {
             },
         )
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn up_daemon(&self, value: older::World) -> Result<newer::Daemon, MigrationError> {
         Ok(newer::Daemon {
             idle_timeout: 600,
@@ -703,12 +720,18 @@ pub trait Migration {
                 .transpose()?,
         })
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn up_limits(&self, value: older::Limits) -> Result<newer::Limits, MigrationError> {
         Ok(newer::Limits {
             text_per_line: value.text_per_line,
             tags_per_line: value.tags_per_line,
         })
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn up_output(&self, value: older::Output) -> Result<newer::Output, MigrationError> {
         Ok(
             match value {
@@ -723,11 +746,20 @@ pub trait Migration {
             },
         )
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn up_sum(&self, value: older::Pair) -> Result<newer::Sum, MigrationError>;
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn down_channel(
         &self,
         value: newer::Channel,
     ) -> Result<older::Channel, MigrationError>;
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn down_daemon(&self, value: newer::Daemon) -> Result<older::World, MigrationError> {
         Ok(older::World {
             seed: value.seed,
@@ -751,6 +783,9 @@ pub trait Migration {
                 .transpose()?,
         })
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn down_limits(
         &self,
         value: newer::Limits,
@@ -760,6 +795,9 @@ pub trait Migration {
             tags_per_line: value.tags_per_line,
         })
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn down_output(
         &self,
         value: newer::Output,
@@ -777,5 +815,8 @@ pub trait Migration {
             },
         )
     }
+    /// # Errors
+    ///
+    /// Fails when the value has no counterpart in the target version.
     fn down_sum(&self, value: newer::Sum) -> Result<older::Pair, MigrationError>;
 }

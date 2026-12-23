@@ -22,19 +22,21 @@ fn create_fixture(name: &str) -> GeneratedFixture {
 
 #[test]
 fn should_generate_the_binary_codec_of_the_fixture() {
-    let fixture = create_fixture("declarations");
-    let schema = fixture.read_schema(DECLARATION_RENAMES);
-    let module = SchemaModule::from_schema(
-        ModuleName::new("declarations"),
-        &schema,
-        "libs/typedef/fixtures/declarations.schema",
-    )
-    .with_codecs(CodecSet::new(["binary"]));
-    let files = TsGenerator
-        .generate_schema(&module, &create_options())
-        .unwrap();
+    for (name, renames) in [("declarations", DECLARATION_RENAMES), ("strings", &[])] {
+        let fixture = create_fixture(name);
+        let schema = fixture.read_schema(renames);
+        let module = SchemaModule::from_schema(
+            ModuleName::new(name),
+            &schema,
+            format!("libs/typedef/fixtures/{name}.schema"),
+        )
+        .with_codecs(CodecSet::new(["binary"]));
+        let files = TsGenerator
+            .generate_schema(&module, &create_options())
+            .unwrap();
 
-    fixture.assert_up_to_date(&files[0].text);
+        fixture.assert_up_to_date(&files[0].text);
+    }
 }
 
 #[test]

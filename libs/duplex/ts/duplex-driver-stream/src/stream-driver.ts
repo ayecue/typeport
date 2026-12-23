@@ -1,9 +1,9 @@
 import type { ChildProcessByStdio } from 'node:child_process';
-import type { Socket } from 'node:net';
+import { Socket } from 'node:net';
 import type { Readable, Writable } from 'node:stream';
 
 import { Driver, type Receiver } from '@typeport/duplex-core';
-import { LengthEnvelope } from '@typeport/typecast-binary';
+import { CONTINUATION, LengthEnvelope } from '@typeport/typecast-binary';
 import { RecordStream } from '@typeport/typecast-stream';
 
 export class StreamDriver extends Driver {
@@ -35,9 +35,10 @@ export class StreamDriver extends Driver {
   open(receiver: Receiver): () => void {
     const stream = new RecordStream(LengthEnvelope.instance);
     const receive = (batch: Uint8Array) => receiver.receive(batch);
+    const receiveReusable = receiver.receiveReusable?.bind(receiver);
     const handleData = (bytes: Uint8Array) => {
       try {
-        stream.process(bytes, receive);
+        stream.process(bytes, receive, receiveReusable);
       } catch {
         receiver.handleDisconnect();
       }
@@ -61,7 +62,45 @@ export class StreamDriver extends Driver {
 
   send(batch: Uint8Array): void {
     if (!this.#writable.writable) return;
-    this.#writable.write(RecordStream.enclose(LengthEnvelope.instance, batch));
+
+    const stream = this.#writable;
+
+    if (stream instanceof Socket && batch.length >= Buffer.poolSize / 2) {
+      // The transport transfers an independently owned batch. Write the header
+      // and payload together without another payload copy.
+      stream.cork();
+      try {
+        stream.write(LengthEnvelope.instance.createHeader(batch.length));
+        stream.write(batch);
+      } finally {
+        stream.uncork();
+      }
+
+      return;
+    }
+
+    if (batch.length < CONTINUATION) {
+      // The one-byte varuint is the length itself. Fill the entire record before writing it.
+      const record = Buffer.allocUnsafe(batch.length + 1);
+
+      record[0] = batch.length;
+      record.set(batch, 1);
+      stream.write(record);
+
+      return;
+    }
+
+    stream.write(Buffer.concat([LengthEnvelope.instance.createHeader(batch.length), batch]));
+  }
+
+  override deferStreamFlush(flush: () => void): void {
+    // Inside a microtask, Node drains the remaining promise jobs before the next tick.
+    // This lets the final item and the handler's return value share one socket write.
+    process.nextTick(flush);
+  }
+
+  override getQueuedBytes(): number {
+    return this.#writable.writableLength;
   }
 
   override pause(): void {

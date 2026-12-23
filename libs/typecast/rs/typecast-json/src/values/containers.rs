@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use typecast_core::{Decode, Encode};
 use typedef_core::RecordKey;
 
-use crate::{Error, Json, JsonKey, JsonReader, JsonWriter};
+use crate::{EncodeFailure, Error, Json, JsonKey, JsonReader, JsonWriter};
 
 impl<T: Encode<Json>> Encode<Json> for Option<T> {
     fn encode(&self, writer: &mut JsonWriter) -> Result<(), Error> {
@@ -70,6 +70,9 @@ impl<K: RecordKey, V: Encode<Json>> Encode<Json> for BTreeMap<K, V> {
         writer.begin_object();
 
         for (key, value) in self {
+            if writer.minor() < key.key_minor() {
+                return Err(Error::Encode(EncodeFailure::Unavailable));
+            }
             writer.write_key(key.as_key());
             value.encode(writer)?;
         }

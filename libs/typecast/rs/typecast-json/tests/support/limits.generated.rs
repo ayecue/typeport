@@ -96,9 +96,13 @@ impl Encode<Binary> for Limits {
 }
 
 impl Decode<Binary> for Limits {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let text_per_line: u32 = {
+        let field_text_per_line: u32 = {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
                 max: i128::MAX,
@@ -106,14 +110,14 @@ impl Decode<Binary> for Limits {
             ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let tags_per_line: Option<u32> = if flags[0] & 1 != 0 {
+        let field_tags_per_line: Option<u32> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
         Ok(Self {
-            text_per_line,
-            tags_per_line,
+            text_per_line: field_text_per_line,
+            tags_per_line: field_tags_per_line,
         })
     }
 }
@@ -165,9 +169,7 @@ impl LimitsJsonFieldTable {
             "tagsPerLine" => {
                 reader.read_field(&mut self.tags_per_line, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -295,7 +297,7 @@ impl RecordKey for Level {
 
 impl FromStr for Level {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Info" => Self::Info,

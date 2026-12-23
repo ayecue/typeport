@@ -13,8 +13,8 @@ use typedef_schema::{Field, Import, NumberKind, Schema, TypeShape, Value};
 use crate::imports::ImportModuleTable;
 use crate::literal::ToLiteral;
 use crate::runtime::{
-    RuntimeImportTable, STD_BTREE_MAP, STD_DEFAULT, STD_NONE, STD_OPTION, STD_SOME, STD_STRING,
-    STD_VEC, TYPEDEF_BYTES, TYPEDEF_FIXED32, TYPEDEF_FIXED64,
+    RuntimeImportTable, STD_BTREE_MAP, STD_NONE, STD_OPTION, STD_SOME, STD_STRING, STD_VEC,
+    TYPEDEF_BYTES, TYPEDEF_FIXED32, TYPEDEF_FIXED64,
 };
 use crate::type_mapper::names::RustIdent;
 
@@ -143,7 +143,7 @@ impl<'s> RustTypeMapper<'s> {
         match shape {
             TypeShape::Bool => quote!(bool),
             TypeShape::Char => quote!(char),
-            TypeShape::String(_) => quote!(#std_string),
+            TypeShape::String(..) => quote!(#std_string),
             TypeShape::Bytes(_) => quote!(#typedef_bytes),
             TypeShape::Number(NumberKind::Fixed32, _) => quote!(#typedef_fixed32),
             TypeShape::Number(NumberKind::Fixed64, _) => quote!(#typedef_fixed64),
@@ -235,14 +235,12 @@ impl<'s> RustTypeMapper<'s> {
             typedef_fixed32,
             typedef_fixed64,
             std_btree_map,
-            std_default,
         ] = self.runtime.items([
             STD_NONE,
             STD_SOME,
             TYPEDEF_FIXED32,
             TYPEDEF_FIXED64,
             STD_BTREE_MAP,
-            STD_DEFAULT,
         ]);
         let has_inferred_type = position != ValuePosition::ListItem;
 
@@ -255,7 +253,11 @@ impl<'s> RustTypeMapper<'s> {
             }
             (Value::Bool(value), _) => quote!(#value),
             (Value::Char(value), _) => quote!(#value),
-            (Value::Text(value), _) if position == ValuePosition::Reference => quote!(#value),
+            (Value::Text(value), TypeShape::String(typedef_schema::StringEncoding::Utf8, _))
+                if position == ValuePosition::Reference =>
+            {
+                quote!(#value)
+            }
             (Value::Text(value), _) => quote!(#value.into()),
             (Value::Integer(value), TypeShape::Number(NumberKind::Fixed32, _)) => {
                 let value = Self::narrow::<u32>(*value).to_literal();
@@ -334,7 +336,11 @@ impl<'s> RustTypeMapper<'s> {
 
                 quote!(#std_btree_map::from([#(#entries),*]))
             }
-            (Value::StructDefaults, TypeShape::Struct(_)) => quote!(#std_default::default()),
+            (Value::StructDefaults, TypeShape::Struct(name)) => {
+                let ty = self.map_declared_type(name);
+
+                quote!(#ty::default())
+            }
             _ => unreachable!("SchemaCheck verifies that values match their types"),
         }
     }
@@ -342,7 +348,7 @@ impl<'s> RustTypeMapper<'s> {
     #[must_use]
     pub fn map_constant_type(&self, shape: &TypeShape<'_>) -> TokenStream {
         match shape {
-            TypeShape::String(_) => quote!(&str),
+            TypeShape::String(..) => quote!(&str),
             _ => self.map_type(shape),
         }
     }

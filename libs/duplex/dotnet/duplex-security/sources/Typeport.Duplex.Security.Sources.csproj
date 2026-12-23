@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <PackageId>Typeport.Duplex.Security.Sources</PackageId>
+    <Description>The C# sources of Typeport.Duplex.Security, compiled into the project that references the package</Description>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- Source-only packages intentionally have no lib/ folder. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content
+      Include="../src/**/*.cs"
+      Exclude="../src/obj/**;../src/bin/**"
+      Pack="true"
+      PackagePath="contentFiles/cs/any/Typeport.Duplex.Security/"
+      BuildAction="Compile"
+      PackageCopyToOutput="false"
+    />
+  </ItemGroup>
+
+  <!-- NuGet propagates the content files of a transitive package only for a dependency with include="All", which
+       PrivateAssets="none" writes. -->
+  <ItemGroup>
+    <ProjectReference
+      Include="$(Typeport)libs/duplex/dotnet/duplex-core/sources/Typeport.Duplex.Core.Sources.csproj"
+      PrivateAssets="none"
+    />
+    <ProjectReference
+      Include="$(Typeport)libs/typecast/dotnet/typecast-binary/sources/Typeport.Typecast.Binary.Sources.csproj"
+      PrivateAssets="none"
+    />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" PrivateAssets="none" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+</Project>

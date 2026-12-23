@@ -38,7 +38,7 @@ export class ConnectionContext {
   readonly openPayload: Uint8Array | undefined;
   readonly listener: ConnectionListener;
   readonly migrations = new MigrationTable();
-  queue: QueueItem[] = [];
+  readonly queue: QueueItem[] = [];
   missedChecks = 0;
   activitySinceCheck = false;
   ack: Ack | undefined;
@@ -85,14 +85,6 @@ export class ConnectionContext {
     this.#enterState(state);
 
     return state;
-  }
-
-  drainQueue(): QueueItem[] {
-    const queue = this.queue;
-
-    this.queue = [];
-
-    return queue;
   }
 
   negotiate(open: Open, openId: number | undefined): void {

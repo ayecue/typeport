@@ -61,7 +61,7 @@ impl RecordKey for Side {
 
 impl FromStr for Side {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Top" => Self::Top,
@@ -110,7 +110,7 @@ impl Decode<Termbase> for Side {
         let value: u32 = Decode::<Termbase>::decode(reader)?;
         Self::try_from(value)
             .map_err(|value| {
-                reader.create_error(format_args!("is {}, not a member of `Side`", value))
+                reader.create_error(format_args!("is {value}, not a member of `Side`"))
             })
     }
 }
@@ -172,16 +172,20 @@ impl Encode<Termbase> for Point {
 }
 
 impl Decode<Termbase> for Point {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(
         reader: &mut TermbaseReader<'_>,
     ) -> Result<Self, typecast_termbase::Error> {
         reader.enter_field("x");
-        let x: i32 = Decode::<Termbase>::decode(reader)?;
+        let field_x: i32 = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("y");
-        let y: i32 = Decode::<Termbase>::decode(reader)?;
+        let field_y: i32 = Decode::<Termbase>::decode(reader)?;
         reader.exit();
-        Ok(Self { x, y })
+        Ok(Self { x: field_x, y: field_y })
     }
 }
 
@@ -249,19 +253,27 @@ impl Encode<Termbase> for Turn {
 }
 
 impl Decode<Termbase> for Turn {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(
         reader: &mut TermbaseReader<'_>,
     ) -> Result<Self, typecast_termbase::Error> {
         reader.enter_field("x");
-        let x: f64 = Decode::<Termbase>::decode(reader)?;
+        let field_x: f64 = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("angle");
-        let angle: f64 = Decode::<Termbase>::decode(reader)?;
+        let field_angle: f64 = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("scale");
-        let scale: f64 = Decode::<Termbase>::decode(reader)?;
+        let field_scale: f64 = Decode::<Termbase>::decode(reader)?;
         reader.exit();
-        Ok(Self { x, angle, scale })
+        Ok(Self {
+            x: field_x,
+            angle: field_angle,
+            scale: field_scale,
+        })
     }
 }
 
@@ -322,16 +334,23 @@ impl Encode<Termbase> for Note {
 }
 
 impl Decode<Termbase> for Note {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(
         reader: &mut TermbaseReader<'_>,
     ) -> Result<Self, typecast_termbase::Error> {
         reader.enter_field("author");
-        let author: String = Decode::<Termbase>::decode(reader)?;
+        let field_author: String = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("lines");
-        let lines: Vec<String> = Decode::<Termbase>::decode(reader)?;
+        let field_lines: Vec<String> = Decode::<Termbase>::decode(reader)?;
         reader.exit();
-        Ok(Self { author, lines })
+        Ok(Self {
+            author: field_author,
+            lines: field_lines,
+        })
     }
 }
 
@@ -354,6 +373,10 @@ impl Metadata for Shape {
 }
 
 impl AsValueRef for Shape {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn as_value_ref(&self) -> ValueRef<'_> {
         match self {
             Self::Empty => {
@@ -364,7 +387,7 @@ impl AsValueRef for Shape {
                     values: Vec::new(),
                 }
             }
-            Self::Dot { at, color } => {
+            Self::Dot { at: field_at, color: field_color } => {
                 ValueRef::Variant {
                     name: "Dot",
                     tags: &[],
@@ -379,11 +402,12 @@ impl AsValueRef for Shape {
                         },
                     ],
                     values: vec![
-                        AsValueRef::as_value_ref(at), AsValueRef::as_value_ref(color)
+                        AsValueRef::as_value_ref(field_at),
+                        AsValueRef::as_value_ref(field_color)
                     ],
                 }
             }
-            Self::Label { at, text } => {
+            Self::Label { at: field_at, text: field_text } => {
                 ValueRef::Variant {
                     name: "Label",
                     tags: &[],
@@ -398,11 +422,12 @@ impl AsValueRef for Shape {
                         },
                     ],
                     values: vec![
-                        AsValueRef::as_value_ref(at), AsValueRef::as_value_ref(text)
+                        AsValueRef::as_value_ref(field_at),
+                        AsValueRef::as_value_ref(field_text)
                     ],
                 }
             }
-            Self::Bitmap { width, pixels } => {
+            Self::Bitmap { width: field_width, pixels: field_pixels } => {
                 ValueRef::Variant {
                     name: "Bitmap",
                     tags: &[],
@@ -422,7 +447,8 @@ impl AsValueRef for Shape {
                         },
                     ],
                     values: vec![
-                        AsValueRef::as_value_ref(width), AsValueRef::as_value_ref(pixels)
+                        AsValueRef::as_value_ref(field_width),
+                        AsValueRef::as_value_ref(field_pixels)
                     ],
                 }
             }
@@ -431,6 +457,10 @@ impl AsValueRef for Shape {
 }
 
 impl Encode<Termbase> for Shape {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn encode(
         &self,
         writer: &mut TermbaseWriter,
@@ -439,20 +469,20 @@ impl Encode<Termbase> for Shape {
             Self::Empty => {
                 writer.write_integer(0);
             }
-            Self::Dot { at, color } => {
+            Self::Dot { at: field_at, color: field_color } => {
                 writer.write_integer(1);
-                Encode::<Termbase>::encode(at, writer)?;
-                Encode::<Termbase>::encode(color, writer)?;
+                Encode::<Termbase>::encode(field_at, writer)?;
+                Encode::<Termbase>::encode(field_color, writer)?;
             }
-            Self::Label { at, text } => {
+            Self::Label { at: field_at, text: field_text } => {
                 writer.write_integer(2);
-                Encode::<Termbase>::encode(at, writer)?;
-                Encode::<Termbase>::encode(text, writer)?;
+                Encode::<Termbase>::encode(field_at, writer)?;
+                Encode::<Termbase>::encode(field_text, writer)?;
             }
-            Self::Bitmap { width, pixels } => {
+            Self::Bitmap { width: field_width, pixels: field_pixels } => {
                 writer.write_integer(3);
-                Encode::<Termbase>::encode(width, writer)?;
-                writer.write_units(pixels)?;
+                Encode::<Termbase>::encode(field_width, writer)?;
+                writer.write_units(field_pixels)?;
             }
         }
         Ok(())
@@ -460,6 +490,10 @@ impl Encode<Termbase> for Shape {
 }
 
 impl Decode<Termbase> for Shape {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(
         reader: &mut TermbaseReader<'_>,
     ) -> Result<Self, typecast_termbase::Error> {
@@ -470,30 +504,39 @@ impl Decode<Termbase> for Shape {
                     0 => Self::Empty,
                     1 => {
                         reader.enter_field("at");
-                        let at: Point = Decode::<Termbase>::decode(reader)?;
+                        let field_at: Point = Decode::<Termbase>::decode(reader)?;
                         reader.exit();
                         reader.enter_field("color");
-                        let color: u32 = Decode::<Termbase>::decode(reader)?;
+                        let field_color: u32 = Decode::<Termbase>::decode(reader)?;
                         reader.exit();
-                        Self::Dot { at, color }
+                        Self::Dot {
+                            at: field_at,
+                            color: field_color,
+                        }
                     }
                     2 => {
                         reader.enter_field("at");
-                        let at: Point = Decode::<Termbase>::decode(reader)?;
+                        let field_at: Point = Decode::<Termbase>::decode(reader)?;
                         reader.exit();
                         reader.enter_field("text");
-                        let text: String = Decode::<Termbase>::decode(reader)?;
+                        let field_text: String = Decode::<Termbase>::decode(reader)?;
                         reader.exit();
-                        Self::Label { at, text }
+                        Self::Label {
+                            at: field_at,
+                            text: field_text,
+                        }
                     }
                     3 => {
                         reader.enter_field("width");
-                        let width: u32 = Decode::<Termbase>::decode(reader)?;
+                        let field_width: u32 = Decode::<Termbase>::decode(reader)?;
                         reader.exit();
                         reader.enter_field("pixels");
-                        let pixels: Vec<u32> = reader.read_units()?;
+                        let field_pixels: Vec<u32> = reader.read_units()?;
                         reader.exit();
-                        Self::Bitmap { width, pixels }
+                        Self::Bitmap {
+                            width: field_width,
+                            pixels: field_pixels,
+                        }
                     }
                     index => {
                         return Err(
@@ -689,82 +732,86 @@ impl Encode<Termbase> for Scene {
 }
 
 impl Decode<Termbase> for Scene {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(
         reader: &mut TermbaseReader<'_>,
     ) -> Result<Self, typecast_termbase::Error> {
         reader.enter_field("id");
-        let id: u64 = Decode::<Termbase>::decode(reader)?;
+        let field_id: u64 = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("small");
-        let small: i8 = Decode::<Termbase>::decode(reader)?;
+        let field_small: i8 = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("count");
-        let count: u16 = Decode::<Termbase>::decode(reader)?;
+        let field_count: u16 = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("offset");
-        let offset: i64 = Decode::<Termbase>::decode(reader)?;
+        let field_offset: i64 = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("is_visible");
-        let is_visible: bool = Decode::<Termbase>::decode(reader)?;
+        let field_is_visible: bool = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("side");
-        let side: Side = Decode::<Termbase>::decode(reader)?;
+        let field_side: Side = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("origin");
-        let origin: Point = Decode::<Termbase>::decode(reader)?;
+        let field_origin: Point = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("path");
-        let path: Vec<Point> = Decode::<Termbase>::decode(reader)?;
+        let field_path: Vec<Point> = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("grid");
-        let grid: Vec<Vec<i16>> = Decode::<Termbase>::decode(reader)?;
+        let field_grid: Vec<Vec<i16>> = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("title");
-        let title: String = Decode::<Termbase>::decode(reader)?;
+        let field_title: String = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("notes");
-        let notes: Vec<Note> = Decode::<Termbase>::decode(reader)?;
+        let field_notes: Vec<Note> = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("shapes");
-        let shapes: Vec<Shape> = Decode::<Termbase>::decode(reader)?;
+        let field_shapes: Vec<Shape> = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("pixels");
-        let pixels: Vec<u16> = reader.read_units()?;
+        let field_pixels: Vec<u16> = reader.read_units()?;
         reader.exit();
         reader.enter_field("levels");
-        let levels: Vec<u8> = reader.read_units()?;
+        let field_levels: Vec<u8> = reader.read_units()?;
         reader.exit();
         reader.enter_field("turns");
-        let turns: Vec<Turn> = Decode::<Termbase>::decode(reader)?;
+        let field_turns: Vec<Turn> = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("caption");
-        let caption: Option<Note> = Decode::<Termbase>::decode(reader)?;
+        let field_caption: Option<Note> = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("anchor");
-        let anchor: Option<Point> = Decode::<Termbase>::decode(reader)?;
+        let field_anchor: Option<Point> = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         reader.enter_field("limits");
-        let limits: Vec<Option<u32>> = Decode::<Termbase>::decode(reader)?;
+        let field_limits: Vec<Option<u32>> = Decode::<Termbase>::decode(reader)?;
         reader.exit();
         Ok(Self {
-            id,
-            small,
-            count,
-            offset,
-            is_visible,
-            side,
-            origin,
-            path,
-            grid,
-            title,
-            notes,
-            shapes,
-            pixels,
-            levels,
-            turns,
-            caption,
-            anchor,
-            limits,
+            id: field_id,
+            small: field_small,
+            count: field_count,
+            offset: field_offset,
+            is_visible: field_is_visible,
+            side: field_side,
+            origin: field_origin,
+            path: field_path,
+            grid: field_grid,
+            title: field_title,
+            notes: field_notes,
+            shapes: field_shapes,
+            pixels: field_pixels,
+            levels: field_levels,
+            turns: field_turns,
+            caption: field_caption,
+            anchor: field_anchor,
+            limits: field_limits,
         })
     }
 }

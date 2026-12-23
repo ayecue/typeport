@@ -84,6 +84,7 @@ impl<S: Envelope> RecordStream<S> {
         count: usize,
         mut receive: impl FnMut(Record),
     ) -> Result<(), StreamError> {
+        let mut previous_len = self.end - self.start;
         self.end += count;
         if count >= self.read_max_size && self.read_size < MAX_READ_BYTES {
             self.read_size *= 2;
@@ -91,18 +92,20 @@ impl<S: Envelope> RecordStream<S> {
 
         loop {
             let remainder = &self.buffer[self.start..self.end];
-            let span = S::find_record(remainder, self.max_record_bytes).and_then(|span| {
-                if span.is_none()
-                    && remainder.len() > self.max_record_bytes.saturating_add(S::MAX_HEADER_BYTES)
-                {
-                    return Err(StreamError::RecordSize {
-                        length: remainder.len(),
-                        maximum: self.max_record_bytes,
-                    });
-                }
+            let span =
+                S::resume_record(remainder, self.max_record_bytes, previous_len).and_then(|span| {
+                    if span.is_none()
+                        && remainder.len()
+                            > self.max_record_bytes.saturating_add(S::MAX_HEADER_BYTES)
+                    {
+                        return Err(StreamError::RecordSize {
+                            length: remainder.len(),
+                            maximum: self.max_record_bytes,
+                        });
+                    }
 
-                Ok(span)
-            });
+                    Ok(span)
+                });
             let span = match span {
                 Ok(Some(span)) => span,
                 Ok(None) => return Ok(()),
@@ -119,6 +122,7 @@ impl<S: Envelope> RecordStream<S> {
                 self.start + span.start..self.start + span.end,
             ));
             self.start += span.next;
+            previous_len = 0;
         }
     }
 
@@ -171,7 +175,17 @@ impl<S: Envelope> RecordStream<S> {
 
     fn relocate(&mut self, size: usize) {
         let remainder_len = self.end - self.start;
-        let size = size.max(remainder_len + 1);
+        // An unknown length can outgrow the largest normal read. Reserve capacity for the delimiter
+        // (or the first excess byte) even when the record exactly fills its limit.
+        let size = if remainder_len >= size {
+            let limit = self
+                .max_record_bytes
+                .saturating_add(S::MAX_HEADER_BYTES)
+                .saturating_add(1);
+            remainder_len.saturating_mul(2).min(limit)
+        } else {
+            size
+        };
 
         if self.buffer.len() >= size
             && let Some(buffer) = Rc::get_mut(&mut self.buffer)

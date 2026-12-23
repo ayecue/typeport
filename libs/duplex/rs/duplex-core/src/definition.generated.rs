@@ -62,7 +62,7 @@ impl RecordKey for Role {
 
 impl FromStr for Role {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Client" => Self::Client,
@@ -192,10 +192,17 @@ impl Encode<Binary> for BatchHeader {
 }
 
 impl Decode<Binary> for BatchHeader {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let core: u8 = Decode::<Binary>::decode(reader)?;
-        let slices: u32 = Decode::<Binary>::decode(reader)?;
-        Ok(Self { core, slices })
+        let field_core: u8 = Decode::<Binary>::decode(reader)?;
+        let field_slices: u32 = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            core: field_core,
+            slices: field_slices,
+        })
     }
 }
 
@@ -286,11 +293,19 @@ impl Encode<Binary> for Route {
 }
 
 impl Decode<Binary> for Route {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let from: Role = Decode::<Binary>::decode(reader)?;
-        let channel: Fixed32 = Decode::<Binary>::decode(reader)?;
-        let connection: Fixed32 = Decode::<Binary>::decode(reader)?;
-        Ok(Self { from, channel, connection })
+        let field_from: Role = Decode::<Binary>::decode(reader)?;
+        let field_channel: Fixed32 = Decode::<Binary>::decode(reader)?;
+        let field_connection: Fixed32 = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            from: field_from,
+            channel: field_channel,
+            connection: field_connection,
+        })
     }
 }
 
@@ -421,7 +436,7 @@ impl RecordKey for FrameKind {
 
 impl FromStr for FrameKind {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Message" => Self::Message,
@@ -449,6 +464,7 @@ impl FromStr for FrameKind {
 }
 
 impl AsValueRef for FrameKind {
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn as_value_ref(&self) -> ValueRef<'_> {
         match *self {
             Self::Message => {
@@ -678,10 +694,17 @@ impl Encode<Binary> for Version {
 }
 
 impl Decode<Binary> for Version {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let major: u16 = Decode::<Binary>::decode(reader)?;
-        let minor: u16 = Decode::<Binary>::decode(reader)?;
-        Ok(Self { major, minor })
+        let field_major: u16 = Decode::<Binary>::decode(reader)?;
+        let field_minor: u16 = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            major: field_major,
+            minor: field_minor,
+        })
     }
 }
 
@@ -778,16 +801,20 @@ impl Encode<Binary> for Open {
 }
 
 impl Decode<Binary> for Open {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let id: Fixed32 = Decode::<Binary>::decode(reader)?;
-        let core: Version = Decode::<Binary>::decode(reader)?;
-        let protocol: Version = Decode::<Binary>::decode(reader)?;
-        let fingerprint: Fixed32 = Decode::<Binary>::decode(reader)?;
+        let field_id: Fixed32 = Decode::<Binary>::decode(reader)?;
+        let field_core: Version = Decode::<Binary>::decode(reader)?;
+        let field_protocol: Version = Decode::<Binary>::decode(reader)?;
+        let field_fingerprint: Fixed32 = Decode::<Binary>::decode(reader)?;
         Ok(Self {
-            id,
-            core,
-            protocol,
-            fingerprint,
+            id: field_id,
+            core: field_core,
+            protocol: field_protocol,
+            fingerprint: field_fingerprint,
         })
     }
 }
@@ -908,25 +935,29 @@ impl Encode<Binary> for Ack {
 }
 
 impl Decode<Binary> for Ack {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let id: Fixed32 = Decode::<Binary>::decode(reader)?;
-        let connection: Fixed32 = Decode::<Binary>::decode(reader)?;
-        let core: Version = Decode::<Binary>::decode(reader)?;
-        let protocol: Version = Decode::<Binary>::decode(reader)?;
-        let fingerprint: Fixed32 = Decode::<Binary>::decode(reader)?;
-        let deprecation: Option<String> = if flags[0] & 1 != 0 {
+        let field_id: Fixed32 = Decode::<Binary>::decode(reader)?;
+        let field_connection: Fixed32 = Decode::<Binary>::decode(reader)?;
+        let field_core: Version = Decode::<Binary>::decode(reader)?;
+        let field_protocol: Version = Decode::<Binary>::decode(reader)?;
+        let field_fingerprint: Fixed32 = Decode::<Binary>::decode(reader)?;
+        let field_deprecation: Option<String> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
         Ok(Self {
-            id,
-            connection,
-            core,
-            protocol,
-            fingerprint,
-            deprecation,
+            id: field_id,
+            connection: field_connection,
+            core: field_core,
+            protocol: field_protocol,
+            fingerprint: field_fingerprint,
+            deprecation: field_deprecation,
         })
     }
 }
@@ -954,27 +985,31 @@ pub struct AckRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for AckRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let id: Fixed32 = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let connection: Fixed32 = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let core: Version = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let protocol: Version = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let fingerprint: Fixed32 = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let deprecation: Option<&'a str> = if flags[0] & 1 != 0 {
+        let field_id: Fixed32 = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_connection: Fixed32 = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_core: Version = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_protocol: Version = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_fingerprint: Fixed32 = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_deprecation: Option<&'a str> = if flags[0] & 1 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
         Ok(Self {
-            id,
-            connection,
-            core,
-            protocol,
-            fingerprint,
-            deprecation,
+            id: field_id,
+            connection: field_connection,
+            core: field_core,
+            protocol: field_protocol,
+            fingerprint: field_fingerprint,
+            deprecation: field_deprecation,
         })
     }
     fn decode_ref_with_validation(
@@ -985,7 +1020,7 @@ impl<'a> BorrowDecode<'a, Binary> for AckRef<'a> {
     }
 }
 
-impl<'a> AckRef<'a> {
+impl AckRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Ack {
         Ack {
@@ -1078,18 +1113,22 @@ impl Encode<Binary> for Refuse {
 }
 
 impl Decode<Binary> for Refuse {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let id: Fixed32 = Decode::<Binary>::decode(reader)?;
-        let reason: u32 = Decode::<Binary>::decode(reader)?;
-        let core: Version = Decode::<Binary>::decode(reader)?;
-        let protocol: Version = Decode::<Binary>::decode(reader)?;
-        let majors: Vec<u16> = Decode::<Binary>::decode(reader)?;
+        let field_id: Fixed32 = Decode::<Binary>::decode(reader)?;
+        let field_reason: u32 = Decode::<Binary>::decode(reader)?;
+        let field_core: Version = Decode::<Binary>::decode(reader)?;
+        let field_protocol: Version = Decode::<Binary>::decode(reader)?;
+        let field_majors: Vec<u16> = Decode::<Binary>::decode(reader)?;
         Ok(Self {
-            id,
-            reason,
-            core,
-            protocol,
-            majors,
+            id: field_id,
+            reason: field_reason,
+            core: field_core,
+            protocol: field_protocol,
+            majors: field_majors,
         })
     }
 }
@@ -1165,8 +1204,8 @@ impl Encode<Binary> for Close {
 
 impl Decode<Binary> for Close {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let reason: ErrorCode = Decode::<Binary>::decode(reader)?;
-        Ok(Self { reason })
+        let field_reason: ErrorCode = Decode::<Binary>::decode(reader)?;
+        Ok(Self { reason: field_reason })
     }
 }
 
@@ -1291,7 +1330,7 @@ impl RecordKey for ErrorCode {
 
 impl FromStr for ErrorCode {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "ClosedChannel" => Self::ClosedChannel,
@@ -1317,6 +1356,7 @@ impl FromStr for ErrorCode {
 }
 
 impl AsValueRef for ErrorCode {
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn as_value_ref(&self) -> ValueRef<'_> {
         match *self {
             Self::ClosedChannel => {
@@ -1531,10 +1571,17 @@ impl Encode<Binary> for Violation {
 }
 
 impl Decode<Binary> for Violation {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let path: Vec<u32> = Decode::<Binary>::decode(reader)?;
-        let requirement: Requirement = Decode::<Binary>::decode(reader)?;
-        Ok(Self { path, requirement })
+        let field_path: Vec<u32> = Decode::<Binary>::decode(reader)?;
+        let field_requirement: Requirement = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            path: field_path,
+            requirement: field_requirement,
+        })
     }
 }
 
@@ -1622,7 +1669,7 @@ impl RecordKey for Requirement {
 
 impl FromStr for Requirement {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "MinLength" => Self::MinLength,

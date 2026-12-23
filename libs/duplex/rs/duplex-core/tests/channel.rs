@@ -39,6 +39,20 @@ fn should_post_a_full_batch_at_once() {
 }
 
 #[test]
+fn should_defer_pending_fragments_and_small_writes_to_the_scheduled_flush() {
+    let (user, _calculator, queue) = Memory::create_connected_pair::<User, Calculator>();
+    user.send(&create_log(&"x".repeat(256 * 1024))).unwrap();
+    assert_eq!(queue.take_batches().len(), 1);
+    for _ in 0..8 {
+        user.send(&create_log("small")).unwrap();
+    }
+    assert_eq!(queue.take_batches(), Vec::<Vec<u8>>::new());
+    user.send(&create_log(&"x".repeat(64 * 1024))).unwrap();
+    assert_eq!(queue.take_batches().len(), 1);
+    assert!(queue.take().len() >= 4);
+}
+
+#[test]
 fn should_carry_a_message_past_a_batch_in_batches_of_a_batch_at_most() {
     let (user, calculator, queue) = Memory::create_connected_pair::<User, Calculator>();
     let log_records = create_log_recorder(&calculator);
@@ -433,7 +447,7 @@ fn should_keep_response_order_when_notification_handlers_exceed_a_cycle() {
     queue.step();
     queue.run_task();
 
-    assert_eq!(records.borrow().len(), 64);
+    assert_eq!(records.borrow().len(), 1);
     assert!(poll(&mut response).is_pending());
     queue.run_tasks();
     assert_eq!(records.borrow().len(), 2000);

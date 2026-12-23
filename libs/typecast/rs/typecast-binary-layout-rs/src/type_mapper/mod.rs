@@ -1,4 +1,5 @@
 mod analysis;
+mod strings;
 mod validations;
 
 use std::cell::RefCell;
@@ -11,7 +12,7 @@ use typecast_binary_layout::{BinaryLayout, FieldPlan};
 use typecast_rs::RustImportMinorBuilder;
 use typedef_rs::runtime::{STD_BTREE_MAP, STD_COW, STD_OPTION, STD_STRING, STD_VEC, TYPEDEF_BYTES};
 use typedef_rs::{ImportModuleTable, RuntimeImportTable, RustTypeMapper, RustValidation};
-use typedef_schema::{TypeShape, Value};
+use typedef_schema::{StringEncoding, TypeShape, Value};
 
 use crate::binary::ref_ident::RefIdent;
 use crate::{BinaryLayoutCodec, CodecRefTable};
@@ -103,7 +104,7 @@ impl<'a> BinaryTypeMapper<'a> {
         let [std_cow, std_option] = self.rust.runtime().items([STD_COW, STD_OPTION]);
 
         match ty {
-            TypeShape::String(_) => quote!(#std_cow<'a, str>),
+            TypeShape::String(..) => quote!(#std_cow<'a, str>),
             TypeShape::List(item, _) => {
                 let item = self.rust.map_type(item);
 
@@ -125,7 +126,8 @@ impl<'a> BinaryTypeMapper<'a> {
                 .items([STD_VEC, STD_BTREE_MAP, STD_OPTION]);
 
         match ty {
-            TypeShape::String(_) => quote!(&'a str),
+            TypeShape::String(StringEncoding::Utf8, _) => quote!(&'a str),
+            TypeShape::String(StringEncoding::Utf16Le, _) => self.map_cow_type(ty),
             TypeShape::Bytes(_) => quote!(&'a [u8]),
             TypeShape::List(item, _) => {
                 let item = self.map_reference(item);
@@ -184,10 +186,10 @@ impl<'a> BinaryTypeMapper<'a> {
                 .items([STD_COW, STD_STRING, TYPEDEF_BYTES, STD_VEC]);
 
         match ty {
-            TypeShape::String(_) if form == Form::Reference => {
+            TypeShape::String(..) if form == Form::Reference => {
                 Some(quote!(#std_cow::Owned(#std_string::from(#value))))
             }
-            TypeShape::String(_) => Some(quote!(#std_string::from(#value))),
+            TypeShape::String(..) => Some(quote!(#std_string::from(#value))),
             TypeShape::Bytes(_) => Some(quote!(#typedef_bytes(#std_vec::from(#value)))),
             TypeShape::List(item, _) => {
                 let list = if self.is_plain(item) {
@@ -242,7 +244,14 @@ impl<'a> BinaryTypeMapper<'a> {
         let std_string = self.rust.runtime().item(STD_STRING);
 
         match ty {
-            TypeShape::String(_) if form != Form::Reference => Some(quote!(#std_string::from)),
+            TypeShape::String(..) if form != Form::Reference => Some(quote!(#std_string::from)),
+            TypeShape::Struct(name) | TypeShape::Union(name) if !self.is_plain(ty) => {
+                let reference = self
+                    .rust
+                    .map_declared_item(name, <str as RefIdent>::to_ref_ident);
+
+                Some(quote!(#reference::into_owned))
+            }
             _ => self
                 .to_owned_conversion(parameter, ty, form)
                 .map(|item| quote!(|#parameter| #item)),
@@ -251,7 +260,7 @@ impl<'a> BinaryTypeMapper<'a> {
 
     pub fn is_copy(&self, ty: &TypeShape<'_>, form: Form) -> bool {
         match (ty, form) {
-            (TypeShape::String(_) | TypeShape::Bytes(_), Form::Ref) => true,
+            (TypeShape::String(StringEncoding::Utf8, _) | TypeShape::Bytes(_), Form::Ref) => true,
             (TypeShape::Nullable(inner), _) => self.is_copy(inner, form),
             _ => self.rust.resolve_derives(ty).copy,
         }

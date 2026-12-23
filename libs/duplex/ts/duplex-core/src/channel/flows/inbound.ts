@@ -1,5 +1,5 @@
 import type { BinaryReader } from '@typeport/typecast-binary';
-import { ErrorCode, type Violation } from '../../definition.generated.js';
+import { ErrorCode, FrameKind, type Violation } from '../../definition.generated.js';
 import { ChannelError, ChannelErrorKind } from '../../errors.js';
 import type { Session } from '../../migration/session.js';
 import { MessageSegment, type AnyMessage, type IMessage } from '../../protocol/message.js';
@@ -35,6 +35,7 @@ export interface IncomingHost {
   ): void;
   writeRejection(connection: number, exchangeId: number, code: ErrorCode, violation?: Violation): void;
   writeMessageCredit(connection: number, exchangeId: number, count: number): void;
+  discardDeferredCredit(kind: FrameKind.MessageCredit, exchangeId: number): void;
   canHandle(): boolean;
   handleBusy(flow: IncomingFlow): void;
   handleFinish(flow: IncomingFlow): void;
@@ -273,8 +274,10 @@ export class IncomingFlow implements ItemSource, ItemSink, Work {
       return this.rejectWith(error);
     }
 
-    if (segment === MessageSegment.MessageEnd) inbox.end({ kind: FinalEventKind.Value, value });
-    else inbox.push(value);
+    if (segment === MessageSegment.MessageEnd) {
+      inbox.end({ kind: FinalEventKind.Value, value });
+      this.#host.discardDeferredCredit(FrameKind.MessageCredit, this.exchangeId);
+    } else inbox.push(value);
   }
 
   storeEarlySegment(segment: MessageSegment, body: BinaryReader): void {
@@ -335,6 +338,8 @@ export class IncomingFlow implements ItemSource, ItemSink, Work {
   }
 
   ackItem(): void {
+    if (this.inbox?.isComplete === true) return;
+
     const count = this.#receiveWindow?.ackItem() ?? 0;
 
     if (count === 0) return;
@@ -416,6 +421,7 @@ export class IncomingFlow implements ItemSource, ItemSink, Work {
 
   finish(): void {
     this.outbox?.close();
+    this.#host.discardDeferredCredit(FrameKind.MessageCredit, this.exchangeId);
     this.#host.handleFinish(this);
   }
 

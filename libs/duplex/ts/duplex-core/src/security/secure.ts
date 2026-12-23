@@ -1,10 +1,10 @@
-import { ed25519 } from '@noble/curves/ed25519.js';
 import { concatBytes } from '@noble/hashes/utils.js';
 
 import { BinaryReader } from '@typeport/typecast-binary';
 import { BATCH_CONTEXT, HANDSHAKE_HEADER_LENGTH, KEY_LENGTH, NO_SLICES, PROLOGUE, SIGNATURE_LENGTH } from '../const.js';
 import { EntropyUnavailable } from '../errors.js';
 import { CORE, type SecurityLevel } from '../protocol/index.js';
+import { resolveCrypto } from './crypto.js';
 import { Handshake, SecurityRole, StepKind, type HandshakeOutcome, type SecurityOptions } from './handshake.js';
 import { KeyPair } from './noise.js';
 
@@ -48,7 +48,7 @@ export class Security {
   }
 
   static derivePublicKey(secret: Uint8Array): Uint8Array {
-    return ed25519.getPublicKey(secret);
+    return resolveCrypto().deriveIdentityKey(secret);
   }
 
   get level(): SecurityLevel {
@@ -112,13 +112,13 @@ export class SecureSession {
     if (headerLength === undefined) return undefined;
 
     const header = batch.subarray(0, headerLength);
-    const sealedBatch = concatBytes(header, outcome.sendCipher.encrypt(header, batch.subarray(headerLength)));
+    const sealedBatch = outcome.sendCipher.encrypt(header, batch.subarray(headerLength), header);
     const { identity } = this.#options;
 
     if (!outcome.signsBatches) return sealedBatch;
     if (identity === undefined) return undefined;
 
-    return concatBytes(sealedBatch, ed25519.sign(concatBytes(BATCH_CONTEXT, sealedBatch), identity));
+    return concatBytes(sealedBatch, resolveCrypto().sign(concatBytes(BATCH_CONTEXT, sealedBatch), identity));
   }
 
   unseal(sealedBatch: Uint8Array): ReceiveOutcome {
@@ -149,15 +149,13 @@ export class SecureSession {
 
       const signatureInput = concatBytes(BATCH_CONTEXT, sealedBatch.subarray(0, end));
 
-      if (!ed25519.verify(sealedBatch.subarray(end), signatureInput, remote)) return this.#enterFailure();
+      if (!resolveCrypto().verify(sealedBatch.subarray(end), signatureInput, remote)) return this.#enterFailure();
     }
 
     const header = sealedBatch.subarray(0, headerLength);
-    const body = outcome.receiveCipher.decrypt(header, sealedBatch.subarray(headerLength, end));
+    const batch = outcome.receiveCipher.decrypt(header, sealedBatch.subarray(headerLength, end), header);
 
-    return body === undefined
-      ? this.#enterFailure()
-      : { kind: ReceiveOutcomeKind.Batch, batch: concatBytes(header, body) };
+    return batch === undefined ? this.#enterFailure() : { kind: ReceiveOutcomeKind.Batch, batch };
   }
 
   #readHandshake(message: Uint8Array): ReceiveOutcome {

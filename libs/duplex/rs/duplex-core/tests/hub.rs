@@ -1,11 +1,12 @@
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use duplex_core::{Bundle, Channel, ChannelOptions, ErrorCode, Protocol, SendOptions};
 use duplex_test_support::Memory;
 use duplex_test_support::fixtures::calculator_client::User;
 use duplex_test_support::fixtures::calculator_provider::{
-    Add, Calculation, Calculator, CalculatorRouter, Count,
+    Add, Calculation, Calculator, CalculatorRouter, Count, Log,
 };
 use duplex_test_support::fixtures::login_client::Member;
 use duplex_test_support::fixtures::login_provider::{
@@ -372,7 +373,7 @@ fn should_reject_a_message_timing_out_while_it_waits_to_be_handled_without_handl
         .expect("the message is sent");
 
     queue.step();
-    queue.advance(std::time::Duration::from_secs(2));
+    queue.advance(Duration::from_secs(2));
     queue.run_tasks();
     queue.deliver();
     assert_eq!(handler_count.get(), 0);
@@ -437,6 +438,70 @@ fn should_take_turns_between_its_transports_and_stop_reading_only_the_busy_one()
     assert_eq!(*calm_messages.borrow(), ["1+2"]);
     busy.run_tasks();
     assert!(!busy.is_paused(duplex_core::Role::Provider));
+}
+
+#[test]
+fn should_share_the_time_budget_across_transports_with_different_clock_origins() {
+    let (first_user, first_calculator, first) = Memory::create_connected_pair::<User, Calculator>();
+    let (second_user, second_calculator, second) =
+        Memory::create_connected_pair::<User, Calculator>();
+    let handled = Rc::new(Cell::new(0));
+
+    first.advance(Duration::from_millis(100));
+    first_calculator.subscribe::<Log>({
+        let queue = first.clone();
+        move |log, _| {
+            let micros = if log.text == "yield" { 1000 } else { 600 };
+            queue.advance(Duration::from_micros(micros));
+        }
+    });
+    second_calculator.subscribe::<Log>({
+        let queue = second.clone();
+        let handled = Rc::clone(&handled);
+        move |_, _| {
+            handled.set(handled.get() + 1);
+            queue.advance(Duration::from_micros(400));
+        }
+    });
+
+    first_user.send(&create_log("yield")).unwrap();
+    first_user.send(&create_log("next turn")).unwrap();
+    first.step();
+    for text in ["first", "second"] {
+        second_user.send(&create_log(text)).unwrap();
+    }
+    second.step();
+    assert_eq!(handled.get(), 0);
+
+    // The first transport uses 600 µs, leaving time for one more handler.
+    first.run_task();
+    assert_eq!(handled.get(), 1);
+    second.run_tasks();
+    assert_eq!(handled.get(), 2);
+}
+
+#[test]
+fn should_resume_other_connections_when_the_scheduled_transport_drops() {
+    let (busy_user, busy_calculator, busy) = Memory::create_connected_pair::<User, Calculator>();
+    let (other_user, other_calculator, other) = Memory::create_connected_pair::<User, Calculator>();
+    let messages = create_message_recorder(&other_calculator);
+
+    busy_calculator.subscribe::<Log>({
+        let queue = busy.clone();
+        move |_, _| queue.advance(Duration::from_millis(1))
+    });
+    for text in ["first", "second"] {
+        busy_user.send(&create_log(text)).unwrap();
+    }
+    busy.step();
+    other_user.send(&create_log("other")).unwrap();
+    other.step();
+    assert!(messages.borrow().is_empty());
+
+    drop((busy_user, busy_calculator, busy));
+    other.run_tasks();
+    assert_eq!(*messages.borrow(), ["other"]);
+    assert_eq!(duplex_core::Hub::current().incoming_count(), 0);
 }
 
 #[test]

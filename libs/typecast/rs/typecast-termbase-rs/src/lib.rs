@@ -6,7 +6,8 @@ use typecast_termbase_layout::{
 };
 use typedef_rs::runtime::{STD_ERR, STD_OK, STD_RESULT};
 use typedef_rs::{
-    RuntimeItem, RustCodec, RustDeclarationBuilder, RustIdent, RustTypeMapper, ToLiteral,
+    ElseBranch, MatchBranchTable, RuntimeItem, RustCodec, RustDeclarationBuilder, RustIdent,
+    RustTypeMapper, ToLiteral,
 };
 use typedef_schema::{Field, FillSource, Payload, TypeDeclaration};
 
@@ -207,7 +208,7 @@ impl<'a> TermbaseCodec<'a> {
             TERMBASE_READER,
         ]);
         let ident = declaration.name.to_pascal_ident();
-        let failure = format!("is {{}}, not a member of `{}`", declaration.name);
+        let failure = format!("is {{value}}, not a member of `{}`", declaration.name);
         let guards = members.iter().filter(|plan| plan.since > 0).map(|plan| {
             let member = plan.member.name.to_pascal_ident();
             let since = plan.since.to_literal();
@@ -232,7 +233,7 @@ impl<'a> TermbaseCodec<'a> {
             impl #typecast_decode<#termbase> for #ident {
                 fn decode(reader: &mut #termbase_reader<'_>) -> #std_result<Self, #termbase_error> {
                     let value: u32 = #typecast_decode::<#termbase>::decode(reader)?;
-                    Self::try_from(value).map_err(|value| reader.create_error(format_args!(#failure, value)))
+                    Self::try_from(value).map_err(|value| reader.create_error(format_args!(#failure)))
                 }
             }
         }
@@ -311,6 +312,7 @@ impl<'a> TermbaseCodec<'a> {
 
             let since = field.since.to_literal();
             let absent = self.generate_absent_value(fields, field);
+            let absent = ElseBranch(&absent);
 
             quote! {
                 let #binding: #ty = if reader.minor() >= #since {
@@ -318,9 +320,7 @@ impl<'a> TermbaseCodec<'a> {
                     let value = #read;
                     reader.exit();
                     value
-                } else {
-                    #absent
-                };
+                } #absent;
             }
         });
 
@@ -379,12 +379,11 @@ impl<'a> TermbaseCodec<'a> {
                         .resolve_value(from, &source_field.field.ty)
                         .expect("a map key has the source field's type");
                     let pattern = self.rust.map_value(&from, &source_field.ty);
-                    let value = map_literal(to);
 
-                    quote!(#pattern => #value,)
+                    (from, pattern, map_literal(to))
                 });
 
-                quote!(match #binding { #(#branches)* })
+                MatchBranchTable::generate_map(&binding, branches)
             }
         }
     }

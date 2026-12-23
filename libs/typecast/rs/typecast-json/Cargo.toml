@@ -15,16 +15,22 @@ doctest = false
 [dependencies]
 base64.workspace = true
 itoa.workspace = true
+memchr.workspace = true
 ryu.workspace = true
 thiserror.workspace = true
 typecast-core.workspace = true
 typedef-core.workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
 typecast-binary.workspace = true
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "values"
+harness = false
 
 [[test]]
 name = "main"

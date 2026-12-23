@@ -8,7 +8,7 @@ impl BinaryTypeMapper<'_> {
         fields.fields().any(|field| {
             matches!(
                 field.ty.non_null(),
-                TypeShape::String(_) | TypeShape::List(..)
+                TypeShape::String(..) | TypeShape::List(..)
             )
         })
     }
@@ -16,7 +16,7 @@ impl BinaryTypeMapper<'_> {
     pub fn is_plain(&self, ty: &TypeShape<'_>) -> bool {
         match ty {
             TypeShape::Bool | TypeShape::Char | TypeShape::Number(..) => true,
-            TypeShape::String(_) | TypeShape::Bytes(_) | TypeShape::Record { .. } => false,
+            TypeShape::String(..) | TypeShape::Bytes(_) | TypeShape::Record { .. } => false,
             TypeShape::List(inner, _) | TypeShape::Nullable(inner) => self.is_plain(inner),
             TypeShape::Struct(name) | TypeShape::Union(name) | TypeShape::Enumeration(name) => {
                 self.is_plain_declaration(name)

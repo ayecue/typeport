@@ -17,10 +17,21 @@ export class NewlineEnvelope implements Envelope {
   }
 
   findRecord(bytes: Uint8Array, start: number, end: number, maxLength: number): RecordSpan | undefined {
-    const searchEnd = Math.min(end, start + maxLength + 1);
-    const newlineIndex = bytes.subarray(start, searchEnd).indexOf(NEWLINE);
+    return this.resumeRecord(bytes, start, end, maxLength, 0);
+  }
 
-    if (newlineIndex >= 0) return { start, end: start + newlineIndex, next: start + newlineIndex + 1 };
+  resumeRecord(
+    bytes: Uint8Array,
+    start: number,
+    end: number,
+    maxLength: number,
+    previousLength: number
+  ): RecordSpan | undefined {
+    const searchStart = start + previousLength;
+    const searchEnd = Math.min(end, start + maxLength + 1);
+    const newlineIndex = bytes.subarray(searchStart, searchEnd).indexOf(NEWLINE);
+
+    if (newlineIndex >= 0) return { start, end: searchStart + newlineIndex, next: searchStart + newlineIndex + 1 };
 
     if (end - start > maxLength) throw StreamError.createRecordSize(end - start, maxLength);
 

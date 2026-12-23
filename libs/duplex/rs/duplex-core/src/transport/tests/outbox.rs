@@ -23,7 +23,7 @@ fn should_refuse_writes_once_it_holds_the_most_it_holds() {
 
     let initial_unsent_len = outboxes.unsent_len();
 
-    let write_result = outboxes.write(ROUTE, Bundle::Common, 0, ANY_SIZE, |frames| {
+    let write_result = outboxes.write(ROUTE, Bundle::Common, 0, ANY_SIZE, 0, |frames| {
         frames.write_raw(0, &[1])
     });
 
@@ -32,10 +32,39 @@ fn should_refuse_writes_once_it_holds_the_most_it_holds() {
 }
 
 #[test]
+fn should_refuse_writes_once_it_and_the_driver_hold_the_most_they_hold() {
+    let write_results = [
+        (0, MAX_BUFFERED_BYTES - 1),
+        (0, MAX_BUFFERED_BYTES),
+        (1024, usize::MAX),
+    ]
+    .map(|(pending_len, queued_bytes)| {
+        let mut outboxes = OutboxContainer::default();
+
+        if pending_len > 0 {
+            write(&mut outboxes, ROUTE, Bundle::Common, &vec![0; pending_len]);
+        }
+
+        outboxes.write(ROUTE, Bundle::Common, 0, ANY_SIZE, queued_bytes, |frames| {
+            frames.write_raw(0, &[1])
+        })
+    });
+
+    assert_eq!(
+        write_results,
+        [
+            Ok(()),
+            Err(Error::Rejection(ErrorCode::Overload)),
+            Err(Error::Rejection(ErrorCode::Overload)),
+        ]
+    );
+}
+
+#[test]
 fn should_write_nothing_of_a_frame_past_the_most_a_frame_takes() {
     let mut outboxes = OutboxContainer::default();
 
-    let write_result = outboxes.write(ROUTE, Bundle::Common, 0, 100, |frames| {
+    let write_result = outboxes.write(ROUTE, Bundle::Common, 0, 100, 0, |frames| {
         frames.write_raw(0, &[0; 100])
     });
 
@@ -139,7 +168,7 @@ fn should_split_a_forwarded_fragment_into_fragments_of_its_bytes() {
 
     for (kind, payload) in &sender_frames {
         relay
-            .write(ROUTE, Bundle::Common, 0, ANY_SIZE, |frames| {
+            .write(ROUTE, Bundle::Common, 0, ANY_SIZE, 0, |frames| {
                 frames.write_raw(*kind, payload)
             })
             .expect("the write fits the transport's buffer");
@@ -223,6 +252,23 @@ fn should_send_a_batch_of_each_bundle_in_one_pass_in_the_order_written() {
         assert_eq!(collect_payloads(batch, ROUTE.channel), [[key]]);
         assert_eq!(collect_payloads(batch, OTHER.channel), [[10 + key]]);
     }
+}
+
+#[test]
+fn should_defer_later_bundles_until_the_fragmented_frame_finishes() {
+    let mut outboxes = OutboxContainer::default();
+    let large = vec![2; 150_000];
+    write(&mut outboxes, ROUTE, Bundle::Key(1), &[1]);
+    write(&mut outboxes, ROUTE, Bundle::Key(2), &large);
+    write(&mut outboxes, ROUTE, Bundle::Key(3), &[3]);
+    let mut batches = flush_batches(&mut outboxes);
+    assert_eq!(batches.len(), 2);
+    assert!(!outboxes.is_empty());
+    batches.extend(take_batches(&mut outboxes));
+    assert_eq!(
+        collect_payloads(&batches, ROUTE.channel),
+        [vec![1], large, vec![3]]
+    );
 }
 
 #[test]

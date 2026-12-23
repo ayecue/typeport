@@ -33,6 +33,7 @@ struct Queue {
     peers: RefCell<[Option<AttachedPeer>; 2]>,
     is_sealed: std::cell::Cell<bool>,
     pause_flags: std::cell::Cell<[bool; 2]>,
+    queued_bytes: std::cell::Cell<[Option<usize>; 2]>,
 }
 
 struct PostedBatch {
@@ -252,14 +253,7 @@ impl MemoryQueue {
     }
 
     pub fn post(&self, role: Role, batch: Vec<u8>) {
-        let destination = self
-            .0
-            .peers
-            .borrow()
-            .iter()
-            .position(|peer| peer.as_ref().is_some_and(|peer| peer.role == role));
-
-        if let Some(destination) = destination {
+        if let Some(destination) = self.find_peer_index(role) {
             self.push(destination, batch.into());
         }
     }
@@ -300,12 +294,35 @@ impl MemoryQueue {
 
     #[must_use]
     pub fn is_paused(&self, role: Role) -> bool {
+        self.find_peer_index(role)
+            .is_some_and(|index| self.0.pause_flags.get()[index])
+    }
+
+    /// The driver of `role` reports `queued_bytes` plus the batches it sends from now on.
+    pub fn stall(&self, role: Role, queued_bytes: usize) {
+        self.set_queued_bytes(role, Some(queued_bytes));
+    }
+
+    pub fn resume(&self, role: Role) {
+        self.set_queued_bytes(role, None);
+    }
+
+    fn set_queued_bytes(&self, role: Role, queued_bytes: Option<usize>) {
+        let index = self
+            .find_peer_index(role)
+            .expect("the role has a transport");
+        let mut counts = self.0.queued_bytes.get();
+
+        counts[index] = queued_bytes;
+        self.0.queued_bytes.set(counts);
+    }
+
+    fn find_peer_index(&self, role: Role) -> Option<usize> {
         self.0
             .peers
             .borrow()
             .iter()
             .position(|peer| peer.as_ref().is_some_and(|peer| peer.role == role))
-            .is_some_and(|index| self.0.pause_flags.get()[index])
     }
 
     fn set_pause(&self, index: usize, is_paused: bool) {
@@ -391,6 +408,13 @@ impl Driver for Memory {
     }
 
     fn send(&self, batch: OutboundRecord) {
+        let mut counts = self.queue.0.queued_bytes.get();
+
+        if let Some(queued_bytes) = &mut counts[1 - self.remote_index] {
+            *queued_bytes += batch.as_slice().len();
+        }
+
+        self.queue.0.queued_bytes.set(counts);
         self.queue
             .push(self.remote_index, Rc::from(batch.as_slice()));
     }
@@ -401,6 +425,10 @@ impl Driver for Memory {
 
     fn random_bytes(&self) -> [u8; 16] {
         [0; 16]
+    }
+
+    fn queued_bytes(&self) -> usize {
+        self.queue.0.queued_bytes.get()[1 - self.remote_index].unwrap_or_default()
     }
 
     fn pause(&self) {

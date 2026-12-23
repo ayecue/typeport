@@ -11,7 +11,7 @@ use typedef_core::{
 
 const _: () = typedef_core::GENERATED_CODE_0_1;
 
-pub const MAX_CHARS: u32 = 160000;
+pub const MAX_CHARS: u32 = 160_000;
 
 pub const GREETING: &str = "hello";
 
@@ -66,7 +66,7 @@ impl RecordKey for Level {
 
 impl FromStr for Level {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Info" => Self::Info,
@@ -153,7 +153,7 @@ impl RecordKey for Signal {
 
 impl FromStr for Signal {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Hang" => Self::Hang,
@@ -240,7 +240,7 @@ impl RecordKey for Feature {
 
 impl FromStr for Feature {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "number-literals" => Self::NumberLiterals,
@@ -441,7 +441,7 @@ impl Validatable for Settings {
         {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
-                max: 160000,
+                max: 160_000,
             };
             Validatable::validate(&self.max_chars, &VALIDATION)
                 .map_err(|error| error.prepend_position(1))?;
@@ -449,7 +449,7 @@ impl Validatable for Settings {
         {
             const VALIDATION: Validation = Validation::Entries {
                 min: 0,
-                max: 4294967295,
+                max: 4_294_967_295,
                 key: &Validation::Length {
                     min: 1,
                     max: 8,
@@ -457,10 +457,10 @@ impl Validatable for Settings {
                 },
                 value: &Validation::Items {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     item: &Validation::Length {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         pattern: None,
                     },
                 },
@@ -481,7 +481,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             name: "tool".into(),
-            max_chars: 160000,
+            max_chars: 160_000,
             greeting: "hello".into(),
             level: None,
             signal: Signal::Kill,
@@ -606,7 +606,7 @@ impl Default for Tool {
     fn default() -> Self {
         Self {
             schema: None,
-            settings: Default::default(),
+            settings: Settings::default(),
             dialect: Dialect::JavaScript,
         }
     }
@@ -707,7 +707,7 @@ impl RecordKey for Dialect {
 
 impl FromStr for Dialect {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "javascript" => Self::JavaScript,
@@ -757,6 +757,10 @@ impl Metadata for Output {
 }
 
 impl AsValueRef for Output {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn as_value_ref(&self) -> ValueRef<'_> {
         match self {
             Self::Text(value) => {
@@ -767,7 +771,7 @@ impl AsValueRef for Output {
                     values: vec![AsValueRef::as_value_ref(value)],
                 }
             }
-            Self::File { path, append } => {
+            Self::File { path: field_path, append: field_append } => {
                 ValueRef::Variant {
                     name: "File",
                     tags: &[],
@@ -782,7 +786,8 @@ impl AsValueRef for Output {
                         },
                     ],
                     values: vec![
-                        AsValueRef::as_value_ref(path), AsValueRef::as_value_ref(append)
+                        AsValueRef::as_value_ref(field_path),
+                        AsValueRef::as_value_ref(field_append)
                     ],
                 }
             }
@@ -1108,6 +1113,7 @@ impl AsValueRef for Account {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct LineLimitsOverlay {
     pub text_per_line: Option<u32>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub tags_per_line: Option<Option<u32>>,
 }
 
@@ -1197,6 +1203,7 @@ pub struct SettingsOverlay {
     pub features: Option<BTreeMap<Feature, bool>>,
     pub variables: Option<BTreeMap<String, String>>,
     pub aliases: Option<BTreeMap<String, Vec<String>>>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub line_limits: Option<Option<LineLimitsOverlay>>,
     pub ratio: Option<f64>,
 }
@@ -1215,7 +1222,7 @@ impl Validatable for SettingsOverlay {
         {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
-                max: 160000,
+                max: 160_000,
             };
             Validatable::validate(&self.max_chars, &VALIDATION)
                 .map_err(|error| error.prepend_position(1))?;
@@ -1223,7 +1230,7 @@ impl Validatable for SettingsOverlay {
         {
             const VALIDATION: Validation = Validation::Entries {
                 min: 0,
-                max: 4294967295,
+                max: 4_294_967_295,
                 key: &Validation::Length {
                     min: 1,
                     max: 8,
@@ -1231,10 +1238,10 @@ impl Validatable for SettingsOverlay {
                 },
                 value: &Validation::Items {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     item: &Validation::Length {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         pattern: None,
                     },
                 },

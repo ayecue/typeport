@@ -261,6 +261,7 @@ writeFileSync(
   <ItemGroup>
     <PackageReference Include="Typeport.Tools" Version="${version}" PrivateAssets="all" />
     <PackageReference Include="Typeport.Duplex.Driver.Stream.Sources" Version="${version}" />
+    <PackageReference Include="Typeport.Duplex.Security.Sources" Version="${version}" />
     <PackageReference Include="Typeport.Typecast.Json.Sources" Version="${version}" />
     <PackageReference Include="Typeport.Typecast.Termbase.Sources" Version="${version}" />
   </ItemGroup>
@@ -317,6 +318,7 @@ using System.Net.Sockets;
 using System.Threading;
 using Typeport.Duplex;
 using Typeport.Duplex.Driver.Stream;
+using Typeport.Duplex.Security;
 
 namespace Plugin;
 
@@ -326,7 +328,7 @@ public static class TcpServer
     {
         var hub = new Hub();
         StreamDriver? tcpDriver = null;
-        using var provider = new TcpProvider(hub, new IPEndPoint(IPAddress.Loopback, 0), driver => tcpDriver = driver);
+        using var provider = new TcpProvider(hub, new IPEndPoint(IPAddress.Loopback, 0), driver => tcpDriver = driver, new NoiseSecurity(SecurityRole.Responder));
 
         provider.Start();
         using var client = new TcpClient();

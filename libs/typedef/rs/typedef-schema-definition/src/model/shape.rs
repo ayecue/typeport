@@ -1,11 +1,13 @@
-use super::{Length, NumberKind, Range, Schema, StringRequirements, TypeKind, TypeRef};
+use super::{
+    Length, NumberKind, Range, Schema, StringEncoding, StringRequirements, TypeKind, TypeRef,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TypeShape<'d> {
     Bool,
     /// One code point.
     Char,
-    String(&'d StringRequirements),
+    String(StringEncoding, &'d StringRequirements),
     Bytes(Length),
     Number(NumberKind, &'d Range),
     List(Box<Self>, Length),
@@ -25,7 +27,7 @@ impl<'d> TypeShape<'d> {
         match ty {
             TypeRef::Bool => Self::Bool,
             TypeRef::Char => Self::Char,
-            TypeRef::String(requirements) => Self::String(requirements),
+            TypeRef::String(encoding, requirements) => Self::String(*encoding, requirements),
             TypeRef::Bytes(length) => Self::Bytes(*length),
             TypeRef::Number(kind, bounds) => Self::Number(*kind, bounds),
             TypeRef::List(item, length) => {
@@ -59,7 +61,7 @@ impl<'d> TypeShape<'d> {
             Self::Bool | Self::Char | Self::Struct(_) | Self::Union(_) | Self::Enumeration(_) => {
                 false
             }
-            Self::String(requirements) => !requirements.is_any(),
+            Self::String(_, requirements) => !requirements.is_any(),
             Self::Bytes(length) => !length.is_any(),
             Self::Number(_, bounds) => !bounds.is_any(),
             Self::List(item, length) => !length.is_any() || item.has_requirements(),

@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 
+use memchr::memchr;
 use typedef_core::{Validation, ValidationError};
 
 use crate::JsonKey;
@@ -353,7 +354,7 @@ impl<'de> JsonReader<'de> {
 
         let mut text = String::with_capacity(content.len());
         let bytes = content.as_bytes();
-        let mut index = content.find('\\').unwrap_or(content.len());
+        let mut index = memchr(b'\\', bytes).unwrap_or(content.len());
 
         text.push_str(&content[..index]);
 
@@ -363,9 +364,14 @@ impl<'de> JsonReader<'de> {
             text.push(character);
             index += length;
 
-            let run_end = content[index..]
-                .find('\\')
-                .map_or(content.len(), |offset| index + offset);
+            let is_escape_next = bytes.get(index) == Some(&b'\\');
+
+            if is_escape_next {
+                continue;
+            }
+
+            let run_end =
+                memchr(b'\\', &bytes[index..]).map_or(content.len(), |offset| index + offset);
 
             text.push_str(&content[index..run_end]);
             index = run_end;

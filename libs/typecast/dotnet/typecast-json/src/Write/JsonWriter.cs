@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -103,69 +104,105 @@ public sealed class JsonWriter
     /// <summary>Escapes the string as <c>JSON.stringify</c> does.</summary>
     public static string FormatStringLiteral(string value)
     {
-        var literal = new StringBuilder(value.Length + 2).Append('"');
+        var index = FindSpecialCharacter(value, 0);
 
-        for (var index = 0; index < value.Length; index++)
+        if (index == value.Length)
+        {
+            return string.Concat("\"", value, "\"");
+        }
+
+        var literal = new char[value.Length + 16];
+        var length = 0;
+
+        literal[length++] = '"';
+        value.CopyTo(0, literal, length, index);
+        length += index;
+
+        while (index < value.Length)
         {
             var character = value[index];
 
-            switch (character)
+            if (character >= ' ' && character != '"' && character != '\\')
             {
-                case '"':
-                    literal.Append("\\\"");
+                if (!char.IsSurrogate(character))
+                {
+                    literal[length++] = character;
+                    index++;
 
-                    break;
-                case '\\':
-                    literal.Append("\\\\");
+                    continue;
+                }
+                if (!IsLoneSurrogate(value, index))
+                {
+                    literal[length++] = character;
+                    literal[length++] = value[index + 1];
+                    index += 2;
 
-                    break;
-                case '\b':
-                    literal.Append("\\b");
+                    continue;
+                }
+            }
 
-                    break;
-                case '\f':
-                    literal.Append("\\f");
+            index++;
 
-                    break;
-                case '\n':
-                    literal.Append("\\n");
+            var neededLength = length + 6 + value.Length - index + 1;
 
-                    break;
-                case '\r':
-                    literal.Append("\\r");
+            if (literal.Length < neededLength)
+            {
+                Array.Resize(ref literal, Math.Max(neededLength, literal.Length * 3 / 2));
+            }
 
-                    break;
-                case '\t':
-                    literal.Append("\\t");
+            var escape = character switch
+            {
+                '"' or '\\' => character,
+                '\b' => 'b',
+                '\f' => 'f',
+                '\n' => 'n',
+                '\r' => 'r',
+                '\t' => 't',
+                _ => 'u',
+            };
 
-                    break;
-                case < ' ':
-                    literal
-                        .Append("\\u")
-                        .Append(((int)character).ToString("x4", CultureInfo.InvariantCulture));
+            literal[length++] = '\\';
+            literal[length++] = escape;
 
-                    break;
-                default:
-                    if (IsLoneSurrogate(value, index))
-                    {
-                        literal
-                            .Append("\\u")
-                            .Append(((int)character).ToString("x4", CultureInfo.InvariantCulture));
-                    }
-                    else
-                    {
-                        literal.Append(character);
-                        if (char.IsHighSurrogate(character))
-                        {
-                            literal.Append(value[++index]);
-                        }
-                    }
-
-                    break;
+            if (escape == 'u')
+            {
+                ((int)character)
+                    .ToString("x4", CultureInfo.InvariantCulture)
+                    .CopyTo(0, literal, length, 4);
+                length += 4;
             }
         }
 
-        return literal.Append('"').ToString();
+        literal[length++] = '"';
+
+        return new string(literal, 0, length);
+    }
+
+    /// <summary>
+    /// Finds the next quote, backslash, control character or unpaired surrogate, or returns the
+    /// length.
+    /// </summary>
+    internal static int FindSpecialCharacter(string value, int index)
+    {
+        for (; index < value.Length; index++)
+        {
+            var character = value[index];
+
+            if (character < ' ' || character == '"' || character == '\\')
+            {
+                break;
+            }
+            if (char.IsSurrogate(character))
+            {
+                if (IsLoneSurrogate(value, index))
+                {
+                    break;
+                }
+                index++;
+            }
+        }
+
+        return index;
     }
 
     private static bool IsLoneSurrogate(string value, int index)

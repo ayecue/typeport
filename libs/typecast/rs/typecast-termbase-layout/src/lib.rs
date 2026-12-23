@@ -148,7 +148,7 @@ impl<'s> TermbaseLayout<'s> {
             TypeRef::Number(NumberKind::F32 | NumberKind::Fixed32 | NumberKind::Fixed64, _) => Err(
                 LayoutError::new(format!("the number type of {path}; use integers or f64")),
             ),
-            TypeRef::Bool | TypeRef::String(_) | TypeRef::Declaration(_) | TypeRef::Number(..) => {
+            TypeRef::Bool | TypeRef::String(..) | TypeRef::Declaration(_) | TypeRef::Number(..) => {
                 Ok(())
             }
             TypeRef::List(item, _) | TypeRef::Nullable(item) => Self::check_type(path, item),

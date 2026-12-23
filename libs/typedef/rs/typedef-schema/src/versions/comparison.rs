@@ -15,8 +15,10 @@ pub enum ComparisonMode {
 /// A minor may only append optional or defaulted items and may not rename them, since the JSON codec writes names.
 pub struct TypeComparison<'a> {
     older: &'a Schema,
+    old_indices: HashMap<&'a str, usize>,
     old_additions: &'a AdditionTable,
     newer: &'a Schema,
+    new_indices: HashMap<&'a str, usize>,
     minor: u16,
     exact_description: &'static str,
     pairs: HashMap<usize, usize>,
@@ -34,8 +36,10 @@ impl<'a> TypeComparison<'a> {
     ) -> Self {
         Self {
             older,
+            old_indices: Self::declaration_indices(older),
             old_additions,
             newer,
+            new_indices: Self::declaration_indices(newer),
             minor,
             exact_description: "a type with a fixed layout",
             pairs: HashMap::new(),
@@ -109,7 +113,7 @@ impl<'a> TypeComparison<'a> {
                 continue;
             }
 
-            let Some(old_index) = self.find_old_index(&declaration.name) else {
+            let Some(&old_index) = self.old_indices.get(declaration.name.as_str()) else {
                 continue;
             };
 
@@ -124,7 +128,7 @@ impl<'a> TypeComparison<'a> {
             && let Some(removed_type) = older
                 .types()
                 .iter()
-                .find(|old| newer.find_declaration(&old.name).is_none())
+                .find(|old| !self.new_indices.contains_key(old.name.as_str()))
         {
             return Err(DefinitionError::new(
                 Span::default(),
@@ -146,8 +150,8 @@ impl<'a> TypeComparison<'a> {
         match (old, new) {
             (TypeRef::Bool, TypeRef::Bool)
             | (TypeRef::Char, TypeRef::Char)
-            | (TypeRef::String(_), TypeRef::String(_))
             | (TypeRef::Bytes(_), TypeRef::Bytes(_)) => Ok(()),
+            (TypeRef::String(old, _), TypeRef::String(new, _)) if old == new => Ok(()),
             (TypeRef::Number(old, _), TypeRef::Number(new, _)) if old == new => Ok(()),
             (TypeRef::List(old, _), TypeRef::List(new, _))
             | (TypeRef::Nullable(old), TypeRef::Nullable(new)) => {
@@ -170,8 +174,11 @@ impl<'a> TypeComparison<'a> {
                 self.compare_types(old, new, mode, span, subject)
             }
             (TypeRef::Declaration(old), TypeRef::Declaration(new)) => {
-                match (self.find_old_index(old), self.find_new_index(new)) {
-                    (Some(old), Some(new)) => self.compare_type(old, new, mode),
+                match (
+                    self.old_indices.get(old.as_str()),
+                    self.new_indices.get(new.as_str()),
+                ) {
+                    (Some(&old), Some(&new)) => self.compare_type(old, new, mode),
                     _ => Err(DefinitionError::new(span, format!("changes {subject}"))),
                 }
             }
@@ -463,17 +470,11 @@ impl<'a> TypeComparison<'a> {
         DefinitionError::new(span, format!("adds `{name}` to {}", self.exact_description))
     }
 
-    fn find_old_index(&self, name: &str) -> Option<usize> {
-        self.older
-            .types()
-            .iter()
-            .position(|declaration| declaration.name == name)
-    }
-
-    fn find_new_index(&self, name: &str) -> Option<usize> {
-        self.newer
-            .types()
-            .iter()
-            .position(|declaration| declaration.name == name)
+    fn declaration_indices(schema: &Schema) -> HashMap<&str, usize> {
+        let mut indices = HashMap::with_capacity(schema.types().len());
+        for (index, declaration) in schema.types().iter().enumerate() {
+            indices.entry(declaration.name.as_str()).or_insert(index);
+        }
+        indices
     }
 }

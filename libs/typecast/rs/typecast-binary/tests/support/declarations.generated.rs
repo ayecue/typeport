@@ -15,7 +15,7 @@ const _: () = typedef_core::GENERATED_CODE_0_1;
 const _: () = typecast_core::GENERATED_CODE_0_1;
 const _: () = typecast_binary::GENERATED_CODE_0_1;
 
-pub const MAX_CHARS: u32 = 160000;
+pub const MAX_CHARS: u32 = 160_000;
 
 pub const GREETING: &str = "hello";
 
@@ -70,7 +70,7 @@ impl RecordKey for Level {
 
 impl FromStr for Level {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Info" => Self::Info,
@@ -198,7 +198,7 @@ impl RecordKey for Signal {
 
 impl FromStr for Signal {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Hang" => Self::Hang,
@@ -326,7 +326,7 @@ impl RecordKey for Feature {
 
 impl FromStr for Feature {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "number-literals" => Self::NumberLiterals,
@@ -467,10 +467,17 @@ impl Encode<Binary> for Scale {
 }
 
 impl Decode<Binary> for Scale {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let units: u32 = Decode::<Binary>::decode(reader)?;
-        let per: u32 = Decode::<Binary>::decode(reader)?;
-        Ok(Self { units, per })
+        let field_units: u32 = Decode::<Binary>::decode(reader)?;
+        let field_per: u32 = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            units: field_units,
+            per: field_per,
+        })
     }
 }
 
@@ -591,9 +598,13 @@ impl Encode<Binary> for LineLimits {
 }
 
 impl Decode<Binary> for LineLimits {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let text_per_line: u32 = {
+        let field_text_per_line: u32 = {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
                 max: i128::MAX,
@@ -601,14 +612,14 @@ impl Decode<Binary> for LineLimits {
             ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let tags_per_line: Option<u32> = if flags[0] & 1 != 0 {
+        let field_tags_per_line: Option<u32> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
         Ok(Self {
-            text_per_line,
-            tags_per_line,
+            text_per_line: field_text_per_line,
+            tags_per_line: field_tags_per_line,
         })
     }
 }
@@ -668,7 +679,7 @@ impl Validatable for Settings {
         {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
-                max: 160000,
+                max: 160_000,
             };
             Validatable::validate(&self.max_chars, &VALIDATION)
                 .map_err(|error| error.prepend_position(1))?;
@@ -676,7 +687,7 @@ impl Validatable for Settings {
         {
             const VALIDATION: Validation = Validation::Entries {
                 min: 0,
-                max: 4294967295,
+                max: 4_294_967_295,
                 key: &Validation::Length {
                     min: 1,
                     max: 8,
@@ -684,10 +695,10 @@ impl Validatable for Settings {
                 },
                 value: &Validation::Items {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     item: &Validation::Length {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         pattern: None,
                     },
                 },
@@ -708,7 +719,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             name: "tool".into(),
-            max_chars: 160000,
+            max_chars: 160_000,
             greeting: "hello".into(),
             level: None,
             signal: Signal::Kill,
@@ -847,9 +858,13 @@ impl Encode<Binary> for Settings {
 }
 
 impl Decode<Binary> for Settings {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(7)?];
-        let name: String = {
+        let field_name: String = {
             const VALIDATION: Validation = Validation::Length {
                 min: 1,
                 max: 16,
@@ -858,30 +873,32 @@ impl Decode<Binary> for Settings {
             ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let max_chars: u32 = {
+        let field_max_chars: u32 = {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
-                max: 160000,
+                max: 160_000,
             };
             ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(1))?
         };
-        let greeting: String = Decode::<Binary>::decode(reader)?;
-        let level: Option<Level> = if flags[0] & 1 != 0 {
+        let field_greeting: String = Decode::<Binary>::decode(reader)?;
+        let field_level: Option<Level> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let signal: Signal = Decode::<Binary>::decode(reader)?;
-        let extensions: Vec<String> = Decode::<Binary>::decode(reader)?;
-        let levels: BTreeMap<Level, Signal> = Decode::<Binary>::decode(reader)?;
-        let features: BTreeMap<Feature, bool> = Decode::<Binary>::decode(reader)?;
-        let variables: BTreeMap<String, String> = Decode::<Binary>::decode(reader)?;
-        let aliases: Option<BTreeMap<String, Vec<String>>> = if flags[0] & 2 != 0 {
+        let field_signal: Signal = Decode::<Binary>::decode(reader)?;
+        let field_extensions: Vec<String> = Decode::<Binary>::decode(reader)?;
+        let field_levels: BTreeMap<Level, Signal> = Decode::<Binary>::decode(reader)?;
+        let field_features: BTreeMap<Feature, bool> = Decode::<Binary>::decode(reader)?;
+        let field_variables: BTreeMap<String, String> = Decode::<
+            Binary,
+        >::decode(reader)?;
+        let field_aliases: Option<BTreeMap<String, Vec<String>>> = if flags[0] & 2 != 0 {
             Some({
                 const VALIDATION: Validation = Validation::Entries {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     key: &Validation::Length {
                         min: 1,
                         max: 8,
@@ -889,10 +906,10 @@ impl Decode<Binary> for Settings {
                     },
                     value: &Validation::Items {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         item: &Validation::Length {
                             min: 0,
-                            max: 4294967295,
+                            max: 4_294_967_295,
                             pattern: None,
                         },
                     },
@@ -903,7 +920,7 @@ impl Decode<Binary> for Settings {
         } else {
             None
         };
-        let line_limits: Option<LineLimits> = if flags[0] & 4 != 0 {
+        let field_line_limits: Option<LineLimits> = if flags[0] & 4 != 0 {
             Some({
                 const VALIDATION: Validation = Validation::Any;
                 ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
@@ -912,20 +929,20 @@ impl Decode<Binary> for Settings {
         } else {
             None
         };
-        let ratio: f64 = Decode::<Binary>::decode(reader)?;
+        let field_ratio: f64 = Decode::<Binary>::decode(reader)?;
         Ok(Self {
-            name,
-            max_chars,
-            greeting,
-            level,
-            signal,
-            extensions,
-            levels,
-            features,
-            variables,
-            aliases,
-            line_limits,
-            ratio,
+            name: field_name,
+            max_chars: field_max_chars,
+            greeting: field_greeting,
+            level: field_level,
+            signal: field_signal,
+            extensions: field_extensions,
+            levels: field_levels,
+            features: field_features,
+            variables: field_variables,
+            aliases: field_aliases,
+            line_limits: field_line_limits,
+            ratio: field_ratio,
         })
     }
 }
@@ -957,11 +974,15 @@ pub struct SettingsRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for SettingsRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(7)?];
-        let name: &'a str = {
+        let field_name: &'a str = {
             const VALIDATION: Validation = Validation::Length {
                 min: 1,
                 max: 16,
@@ -970,36 +991,37 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsRef<'a> {
             BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let max_chars: u32 = {
+        let field_max_chars: u32 = {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
-                max: 160000,
+                max: 160_000,
             };
             BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(1))?
         };
-        let greeting: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let level: Option<Level> = if flags[0] & 1 != 0 {
+        let field_greeting: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_level: Option<Level> = if flags[0] & 1 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let signal: Signal = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let extensions: Vec<&'a str> = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let levels: BTreeMap<Level, Signal> = BorrowDecode::<
+        let field_signal: Signal = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_extensions: Vec<&'a str> = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_levels: BTreeMap<Level, Signal> = BorrowDecode::<
             Binary,
         >::decode_ref(reader)?;
-        let features: BTreeMap<Feature, bool> = BorrowDecode::<
+        let field_features: BTreeMap<Feature, bool> = BorrowDecode::<
             Binary,
         >::decode_ref(reader)?;
-        let variables: BTreeMap<&'a str, &'a str> = BorrowDecode::<
+        let field_variables: BTreeMap<&'a str, &'a str> = BorrowDecode::<
             Binary,
         >::decode_ref(reader)?;
-        let aliases: Option<BTreeMap<&'a str, Vec<&'a str>>> = if flags[0] & 2 != 0 {
+        let field_aliases: Option<BTreeMap<&'a str, Vec<&'a str>>> = if flags[0] & 2 != 0
+        {
             Some({
                 const VALIDATION: Validation = Validation::Entries {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     key: &Validation::Length {
                         min: 1,
                         max: 8,
@@ -1007,10 +1029,10 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsRef<'a> {
                     },
                     value: &Validation::Items {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         item: &Validation::Length {
                             min: 0,
-                            max: 4294967295,
+                            max: 4_294_967_295,
                             pattern: None,
                         },
                     },
@@ -1021,7 +1043,7 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsRef<'a> {
         } else {
             None
         };
-        let line_limits: Option<LineLimits> = if flags[0] & 4 != 0 {
+        let field_line_limits: Option<LineLimits> = if flags[0] & 4 != 0 {
             Some({
                 const VALIDATION: Validation = Validation::Any;
                 BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
@@ -1030,20 +1052,20 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsRef<'a> {
         } else {
             None
         };
-        let ratio: f64 = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_ratio: f64 = BorrowDecode::<Binary>::decode_ref(reader)?;
         Ok(Self {
-            name,
-            max_chars,
-            greeting,
-            level,
-            signal,
-            extensions,
-            levels,
-            features,
-            variables,
-            aliases,
-            line_limits,
-            ratio,
+            name: field_name,
+            max_chars: field_max_chars,
+            greeting: field_greeting,
+            level: field_level,
+            signal: field_signal,
+            extensions: field_extensions,
+            levels: field_levels,
+            features: field_features,
+            variables: field_variables,
+            aliases: field_aliases,
+            line_limits: field_line_limits,
+            ratio: field_ratio,
         })
     }
     fn decode_ref_with_validation(
@@ -1054,7 +1076,7 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsRef<'a> {
     }
 }
 
-impl<'a> SettingsRef<'a> {
+impl SettingsRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Settings {
         Settings {
@@ -1110,7 +1132,7 @@ impl Default for Tool {
     fn default() -> Self {
         Self {
             schema: None,
-            settings: Default::default(),
+            settings: Settings::default(),
             dialect: Dialect::JavaScript,
         }
     }
@@ -1176,20 +1198,28 @@ impl Encode<Binary> for Tool {
 }
 
 impl Decode<Binary> for Tool {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let schema: Option<String> = if flags[0] & 1 != 0 {
+        let field_schema: Option<String> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let settings: Settings = {
+        let field_settings: Settings = {
             const VALIDATION: Validation = Validation::Any;
             ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(1))?
         };
-        let dialect: Dialect = Decode::<Binary>::decode(reader)?;
-        Ok(Self { schema, settings, dialect })
+        let field_dialect: Dialect = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            schema: field_schema,
+            settings: field_settings,
+            dialect: field_dialect,
+        })
     }
 }
 
@@ -1210,22 +1240,30 @@ pub struct ToolRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for ToolRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let schema: Option<&'a str> = if flags[0] & 1 != 0 {
+        let field_schema: Option<&'a str> = if flags[0] & 1 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let settings: SettingsRef<'a> = {
+        let field_settings: SettingsRef<'a> = {
             const VALIDATION: Validation = Validation::Any;
             BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(1))?
         };
-        let dialect: Dialect = BorrowDecode::<Binary>::decode_ref(reader)?;
-        Ok(Self { schema, settings, dialect })
+        let field_dialect: Dialect = BorrowDecode::<Binary>::decode_ref(reader)?;
+        Ok(Self {
+            schema: field_schema,
+            settings: field_settings,
+            dialect: field_dialect,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -1235,7 +1273,7 @@ impl<'a> BorrowDecode<'a, Binary> for ToolRef<'a> {
     }
 }
 
-impl<'a> ToolRef<'a> {
+impl ToolRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Tool {
         Tool {
@@ -1298,7 +1336,7 @@ impl RecordKey for Dialect {
 
 impl FromStr for Dialect {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "javascript" => Self::JavaScript,
@@ -1389,6 +1427,10 @@ impl Metadata for Output {
 }
 
 impl AsValueRef for Output {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn as_value_ref(&self) -> ValueRef<'_> {
         match self {
             Self::Text(value) => {
@@ -1399,7 +1441,7 @@ impl AsValueRef for Output {
                     values: vec![AsValueRef::as_value_ref(value)],
                 }
             }
-            Self::File { path, append } => {
+            Self::File { path: field_path, append: field_append } => {
                 ValueRef::Variant {
                     name: "File",
                     tags: &[],
@@ -1414,7 +1456,8 @@ impl AsValueRef for Output {
                         },
                     ],
                     values: vec![
-                        AsValueRef::as_value_ref(path), AsValueRef::as_value_ref(append)
+                        AsValueRef::as_value_ref(field_path),
+                        AsValueRef::as_value_ref(field_append)
                     ],
                 }
             }
@@ -1431,20 +1474,24 @@ impl AsValueRef for Output {
 }
 
 impl Encode<Binary> for Output {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         match self {
             Self::Text(value) => {
                 writer.write_u32(0);
                 Encode::<Binary>::encode(value, writer)?;
             }
-            Self::File { path, append } => {
+            Self::File { path: field_path, append: field_append } => {
                 writer.write_u32(1);
                 let mut flags = [0; 1];
-                if *append {
+                if *field_append {
                     flags[0] |= 1;
                 }
                 writer.write_raw(&flags);
-                Encode::<Binary>::encode(path, writer)?;
+                Encode::<Binary>::encode(field_path, writer)?;
             }
             Self::Nothing => {
                 writer.write_u32(2);
@@ -1455,15 +1502,22 @@ impl Encode<Binary> for Output {
 }
 
 impl Decode<Binary> for Output {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         Ok(
             match reader.read_u32()? {
                 0 => Self::Text(Decode::<Binary>::decode(reader)?),
                 1 => {
                     let flags = [reader.read_flags(1)?];
-                    let path: String = Decode::<Binary>::decode(reader)?;
-                    let append: bool = flags[0] & 1 != 0;
-                    Self::File { path, append }
+                    let field_path: String = Decode::<Binary>::decode(reader)?;
+                    let field_append: bool = flags[0] & 1 != 0;
+                    Self::File {
+                        path: field_path,
+                        append: field_append,
+                    }
                 }
                 2 => Self::Nothing,
                 index => {
@@ -1496,6 +1550,10 @@ pub enum OutputRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for OutputRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
@@ -1504,9 +1562,14 @@ impl<'a> BorrowDecode<'a, Binary> for OutputRef<'a> {
                 0 => Self::Text(BorrowDecode::<Binary>::decode_ref(reader)?),
                 1 => {
                     let flags = [reader.read_flags(1)?];
-                    let path: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-                    let append: bool = flags[0] & 1 != 0;
-                    Self::File { path, append }
+                    let field_path: &'a str = BorrowDecode::<
+                        Binary,
+                    >::decode_ref(reader)?;
+                    let field_append: bool = flags[0] & 1 != 0;
+                    Self::File {
+                        path: field_path,
+                        append: field_append,
+                    }
                 }
                 2 => Self::Nothing,
                 index => {
@@ -1528,15 +1591,19 @@ impl<'a> BorrowDecode<'a, Binary> for OutputRef<'a> {
     }
 }
 
-impl<'a> OutputRef<'a> {
+impl OutputRef<'_> {
     #[must_use]
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     pub fn into_owned(self) -> Output {
         match self {
             Self::Text(value) => Output::Text(String::from(value)),
-            Self::File { path, append } => {
+            Self::File { path: field_path, append: field_append } => {
                 Output::File {
-                    path: String::from(path),
-                    append,
+                    path: String::from(field_path),
+                    append: field_append,
                 }
             }
             Self::Nothing => Output::Nothing,
@@ -1664,7 +1731,7 @@ impl<'a> BorrowDecode<'a, Binary> for ChangeRef<'a> {
     }
 }
 
-impl<'a> ChangeRef<'a> {
+impl ChangeRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Change {
         match self {
@@ -1733,10 +1800,17 @@ impl Encode<Binary> for Program {
 }
 
 impl Decode<Binary> for Program {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let name: String = Decode::<Binary>::decode(reader)?;
-        let params: Vec<String> = Decode::<Binary>::decode(reader)?;
-        Ok(Self { name, params })
+        let field_name: String = Decode::<Binary>::decode(reader)?;
+        let field_params: Vec<String> = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            name: field_name,
+            params: field_params,
+        })
     }
 }
 
@@ -1756,12 +1830,19 @@ pub struct ProgramRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for ProgramRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let name: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let params: Vec<&'a str> = BorrowDecode::<Binary>::decode_ref(reader)?;
-        Ok(Self { name, params })
+        let field_name: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_params: Vec<&'a str> = BorrowDecode::<Binary>::decode_ref(reader)?;
+        Ok(Self {
+            name: field_name,
+            params: field_params,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -1771,7 +1852,7 @@ impl<'a> BorrowDecode<'a, Binary> for ProgramRef<'a> {
     }
 }
 
-impl<'a> ProgramRef<'a> {
+impl ProgramRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Program {
         Program {
@@ -1842,11 +1923,19 @@ impl Encode<Binary> for GameProgram {
 }
 
 impl Decode<Binary> for GameProgram {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let name: String = Decode::<Binary>::decode(reader)?;
-        let params: Vec<String> = Decode::<Binary>::decode(reader)?;
-        let user: String = Decode::<Binary>::decode(reader)?;
-        Ok(Self { name, params, user })
+        let field_name: String = Decode::<Binary>::decode(reader)?;
+        let field_params: Vec<String> = Decode::<Binary>::decode(reader)?;
+        let field_user: String = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            name: field_name,
+            params: field_params,
+            user: field_user,
+        })
     }
 }
 
@@ -1867,13 +1956,21 @@ pub struct GameProgramRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for GameProgramRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let name: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let params: Vec<&'a str> = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let user: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        Ok(Self { name, params, user })
+        let field_name: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_params: Vec<&'a str> = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_user: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        Ok(Self {
+            name: field_name,
+            params: field_params,
+            user: field_user,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -1883,7 +1980,7 @@ impl<'a> BorrowDecode<'a, Binary> for GameProgramRef<'a> {
     }
 }
 
-impl<'a> GameProgramRef<'a> {
+impl GameProgramRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> GameProgram {
         GameProgram {
@@ -1962,12 +2059,21 @@ impl Encode<Binary> for ScheduledProgram {
 }
 
 impl Decode<Binary> for ScheduledProgram {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let name: String = Decode::<Binary>::decode(reader)?;
-        let params: Vec<String> = Decode::<Binary>::decode(reader)?;
-        let user: String = Decode::<Binary>::decode(reader)?;
-        let delay: u32 = Decode::<Binary>::decode(reader)?;
-        Ok(Self { name, params, user, delay })
+        let field_name: String = Decode::<Binary>::decode(reader)?;
+        let field_params: Vec<String> = Decode::<Binary>::decode(reader)?;
+        let field_user: String = Decode::<Binary>::decode(reader)?;
+        let field_delay: u32 = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            name: field_name,
+            params: field_params,
+            user: field_user,
+            delay: field_delay,
+        })
     }
 }
 
@@ -1989,14 +2095,23 @@ pub struct ScheduledProgramRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for ScheduledProgramRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let name: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let params: Vec<&'a str> = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let user: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let delay: u32 = BorrowDecode::<Binary>::decode_ref(reader)?;
-        Ok(Self { name, params, user, delay })
+        let field_name: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_params: Vec<&'a str> = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_user: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_delay: u32 = BorrowDecode::<Binary>::decode_ref(reader)?;
+        Ok(Self {
+            name: field_name,
+            params: field_params,
+            user: field_user,
+            delay: field_delay,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -2006,7 +2121,7 @@ impl<'a> BorrowDecode<'a, Binary> for ScheduledProgramRef<'a> {
     }
 }
 
-impl<'a> ScheduledProgramRef<'a> {
+impl ScheduledProgramRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> ScheduledProgram {
         ScheduledProgram {
@@ -2111,14 +2226,18 @@ impl Encode<Binary> for Profile {
 }
 
 impl Decode<Binary> for Profile {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(7)?];
-        let extends: Option<String> = if flags[0] & 1 != 0 {
+        let field_extends: Option<String> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let settings: Option<SettingsOverlay> = if flags[0] & 2 != 0 {
+        let field_settings: Option<SettingsOverlay> = if flags[0] & 2 != 0 {
             Some({
                 const VALIDATION: Validation = Validation::Any;
                 ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
@@ -2127,12 +2246,16 @@ impl Decode<Binary> for Profile {
         } else {
             None
         };
-        let program: Option<GameProgramOverlay> = if flags[0] & 4 != 0 {
+        let field_program: Option<GameProgramOverlay> = if flags[0] & 4 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        Ok(Self { extends, settings, program })
+        Ok(Self {
+            extends: field_extends,
+            settings: field_settings,
+            program: field_program,
+        })
     }
 }
 
@@ -2153,16 +2276,20 @@ pub struct ProfileRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for ProfileRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(7)?];
-        let extends: Option<&'a str> = if flags[0] & 1 != 0 {
+        let field_extends: Option<&'a str> = if flags[0] & 1 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let settings: Option<SettingsOverlayRef<'a>> = if flags[0] & 2 != 0 {
+        let field_settings: Option<SettingsOverlayRef<'a>> = if flags[0] & 2 != 0 {
             Some({
                 const VALIDATION: Validation = Validation::Any;
                 BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
@@ -2171,12 +2298,16 @@ impl<'a> BorrowDecode<'a, Binary> for ProfileRef<'a> {
         } else {
             None
         };
-        let program: Option<GameProgramOverlayRef<'a>> = if flags[0] & 4 != 0 {
+        let field_program: Option<GameProgramOverlayRef<'a>> = if flags[0] & 4 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        Ok(Self { extends, settings, program })
+        Ok(Self {
+            extends: field_extends,
+            settings: field_settings,
+            program: field_program,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -2186,13 +2317,13 @@ impl<'a> BorrowDecode<'a, Binary> for ProfileRef<'a> {
     }
 }
 
-impl<'a> ProfileRef<'a> {
+impl ProfileRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Profile {
         Profile {
             extends: self.extends.map(String::from),
-            settings: self.settings.map(|value| value.into_owned()),
-            program: self.program.map(|value| value.into_owned()),
+            settings: self.settings.map(SettingsOverlayRef::into_owned),
+            program: self.program.map(GameProgramOverlayRef::into_owned),
         }
     }
 }
@@ -2245,8 +2376,8 @@ impl Encode<Binary> for Account {
 
 impl Decode<Binary> for Account {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let login: String = Decode::<Binary>::decode(reader)?;
-        Ok(Self { login })
+        let field_login: String = Decode::<Binary>::decode(reader)?;
+        Ok(Self { login: field_login })
     }
 }
 
@@ -2268,8 +2399,8 @@ impl<'a> BorrowDecode<'a, Binary> for AccountRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let login: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        Ok(Self { login })
+        let field_login: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        Ok(Self { login: field_login })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -2279,7 +2410,7 @@ impl<'a> BorrowDecode<'a, Binary> for AccountRef<'a> {
     }
 }
 
-impl<'a> AccountRef<'a> {
+impl AccountRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Account {
         Account {
@@ -2291,6 +2422,7 @@ impl<'a> AccountRef<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct LineLimitsOverlay {
     pub text_per_line: Option<u32>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub tags_per_line: Option<Option<u32>>,
 }
 
@@ -2391,9 +2523,13 @@ impl Encode<Binary> for LineLimitsOverlay {
 }
 
 impl Decode<Binary> for LineLimitsOverlay {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(7)?];
-        let text_per_line: Option<u32> = if flags[0] & 1 != 0 {
+        let field_text_per_line: Option<u32> = if flags[0] & 1 != 0 {
             Some({
                 const VALIDATION: Validation = Validation::Integer {
                     min: 1,
@@ -2405,7 +2541,7 @@ impl Decode<Binary> for LineLimitsOverlay {
         } else {
             None
         };
-        let tags_per_line: Option<Option<u32>> = if flags[0] & 2 != 0 {
+        let field_tags_per_line: Option<Option<u32>> = if flags[0] & 2 != 0 {
             Some(
                 if flags[0] & 4 != 0 {
                     Some(Decode::<Binary>::decode(reader)?)
@@ -2417,8 +2553,8 @@ impl Decode<Binary> for LineLimitsOverlay {
             None
         };
         Ok(Self {
-            text_per_line,
-            tags_per_line,
+            text_per_line: field_text_per_line,
+            tags_per_line: field_tags_per_line,
         })
     }
 }
@@ -2459,6 +2595,7 @@ pub struct SettingsOverlay {
     pub features: Option<BTreeMap<Feature, bool>>,
     pub variables: Option<BTreeMap<String, String>>,
     pub aliases: Option<BTreeMap<String, Vec<String>>>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub line_limits: Option<Option<LineLimitsOverlay>>,
     pub ratio: Option<f64>,
 }
@@ -2477,7 +2614,7 @@ impl Validatable for SettingsOverlay {
         {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
-                max: 160000,
+                max: 160_000,
             };
             Validatable::validate(&self.max_chars, &VALIDATION)
                 .map_err(|error| error.prepend_position(1))?;
@@ -2485,7 +2622,7 @@ impl Validatable for SettingsOverlay {
         {
             const VALIDATION: Validation = Validation::Entries {
                 min: 0,
-                max: 4294967295,
+                max: 4_294_967_295,
                 key: &Validation::Length {
                     min: 1,
                     max: 8,
@@ -2493,10 +2630,10 @@ impl Validatable for SettingsOverlay {
                 },
                 value: &Validation::Items {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     item: &Validation::Length {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         pattern: None,
                     },
                 },
@@ -2726,9 +2863,14 @@ impl Encode<Binary> for SettingsOverlay {
 }
 
 impl Decode<Binary> for SettingsOverlay {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(255)?, reader.read_flags(31)?];
-        let name: Option<String> = if flags[0] & 1 != 0 {
+        let field_name: Option<String> = if flags[0] & 1 != 0 {
             Some({
                 const VALIDATION: Validation = Validation::Length {
                     min: 1,
@@ -2741,11 +2883,11 @@ impl Decode<Binary> for SettingsOverlay {
         } else {
             None
         };
-        let max_chars: Option<u32> = if flags[0] & 2 != 0 {
+        let field_max_chars: Option<u32> = if flags[0] & 2 != 0 {
             Some({
                 const VALIDATION: Validation = Validation::Integer {
                     min: 1,
-                    max: 160000,
+                    max: 160_000,
                 };
                 ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
                     .map_err(|error| error.prepend_field_position(1))?
@@ -2753,46 +2895,46 @@ impl Decode<Binary> for SettingsOverlay {
         } else {
             None
         };
-        let greeting: Option<String> = if flags[0] & 4 != 0 {
+        let field_greeting: Option<String> = if flags[0] & 4 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let level: Option<Level> = if flags[0] & 8 != 0 {
+        let field_level: Option<Level> = if flags[0] & 8 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let signal: Option<Signal> = if flags[0] & 16 != 0 {
+        let field_signal: Option<Signal> = if flags[0] & 16 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let extensions: Option<Vec<String>> = if flags[0] & 32 != 0 {
+        let field_extensions: Option<Vec<String>> = if flags[0] & 32 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let levels: Option<BTreeMap<Level, Signal>> = if flags[0] & 64 != 0 {
+        let field_levels: Option<BTreeMap<Level, Signal>> = if flags[0] & 64 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let features: Option<BTreeMap<Feature, bool>> = if flags[0] & 128 != 0 {
+        let field_features: Option<BTreeMap<Feature, bool>> = if flags[0] & 128 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let variables: Option<BTreeMap<String, String>> = if flags[1] & 1 != 0 {
+        let field_variables: Option<BTreeMap<String, String>> = if flags[1] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let aliases: Option<BTreeMap<String, Vec<String>>> = if flags[1] & 2 != 0 {
+        let field_aliases: Option<BTreeMap<String, Vec<String>>> = if flags[1] & 2 != 0 {
             Some({
                 const VALIDATION: Validation = Validation::Entries {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     key: &Validation::Length {
                         min: 1,
                         max: 8,
@@ -2800,10 +2942,10 @@ impl Decode<Binary> for SettingsOverlay {
                     },
                     value: &Validation::Items {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         item: &Validation::Length {
                             min: 0,
-                            max: 4294967295,
+                            max: 4_294_967_295,
                             pattern: None,
                         },
                     },
@@ -2814,7 +2956,7 @@ impl Decode<Binary> for SettingsOverlay {
         } else {
             None
         };
-        let line_limits: Option<Option<LineLimitsOverlay>> = if flags[1] & 4 != 0 {
+        let field_line_limits: Option<Option<LineLimitsOverlay>> = if flags[1] & 4 != 0 {
             Some(
                 if flags[1] & 8 != 0 {
                     Some({
@@ -2831,24 +2973,24 @@ impl Decode<Binary> for SettingsOverlay {
         } else {
             None
         };
-        let ratio: Option<f64> = if flags[1] & 16 != 0 {
+        let field_ratio: Option<f64> = if flags[1] & 16 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
         Ok(Self {
-            name,
-            max_chars,
-            greeting,
-            level,
-            signal,
-            extensions,
-            levels,
-            features,
-            variables,
-            aliases,
-            line_limits,
-            ratio,
+            name: field_name,
+            max_chars: field_max_chars,
+            greeting: field_greeting,
+            level: field_level,
+            signal: field_signal,
+            extensions: field_extensions,
+            levels: field_levels,
+            features: field_features,
+            variables: field_variables,
+            aliases: field_aliases,
+            line_limits: field_line_limits,
+            ratio: field_ratio,
         })
     }
 }
@@ -2875,16 +3017,22 @@ pub struct SettingsOverlayRef<'a> {
     pub features: Option<BTreeMap<Feature, bool>>,
     pub variables: Option<BTreeMap<&'a str, &'a str>>,
     pub aliases: Option<BTreeMap<&'a str, Vec<&'a str>>>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     pub line_limits: Option<Option<LineLimitsOverlay>>,
     pub ratio: Option<f64>,
 }
 
 impl<'a> BorrowDecode<'a, Binary> for SettingsOverlayRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(255)?, reader.read_flags(31)?];
-        let name: Option<&'a str> = if flags[0] & 1 != 0 {
+        let field_name: Option<&'a str> = if flags[0] & 1 != 0 {
             Some({
                 const VALIDATION: Validation = Validation::Length {
                     min: 1,
@@ -2897,11 +3045,11 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsOverlayRef<'a> {
         } else {
             None
         };
-        let max_chars: Option<u32> = if flags[0] & 2 != 0 {
+        let field_max_chars: Option<u32> = if flags[0] & 2 != 0 {
             Some({
                 const VALIDATION: Validation = Validation::Integer {
                     min: 1,
-                    max: 160000,
+                    max: 160_000,
                 };
                 BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
                     .map_err(|error| error.prepend_field_position(1))?
@@ -2909,46 +3057,47 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsOverlayRef<'a> {
         } else {
             None
         };
-        let greeting: Option<&'a str> = if flags[0] & 4 != 0 {
+        let field_greeting: Option<&'a str> = if flags[0] & 4 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let level: Option<Level> = if flags[0] & 8 != 0 {
+        let field_level: Option<Level> = if flags[0] & 8 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let signal: Option<Signal> = if flags[0] & 16 != 0 {
+        let field_signal: Option<Signal> = if flags[0] & 16 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let extensions: Option<Vec<&'a str>> = if flags[0] & 32 != 0 {
+        let field_extensions: Option<Vec<&'a str>> = if flags[0] & 32 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let levels: Option<BTreeMap<Level, Signal>> = if flags[0] & 64 != 0 {
+        let field_levels: Option<BTreeMap<Level, Signal>> = if flags[0] & 64 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let features: Option<BTreeMap<Feature, bool>> = if flags[0] & 128 != 0 {
+        let field_features: Option<BTreeMap<Feature, bool>> = if flags[0] & 128 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let variables: Option<BTreeMap<&'a str, &'a str>> = if flags[1] & 1 != 0 {
+        let field_variables: Option<BTreeMap<&'a str, &'a str>> = if flags[1] & 1 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let aliases: Option<BTreeMap<&'a str, Vec<&'a str>>> = if flags[1] & 2 != 0 {
+        let field_aliases: Option<BTreeMap<&'a str, Vec<&'a str>>> = if flags[1] & 2 != 0
+        {
             Some({
                 const VALIDATION: Validation = Validation::Entries {
                     min: 0,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     key: &Validation::Length {
                         min: 1,
                         max: 8,
@@ -2956,10 +3105,10 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsOverlayRef<'a> {
                     },
                     value: &Validation::Items {
                         min: 0,
-                        max: 4294967295,
+                        max: 4_294_967_295,
                         item: &Validation::Length {
                             min: 0,
-                            max: 4294967295,
+                            max: 4_294_967_295,
                             pattern: None,
                         },
                     },
@@ -2970,7 +3119,7 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsOverlayRef<'a> {
         } else {
             None
         };
-        let line_limits: Option<Option<LineLimitsOverlay>> = if flags[1] & 4 != 0 {
+        let field_line_limits: Option<Option<LineLimitsOverlay>> = if flags[1] & 4 != 0 {
             Some(
                 if flags[1] & 8 != 0 {
                     Some({
@@ -2987,24 +3136,24 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsOverlayRef<'a> {
         } else {
             None
         };
-        let ratio: Option<f64> = if flags[1] & 16 != 0 {
+        let field_ratio: Option<f64> = if flags[1] & 16 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
         Ok(Self {
-            name,
-            max_chars,
-            greeting,
-            level,
-            signal,
-            extensions,
-            levels,
-            features,
-            variables,
-            aliases,
-            line_limits,
-            ratio,
+            name: field_name,
+            max_chars: field_max_chars,
+            greeting: field_greeting,
+            level: field_level,
+            signal: field_signal,
+            extensions: field_extensions,
+            levels: field_levels,
+            features: field_features,
+            variables: field_variables,
+            aliases: field_aliases,
+            line_limits: field_line_limits,
+            ratio: field_ratio,
         })
     }
     fn decode_ref_with_validation(
@@ -3015,7 +3164,7 @@ impl<'a> BorrowDecode<'a, Binary> for SettingsOverlayRef<'a> {
     }
 }
 
-impl<'a> SettingsOverlayRef<'a> {
+impl SettingsOverlayRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> SettingsOverlay {
         SettingsOverlay {
@@ -3130,19 +3279,26 @@ impl Encode<Binary> for ProgramOverlay {
 }
 
 impl Decode<Binary> for ProgramOverlay {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(3)?];
-        let name: Option<String> = if flags[0] & 1 != 0 {
+        let field_name: Option<String> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let params: Option<Vec<String>> = if flags[0] & 2 != 0 {
+        let field_params: Option<Vec<String>> = if flags[0] & 2 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        Ok(Self { name, params })
+        Ok(Self {
+            name: field_name,
+            params: field_params,
+        })
     }
 }
 
@@ -3162,21 +3318,28 @@ pub struct ProgramOverlayRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for ProgramOverlayRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(3)?];
-        let name: Option<&'a str> = if flags[0] & 1 != 0 {
+        let field_name: Option<&'a str> = if flags[0] & 1 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let params: Option<Vec<&'a str>> = if flags[0] & 2 != 0 {
+        let field_params: Option<Vec<&'a str>> = if flags[0] & 2 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        Ok(Self { name, params })
+        Ok(Self {
+            name: field_name,
+            params: field_params,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -3186,7 +3349,7 @@ impl<'a> BorrowDecode<'a, Binary> for ProgramOverlayRef<'a> {
     }
 }
 
-impl<'a> ProgramOverlayRef<'a> {
+impl ProgramOverlayRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> ProgramOverlay {
         ProgramOverlay {
@@ -3287,24 +3450,32 @@ impl Encode<Binary> for GameProgramOverlay {
 }
 
 impl Decode<Binary> for GameProgramOverlay {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(7)?];
-        let name: Option<String> = if flags[0] & 1 != 0 {
+        let field_name: Option<String> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let params: Option<Vec<String>> = if flags[0] & 2 != 0 {
+        let field_params: Option<Vec<String>> = if flags[0] & 2 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let user: Option<String> = if flags[0] & 4 != 0 {
+        let field_user: Option<String> = if flags[0] & 4 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        Ok(Self { name, params, user })
+        Ok(Self {
+            name: field_name,
+            params: field_params,
+            user: field_user,
+        })
     }
 }
 
@@ -3325,26 +3496,34 @@ pub struct GameProgramOverlayRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for GameProgramOverlayRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(7)?];
-        let name: Option<&'a str> = if flags[0] & 1 != 0 {
+        let field_name: Option<&'a str> = if flags[0] & 1 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let params: Option<Vec<&'a str>> = if flags[0] & 2 != 0 {
+        let field_params: Option<Vec<&'a str>> = if flags[0] & 2 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let user: Option<&'a str> = if flags[0] & 4 != 0 {
+        let field_user: Option<&'a str> = if flags[0] & 4 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        Ok(Self { name, params, user })
+        Ok(Self {
+            name: field_name,
+            params: field_params,
+            user: field_user,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -3354,7 +3533,7 @@ impl<'a> BorrowDecode<'a, Binary> for GameProgramOverlayRef<'a> {
     }
 }
 
-impl<'a> GameProgramOverlayRef<'a> {
+impl GameProgramOverlayRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> GameProgramOverlay {
         GameProgramOverlay {

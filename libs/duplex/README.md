@@ -44,7 +44,7 @@ The client side: `@typeport/duplex-core` and the drivers for streams, HTTP, WebS
 
 ## .NET projects (`dotnet/`)
 
-The provider side: `Typeport.Duplex.Core`, `Typeport.Duplex.Driver.Stream` and the shared test support; see
+The provider side: `Typeport.Duplex.Core`, `Typeport.Duplex.Driver.Stream`, `Typeport.Duplex.Security` and the shared test support; see
 [dotnet/README.md](dotnet/README.md).
 
 ## Definitions and conformance

@@ -116,6 +116,14 @@ export class Connection {
     this.#context.queue.push(item);
   }
 
+  dequeue(): QueueItem | undefined {
+    return this.#context.queue.shift();
+  }
+
+  clearQueue(): void {
+    this.#context.queue.length = 0;
+  }
+
   withdraw(flow: OutgoingFlow): boolean {
     const queue = this.#context.queue;
     const index = queue.findIndex((entry) => entry.flow === flow);

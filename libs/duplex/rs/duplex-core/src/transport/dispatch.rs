@@ -1,16 +1,32 @@
+use std::time::Duration;
+
 use duplex_scheduler::Scheduler;
 use typecast_binary::BinaryWriter;
 
 use super::TransportState;
 use super::outbox::NextBatch;
+use crate::TimerOf;
 use crate::channel::Bundle;
 use crate::driver::Driver;
 use crate::error::Error;
 use crate::frame::{FrameEncoder, Route};
 
-const BATCH_CAPACITY: usize = 72 * 1024;
+const CAPACITY_RETRY: Duration = Duration::from_millis(10);
 
 impl<D: Driver> TransportState<D> {
+    pub(crate) fn has_capacity(&self) -> bool {
+        self.outboxes
+            .borrow()
+            .has_capacity(self.driver.queued_bytes())
+    }
+
+    /// Polls because drivers don't report when their queued bytes decrease.
+    pub(crate) fn schedule_capacity_retry(&self, task: impl FnOnce() + 'static) -> TimerOf<D> {
+        self.driver
+            .scheduler()
+            .schedule_timeout(CAPACITY_RETRY, Box::new(task))
+    }
+
     pub(crate) fn write(
         &self,
         route: Route,
@@ -20,9 +36,10 @@ impl<D: Driver> TransportState<D> {
         write: impl FnOnce(&mut FrameEncoder<'_>) -> Result<(), Error>,
     ) -> Result<(), Error> {
         let full = {
+            let queued_bytes = self.driver.queued_bytes();
             let mut outboxes = self.outboxes.borrow_mut();
 
-            outboxes.write(route, bundle, minor, max_frame, write)?;
+            outboxes.write(route, bundle, minor, max_frame, queued_bytes, write)?;
 
             outboxes.is_full()
         };
@@ -50,7 +67,7 @@ impl<D: Driver> TransportState<D> {
 
         self.outboxes.borrow().begin_flush(&mut pass);
         loop {
-            let mut batch = BinaryWriter::from_vec(self.batches.take(BATCH_CAPACITY));
+            let mut batch = BinaryWriter::from_vec(self.batches.take(0));
             let next_batch = self.outboxes.borrow_mut().take_next(&mut pass, &mut batch);
 
             match next_batch {

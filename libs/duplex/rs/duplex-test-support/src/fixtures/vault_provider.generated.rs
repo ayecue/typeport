@@ -8,17 +8,18 @@ use std::time::Duration;
 
 use duplex_core::{
     CORE, Capabilities, Channel, Dispatch, Driver, InboundMessage, Message,
-    MessageRequirementTable, NextMessage, Peer, Protocol, Responder, Role, SecurityLevel,
-    TransportFlavour, ValueResponse, Version, VersionInfo, VersionStatus,
+    MessageRequirementTable, NextMessage, Peer, Protocol, RequestMessage, Responder,
+    Role, SecurityLevel, TransportFlavour, ValueResponse, Version, VersionInfo,
+    VersionStatus,
 };
 use typecast_binary::{Binary, BinaryReader, BinaryWriter};
-use typecast_core::{Codec, Decode, Encode, ValidatedDecode};
+use typecast_core::{BorrowDecode, Codec, Decode, Encode, ValidatedDecode};
 use typedef_core::{
     AsValueRef, FieldAccess, FieldMetadata, Metadata, Tag, Validatable, Validation,
     ValidationError, ValueRef,
 };
 
-const _: () = duplex_core::GENERATED_CODE_0_1;
+const _: () = duplex_core::GENERATED_CODE_0_6;
 const _: () = typedef_core::GENERATED_CODE_0_1;
 const _: () = typecast_core::GENERATED_CODE_0_1;
 const _: () = typecast_binary::GENERATED_CODE_0_1;
@@ -36,11 +37,11 @@ impl Metadata for Vault {
 
 impl Protocol for Vault {
     const CHANNEL: &'static str = "vault";
-    const CHANNEL_ID: u32 = 1162439599;
+    const CHANNEL_ID: u32 = 1_162_439_599;
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 1468975434,
+            fingerprint: 1_468_975_434,
             status: VersionStatus::Current,
         },
     ];
@@ -87,13 +88,13 @@ pub struct Reveal<'a> {
     pub name: Cow<'a, str>,
 }
 
-impl<'a> Validatable for Reveal<'a> {
+impl Validatable for Reveal<'_> {
     fn validate(&self, _: &Validation) -> Result<(), ValidationError> {
         Ok(())
     }
 }
 
-impl<'a> Metadata for Reveal<'a> {
+impl Metadata for Reveal<'_> {
     const TAGS: &'static [Tag] = &[];
     const FIELDS: &'static [FieldMetadata] = &[
         FieldMetadata {
@@ -103,7 +104,7 @@ impl<'a> Metadata for Reveal<'a> {
     ];
 }
 
-impl<'a> FieldAccess for Reveal<'a> {
+impl FieldAccess for Reveal<'_> {
     fn fields(&self) -> &'static [FieldMetadata] {
         Self::FIELDS
     }
@@ -115,13 +116,13 @@ impl<'a> FieldAccess for Reveal<'a> {
     }
 }
 
-impl<'a> AsValueRef for Reveal<'a> {
+impl AsValueRef for Reveal<'_> {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
     }
 }
 
-impl<'a> Encode<Binary> for Reveal<'a> {
+impl Encode<Binary> for Reveal<'_> {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         Encode::<Binary>::encode(&self.name, writer)?;
         Ok(())
@@ -130,18 +131,51 @@ impl<'a> Encode<Binary> for Reveal<'a> {
 
 impl<'a> Decode<Binary> for Reveal<'a> {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let name: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
-        Ok(Self { name })
+        let field_name: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
+        Ok(Self { name: field_name })
     }
 }
 
-impl<'a> ValidatedDecode<Binary> for Reveal<'a> {
+impl ValidatedDecode<Binary> for Reveal<'_> {
     fn decode_with_validation(
         reader: &mut BinaryReader<'_>,
         _: &Validation,
     ) -> Result<Self, typecast_binary::Error> {
         Decode::<Binary>::decode(reader)
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct RevealRef<'a> {
+    pub name: &'a str,
+}
+
+impl<'a> BorrowDecode<'a, Binary> for RevealRef<'a> {
+    fn decode_ref(
+        reader: &mut BinaryReader<'a>,
+    ) -> Result<Self, typecast_binary::Error> {
+        let field_name: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        Ok(Self { name: field_name })
+    }
+    fn decode_ref_with_validation(
+        reader: &mut BinaryReader<'a>,
+        _: &Validation,
+    ) -> Result<Self, typecast_binary::Error> {
+        BorrowDecode::<Binary>::decode_ref(reader)
+    }
+}
+
+impl RevealRef<'_> {
+    #[must_use]
+    pub fn into_owned(self) -> Reveal<'static> {
+        Reveal {
+            name: Cow::Owned(String::from(self.name)),
+        }
+    }
+}
+
+impl RequestMessage for Reveal<'_> {
+    type Ref<'a> = RevealRef<'a>;
 }
 
 impl Message for Reveal<'_> {
@@ -181,7 +215,7 @@ pub trait KeeperRouter: 'static {
 
 pub fn attach_dispatch<D: Driver, T: Dispatch, C: Codec>(
     channel: &Channel<Keeper, D, C>,
-    dispatch: Rc<T>,
+    dispatch: &Rc<T>,
 )
 where
     Reveal<
@@ -190,7 +224,7 @@ where
         + InboundMessage<C>,
 {
     {
-        let dispatch = Rc::clone(&dispatch);
+        let dispatch = Rc::clone(dispatch);
         channel
             .handle(move |message: Reveal<'static>, responder, next| {
                 Rc::clone(&dispatch).dispatch_message(message, responder, next);
@@ -198,6 +232,10 @@ where
     }
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "every message is sent by reference, whatever its size"
+)]
 pub trait KeeperChannel {}
 
 impl<D: Driver, C: Codec> KeeperChannel for Channel<Keeper, D, C> {}

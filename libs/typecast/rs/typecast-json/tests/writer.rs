@@ -21,6 +21,30 @@ fn should_write_floats_as_their_shortest_text() {
 }
 
 #[test]
+fn should_write_an_f32_with_the_digits_of_its_own_precision() {
+    for (value, text) in [
+        (-0.0, "-0"),
+        (1.0 / 3.0, "0.33333334"),
+        (16_777_216.0, "16777216"),
+        (-1.542_718_5e10, "-15427185000"),
+        (
+            f32::MIN_POSITIVE,
+            "0.000000000000000000000000000000000000011754944",
+        ),
+    ] {
+        assert_eq!(encode(&value), text);
+        assert_eq!(Json::from_bytes::<f32>(text.as_bytes()), Ok(value));
+    }
+
+    for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        assert_eq!(
+            Json::to_bytes(&value),
+            Err(Error::Encode(EncodeFailure::NonFinite))
+        );
+    }
+}
+
+#[test]
 fn should_separate_the_values_of_a_reused_writer() {
     let mut writer = JsonWriter::new();
 

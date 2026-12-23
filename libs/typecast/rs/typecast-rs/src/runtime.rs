@@ -8,5 +8,7 @@ pub const TYPECAST_VALIDATED_DECODE: RuntimeItem =
 pub const TYPECAST_BORROW_DECODE: RuntimeItem =
     RuntimeItem::import(TYPECAST_CORE, "", "BorrowDecode");
 pub const TYPECAST_CODEC: RuntimeItem = RuntimeItem::import(TYPECAST_CORE, "", "Codec");
+pub const TYPECAST_STRING_LAYOUT: RuntimeItem =
+    RuntimeItem::import(TYPECAST_CORE, "", "StringLayout");
 pub const TYPECAST_IMPORT_MINOR_MAPPING: RuntimeItem =
     RuntimeItem::import(TYPECAST_CORE, "", "ImportMinorMapping");

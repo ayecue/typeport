@@ -13,7 +13,7 @@ use super::support::dispatch::{ForwardDispatch, Sum};
 fn should_dispatch_a_generated_message_to_one_generic_handler() {
     let (user, calculator, queue) = Memory::create_connected_pair::<User, Calculator>();
 
-    attach_dispatch::<_, Sum, _>(&calculator, Rc::new(Sum));
+    attach_dispatch::<_, Sum, _>(&calculator, &Rc::new(Sum));
 
     let reply = user.send(&Add { a: 20, b: 22 }).unwrap();
 
@@ -27,7 +27,7 @@ fn should_fall_through_to_the_existing_message_and_notification_handlers() {
     let (user, calculator, queue) = Memory::create_connected_pair::<User, Calculator>();
     let (records, record) = create_recorder();
 
-    attach_dispatch::<_, ForwardDispatch, _>(&calculator, Rc::new(ForwardDispatch));
+    attach_dispatch::<_, ForwardDispatch, _>(&calculator, &Rc::new(ForwardDispatch));
     calculator.handle(|message: provider::Add, responder, _| {
         responder.respond(message.a * message.b);
     });

@@ -1,3 +1,5 @@
+use typecast_core::StringLayout;
+
 use crate::BinaryWriter;
 use crate::encoding::varint::{CONTINUATION, PAYLOAD, SHIFT, UnZigZag};
 use crate::error::{DecodeFailure, Error};
@@ -18,6 +20,7 @@ pub struct BinaryReader<'a> {
     position: usize,
     minor: u16,
     validates: bool,
+    pub(crate) string_layout: &'static StringLayout,
 }
 
 impl<'a> BinaryReader<'a> {
@@ -28,6 +31,7 @@ impl<'a> BinaryReader<'a> {
             position: 0,
             minor: BinaryWriter::NEWEST_MINOR,
             validates: false,
+            string_layout: &StringLayout::Utf8,
         }
     }
 
@@ -145,6 +149,38 @@ impl<'a> BinaryReader<'a> {
         }
     }
 
+    pub(crate) fn read_bool_items(&mut self, length: usize) -> Result<Vec<bool>, Error> {
+        let available = length.min(self.unread_len());
+        let bytes = &self.bytes[self.position..self.position + available];
+        // Check the available prefix first: an invalid byte precedes any
+        // truncation error and read_bool consumes that byte before failing.
+        if let Some(index) = bytes.iter().position(|&byte| byte > 1) {
+            self.position += index + 1;
+            return Err(Self::create_error(ERR_INVALID_BOOLEAN));
+        }
+        self.position += available;
+        if available < length {
+            return Err(Self::create_error(ERR_UNEXPECTED_END));
+        }
+
+        Ok(bytes.iter().map(|&byte| byte != 0).collect())
+    }
+
+    pub(crate) fn read_fixed_items<T, const N: usize>(
+        &mut self,
+        length: usize,
+        decode: impl Fn([u8; N]) -> T,
+    ) -> Result<Vec<T>, Error> {
+        let (chunks, _) = self.bytes[self.position..].as_chunks::<N>();
+        // As with repeated read_array calls, leave any partial item unread.
+        self.position += length.min(chunks.len()) * N;
+        let items = chunks
+            .get(..length)
+            .ok_or_else(|| Self::create_error(ERR_UNEXPECTED_END))?;
+
+        Ok(items.iter().copied().map(decode).collect())
+    }
+
     #[inline]
     pub fn read_varuint(&mut self) -> Result<u64, Error> {
         if let Some(&byte) = self.bytes.get(self.position)
@@ -216,10 +252,37 @@ impl<'a> BinaryReader<'a> {
     }
 
     pub fn decode_utf8(bytes: &[u8]) -> Result<&str, Error> {
-        str::from_utf8(bytes).map_err(|_| Self::create_error(ERR_INVALID_UTF8))
+        simdutf8::compat::from_utf8(bytes).map_err(|_| Self::create_error(ERR_INVALID_UTF8))
+    }
+
+    pub fn with_string_layout<T>(
+        &mut self,
+        layout: &'static StringLayout,
+        read: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let previous = std::mem::replace(&mut self.string_layout, layout);
+        let result = read(self);
+        self.string_layout = previous;
+        result
+    }
+
+    pub fn read_utf16_le(&mut self) -> Result<String, Error> {
+        let bytes = self.read_bytes()?;
+        let (units, remainder) = bytes.as_chunks::<2>();
+        if !remainder.is_empty() {
+            return Err(Error::Decode(DecodeFailure::InvalidUtf16Le));
+        }
+        let mut text = String::with_capacity(bytes.len());
+        for scalar in char::decode_utf16(units.iter().copied().map(u16::from_le_bytes)) {
+            text.push(scalar.map_err(|_| Error::Decode(DecodeFailure::InvalidUtf16Le))?);
+        }
+        Ok(text)
     }
 
     pub fn read_string(&mut self) -> Result<String, Error> {
+        if matches!(self.string_layout, StringLayout::Utf16Le) {
+            return self.read_utf16_le();
+        }
         self.read_str().map(str::to_owned)
     }
 

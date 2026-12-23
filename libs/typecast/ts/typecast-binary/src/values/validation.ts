@@ -1,6 +1,22 @@
 import { Requirement, ValidationError, type Pattern } from '@typeport/typedef-core';
 
+const utf8Encoder = new TextEncoder();
+const getByteLength = (globalThis as { Buffer?: { byteLength?(text: string): number } }).Buffer?.byteLength;
+
 export class FieldValidation {
+  static validateText(path: number[] | undefined, value: string, min: number, max: number, pattern?: Pattern): void {
+    if (pattern === undefined && getByteLength !== undefined) {
+      FieldValidation.validateLength(path, getByteLength(value), min, max);
+
+      return;
+    }
+
+    const bytes = utf8Encoder.encode(value);
+
+    FieldValidation.validateLength(path, bytes.length, min, max);
+    FieldValidation.validatePattern(path, pattern, bytes, 0, bytes.length);
+  }
+
   static enterField(path: number[] | undefined, position: number): number[] {
     const fieldPath = path ?? [];
 

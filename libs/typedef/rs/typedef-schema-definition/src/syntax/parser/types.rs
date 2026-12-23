@@ -2,7 +2,7 @@ use super::{BOOL, BYTES, CHAR, FLATTEN, LIST, MATCH, RECORD, STRING, SchemaParse
 use crate::error::DefinitionError;
 use crate::model::{
     DocumentationRef, Field, Length, Literal, Member, NumberKind, Payload, Range, Span,
-    StringRequirements, TagList, TypeRef, Variant,
+    StringEncoding, StringRequirements, TagList, TypeRef, Variant,
 };
 use crate::syntax::lexer::{Token, TokenKind};
 
@@ -181,7 +181,23 @@ impl SchemaParser {
         let ty = match name.as_str() {
             BOOL => TypeRef::Bool,
             CHAR => TypeRef::Char,
-            STRING => TypeRef::String(self.parse_string_requirements()?),
+            STRING => {
+                let encoding = if self.consume('<') {
+                    let span = self.peek().span;
+                    let encoding = match self.parse_name()?.as_str() {
+                        "utf8" => StringEncoding::Utf8,
+                        "utf16le" => StringEncoding::Utf16Le,
+                        _ => {
+                            return Err(DefinitionError::new(span, "expected `utf8` or `utf16le`"));
+                        }
+                    };
+                    self.expect('>')?;
+                    encoding
+                } else {
+                    StringEncoding::Utf8
+                };
+                TypeRef::String(encoding, self.parse_string_requirements()?)
+            }
             BYTES => TypeRef::Bytes(self.parse_length_requirement(Self::parse_size_bound)?),
             LIST => {
                 let item = self.parse_type_argument()?;
@@ -198,7 +214,10 @@ impl SchemaParser {
                 let (key, value) = if self.consume(',') {
                     (first, self.parse_type_ref()?)
                 } else {
-                    (TypeRef::String(StringRequirements::default()), first)
+                    (
+                        TypeRef::String(StringEncoding::Utf8, StringRequirements::default()),
+                        first,
+                    )
                 };
 
                 self.expect('>')?;

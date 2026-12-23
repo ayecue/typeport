@@ -86,7 +86,8 @@ Commas separate fields, variants and members; a trailing comma is allowed.
 | `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`, `i64` | Integers |
 | `f32`, `f64` | Floats |
 | `fixed32`, `fixed64` | Unsigned integers written at a fixed width |
-| `string`, `bytes` | UTF-8 text; a byte string |
+| `string`, `string<utf8>`, `string<utf16le>` | Unicode text with a [binary encoding](#string-encodings) |
+| `bytes` | A byte string |
 | `list<T>` | Items of `T` |
 | `record<K, V>`, `record<V>` | Entries keyed by `string` (with its requirements) or an enumeration; `record<V>` is `record<string, V>` |
 | `Name`, `alias.Name` | A declared type, or one of an import |
@@ -99,6 +100,29 @@ Commas separate fields, variants and members; a trailing comma is allowed.
 - A type can't contain itself except through a `list` or `record`.
 - A union has at least one variant: a unit variant, one value in parentheses, or fields in braces. An enumeration has at
   least one member; its members have explicit values below 2³², all of them or none, else sequential values from 0.
+
+### String encodings
+
+`string` and `string<utf8>` are identical. Use `string<utf16le>` to select little-endian UTF-16 for a particular
+value in the [binary codec](codecs.md#binary). The choice also applies to Duplex payloads. For example:
+
+```text
+struct Document {
+    title: string,
+    body: string<utf16le>(..=4MiB),
+    paragraphs: list<string<utf16le>>,
+    translations: record<string<utf8>, string<utf16le>>,
+}
+```
+
+The encoding precedes any requirements. Lengths count UTF-8 bytes for both encodings and `match` sees the same text.
+For example, `東` counts as three bytes toward a length limit and takes two payload bytes in UTF-16LE. The generated
+application type, JSON and Termbase representations stay the same. Changing an existing value between UTF-8 and
+UTF-16LE requires a [new major](history.md#minors-and-majors).
+
+UTF-16LE takes twice as much space for ASCII and less for many Chinese and Japanese characters. Rust transcodes
+it to UTF-8 on read. A borrowed Rust view uses `Cow<'a, str>` for such a field and owns the transcoded text.
+Choose an encoding based on the content and the peer runtimes.
 
 ### Requirements
 

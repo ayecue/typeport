@@ -86,6 +86,11 @@ impl<'a> ProtocolBuilder<'a> {
         let open_type = map_payload(&plan.open, &|| quote!(()));
         let ack = map_payload(&plan.ack, &|| quote!(()));
         let refusal = map_payload(&plan.refusal, &|| quote!(#std_infallible));
+        let layouts = self.generate_string_layouts(&[
+            ("open", plan.open.as_ref()),
+            ("ack", plan.ack.as_ref()),
+            ("refusal", plan.refusal.as_ref()),
+        ]);
         let capabilities = if plan.collect_inbound_messages(Role::Client).next().is_some() {
             quote!(#duplex_capabilities::PERSISTENT)
         } else {
@@ -120,6 +125,7 @@ impl<'a> ProtocolBuilder<'a> {
                 const VERSIONS: &'static [#duplex_version_info] = &[#(#versions),*];
                 const FLAVOURS: &'static [#duplex_transport_flavour] = &[#(#flavours),*];
                 const HANDSHAKE: bool = #has_handshake;
+                #layouts
                 const SECURITY: #duplex_security_level = #duplex_security_level::#security_level;
                 const SIGNED: bool = #is_signed;
                 const REQUIRES: #duplex_capabilities = #capabilities;

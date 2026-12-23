@@ -245,6 +245,63 @@ impl HistoryFolder {
     /// Regenerates every `M.notes` from the data files.
     pub fn write_notes<D: HistoryDefinition>(&self) -> Result<(), HistoryError> {
         let history = self.folder.join(HISTORY_FOLDER);
+        for notes in self.generate_notes::<D>() {
+            Self::write_notes_file(&history, notes)?;
+        }
+        Ok(())
+    }
+
+    pub fn check_notes<D: HistoryDefinition>(&self) -> Result<(), HistoryError> {
+        let history = self.folder.join(HISTORY_FOLDER);
+        if !history.is_dir() {
+            return Ok(());
+        }
+        let read_error = |source| HistoryError::Read {
+            file: history.clone(),
+            source,
+        };
+        let mut expected = BTreeMap::new();
+        for notes in self.generate_notes::<D>() {
+            let path = history.join(MajorChangelog::file_name(notes.major));
+            expected.insert(path, notes.into_text());
+        }
+        for item in std::fs::read_dir(&history).map_err(read_error)? {
+            let path = item.map_err(read_error)?.path();
+            if path
+                .extension()
+                .is_some_and(|ext| ext == MajorChangelog::EXTENSION)
+                && !expected.contains_key(&path)
+            {
+                return Err(HistoryError::File {
+                    file: path,
+                    reason: "notes without a corresponding history data file".into(),
+                });
+            }
+        }
+        for (path, text) in expected {
+            if !path.is_file()
+                || std::fs::read_to_string(&path)
+                    .map_err(|source| HistoryError::Read {
+                        file: path.clone(),
+                        source,
+                    })?
+                    .replace("\r\n", "\n")
+                    != text
+            {
+                return Err(HistoryError::File {
+                    file: path,
+                    reason: format!(
+                        "missing or stale notes; run `typeport commit {}` to refresh them",
+                        self.folder.display()
+                    ),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn generate_notes<D: HistoryDefinition>(&self) -> Vec<MajorChangelog> {
+        let mut changelogs = Vec::new();
         let replay = self.replay(D::is_setting);
         let mut previous: Option<&VersionReplay> = None;
         let mut notes: Option<MajorChangelog> = None;
@@ -254,7 +311,7 @@ impl HistoryFolder {
                 .as_ref()
                 .is_some_and(|notes| notes.major != version.version.major)
             {
-                Self::write_notes_file(&history, notes.take().expect("notes of a major"))?;
+                changelogs.push(notes.take().expect("notes of a major"));
             }
 
             notes
@@ -263,11 +320,8 @@ impl HistoryFolder {
             previous = Some(version);
         }
 
-        if let Some(notes) = notes {
-            Self::write_notes_file(&history, notes)?;
-        }
-
-        Ok(())
+        changelogs.extend(notes);
+        changelogs
     }
 
     fn write_notes_file(history: &Path, notes: MajorChangelog) -> Result<(), HistoryError> {

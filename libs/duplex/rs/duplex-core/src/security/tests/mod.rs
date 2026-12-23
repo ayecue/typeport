@@ -6,7 +6,7 @@ use support::{
 };
 
 use super::handshake::{Handshake, Step};
-use super::noise::PROTOCOL_NAME;
+use super::noise::{CipherState, PROTOCOL_NAME, TAG_LEN};
 use super::{Security, SecurityRole};
 
 #[test]
@@ -79,4 +79,23 @@ fn should_complete_a_handshake_snow_responds_to() {
         .expect("snow decrypts the batch");
 
     assert_eq!(&plaintext[..length], b"to the responder");
+}
+
+#[test]
+fn should_refuse_a_modified_or_truncated_batch() {
+    let key = [7; 32];
+    let ciphertext = CipherState::from_key(key).encrypt(b"header", b"a batch");
+    let mut changed = ciphertext.clone();
+
+    changed[0] ^= 1;
+
+    let decrypt = |ad: &[u8], ciphertext: &[u8]| CipherState::from_key(key).decrypt(ad, ciphertext);
+
+    assert_eq!(
+        decrypt(b"header", &ciphertext).as_deref(),
+        Some(b"a batch".as_slice())
+    );
+    assert_eq!(decrypt(b"header", &changed), None);
+    assert_eq!(decrypt(b"header", &ciphertext[..TAG_LEN - 1]), None);
+    assert_eq!(decrypt(b"another header", &ciphertext), None);
 }

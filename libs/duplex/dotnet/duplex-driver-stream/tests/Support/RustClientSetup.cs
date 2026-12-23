@@ -9,6 +9,10 @@ internal static class RustClientSetup
 {
     internal static readonly TimeSpan WaitLimit = TimeSpan.FromMinutes(5);
 
+    /// <summary>The identities of the Rust example tcp-user.</summary>
+    internal static readonly byte[] UserIdentity = Enumerable.Repeat((byte)1, 32).ToArray();
+    internal static readonly byte[] ProviderIdentity = Enumerable.Repeat((byte)2, 32).ToArray();
+
     internal sealed class Responder(
         Hub hub,
         BlockingCollection<string> logTexts,

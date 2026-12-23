@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use clap::builder::PossibleValuesParser;
 use clap::{Arg, CommandFactory, FromArgMatches, Parser, Subcommand};
 use duplex_protocol::Definition;
-use typedef_commands::{HistoryCommand, HistoryRunner, SchemaRootTable};
+use typedef_commands::{FolderOperation, HistoryCommand, HistoryRunner, LockPlan, SchemaRootTable};
 use typedef_schema::{Schema, VersionedDefinition};
 use typeport_generator_core::GeneratorRegistry;
 
@@ -105,6 +105,32 @@ impl TypeportApp {
         };
         let mut library = roots.create_library(&folders);
         let mut code = ExitCode::SUCCESS;
+        if let FolderOperation::Lock { with_imports } = operation {
+            let mut plan = LockPlan::default();
+            let result = folders
+                .iter()
+                .try_for_each(|folder| {
+                    if Self::has_protocol(folder) {
+                        HistoryRunner::<Definition>::new(&mut library).plan_lock(
+                            folder,
+                            with_imports,
+                            &mut plan,
+                        )
+                    } else {
+                        HistoryRunner::<Schema>::new(&mut library).plan_lock(
+                            folder,
+                            with_imports,
+                            &mut plan,
+                        )
+                    }
+                })
+                .and_then(|()| plan.apply());
+            if let Err(error) = result {
+                eprintln!("{error}");
+                return ExitCode::FAILURE;
+            }
+            return ExitCode::SUCCESS;
+        }
 
         for folder in &folders {
             let result = if Self::has_protocol(folder) {

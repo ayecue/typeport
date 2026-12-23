@@ -10,10 +10,16 @@ pub struct CsCode {
 impl CsCode {
     /// One assembly attribute per runtime namespace, naming its marker of the contract the generated code needs.
     pub fn write_runtime_markers(&mut self, namespaces: &[&str]) {
-        let attribute =
-            typedef_schema::GENERATED_CODE_MARKER.replacen("GENERATED_CODE", "GeneratedCode", 1);
+        self.write_versioned_runtime_markers(namespaces, |_| typedef_schema::GENERATED_CODE_MARKER);
+    }
 
+    pub fn write_versioned_runtime_markers(
+        &mut self,
+        namespaces: &[&str],
+        marker_for: impl Fn(&str) -> &'static str,
+    ) {
         for namespace in namespaces {
+            let attribute = marker_for(namespace).replacen("GENERATED_CODE", "GeneratedCode", 1);
             self.write_line(format!("[assembly: global::{namespace}.{attribute}]"));
         }
 

@@ -23,6 +23,7 @@ const _: () = typecast_json::GENERATED_CODE_0_1;
 pub enum Binary {
     Off = 0,
     On = 1,
+    Err = 2,
 }
 
 impl From<Binary> for u32 {
@@ -38,6 +39,7 @@ impl TryFrom<u32> for Binary {
             match value {
                 0 => Self::Off,
                 1 => Self::On,
+                2 => Self::Err,
                 value => return Err(value),
             },
         )
@@ -59,17 +61,19 @@ impl RecordKey for Binary {
         match *self {
             Self::Off => "Off",
             Self::On => "On",
+            Self::Err => "Err",
         }
     }
 }
 
 impl FromStr for Binary {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> std::result::Result<Self, Self::Err> {
+    fn from_str(text: &str) -> std::result::Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Off" => Self::Off,
                 "On" => Self::On,
+                "Err" => Self::Err,
                 text => return Err(MemberTextError::new(text, "Binary")),
             },
         )
@@ -90,6 +94,13 @@ impl AsValueRef for Binary {
                 typedef_core::ValueRef::Member {
                     name: "On",
                     value: 1,
+                    tags: &[],
+                }
+            }
+            Self::Err => {
+                typedef_core::ValueRef::Member {
+                    name: "Err",
+                    value: 2,
                     tags: &[],
                 }
             }
@@ -155,6 +166,7 @@ impl Encode<Json> for Binary {
                 match self {
                     Self::Off => "Off",
                     Self::On => "On",
+                    Self::Err => "Err",
                 },
             );
         Ok(())
@@ -167,11 +179,12 @@ impl JsonKey for Binary {
             match key {
                 "Off" => Self::Off,
                 "On" => Self::On,
+                "Err" => Self::Err,
                 member => {
                     return Err(typecast_json::DecodeFailure::UnknownMember {
                         member: member.to_owned(),
                         name: "Binary",
-                        members: &["Off", "On"],
+                        members: &["Off", "On", "Err"],
                     });
                 }
             },
@@ -189,6 +202,462 @@ impl Decode<Json> for Binary {
 }
 
 impl ValidatedDecode<Json> for Binary {
+    fn decode_with_validation(
+        reader: &mut JsonReader<'_>,
+        _: &Validation,
+    ) -> std::result::Result<Self, typecast_json::Error> {
+        Decode::<Json>::decode(reader)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Bindings {
+    pub reader: u32,
+    pub field_reader: u32,
+    pub field_writer: std::string::String,
+    pub writer: u32,
+    pub validation: u32,
+    pub field_validation: std::string::String,
+    pub field_flags: u32,
+    pub flags: u32,
+}
+
+impl Validatable for Bindings {
+    fn validate(&self, _: &Validation) -> std::result::Result<(), ValidationError> {
+        Ok(())
+    }
+}
+
+impl Metadata for Bindings {
+    const TAGS: &'static [Tag] = &[];
+    const FIELDS: &'static [FieldMetadata] = &[
+        FieldMetadata {
+            name: "reader",
+            tags: &[],
+        },
+        FieldMetadata {
+            name: "field_reader",
+            tags: &[],
+        },
+        FieldMetadata {
+            name: "field_writer",
+            tags: &[],
+        },
+        FieldMetadata {
+            name: "writer",
+            tags: &[],
+        },
+        FieldMetadata {
+            name: "validation",
+            tags: &[],
+        },
+        FieldMetadata {
+            name: "field_validation",
+            tags: &[],
+        },
+        FieldMetadata {
+            name: "field_flags",
+            tags: &[],
+        },
+        FieldMetadata {
+            name: "flags",
+            tags: &[],
+        },
+    ];
+}
+
+impl FieldAccess for Bindings {
+    fn fields(&self) -> &'static [FieldMetadata] {
+        Self::FIELDS
+    }
+    fn find_field(&self, name: &str) -> std::option::Option<typedef_core::ValueRef<'_>> {
+        match name {
+            "reader" => Some(AsValueRef::as_value_ref(&self.reader)),
+            "field_reader" => Some(AsValueRef::as_value_ref(&self.field_reader)),
+            "field_writer" => Some(AsValueRef::as_value_ref(&self.field_writer)),
+            "writer" => Some(AsValueRef::as_value_ref(&self.writer)),
+            "validation" => Some(AsValueRef::as_value_ref(&self.validation)),
+            "field_validation" => Some(AsValueRef::as_value_ref(&self.field_validation)),
+            "field_flags" => Some(AsValueRef::as_value_ref(&self.field_flags)),
+            "flags" => Some(AsValueRef::as_value_ref(&self.flags)),
+            _ => None,
+        }
+    }
+}
+
+impl AsValueRef for Bindings {
+    fn as_value_ref(&self) -> typedef_core::ValueRef<'_> {
+        typedef_core::ValueRef::Struct(self)
+    }
+}
+
+impl Encode<typecast_binary::Binary> for Bindings {
+    fn encode(
+        &self,
+        writer: &mut BinaryWriter,
+    ) -> std::result::Result<(), typecast_binary::Error> {
+        Encode::<typecast_binary::Binary>::encode(&self.reader, writer)?;
+        Encode::<typecast_binary::Binary>::encode(&self.field_reader, writer)?;
+        Encode::<typecast_binary::Binary>::encode(&self.field_writer, writer)?;
+        Encode::<typecast_binary::Binary>::encode(&self.writer, writer)?;
+        Encode::<typecast_binary::Binary>::encode(&self.validation, writer)?;
+        Encode::<typecast_binary::Binary>::encode(&self.field_validation, writer)?;
+        Encode::<typecast_binary::Binary>::encode(&self.field_flags, writer)?;
+        Encode::<typecast_binary::Binary>::encode(&self.flags, writer)?;
+        Ok(())
+    }
+}
+
+impl Decode<typecast_binary::Binary> for Bindings {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
+    fn decode(
+        reader: &mut BinaryReader<'_>,
+    ) -> std::result::Result<Self, typecast_binary::Error> {
+        let field_reader: u32 = Decode::<typecast_binary::Binary>::decode(reader)?;
+        let field_field_reader: u32 = Decode::<typecast_binary::Binary>::decode(reader)?;
+        let field_field_writer: std::string::String = Decode::<
+            typecast_binary::Binary,
+        >::decode(reader)?;
+        let field_writer: u32 = Decode::<typecast_binary::Binary>::decode(reader)?;
+        let field_validation: u32 = Decode::<typecast_binary::Binary>::decode(reader)?;
+        let field_field_validation: std::string::String = Decode::<
+            typecast_binary::Binary,
+        >::decode(reader)?;
+        let field_field_flags: u32 = Decode::<typecast_binary::Binary>::decode(reader)?;
+        let field_flags: u32 = Decode::<typecast_binary::Binary>::decode(reader)?;
+        Ok(Self {
+            reader: field_reader,
+            field_reader: field_field_reader,
+            field_writer: field_field_writer,
+            writer: field_writer,
+            validation: field_validation,
+            field_validation: field_field_validation,
+            field_flags: field_field_flags,
+            flags: field_flags,
+        })
+    }
+}
+
+impl ValidatedDecode<typecast_binary::Binary> for Bindings {
+    fn decode_with_validation(
+        reader: &mut BinaryReader<'_>,
+        _: &Validation,
+    ) -> std::result::Result<Self, typecast_binary::Error> {
+        Decode::<typecast_binary::Binary>::decode(reader)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct BindingsRef<'a> {
+    pub reader: u32,
+    pub field_reader: u32,
+    pub field_writer: &'a str,
+    pub writer: u32,
+    pub validation: u32,
+    pub field_validation: &'a str,
+    pub field_flags: u32,
+    pub flags: u32,
+}
+
+impl<'a> BorrowDecode<'a, typecast_binary::Binary> for BindingsRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
+    fn decode_ref(
+        reader: &mut BinaryReader<'a>,
+    ) -> std::result::Result<Self, typecast_binary::Error> {
+        let field_reader: u32 = BorrowDecode::<
+            typecast_binary::Binary,
+        >::decode_ref(reader)?;
+        let field_field_reader: u32 = BorrowDecode::<
+            typecast_binary::Binary,
+        >::decode_ref(reader)?;
+        let field_field_writer: &'a str = BorrowDecode::<
+            typecast_binary::Binary,
+        >::decode_ref(reader)?;
+        let field_writer: u32 = BorrowDecode::<
+            typecast_binary::Binary,
+        >::decode_ref(reader)?;
+        let field_validation: u32 = BorrowDecode::<
+            typecast_binary::Binary,
+        >::decode_ref(reader)?;
+        let field_field_validation: &'a str = BorrowDecode::<
+            typecast_binary::Binary,
+        >::decode_ref(reader)?;
+        let field_field_flags: u32 = BorrowDecode::<
+            typecast_binary::Binary,
+        >::decode_ref(reader)?;
+        let field_flags: u32 = BorrowDecode::<
+            typecast_binary::Binary,
+        >::decode_ref(reader)?;
+        Ok(Self {
+            reader: field_reader,
+            field_reader: field_field_reader,
+            field_writer: field_field_writer,
+            writer: field_writer,
+            validation: field_validation,
+            field_validation: field_field_validation,
+            field_flags: field_field_flags,
+            flags: field_flags,
+        })
+    }
+    fn decode_ref_with_validation(
+        reader: &mut BinaryReader<'a>,
+        _: &Validation,
+    ) -> std::result::Result<Self, typecast_binary::Error> {
+        BorrowDecode::<typecast_binary::Binary>::decode_ref(reader)
+    }
+}
+
+impl BindingsRef<'_> {
+    #[must_use]
+    pub fn into_owned(self) -> Bindings {
+        Bindings {
+            reader: self.reader,
+            field_reader: self.field_reader,
+            field_writer: std::string::String::from(self.field_writer),
+            writer: self.writer,
+            validation: self.validation,
+            field_validation: std::string::String::from(self.field_validation),
+            field_flags: self.field_flags,
+            flags: self.flags,
+        }
+    }
+}
+
+#[doc(hidden)]
+#[derive(Default)]
+pub struct BindingsJsonFieldTable {
+    reader: std::option::Option<u32>,
+    field_reader: std::option::Option<u32>,
+    field_writer: std::option::Option<std::string::String>,
+    writer: std::option::Option<u32>,
+    validation: std::option::Option<u32>,
+    field_validation: std::option::Option<std::string::String>,
+    field_flags: std::option::Option<u32>,
+    flags: std::option::Option<u32>,
+}
+
+impl BindingsJsonFieldTable {
+    fn decode_field(
+        &mut self,
+        key: &str,
+        reader: &mut JsonReader<'_>,
+    ) -> std::result::Result<bool, typecast_json::Error> {
+        match key {
+            "reader" => {
+                reader.read_field(&mut self.reader, &Validation::Any)?;
+            }
+            "fieldReader" => {
+                reader.read_field(&mut self.field_reader, &Validation::Any)?;
+            }
+            "fieldWriter" => {
+                reader.read_field(&mut self.field_writer, &Validation::Any)?;
+            }
+            "writer" => {
+                reader.read_field(&mut self.writer, &Validation::Any)?;
+            }
+            "validation" => {
+                reader.read_field(&mut self.validation, &Validation::Any)?;
+            }
+            "fieldValidation" => {
+                reader.read_field(&mut self.field_validation, &Validation::Any)?;
+            }
+            "fieldFlags" => {
+                reader.read_field(&mut self.field_flags, &Validation::Any)?;
+            }
+            "flags" => {
+                reader.read_field(&mut self.flags, &Validation::Any)?;
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+}
+
+impl JsonStruct for Bindings {
+    type FieldTable = BindingsJsonFieldTable;
+    fn encode_fields(
+        &self,
+        writer: &mut JsonWriter,
+    ) -> std::result::Result<(), typecast_json::Error> {
+        writer.write_key("reader");
+        Encode::<Json>::encode(&self.reader, writer)?;
+        writer.write_key("fieldReader");
+        Encode::<Json>::encode(&self.field_reader, writer)?;
+        writer.write_key("fieldWriter");
+        Encode::<Json>::encode(&self.field_writer, writer)?;
+        writer.write_key("writer");
+        Encode::<Json>::encode(&self.writer, writer)?;
+        writer.write_key("validation");
+        Encode::<Json>::encode(&self.validation, writer)?;
+        writer.write_key("fieldValidation");
+        Encode::<Json>::encode(&self.field_validation, writer)?;
+        writer.write_key("fieldFlags");
+        Encode::<Json>::encode(&self.field_flags, writer)?;
+        writer.write_key("flags");
+        Encode::<Json>::encode(&self.flags, writer)?;
+        Ok(())
+    }
+    fn decode_field(
+        fields: &mut BindingsJsonFieldTable,
+        key: &str,
+        reader: &mut JsonReader<'_>,
+    ) -> std::result::Result<bool, typecast_json::Error> {
+        fields.decode_field(key, reader)
+    }
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
+    fn finish_fields(
+        fields: BindingsJsonFieldTable,
+        reader: &JsonReader<'_>,
+        object: JsonOffset,
+    ) -> std::result::Result<Self, typecast_json::Error> {
+        Ok(Self {
+            reader: match fields.reader {
+                Some(value) => value,
+                None => {
+                    return Err(
+                        reader
+                            .fail_at(
+                                object,
+                                typecast_json::DecodeFailure::MissingField("reader"),
+                            ),
+                    );
+                }
+            },
+            field_reader: match fields.field_reader {
+                Some(value) => value,
+                None => {
+                    return Err(
+                        reader
+                            .fail_at(
+                                object,
+                                typecast_json::DecodeFailure::MissingField("fieldReader"),
+                            ),
+                    );
+                }
+            },
+            field_writer: match fields.field_writer {
+                Some(value) => value,
+                None => {
+                    return Err(
+                        reader
+                            .fail_at(
+                                object,
+                                typecast_json::DecodeFailure::MissingField("fieldWriter"),
+                            ),
+                    );
+                }
+            },
+            writer: match fields.writer {
+                Some(value) => value,
+                None => {
+                    return Err(
+                        reader
+                            .fail_at(
+                                object,
+                                typecast_json::DecodeFailure::MissingField("writer"),
+                            ),
+                    );
+                }
+            },
+            validation: match fields.validation {
+                Some(value) => value,
+                None => {
+                    return Err(
+                        reader
+                            .fail_at(
+                                object,
+                                typecast_json::DecodeFailure::MissingField("validation"),
+                            ),
+                    );
+                }
+            },
+            field_validation: match fields.field_validation {
+                Some(value) => value,
+                None => {
+                    return Err(
+                        reader
+                            .fail_at(
+                                object,
+                                typecast_json::DecodeFailure::MissingField(
+                                    "fieldValidation",
+                                ),
+                            ),
+                    );
+                }
+            },
+            field_flags: match fields.field_flags {
+                Some(value) => value,
+                None => {
+                    return Err(
+                        reader
+                            .fail_at(
+                                object,
+                                typecast_json::DecodeFailure::MissingField("fieldFlags"),
+                            ),
+                    );
+                }
+            },
+            flags: match fields.flags {
+                Some(value) => value,
+                None => {
+                    return Err(
+                        reader
+                            .fail_at(
+                                object,
+                                typecast_json::DecodeFailure::MissingField("flags"),
+                            ),
+                    );
+                }
+            },
+        })
+    }
+}
+
+impl Encode<Json> for Bindings {
+    fn encode(
+        &self,
+        writer: &mut JsonWriter,
+    ) -> std::result::Result<(), typecast_json::Error> {
+        writer.begin_object();
+        JsonStruct::encode_fields(self, writer)?;
+        writer.end_object();
+        Ok(())
+    }
+}
+
+impl Decode<Json> for Bindings {
+    fn decode(
+        reader: &mut JsonReader<'_>,
+    ) -> std::result::Result<Self, typecast_json::Error> {
+        let object = reader.begin_value()?;
+        let mut fields = BindingsJsonFieldTable::default();
+        reader
+            .read_object(|reader, key| {
+                if fields.decode_field(key, reader)? {
+                    return Ok(true);
+                }
+                if reader.rejects_unknown_fields() {
+                    return Err(
+                        reader
+                            .fail_key(typecast_json::DecodeFailure::UnknownField {
+                                field: key.to_owned(),
+                                name: "Bindings",
+                            }),
+                    );
+                }
+                Ok(false)
+            })?;
+        JsonStruct::finish_fields(fields, reader, object)
+    }
+}
+
+impl ValidatedDecode<Json> for Bindings {
     fn decode_with_validation(
         reader: &mut JsonReader<'_>,
         _: &Validation,
@@ -273,10 +742,14 @@ impl Encode<typecast_binary::Binary> for String {
 }
 
 impl Decode<typecast_binary::Binary> for String {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(
         reader: &mut BinaryReader<'_>,
     ) -> std::result::Result<Self, typecast_binary::Error> {
-        let text: std::string::String = {
+        let field_text: std::string::String = {
             const VALIDATION: Validation = Validation::Length {
                 min: 1,
                 max: 8,
@@ -287,8 +760,11 @@ impl Decode<typecast_binary::Binary> for String {
             >::decode_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let mode: Binary = Decode::<typecast_binary::Binary>::decode(reader)?;
-        Ok(Self { text, mode })
+        let field_mode: Binary = Decode::<typecast_binary::Binary>::decode(reader)?;
+        Ok(Self {
+            text: field_text,
+            mode: field_mode,
+        })
     }
 }
 
@@ -308,10 +784,14 @@ pub struct StringRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, typecast_binary::Binary> for StringRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> std::result::Result<Self, typecast_binary::Error> {
-        let text: &'a str = {
+        let field_text: &'a str = {
             const VALIDATION: Validation = Validation::Length {
                 min: 1,
                 max: 8,
@@ -322,8 +802,13 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for StringRef<'a> {
             >::decode_ref_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let mode: Binary = BorrowDecode::<typecast_binary::Binary>::decode_ref(reader)?;
-        Ok(Self { text, mode })
+        let field_mode: Binary = BorrowDecode::<
+            typecast_binary::Binary,
+        >::decode_ref(reader)?;
+        Ok(Self {
+            text: field_text,
+            mode: field_mode,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -333,7 +818,7 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for StringRef<'a> {
     }
 }
 
-impl<'a> StringRef<'a> {
+impl StringRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> String {
         String {
@@ -368,9 +853,7 @@ impl StringJsonFieldTable {
             "mode" => {
                 reader.read_field(&mut self.mode, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -529,17 +1012,25 @@ impl Encode<typecast_binary::Binary> for Value {
 }
 
 impl Decode<typecast_binary::Binary> for Value {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(
         reader: &mut BinaryReader<'_>,
     ) -> std::result::Result<Self, typecast_binary::Error> {
-        let amount: u32 = Decode::<typecast_binary::Binary>::decode(reader)?;
-        let label: std::string::String = Decode::<
+        let field_amount: u32 = Decode::<typecast_binary::Binary>::decode(reader)?;
+        let field_label: std::string::String = Decode::<
             typecast_binary::Binary,
         >::decode(reader)?;
-        let tags: Vec<std::string::String> = Decode::<
+        let field_tags: Vec<std::string::String> = Decode::<
             typecast_binary::Binary,
         >::decode(reader)?;
-        Ok(Self { amount, label, tags })
+        Ok(Self {
+            amount: field_amount,
+            label: field_label,
+            tags: field_tags,
+        })
     }
 }
 
@@ -560,17 +1051,27 @@ pub struct ValueRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, typecast_binary::Binary> for ValueRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> std::result::Result<Self, typecast_binary::Error> {
-        let amount: u32 = BorrowDecode::<typecast_binary::Binary>::decode_ref(reader)?;
-        let label: &'a str = BorrowDecode::<
+        let field_amount: u32 = BorrowDecode::<
             typecast_binary::Binary,
         >::decode_ref(reader)?;
-        let tags: Vec<&'a str> = BorrowDecode::<
+        let field_label: &'a str = BorrowDecode::<
             typecast_binary::Binary,
         >::decode_ref(reader)?;
-        Ok(Self { amount, label, tags })
+        let field_tags: Vec<&'a str> = BorrowDecode::<
+            typecast_binary::Binary,
+        >::decode_ref(reader)?;
+        Ok(Self {
+            amount: field_amount,
+            label: field_label,
+            tags: field_tags,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -580,7 +1081,7 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for ValueRef<'a> {
     }
 }
 
-impl<'a> ValueRef<'a> {
+impl ValueRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Value {
         Value {
@@ -615,9 +1116,7 @@ impl ValueJsonFieldTable {
             "tags" => {
                 reader.read_field(&mut self.tags, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -715,17 +1214,16 @@ pub enum Error {
 impl Validatable for Error {
     fn validate(&self, _: &Validation) -> std::result::Result<(), ValidationError> {
         match self {
-            Self::Missing => {}
-            Self::Invalid { reason } => {
+            Self::Invalid { reason: field_reason } => {
                 const VALIDATION: Validation = Validation::Length {
                     min: 1,
-                    max: 4294967295,
+                    max: 4_294_967_295,
                     pattern: None,
                 };
-                Validatable::validate(reason, &VALIDATION)
+                Validatable::validate(field_reason, &VALIDATION)
                     .map_err(|error| error.prepend_position(0))?;
             }
-            Self::Code(..) => {}
+            Self::Missing | Self::Code(..) => {}
         }
         Ok(())
     }
@@ -746,7 +1244,7 @@ impl AsValueRef for Error {
                     values: Vec::new(),
                 }
             }
-            Self::Invalid { reason } => {
+            Self::Invalid { reason: field_reason } => {
                 typedef_core::ValueRef::Variant {
                     name: "Invalid",
                     tags: &[],
@@ -756,7 +1254,7 @@ impl AsValueRef for Error {
                             tags: &[],
                         },
                     ],
-                    values: vec![AsValueRef::as_value_ref(reason)],
+                    values: vec![AsValueRef::as_value_ref(field_reason)],
                 }
             }
             Self::Code(value) => {
@@ -780,9 +1278,9 @@ impl Encode<typecast_binary::Binary> for Error {
             Self::Missing => {
                 writer.write_u32(0);
             }
-            Self::Invalid { reason } => {
+            Self::Invalid { reason: field_reason } => {
                 writer.write_u32(1);
-                Encode::<typecast_binary::Binary>::encode(reason, writer)?;
+                Encode::<typecast_binary::Binary>::encode(field_reason, writer)?;
             }
             Self::Code(value) => {
                 writer.write_u32(2);
@@ -801,10 +1299,10 @@ impl Decode<typecast_binary::Binary> for Error {
             match reader.read_u32()? {
                 0 => Self::Missing,
                 1 => {
-                    let reason: std::string::String = {
+                    let field_reason: std::string::String = {
                         const VALIDATION: Validation = Validation::Length {
                             min: 1,
-                            max: 4294967295,
+                            max: 4_294_967_295,
                             pattern: None,
                         };
                         ValidatedDecode::<
@@ -812,7 +1310,9 @@ impl Decode<typecast_binary::Binary> for Error {
                         >::decode_with_validation(reader, &VALIDATION)
                             .map_err(|error| error.prepend_field_position(0))?
                     };
-                    Self::Invalid { reason }
+                    Self::Invalid {
+                        reason: field_reason,
+                    }
                 }
                 2 => Self::Code(Decode::<typecast_binary::Binary>::decode(reader)?),
                 index => {
@@ -852,10 +1352,10 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for ErrorRef<'a> {
             match reader.read_u32()? {
                 0 => Self::Missing,
                 1 => {
-                    let reason: &'a str = {
+                    let field_reason: &'a str = {
                         const VALIDATION: Validation = Validation::Length {
                             min: 1,
-                            max: 4294967295,
+                            max: 4_294_967_295,
                             pattern: None,
                         };
                         BorrowDecode::<
@@ -863,7 +1363,9 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for ErrorRef<'a> {
                         >::decode_ref_with_validation(reader, &VALIDATION)
                             .map_err(|error| error.prepend_field_position(0))?
                     };
-                    Self::Invalid { reason }
+                    Self::Invalid {
+                        reason: field_reason,
+                    }
                 }
                 2 => {
                     Self::Code(
@@ -889,14 +1391,14 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for ErrorRef<'a> {
     }
 }
 
-impl<'a> ErrorRef<'a> {
+impl ErrorRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Error {
         match self {
             Self::Missing => Error::Missing,
-            Self::Invalid { reason } => {
+            Self::Invalid { reason: field_reason } => {
                 Error::Invalid {
-                    reason: std::string::String::from(reason),
+                    reason: std::string::String::from(field_reason),
                 }
             }
             Self::Code(value) => Error::Code(value),
@@ -916,11 +1418,11 @@ impl Encode<Json> for Error {
                 writer.begin_object();
                 writer.end_object();
             }
-            Self::Invalid { reason } => {
+            Self::Invalid { reason: field_reason } => {
                 writer.write_key("Invalid");
                 writer.begin_object();
                 writer.write_key("reason");
-                Encode::<Json>::encode(reason, writer)?;
+                Encode::<Json>::encode(field_reason, writer)?;
                 writer.end_object();
             }
             Self::Code(value) => {
@@ -945,24 +1447,22 @@ impl ErrorInvalidJsonFieldTable {
         key: &str,
         reader: &mut JsonReader<'_>,
     ) -> std::result::Result<bool, typecast_json::Error> {
-        match key {
-            "reason" => {
-                const VALIDATION: Validation = Validation::Length {
-                    min: 1,
-                    max: 4294967295,
-                    pattern: None,
-                };
-                reader.read_field(&mut self.reason, &VALIDATION)?;
-            }
-            _ => {
-                return Ok(false);
-            }
+        if key == "reason" {
+            const VALIDATION: Validation = Validation::Length {
+                min: 1,
+                max: 4_294_967_295,
+                pattern: None,
+            };
+            reader.read_field(&mut self.reason, &VALIDATION)?;
+            Ok(true)
+        } else {
+            Ok(false)
         }
-        Ok(true)
     }
 }
 
 impl Decode<Json> for Error {
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn decode(
         reader: &mut JsonReader<'_>,
     ) -> std::result::Result<Self, typecast_json::Error> {
@@ -1135,21 +1635,28 @@ impl Encode<typecast_binary::Binary> for Option {
 }
 
 impl Decode<typecast_binary::Binary> for Option {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(
         reader: &mut BinaryReader<'_>,
     ) -> std::result::Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(3)?];
-        let choice: std::option::Option<Binary> = if flags[0] & 1 != 0 {
+        let field_choice: std::option::Option<Binary> = if flags[0] & 1 != 0 {
             Some(Decode::<typecast_binary::Binary>::decode(reader)?)
         } else {
             None
         };
-        let value: std::option::Option<Value> = if flags[0] & 2 != 0 {
+        let field_value: std::option::Option<Value> = if flags[0] & 2 != 0 {
             Some(Decode::<typecast_binary::Binary>::decode(reader)?)
         } else {
             None
         };
-        Ok(Self { choice, value })
+        Ok(Self {
+            choice: field_choice,
+            value: field_value,
+        })
     }
 }
 
@@ -1169,21 +1676,28 @@ pub struct OptionRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, typecast_binary::Binary> for OptionRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> std::result::Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(3)?];
-        let choice: std::option::Option<Binary> = if flags[0] & 1 != 0 {
+        let field_choice: std::option::Option<Binary> = if flags[0] & 1 != 0 {
             Some(BorrowDecode::<typecast_binary::Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let value: std::option::Option<ValueRef<'a>> = if flags[0] & 2 != 0 {
+        let field_value: std::option::Option<ValueRef<'a>> = if flags[0] & 2 != 0 {
             Some(BorrowDecode::<typecast_binary::Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        Ok(Self { choice, value })
+        Ok(Self {
+            choice: field_choice,
+            value: field_value,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -1193,12 +1707,12 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for OptionRef<'a> {
     }
 }
 
-impl<'a> OptionRef<'a> {
+impl OptionRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Option {
         Option {
             choice: self.choice,
-            value: self.value.map(|value| value.into_owned()),
+            value: self.value.map(ValueRef::into_owned),
         }
     }
 }
@@ -1207,6 +1721,7 @@ impl<'a> OptionRef<'a> {
 #[derive(Default)]
 pub struct OptionJsonFieldTable {
     choice: std::option::Option<Binary>,
+    #[allow(clippy::option_option, reason = "an optional field that may be null")]
     value: std::option::Option<std::option::Option<Value>>,
 }
 
@@ -1223,9 +1738,7 @@ impl OptionJsonFieldTable {
             "value" => {
                 reader.read_field(&mut self.value, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }
@@ -1340,10 +1853,10 @@ impl Validatable for Result {
 impl Default for Result {
     fn default() -> Self {
         Self {
-            value: Default::default(),
+            value: Value::default(),
             error: None,
-            text: Default::default(),
-            option: Default::default(),
+            text: String::default(),
+            option: Option::default(),
             counts: BTreeMap::from([]),
         }
     }
@@ -1419,12 +1932,16 @@ impl Encode<typecast_binary::Binary> for Result {
 }
 
 impl Decode<typecast_binary::Binary> for Result {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(
         reader: &mut BinaryReader<'_>,
     ) -> std::result::Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let value: Value = Decode::<typecast_binary::Binary>::decode(reader)?;
-        let error: std::option::Option<Error> = if flags[0] & 1 != 0 {
+        let field_value: Value = Decode::<typecast_binary::Binary>::decode(reader)?;
+        let field_error: std::option::Option<Error> = if flags[0] & 1 != 0 {
             Some({
                 const VALIDATION: Validation = Validation::Any;
                 ValidatedDecode::<
@@ -1435,23 +1952,23 @@ impl Decode<typecast_binary::Binary> for Result {
         } else {
             None
         };
-        let text: String = {
+        let field_text: String = {
             const VALIDATION: Validation = Validation::Any;
             ValidatedDecode::<
                 typecast_binary::Binary,
             >::decode_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(2))?
         };
-        let option: Option = Decode::<typecast_binary::Binary>::decode(reader)?;
-        let counts: BTreeMap<std::string::String, u32> = Decode::<
+        let field_option: Option = Decode::<typecast_binary::Binary>::decode(reader)?;
+        let field_counts: BTreeMap<std::string::String, u32> = Decode::<
             typecast_binary::Binary,
         >::decode(reader)?;
         Ok(Self {
-            value,
-            error,
-            text,
-            option,
-            counts,
+            value: field_value,
+            error: field_error,
+            text: field_text,
+            option: field_option,
+            counts: field_counts,
         })
     }
 }
@@ -1475,14 +1992,18 @@ pub struct ResultRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, typecast_binary::Binary> for ResultRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> std::result::Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let value: ValueRef<'a> = BorrowDecode::<
+        let field_value: ValueRef<'a> = BorrowDecode::<
             typecast_binary::Binary,
         >::decode_ref(reader)?;
-        let error: std::option::Option<ErrorRef<'a>> = if flags[0] & 1 != 0 {
+        let field_error: std::option::Option<ErrorRef<'a>> = if flags[0] & 1 != 0 {
             Some({
                 const VALIDATION: Validation = Validation::Any;
                 BorrowDecode::<
@@ -1493,25 +2014,25 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for ResultRef<'a> {
         } else {
             None
         };
-        let text: StringRef<'a> = {
+        let field_text: StringRef<'a> = {
             const VALIDATION: Validation = Validation::Any;
             BorrowDecode::<
                 typecast_binary::Binary,
             >::decode_ref_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(2))?
         };
-        let option: OptionRef<'a> = BorrowDecode::<
+        let field_option: OptionRef<'a> = BorrowDecode::<
             typecast_binary::Binary,
         >::decode_ref(reader)?;
-        let counts: BTreeMap<&'a str, u32> = BorrowDecode::<
+        let field_counts: BTreeMap<&'a str, u32> = BorrowDecode::<
             typecast_binary::Binary,
         >::decode_ref(reader)?;
         Ok(Self {
-            value,
-            error,
-            text,
-            option,
-            counts,
+            value: field_value,
+            error: field_error,
+            text: field_text,
+            option: field_option,
+            counts: field_counts,
         })
     }
     fn decode_ref_with_validation(
@@ -1522,12 +2043,12 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for ResultRef<'a> {
     }
 }
 
-impl<'a> ResultRef<'a> {
+impl ResultRef<'_> {
     #[must_use]
     pub fn into_owned(self) -> Result {
         Result {
             value: self.value.into_owned(),
-            error: self.error.map(|value| value.into_owned()),
+            error: self.error.map(ErrorRef::into_owned),
             text: self.text.into_owned(),
             option: self.option.into_owned(),
             counts: self
@@ -1573,9 +2094,7 @@ impl ResultJsonFieldTable {
             "counts" => {
                 reader.read_field(&mut self.counts, &Validation::Any)?;
             }
-            _ => {
-                return Ok(false);
-            }
+            _ => return Ok(false),
         }
         Ok(true)
     }

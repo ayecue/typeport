@@ -2,7 +2,9 @@ mod disconnect;
 #[cfg(feature = "stdio")]
 mod stdio;
 
+use std::cell::Cell;
 use std::future::Future;
+use std::rc::Rc;
 
 use disconnect::Disconnect;
 use duplex_core::{Capabilities, Driver, Transport, WeakTransport};
@@ -22,6 +24,7 @@ use typecast_stream::{OutboundRecord, RecordStream};
 pub struct StreamDriver {
     name: &'static str,
     batches: UnboundedSender<OutboundRecord>,
+    queued_bytes: Rc<Cell<usize>>,
     read_task: JoinHandle<()>,
     write_task: JoinHandle<()>,
     scheduler: TokioScheduler,
@@ -107,12 +110,14 @@ impl StreamDriver {
         transport: WeakTransport<Self>,
     ) -> Self {
         let (batches, batch_rx) = mpsc::unbounded_channel();
+        let queued_bytes = Rc::new(Cell::new(0));
         let gate = ReadGate::default();
         let disconnect = Disconnect::default();
 
         Self {
             name,
             batches,
+            queued_bytes: Rc::clone(&queued_bytes),
             read_task: task::spawn_local(Self::read(
                 reader,
                 gate.clone(),
@@ -122,6 +127,7 @@ impl StreamDriver {
             write_task: task::spawn_local(Self::write(
                 writer,
                 batch_rx,
+                queued_bytes,
                 disconnect.clone(),
                 transport,
             )),
@@ -166,14 +172,16 @@ impl StreamDriver {
     async fn write(
         mut writer: impl AsyncWrite + Unpin,
         mut batches: UnboundedReceiver<OutboundRecord>,
+        queued_bytes: Rc<Cell<usize>>,
         disconnect: Disconnect,
         transport: WeakTransport<Self>,
     ) {
         while let Some(batch) = batches.recv().await {
-            if Self::write_queue(&mut writer, batch, &mut batches)
+            if Self::write_queue(&mut writer, batch, &mut batches, &queued_bytes)
                 .await
                 .is_err()
             {
+                queued_bytes.set(0);
                 disconnect.set();
                 transport.handle_disconnect();
 
@@ -186,9 +194,11 @@ impl StreamDriver {
         writer: &mut (impl AsyncWrite + Unpin),
         mut batch: OutboundRecord,
         batches: &mut UnboundedReceiver<OutboundRecord>,
+        queued_bytes: &Cell<usize>,
     ) -> std::io::Result<()> {
         loop {
             writer.write_all(batch.as_slice()).await?;
+            queued_bytes.set(queued_bytes.get().saturating_sub(batch.len()));
 
             match batches.try_recv() {
                 Ok(next) => batch = next,
@@ -211,7 +221,15 @@ impl Driver for StreamDriver {
     fn send(&self, mut batch: OutboundRecord) {
         RecordStream::<LengthEnvelope>::enclose(&mut batch);
 
-        let _ = self.batches.send(batch);
+        let length = batch.len();
+
+        if self.batches.send(batch).is_ok() {
+            self.queued_bytes.set(self.queued_bytes.get() + length);
+        }
+    }
+
+    fn queued_bytes(&self) -> usize {
+        self.queued_bytes.get()
     }
 
     fn scheduler(&self) -> &TokioScheduler {

@@ -374,6 +374,7 @@ pub(super) enum NextBatch {
 #[derive(Default)]
 pub(crate) struct FlushState {
     single_outbox: Option<(usize, Bundle)>,
+    multi_bundle_outbox: Option<usize>,
     bundles: Vec<Bundle>,
     order: FxHashMap<Bundle, usize>,
     multi_outboxes: FxHashMap<Bundle, Vec<usize>>,
@@ -394,6 +395,7 @@ pub(super) struct OutboxContainer {
     last: Option<(OutboxKey, usize)>,
     ready: Vec<usize>,
     pending_bytes: usize,
+    deferred_bytes: usize,
     slices: Vec<PlannedSlice>,
     header: BinaryWriter,
     pub(super) aliases: LocalAliasRegistry,
@@ -414,9 +416,10 @@ impl OutboxContainer {
         bundle: Bundle,
         minor: u16,
         max_frame: usize,
+        queued_bytes: usize,
         write: impl FnOnce(&mut FrameEncoder<'_>) -> Result<(), Error>,
     ) -> Result<(), Error> {
-        if self.pending_bytes >= MAX_BUFFERED_BYTES {
+        if !self.has_capacity(queued_bytes) {
             return Err(Error::Rejection(ErrorCode::Overload));
         }
 
@@ -450,8 +453,12 @@ impl OutboxContainer {
         outcome
     }
 
+    pub(super) fn has_capacity(&self, queued_bytes: usize) -> bool {
+        self.pending_bytes.saturating_add(queued_bytes) < MAX_BUFFERED_BYTES
+    }
+
     pub(super) fn is_full(&self) -> bool {
-        self.pending_bytes >= MAX_BATCH_BYTES
+        self.pending_bytes >= self.deferred_bytes + MAX_BATCH_BYTES
     }
 
     pub(super) fn is_empty(&self) -> bool {
@@ -462,6 +469,7 @@ impl OutboxContainer {
         flush.next = 0;
         flush.bundles.clear();
         flush.single_outbox = None;
+        flush.multi_bundle_outbox = None;
         if let [index] = self.ready[..]
             && let Some(bundle) = self.outboxes[index].single_bundle()
         {
@@ -471,6 +479,25 @@ impl OutboxContainer {
         }
 
         flush.order.clear();
+        if let [index] = self.ready[..] {
+            // One channel already has its bundles in send order. A repeated bundle
+            // after a different one must wait for the next flush.
+            flush.multi_bundle_outbox = Some(index);
+            for run in &self.outboxes[index].runs {
+                if flush.bundles.last() == Some(&run.bundle) {
+                    continue;
+                }
+                if flush
+                    .order
+                    .insert(run.bundle, flush.bundles.len())
+                    .is_some()
+                {
+                    break;
+                }
+                flush.bundles.push(run.bundle);
+            }
+            return;
+        }
         flush.multi_outboxes.clear();
         flush.ready_order.clear();
         flush.ready_order.resize(self.outboxes.len(), usize::MAX);
@@ -502,6 +529,21 @@ impl OutboxContainer {
         writer: &mut BinaryWriter,
     ) -> NextBatch {
         if let Some((index, bundle)) = flush.single_outbox.take() {
+            return self.take(bundle, &[index], writer);
+        }
+
+        if let Some(index) = flush.multi_bundle_outbox {
+            let Some(&bundle) = flush.bundles.get(flush.next) else {
+                return NextBatch::Complete;
+            };
+            if self.outboxes[index]
+                .runs
+                .front()
+                .is_none_or(|run| run.bundle != bundle)
+            {
+                return NextBatch::Complete;
+            }
+            flush.next += 1;
             return self.take(bundle, &[index], writer);
         }
 
@@ -546,6 +588,13 @@ impl OutboxContainer {
     }
 
     pub(super) fn end_flush(&mut self) {
+        // Full batches pending from a fragmented write already have a
+        // scheduled flush. Count new writes toward the next synchronous flush.
+        self.deferred_bytes = if self.pending_bytes >= MAX_BATCH_BYTES {
+            self.pending_bytes
+        } else {
+            0
+        };
         let outboxes = &mut self.outboxes;
 
         self.ready.retain(|&index| {
@@ -600,6 +649,7 @@ impl OutboxContainer {
         self.last = None;
         self.ready.clear();
         self.pending_bytes = 0;
+        self.deferred_bytes = 0;
         self.aliases.clear();
     }
 
@@ -641,6 +691,12 @@ impl OutboxContainer {
         }
 
         let count = u32::try_from(slices.len()).expect("fewer than 2^32 slices");
+        if writer.bytes_mut().capacity() == 0 {
+            let payload: usize = slices.iter().map(|slice| slice.end - slice.start).sum();
+            writer
+                .bytes_mut()
+                .reserve(self.capacity + payload + RESERVED_HEADER_BYTES * slices.len());
+        }
         let mut writer =
             BatchWriter::with_reserved_header(writer, self.capacity, CORE_MAJOR, count)?;
 

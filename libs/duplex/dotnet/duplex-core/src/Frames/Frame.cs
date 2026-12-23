@@ -112,8 +112,6 @@ internal sealed class FrameReader
 
     public ushort ProtocolMinor { get; set; } = BinaryWriter.NewestMinor;
 
-    public int LastFrameStart { get; private set; }
-
     public int LastFrameLength { get; private set; }
 
     public Frame? ReadNext()
@@ -134,7 +132,6 @@ internal sealed class FrameReader
             {
                 throw new DecodeException("a frame past the end of its slice");
             }
-            LastFrameStart = start;
             LastFrameLength = frameEnd - start;
             var kind = (uint)(head & FrameLayout.KindMask);
             reader.End = frameEnd;
