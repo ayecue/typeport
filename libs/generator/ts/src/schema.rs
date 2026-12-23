@@ -14,6 +14,7 @@ use typeport_generator_core::{SchemaMigrationModule, SchemaModule};
 use crate::TsOptions;
 
 pub(crate) struct TsModuleText<'o> {
+    pub(crate) uses_utf16_le: bool,
     pub(crate) source: &'o str,
     pub(crate) options: &'o TsOptions,
 }
@@ -83,7 +84,13 @@ impl TsModuleText<'_> {
             .map(|package| (package, self.options.resolve_package(package)))
             .collect();
 
-        ts.print(ts.create_marker_imports(&packages))
+        ts.print(ts.create_versioned_marker_imports(&packages, |package| {
+            if package == TYPECAST_BINARY && self.uses_utf16_le {
+                typedef_schema::UTF16_LE_MARKER
+            } else {
+                typedef_schema::GENERATED_CODE_MARKER
+            }
+        }))
     }
 }
 
@@ -99,6 +106,7 @@ impl TsSchemaModule<'_, '_> {
         let body = self.generate_body(&ts);
 
         TsModuleText {
+            uses_utf16_le: self.module.schema.uses_utf16_le(),
             source: &self.module.source,
             options: self.options,
         }
@@ -181,6 +189,7 @@ impl TsSchemaMigration<'_, '_> {
         ]);
 
         TsModuleText {
+            uses_utf16_le: false,
             source: &self.migration.source,
             options: self.options,
         }

@@ -12,23 +12,20 @@ pub struct ImportMinorTable<'s> {
 impl<'s> ImportMinorTable<'s> {
     #[must_use]
     pub fn new(schema: &'s Schema, additions: &AdditionTable) -> Self {
-        let minors = schema
-            .types()
-            .iter()
-            .filter_map(|declaration| declaration.origin.as_ref())
-            .map(|origin| {
-                (
-                    origin.schema.as_str(),
-                    additions.resolve_import_minors(origin),
-                )
-            })
-            .filter(|(_, minors)| {
+        let mut minors = BTreeMap::new();
+        for declaration in schema.types() {
+            if let Some(origin) = &declaration.origin {
                 minors
-                    .iter()
-                    .enumerate()
-                    .any(|(minor, import_minor)| usize::from(*import_minor) != minor)
-            })
-            .collect();
+                    .entry(origin.schema.as_str())
+                    .or_insert_with(|| additions.resolve_import_minors(origin));
+            }
+        }
+        minors.retain(|_, mapping| {
+            mapping
+                .iter()
+                .enumerate()
+                .any(|(minor, imported)| usize::from(*imported) != minor)
+        });
 
         Self { schema, minors }
     }
@@ -36,6 +33,9 @@ impl<'s> ImportMinorTable<'s> {
     /// Panics when `ty` refers to two such schemas, which generated code can't write at one minor.
     #[must_use]
     pub fn find<'t>(&'t self, ty: &'t TypeRef) -> Option<&'t [u16]> {
+        if self.minors.is_empty() {
+            return None;
+        }
         let origins = self.schema.find_type_origins(ty);
         let mut minors = origins
             .keys()

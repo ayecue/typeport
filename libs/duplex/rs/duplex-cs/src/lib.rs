@@ -71,6 +71,7 @@ impl fmt::Display for Module<'_> {
         let cs_declaration_builder =
             CsDeclarationBuilder::new(plan.definition.schema()).with_codec(&binary_codec);
         let protocol_declaration_builder = DeclarationBuilder::new(&plan, &statement_builder);
+        let protocol = plan.protocol.as_ref().expect("check when made");
         let mut code = CsCode::default();
 
         code.write_line(format!(
@@ -91,11 +92,22 @@ impl fmt::Display for Module<'_> {
             code.write_line("");
         }
 
-        code.write_runtime_markers(&[
-            "Typeport.Typedef.Core",
-            "Typeport.Typecast.Binary",
-            "Typeport.Duplex",
-        ]);
+        code.write_versioned_runtime_markers(
+            &[
+                "Typeport.Typedef.Core",
+                "Typeport.Typecast.Binary",
+                "Typeport.Duplex",
+            ],
+            |namespace| {
+                if namespace == "Typeport.Typecast.Binary" && plan.layout.uses_utf16_le() {
+                    typedef_schema::UTF16_LE_MARKER
+                } else if namespace == "Typeport.Duplex" && protocol.protocol.security.is_some() {
+                    "GENERATED_CODE_0_6"
+                } else {
+                    typedef_schema::GENERATED_CODE_MARKER
+                }
+            },
+        );
         code.write_line(format!("namespace {};", self.namespace));
         code.write_line("");
         statement_builder
@@ -103,8 +115,6 @@ impl fmt::Display for Module<'_> {
             .generate_patterns(&mut code);
         cs_declaration_builder.write_constants(&mut code);
         cs_declaration_builder.write_types(&mut code);
-
-        let protocol = plan.protocol.as_ref().expect("check when made");
 
         protocol_declaration_builder.generate_messages(&mut code, protocol);
         protocol_declaration_builder.generate_protocol(&mut code, protocol);

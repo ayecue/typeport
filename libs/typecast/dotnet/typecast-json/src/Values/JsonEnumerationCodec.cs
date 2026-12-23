@@ -12,7 +12,7 @@ namespace Typeport.Typecast.Json.Values;
 /// <summary>
 /// A member is written as its <c>texts</c> entry or its name; writing a member newer than the writer's minor fails.
 /// </summary>
-public sealed class JsonEnumerationCodec<T> : IJsonCodec<T>, IJsonKeyCodec<T>
+public sealed class JsonEnumerationCodec<T> : IJsonCodec<T>, IVersionedJsonKeyCodec<T>
     where T : struct, Enum
 {
     private const int MemberListLimit = 10;
@@ -53,15 +53,18 @@ public sealed class JsonEnumerationCodec<T> : IJsonCodec<T>, IJsonKeyCodec<T>
         return GetMemberText(member);
     }
 
-    public void Write(JsonWriter writer, T value)
+    public string GetText(T value, ushort minor)
     {
-        if (additions.TryGetValue(toValue(value), out var since) && writer.Minor < since)
+        if (additions.TryGetValue(toValue(value), out var since) && minor < since)
         {
             throw new JsonEncodeException(JsonEncodeFailure.Unavailable);
         }
 
-        writer.WriteString(GetText(value));
+        return GetText(value);
     }
+
+    public void Write(JsonWriter writer, T value) =>
+        writer.WriteString(GetText(value, writer.Minor));
 
     public T Read(JsonReader reader) => ReadMember(reader.ReadString(), reader.Fail);
 

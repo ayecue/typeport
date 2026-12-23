@@ -1,12 +1,31 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
+using Typeport.Typecast.Binary.Write;
 using Typeport.Typedef.Core.Validation;
 
 namespace Typeport.Typecast.Binary.Values;
 
 internal static class FieldValidation
 {
+    public static void ValidateText(
+        List<int>? path,
+        string value,
+        long min,
+        long max,
+        Pattern? pattern
+    )
+    {
+        if (pattern == null)
+        {
+            ValidateLength(path, BinaryWriter.Utf8.GetByteCount(value), min, max);
+            return;
+        }
+        var bytes = BinaryWriter.Utf8.GetBytes(value);
+        ValidateLength(path, bytes.Length, min, max);
+        ValidateMatch(path, pattern, bytes, 0, bytes.Length);
+    }
+
     public static List<int> Enter(List<int>? path, int position)
     {
         var fieldPath = path ?? new List<int>();

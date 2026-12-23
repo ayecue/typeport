@@ -255,6 +255,23 @@ fn should_send_a_batch_of_each_bundle_in_one_pass_in_the_order_written() {
 }
 
 #[test]
+fn should_defer_later_bundles_until_the_fragmented_frame_finishes() {
+    let mut outboxes = OutboxContainer::default();
+    let large = vec![2; 150_000];
+    write(&mut outboxes, ROUTE, Bundle::Key(1), &[1]);
+    write(&mut outboxes, ROUTE, Bundle::Key(2), &large);
+    write(&mut outboxes, ROUTE, Bundle::Key(3), &[3]);
+    let mut batches = flush_batches(&mut outboxes);
+    assert_eq!(batches.len(), 2);
+    assert!(!outboxes.is_empty());
+    batches.extend(take_batches(&mut outboxes));
+    assert_eq!(
+        collect_payloads(&batches, ROUTE.channel),
+        [vec![1], large, vec![3]]
+    );
+}
+
+#[test]
 fn should_send_what_a_channel_wrote_after_another_bundle_in_the_next_pass() {
     let mut outboxes = OutboxContainer::default();
 

@@ -87,15 +87,13 @@ export class WorkQueue implements Schedulable {
     return this.#queue.size > 0 || this.#backlog.length > 0;
   }
 
-  processTurn(limit: number): number {
+  processTurn(limit: number, clock: Schedulable, deadline: number): number {
     const queue = this.#queue;
     let processedCount = 0;
 
-    while (processedCount < limit) {
-      const work = queue.shift();
-
-      if (work === undefined) break;
-      work.proceed();
+    while (processedCount < limit && queue.size > 0) {
+      if (processedCount > 0 && clock.getTime() >= deadline) break;
+      queue.shift()!.proceed();
       processedCount++;
     }
 

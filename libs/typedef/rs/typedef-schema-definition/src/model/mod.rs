@@ -31,7 +31,9 @@ pub use tags::{
     ExtensionPlace, JSON_NAME_TAG, KEBAB_CASE_TAG, LOWER_CASE_TAG, OVERLAY_TAG, TYPEDEF_SCHEMA,
     TYPEDEF_VERSION, Tag, TagDeclaration, TagList, TagPlace,
 };
-pub use types::{Field, Member, NumberKind, Payload, TypeDeclaration, TypeKind, TypeRef, Variant};
+pub use types::{
+    Field, Member, NumberKind, Payload, StringEncoding, TypeDeclaration, TypeKind, TypeRef, Variant,
+};
 
 macro_rules! impl_span {
     ($($declaration:ty),* $(,)?) => {

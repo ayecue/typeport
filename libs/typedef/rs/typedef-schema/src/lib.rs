@@ -22,9 +22,9 @@ pub use model::{
     Constant, DocumentationRef, ExtensionPlace, Field, FieldId, Import, ImportRequirement,
     JSON_NAME_TAG, KEBAB_CASE_TAG, LOWER_CASE_TAG, Length, Literal, LiteralError, Member, MemberId,
     NumberKind, OVERLAY_SUFFIX, OVERLAY_TAG, OverlayChange, Payload, Range, Renamable,
-    RequirementTable, Schema, Span, StringRequirements, TYPEDEF_SCHEMA, TYPEDEF_VERSION, Tag,
-    TagDeclaration, TagList, TagPlace, TypeDeclaration, TypeKind, TypeOrigin, TypeRef, TypeShape,
-    Value, Variant, VariantId,
+    RequirementTable, Schema, Span, StringEncoding, StringRequirements, TYPEDEF_SCHEMA,
+    TYPEDEF_VERSION, Tag, TagDeclaration, TagList, TagPlace, TypeDeclaration, TypeKind, TypeOrigin,
+    TypeRef, TypeShape, Value, Variant, VariantId,
 };
 pub use names::Name;
 pub use pattern::{PatternError, PatternTable};
@@ -41,3 +41,4 @@ pub use versions::{
 /// The marker of the runtime contract generated code needs: generated code names it in each runtime crate, package
 /// and assembly it uses, so a runtime without it fails to compile or load.
 pub const GENERATED_CODE_MARKER: &str = "GENERATED_CODE_0_1";
+pub const UTF16_LE_MARKER: &str = "GENERATED_CODE_0_6";

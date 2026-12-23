@@ -76,14 +76,22 @@ impl<D: Driver> TransportState<D> {
             reason = "without the security feature there is no security to apply"
         )
     )]
-    pub(super) fn seal_outbound(&self, bytes: Vec<u8>, start: usize) -> Option<OutboundRecord> {
+    pub(super) fn seal_outbound(
+        &self,
+        #[cfg_attr(
+            not(feature = "security"),
+            expect(unused_mut, reason = "only sealing changes the batch")
+        )]
+        mut bytes: Vec<u8>,
+        start: usize,
+    ) -> Option<OutboundRecord> {
         #[cfg(feature = "security")]
-        if let Some(secure) = &mut *self.security.secure.borrow_mut() {
-            let sealed_batch = secure.seal(&bytes[start..]);
-
+        if let Some(secure) = &mut *self.security.secure.borrow_mut()
+            && secure.seal(&mut bytes, start).is_none()
+        {
             self.batches.release(bytes);
 
-            return sealed_batch.map(OutboundRecord::from);
+            return None;
         }
 
         Some(OutboundRecord::new(bytes, start, &self.batches))

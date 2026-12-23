@@ -1,7 +1,35 @@
 use typecast_core::StreamError;
-use typecast_stream::BufferPool;
+use typecast_json::NewlineEnvelope;
+use typecast_stream::{BufferPool, RecordStream};
 
 use crate::support::{BinaryStream, MAX_RECORD_BYTES, collect_records, enclose_all};
+
+#[test]
+fn should_grow_geometrically_until_the_newline_limit() {
+    const LIMIT: usize = 1024 * 1024;
+    let mut stream = RecordStream::<NewlineEnvelope>::default().with_max_record_bytes(LIMIT);
+    let mut capacities = Vec::new();
+    for read in 0..LIMIT / 1024 {
+        let capacity = read * 1024 + stream.prepare_read_target().len();
+        if capacities.last() != Some(&capacity) {
+            capacities.push(capacity);
+        }
+        stream
+            .process(&[b'x'; 1024], |_| panic!("incomplete"))
+            .unwrap();
+    }
+    assert!(capacities.len() <= 9, "{capacities:?}");
+    assert_eq!(stream.prepare_read_target().len(), 1);
+    let mut lengths = Vec::new();
+    stream
+        .process(b"\ny\n", |record| lengths.push(record.as_slice().len()))
+        .unwrap();
+    assert_eq!(lengths, [LIMIT, 1]);
+    assert!(matches!(
+        stream.process(&vec![b'x'; LIMIT + 1], |_| panic!("oversized")),
+        Err(StreamError::RecordSize { .. })
+    ));
+}
 
 #[test]
 fn should_write_a_record_after_its_length() {

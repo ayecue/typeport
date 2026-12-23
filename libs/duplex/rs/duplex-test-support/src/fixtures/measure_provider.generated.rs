@@ -79,7 +79,7 @@ impl Encode<Binary> for Conversion {
 
 impl Decode<Binary> for Conversion {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let length: super::units::Length = reader
+        let field_length: super::units::Length = reader
             .read_at_minor(
                 ImportMinorMapping(&[1]).resolve(reader.minor()),
                 |reader| {
@@ -87,7 +87,7 @@ impl Decode<Binary> for Conversion {
                     Ok(value)
                 },
             )?;
-        Ok(Self { length })
+        Ok(Self { length: field_length })
     }
 }
 
@@ -228,7 +228,7 @@ impl Encode<Binary> for Normalize {
 
 impl Decode<Binary> for Normalize {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let length: super::units::Length = reader
+        let field_length: super::units::Length = reader
             .read_at_minor(
                 ImportMinorMapping(&[1]).resolve(reader.minor()),
                 |reader| {
@@ -236,7 +236,7 @@ impl Decode<Binary> for Normalize {
                     Ok(value)
                 },
             )?;
-        Ok(Self { length })
+        Ok(Self { length: field_length })
     }
 }
 

@@ -6,7 +6,7 @@ use crate::pattern::PatternTable;
 impl SchemaCheck<'_> {
     pub(super) fn verify_requirements(ty: &TypeRef, span: Span) -> Result<(), DefinitionError> {
         match ty {
-            TypeRef::String(requirements) => {
+            TypeRef::String(_, requirements) => {
                 Self::verify_length(requirements.length, span)?;
 
                 match &requirements.pattern {

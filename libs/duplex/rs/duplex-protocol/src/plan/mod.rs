@@ -42,9 +42,16 @@ impl<'d> Plan<'d> {
         .expect("the history's encoding revision is supported");
 
         if let Some(protocol) = definition.protocol() {
+            let handshake = &protocol.handshake;
+            for ty in [&handshake.open, &handshake.ack, &handshake.refusal]
+                .into_iter()
+                .flatten()
+            {
+                layout.add_payload(ty);
+            }
             for message in protocol.messages() {
                 for ty in message.types() {
-                    layout.add_patterns_of(ty);
+                    layout.add_payload(ty);
                 }
             }
         }

@@ -5,6 +5,8 @@ export const DEFAULT_STREAM_WINDOW = 4096;
 
 export interface Receiver {
   receive(batch: Uint8Array): void;
+  /** Receives a batch and returns true only if the caller may overwrite it immediately. */
+  receiveReusable?(batch: Uint8Array): boolean;
   handleDisconnect(): void;
 }
 
@@ -31,6 +33,7 @@ export abstract class Driver {
 
   abstract open(receiver: Receiver): () => void;
 
+  /** Takes ownership of the batch. The driver may retain or transfer its buffer. */
   abstract send(batch: Uint8Array): void;
 
   /** Bytes of sent batches that the driver hasn't written yet. The transport counts them toward its limit on bytes awaiting transmission. */
@@ -41,6 +44,9 @@ export abstract class Driver {
   defer(task: () => void): void {
     queueMicrotask(task);
   }
+
+  /** Run `flush` once after this turn's promise continuations. */
+  deferStreamFlush?(flush: () => void): void;
 
   scheduleNextTurn(task: () => void): void {
     const setImmediateFunction = (globalThis as { setImmediate?: (task: () => void) => unknown }).setImmediate;

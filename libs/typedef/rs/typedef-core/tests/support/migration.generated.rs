@@ -64,7 +64,7 @@ pub mod older {
 
     impl FromStr for Channel {
         type Err = MemberTextError;
-        fn from_str(text: &str) -> Result<Self, Self::Err> {
+        fn from_str(text: &str) -> Result<Self, MemberTextError> {
             Ok(
                 match text {
                     "Screen" => Self::Screen,
@@ -167,6 +167,10 @@ pub mod older {
     }
 
     impl AsValueRef for Output {
+        #[allow(
+            clippy::similar_names,
+            reason = "bindings preserve the schema's field names"
+        )]
         fn as_value_ref(&self) -> ValueRef<'_> {
             match self {
                 Self::Text(value) => {
@@ -177,7 +181,7 @@ pub mod older {
                         values: vec![AsValueRef::as_value_ref(value)],
                     }
                 }
-                Self::File { path, append } => {
+                Self::File { path: field_path, append: field_append } => {
                     ValueRef::Variant {
                         name: "File",
                         tags: &[],
@@ -192,7 +196,8 @@ pub mod older {
                             },
                         ],
                         values: vec![
-                            AsValueRef::as_value_ref(path), AsValueRef::as_value_ref(append)
+                            AsValueRef::as_value_ref(field_path),
+                            AsValueRef::as_value_ref(field_append)
                         ],
                     }
                 }
@@ -393,7 +398,7 @@ pub mod newer {
 
     impl FromStr for Channel {
         type Err = MemberTextError;
-        fn from_str(text: &str) -> Result<Self, Self::Err> {
+        fn from_str(text: &str) -> Result<Self, MemberTextError> {
             Ok(
                 match text {
                     "Screen" => Self::Screen,
@@ -504,6 +509,10 @@ pub mod newer {
     }
 
     impl AsValueRef for Output {
+        #[allow(
+            clippy::similar_names,
+            reason = "bindings preserve the schema's field names"
+        )]
         fn as_value_ref(&self) -> ValueRef<'_> {
             match self {
                 Self::Text(value) => {
@@ -514,7 +523,7 @@ pub mod newer {
                         values: vec![AsValueRef::as_value_ref(value)],
                     }
                 }
-                Self::Append { path, append } => {
+                Self::Append { path: field_path, append: field_append } => {
                     ValueRef::Variant {
                         name: "Append",
                         tags: &[],
@@ -529,7 +538,8 @@ pub mod newer {
                             },
                         ],
                         values: vec![
-                            AsValueRef::as_value_ref(path), AsValueRef::as_value_ref(append)
+                            AsValueRef::as_value_ref(field_path),
+                            AsValueRef::as_value_ref(field_append)
                         ],
                     }
                 }

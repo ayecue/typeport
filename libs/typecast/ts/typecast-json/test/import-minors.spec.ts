@@ -1,10 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
-import { JsonReader, JsonWriter } from '../src/index.js';
+import { JsonEncodeError, JsonEncodeFailure, JsonReader, JsonValue, JsonWriter } from '../src/index.js';
 import { Gauge, Reading } from './gauge.generated.js';
 import { Ruler, Unit } from './ruler.generated.js';
 
 describe('a schema importing another at other minors', () => {
+  it('checks enum keys and values at the effective minor', () => {
+    const unit = JsonValue.createEnumeration<Unit>('Unit', () => Unit);
+    const record = JsonValue.createMap(unit, JsonValue.bool);
+    const entries = new Map([[Unit.Inch, true]]);
+    const writer = new JsonWriter();
+    const unavailable = new JsonEncodeError(JsonEncodeFailure.Unavailable);
+
+    writer.minor = 0;
+    expect(() => unit.write(writer, Unit.Inch)).toThrow(unavailable);
+    expect(() => record.write(writer, entries)).toThrow(unavailable);
+    writer.clear();
+    JsonValue.createImport(record, [1]).write(writer, entries);
+    expect(writer.getText()).toBe('{"Inch":true}');
+    expect(writer.minor).toBe(0);
+  });
+
   it('should write the imported types at the minor of their schema that the minor imports', () => {
     const gauge = new Gauge({
       ruler: new Ruler({ marks: 7 }),

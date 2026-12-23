@@ -29,8 +29,12 @@ export class JsonEnumerationCodec<T extends number> implements JsonValueCodec<T>
     return type.jsonTexts?.get(member.value) ?? member.name;
   }
 
-  getText(value: T): string {
+  getText(value: T, minor?: number): string {
     const type = this.#getType();
+
+    if (minor !== undefined && minor < (type.jsonAdditions?.get(value) ?? 0))
+      throw new JsonEncodeError(JsonEncodeFailure.Unavailable);
+
     const member = type.members.find((candidate) => candidate.value === value);
 
     if (member === undefined) throw new RangeError(`no member ${value} of \`${this.name}\``);
@@ -39,11 +43,7 @@ export class JsonEnumerationCodec<T extends number> implements JsonValueCodec<T>
   }
 
   write(writer: JsonWriter, value: T): void {
-    const addedMinor = this.#getType().jsonAdditions?.get(value) ?? 0;
-
-    if (writer.minor < addedMinor) throw new JsonEncodeError(JsonEncodeFailure.Unavailable);
-
-    writer.writeString(this.getText(value));
+    writer.writeString(this.getText(value, writer.minor));
   }
 
   read(reader: JsonReader): T {

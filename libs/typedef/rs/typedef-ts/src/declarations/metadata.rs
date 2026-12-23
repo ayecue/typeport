@@ -57,7 +57,7 @@ impl<'r, 't, 'a> TsMetadata<'r, 't, 'a> {
         match shape {
             TypeShape::Bool => ts.create_object(vec![kind("bool")]),
             TypeShape::Char => ts.create_object(vec![kind("char")]),
-            TypeShape::String(_) => ts.create_object(vec![kind("string")]),
+            TypeShape::String(..) => ts.create_object(vec![kind("string")]),
             TypeShape::Bytes(_) => ts.create_object(vec![kind("bytes")]),
             TypeShape::Number(..) => ts.create_object(vec![kind("number")]),
             TypeShape::List(item, _) => {

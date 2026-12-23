@@ -12,12 +12,12 @@ use crate::keys::TransportId;
 pub(crate) struct ProcessResult {
     pub(crate) count: usize,
     pub(crate) has_next: bool,
+    pub(crate) elapsed: Duration,
 }
 
 pub(crate) trait ScheduleTarget {
-    fn process_next(&self, limit: usize) -> ProcessResult;
+    fn process_next(&self, limit: usize, budget: Duration) -> ProcessResult;
     fn defer(&self, task: Box<dyn FnOnce()>);
-    fn current_time(&self) -> Duration;
 }
 
 #[derive(Clone)]
@@ -30,7 +30,7 @@ pub(crate) struct HubState {
     incoming_count: Cell<usize>,
     depth: Cell<u32>,
     is_active: Cell<bool>,
-    has_pending_cycle: Cell<bool>,
+    scheduled_transport: Cell<Option<TransportId>>,
 }
 
 thread_local! {
@@ -41,7 +41,7 @@ thread_local! {
         incoming_count: Cell::new(0),
         depth: Cell::new(0),
         is_active: Cell::new(false),
-        has_pending_cycle: Cell::new(false),
+        scheduled_transport: Cell::new(None),
     });
 }
 
@@ -58,7 +58,7 @@ impl Hub {
 
     #[must_use]
     pub fn incoming_count(&self) -> usize {
-        self.0.incoming_count.get()
+        self.0.incoming_count()
     }
 
     pub(crate) fn state(&self) -> &Rc<HubState> {
@@ -67,12 +67,23 @@ impl Hub {
 }
 
 impl HubState {
+    pub(crate) fn incoming_count(&self) -> usize {
+        self.incoming_count.get()
+    }
+
     pub(crate) fn register(&self, transport: Weak<dyn ScheduleTarget>) -> TransportId {
         self.transports.borrow_mut().insert(transport)
     }
 
     pub(crate) fn unregister(&self, transport: TransportId) {
         self.transports.borrow_mut().remove(transport);
+        // A driver can drop its scheduler and all its deferred tasks on disconnect.
+        if self.scheduled_transport.get() == Some(transport) {
+            self.scheduled_transport.set(None);
+            if self.incoming_count.get() > 0 {
+                self.schedule();
+            }
+        }
     }
 
     fn find_transport(&self, handle: TransportId) -> Option<Rc<dyn ScheduleTarget>> {

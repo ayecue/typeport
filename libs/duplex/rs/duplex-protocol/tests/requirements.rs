@@ -1,10 +1,19 @@
 use duplex_protocol::{Definition, Protocol};
-use typedef_schema::{Length, NumberKind, Range, StringRequirements, TypeRef};
+use typedef_schema::{Length, NumberKind, Range, StringEncoding, StringRequirements, TypeRef};
 
 use crate::support::{
     build_protocol_source, expect_error_message, expect_protocol, find_struct_fields,
     parse_definition,
 };
+
+#[test]
+fn should_bound_utf16_le_using_the_largest_wire_size_for_a_utf8_limit() {
+    let definition =
+        parse_definition("struct Text { utf8: string(..=64), utf16: string<utf16le>(..=64) }");
+    let fields = find_struct_fields(&definition, "Text");
+    assert_eq!(definition.compute_max_size(&fields[0].ty), Some(65));
+    assert_eq!(definition.compute_max_size(&fields[1].ty), Some(130));
+}
 
 #[test]
 fn should_read_the_requirements_of_each_type() {
@@ -20,13 +29,16 @@ fn should_read_the_requirements_of_each_type() {
     assert_eq!(
         types,
         [
-            &TypeRef::String(StringRequirements {
-                length: Length {
-                    min: 1,
-                    max: Some(32)
-                },
-                pattern: Some("[a-z]+".to_owned()),
-            }),
+            &TypeRef::String(
+                StringEncoding::Utf8,
+                StringRequirements {
+                    length: Length {
+                        min: 1,
+                        max: Some(32)
+                    },
+                    pattern: Some("[a-z]+".to_owned()),
+                }
+            ),
             &TypeRef::Number(
                 NumberKind::U8,
                 Range {
@@ -42,13 +54,16 @@ fn should_read_the_requirements_of_each_type() {
                 }
             ),
             &TypeRef::List(
-                Box::new(TypeRef::String(StringRequirements {
-                    length: Length {
-                        min: 0,
-                        max: Some(16)
-                    },
-                    pattern: None,
-                })),
+                Box::new(TypeRef::String(
+                    StringEncoding::Utf8,
+                    StringRequirements {
+                        length: Length {
+                            min: 0,
+                            max: Some(16)
+                        },
+                        pattern: None,
+                    }
+                )),
                 Length {
                     min: 0,
                     max: Some(8)
@@ -59,17 +74,23 @@ fn should_read_the_requirements_of_each_type() {
                 max: Some(256 * 1024)
             }),
             &TypeRef::Record {
-                key: Box::new(TypeRef::String(StringRequirements::default())),
+                key: Box::new(TypeRef::String(
+                    StringEncoding::Utf8,
+                    StringRequirements::default()
+                )),
                 value: Box::new(TypeRef::Number(NumberKind::U8, Range::default())),
                 length: Length { min: 1, max: None },
             },
-            &TypeRef::Nullable(Box::new(TypeRef::String(StringRequirements {
-                length: Length {
-                    min: 0,
-                    max: Some(4)
-                },
-                pattern: None,
-            }))),
+            &TypeRef::Nullable(Box::new(TypeRef::String(
+                StringEncoding::Utf8,
+                StringRequirements {
+                    length: Length {
+                        min: 0,
+                        max: Some(4)
+                    },
+                    pattern: None,
+                }
+            ))),
         ]
     );
 }

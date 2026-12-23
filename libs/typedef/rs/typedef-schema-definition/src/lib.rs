@@ -27,9 +27,9 @@ pub use model::{
     Constant, DocumentationRef, ExtensionPlace, Field, FieldId, Import, ImportRequirement,
     JSON_NAME_TAG, KEBAB_CASE_TAG, LOWER_CASE_TAG, Length, Literal, LiteralError, Member, MemberId,
     NumberKind, OVERLAY_SUFFIX, OVERLAY_TAG, OverlayChange, Payload, Range, Renamable,
-    RequirementTable, Schema, SchemaBuilder, Span, StringRequirements, TYPEDEF_SCHEMA,
-    TYPEDEF_VERSION, Tag, TagDeclaration, TagList, TagPlace, TypeDeclaration, TypeKind, TypeOrigin,
-    TypeRef, TypeShape, Value, Variant, VariantId,
+    RequirementTable, Schema, SchemaBuilder, Span, StringEncoding, StringRequirements,
+    TYPEDEF_SCHEMA, TYPEDEF_VERSION, Tag, TagDeclaration, TagList, TagPlace, TypeDeclaration,
+    TypeKind, TypeOrigin, TypeRef, TypeShape, Value, Variant, VariantId,
 };
 pub use names::Name;
 pub use pattern::{PatternError, PatternTable};

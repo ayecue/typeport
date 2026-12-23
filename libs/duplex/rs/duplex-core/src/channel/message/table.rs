@@ -240,14 +240,6 @@ impl MessageTable {
             .is_some_and(|message| message.receive_response(event, stream_error))
     }
 
-    pub(crate) fn defer_response_item(&mut self, id: EntryId, event: Event) -> Result<(), Event> {
-        let Some(message) = self.slots.get_mut(id) else {
-            return Err(event);
-        };
-
-        message.defer_response_item(event)
-    }
-
     pub(crate) fn deliver_response_item(&mut self, id: EntryId) -> Option<bool> {
         self.slots.get_mut(id)?.deliver_response_item()
     }

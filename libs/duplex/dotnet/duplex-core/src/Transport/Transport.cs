@@ -14,6 +14,12 @@ public interface IDriver
     byte[] GetRandomBytes();
 }
 
+public interface IQueuingDriver : IDriver
+{
+    /// <summary>Counts toward the limit on bytes awaiting transmission.</summary>
+    long QueuedBytes { get; }
+}
+
 internal readonly struct InboundSlice
 {
     public InboundSlice(byte[] batch, Slice slice, uint connection, byte core)
@@ -47,13 +53,27 @@ public sealed class Transport
     private readonly Dictionary<ulong, IEndpoint> endpoints = new Dictionary<ulong, IEndpoint>();
     private readonly InboundAliasTable aliases = new InboundAliasTable();
     private readonly Egress egress = new Egress();
+    private readonly IQueuingDriver? queuingDriver;
     private readonly Queue<Action> work = new Queue<Action>();
     private readonly List<BacklogEntry> backlog = new List<BacklogEntry>();
+    private readonly ITransportSecurity? security;
+    private readonly ISecureSession? session;
+    private readonly Action<byte[]> send;
 
-    public Transport(Hub hub, IDriver driver)
+    public Transport(Hub hub, IDriver driver, ITransportSecurity? security = null)
     {
         Hub = hub;
         Driver = driver;
+        queuingDriver = driver as IQueuingDriver;
+        this.security = security;
+        session = security?.CreateSession(BatchWriter.CoreMajor);
+        send = session == null ? driver.Send : batch => driver.Send(session.Seal(batch));
+
+        var handshake = session?.StartHandshake();
+        if (handshake != null)
+        {
+            hub.Post(() => SendHandshake(handshake));
+        }
     }
 
     public Hub Hub { get; }
@@ -62,7 +82,10 @@ public sealed class Transport
 
     public ErrorCode? EndReason { get; private set; }
 
-    internal bool IsIdle => egress.IsEmpty;
+    /// <summary>Batches queued until the handshake completes are excluded.</summary>
+    internal bool IsIdle => !CanSend || egress.IsEmpty;
+
+    private bool CanSend => EndReason == null && session?.IsReady != false;
 
     public void Receive(byte[] batch)
     {
@@ -70,16 +93,53 @@ public sealed class Transport
         {
             return;
         }
-        var reader = BatchReader.CreateFromBytes(batch);
+        var openedBatch = session == null ? batch : ReceiveSecured(session, batch);
+        var reader = openedBatch == null ? null : BatchReader.CreateFromBytes(openedBatch);
         if (reader != null)
         {
-            RouteBatch(batch, reader);
+            RouteBatch(openedBatch!, reader);
         }
         while (work.Count > 0)
         {
             work.Dequeue()();
         }
     }
+
+    private byte[]? ReceiveSecured(ISecureSession session, byte[] received)
+    {
+        if (!session.TryReceive(received, out var batch, out var reply))
+        {
+            End(ErrorCode.Insecure);
+            return null;
+        }
+        if (reply != null)
+        {
+            Driver.Send(reply);
+        }
+        if (batch == null)
+        {
+            FlushAll();
+        }
+        return batch;
+    }
+
+    private void SendHandshake(byte[] handshake)
+    {
+        if (EndReason == null)
+        {
+            Driver.Send(handshake);
+        }
+    }
+
+    /// <summary>Code generated before 0.6 does not specify whether batches must be signed, so it is rejected.</summary>
+    internal bool MatchesSecurity(ProtocolDefinition protocol) =>
+        protocol.Security == null
+        || (
+            security != null
+            && security.Level >= protocol.Security
+            && protocol.RequiresSignedBatches is { } requiresSignedBatches
+            && (!requiresSignedBatches || security.SignsBatches)
+        );
 
     private void RouteBatch(byte[] batch, BatchReader reader)
     {
@@ -174,7 +234,7 @@ public sealed class Transport
     }
 
     internal FrameEncoder Begin(SliceRoute route, ushort minor, long maxFrame) =>
-        egress.Begin(route, minor, maxFrame);
+        egress.Begin(route, minor, maxFrame, queuingDriver?.QueuedBytes ?? 0);
 
     internal void Commit()
     {
@@ -236,16 +296,15 @@ public sealed class Transport
 
     internal void Flush()
     {
-        if (EndReason != null)
+        if (CanSend)
         {
-            return;
+            egress.Flush(send);
         }
-        egress.Flush(Driver.Send);
     }
 
     internal void FlushAll()
     {
-        while (EndReason == null && !egress.IsEmpty)
+        while (!IsIdle)
         {
             Flush();
         }

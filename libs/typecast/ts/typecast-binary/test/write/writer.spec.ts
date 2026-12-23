@@ -5,6 +5,46 @@ import { Requirement, ValidationError } from '@typeport/typedef-core';
 import { BinaryReader, BinaryWriter, LengthEnvelope } from '../../src/index.js';
 
 describe('BinaryWriter', () => {
+  it('copies only the written prefix into an independent buffer of the requested size', () => {
+    for (const size of [0, 3, 128]) {
+      const prefix = new BinaryWriter();
+      const bytes = new Uint8Array(size).fill(7);
+
+      prefix.writeRaw(bytes);
+
+      const writer = BinaryWriter.fromPrefix(prefix, 2);
+
+      prefix.reset();
+      prefix.writeByte(9);
+      writer.writeRaw(Uint8Array.of(128, 1));
+
+      const result = writer.getBytes();
+
+      expect(result.buffer.byteLength).toBe(size + 2);
+      expect([...result]).toEqual([...bytes, 128, 1]);
+    }
+  });
+
+  it('places UTF-8 after the actual length header at varuint boundaries', () => {
+    for (const length of [1, 42, 43, 63, 64, 127, 128, 8191, 8192, 16383, 16384]) {
+      for (const unit of ['a', 'é', '漢', '😀']) {
+        const writer = new BinaryWriter(0);
+        const text = unit.repeat(length);
+
+        writer.writeByte(7);
+        writer.writeString(text);
+        writer.writeByte(9);
+
+        const reader = new BinaryReader(writer.getBytes());
+
+        expect([reader.readByte(), reader.readString(), reader.readByte()]).toEqual([7, text, 9]);
+        reader.verifyEnd();
+      }
+    }
+
+    expect(() => new BinaryWriter().writeString('a'.repeat(100) + '\ud800')).toThrow(TypeError);
+  });
+
   it('should write what the reader reads', () => {
     const writer = new BinaryWriter();
 

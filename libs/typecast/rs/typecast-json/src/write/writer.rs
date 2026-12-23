@@ -3,13 +3,19 @@ use std::io::Write as _;
 use crate::error::{EncodeFailure, Error};
 
 /// Compact JSON, without whitespace.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct JsonWriter {
     bytes: Vec<u8>,
     minor: u16,
     /// Per open array or object, whether a comma precedes its next element.
     comma_flags: Vec<bool>,
     has_key: bool,
+}
+
+impl Default for JsonWriter {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl JsonWriter {
@@ -135,6 +141,18 @@ impl JsonWriter {
             self.bytes
                 .extend_from_slice(text.strip_suffix(".0").unwrap_or(text).as_bytes());
         }
+
+        Ok(())
+    }
+
+    /// Writes the shortest decimal that parses back to the same `f32`, which can have fewer digits than as an `f64`.
+    pub(crate) fn write_f32(&mut self, value: f32) -> Result<(), Error> {
+        if !value.is_finite() {
+            return Err(Error::Encode(EncodeFailure::NonFinite));
+        }
+
+        self.begin_value();
+        write!(self.bytes, "{value}").expect("a number formats");
 
         Ok(())
     }

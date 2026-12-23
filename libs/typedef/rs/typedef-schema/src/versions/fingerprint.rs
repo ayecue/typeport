@@ -153,7 +153,7 @@ impl<'d> TypeFingerprint<'d> {
         match ty {
             TypeRef::Bool => write!(self.text, "bool"),
             TypeRef::Char => write!(self.text, "char"),
-            TypeRef::String(_) => write!(self.text, "string"),
+            TypeRef::String(encoding, _) => self.text.write_str(encoding.type_name()),
             TypeRef::Bytes(_) => write!(self.text, "bytes"),
             TypeRef::Number(kind, _) => write!(self.text, "{}", kind.keyword()),
             TypeRef::List(item, _) => {
@@ -164,7 +164,7 @@ impl<'d> TypeFingerprint<'d> {
             }
             TypeRef::Record { key, value, .. } => {
                 write!(self.text, "record<")?;
-                if !matches!(**key, TypeRef::String(_)) {
+                if !matches!(**key, TypeRef::String(crate::StringEncoding::Utf8, _)) {
                     self.write_type(key)?;
                     write!(self.text, ",")?;
                 }

@@ -143,6 +143,9 @@ impl<'p, 'd> DeclarationBuilder<'p, 'd> {
             );
 
             arguments.push(format!("security: {security}"));
+            if let Some(security) = &definition.security {
+                arguments.push(format!("requiresSignedBatches: {}", security.is_signed));
+            }
 
             let flavours: Vec<String> = definition
                 .flavours

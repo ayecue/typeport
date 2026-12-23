@@ -363,8 +363,9 @@ impl<'de> JsonReader<'de> {
             text.push(character);
             index += length;
 
-            let run_end = content[index..]
-                .find('\\')
+            let run_end = bytes[index..]
+                .iter()
+                .position(|&byte| byte == b'\\')
                 .map_or(content.len(), |offset| index + offset);
 
             text.push_str(&content[index..run_end]);

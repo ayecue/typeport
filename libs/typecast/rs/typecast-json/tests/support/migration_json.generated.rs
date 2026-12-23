@@ -68,7 +68,7 @@ impl RecordKey for Channel {
 
 impl FromStr for Channel {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Screen" => Self::Screen,
@@ -341,6 +341,10 @@ impl Metadata for Output {
 }
 
 impl AsValueRef for Output {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn as_value_ref(&self) -> ValueRef<'_> {
         match self {
             Self::Text(value) => {
@@ -351,7 +355,7 @@ impl AsValueRef for Output {
                     values: vec![AsValueRef::as_value_ref(value)],
                 }
             }
-            Self::Append { path, append } => {
+            Self::Append { path: field_path, append: field_append } => {
                 ValueRef::Variant {
                     name: "Append",
                     tags: &[],
@@ -366,7 +370,8 @@ impl AsValueRef for Output {
                         },
                     ],
                     values: vec![
-                        AsValueRef::as_value_ref(path), AsValueRef::as_value_ref(append)
+                        AsValueRef::as_value_ref(field_path),
+                        AsValueRef::as_value_ref(field_append)
                     ],
                 }
             }
@@ -383,6 +388,10 @@ impl AsValueRef for Output {
 }
 
 impl Encode<Json> for Output {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn encode(&self, writer: &mut JsonWriter) -> Result<(), typecast_json::Error> {
         writer.begin_object();
         match self {
@@ -390,13 +399,13 @@ impl Encode<Json> for Output {
                 writer.write_key("Text");
                 Encode::<Json>::encode(value, writer)?;
             }
-            Self::Append { path, append } => {
+            Self::Append { path: field_path, append: field_append } => {
                 writer.write_key("Append");
                 writer.begin_object();
                 writer.write_key("path");
-                Encode::<Json>::encode(path, writer)?;
+                Encode::<Json>::encode(field_path, writer)?;
                 writer.write_key("append");
-                Encode::<Json>::encode(append, writer)?;
+                Encode::<Json>::encode(field_append, writer)?;
                 writer.end_object();
             }
             Self::Nothing => {

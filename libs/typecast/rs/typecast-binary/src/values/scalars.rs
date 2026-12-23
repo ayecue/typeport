@@ -6,37 +6,50 @@ use crate::error::{DecodeFailure, Error};
 use crate::{Binary, BinaryReader, BinaryWriter};
 
 macro_rules! impl_scalar_codec {
-    ($($ty:ty => $write:ident, $read:ident);* $(;)?) => {
+    ($($ty:ty => $write:ident, $read:ident $(, $write_items:ident, $read_items:ident $(($convert:path))?)?);* $(;)?) => {
         $(
             impl Encode<Binary> for $ty {
                 fn encode(&self, writer: &mut BinaryWriter) -> Result<(), Error> {
                     writer.$write(*self);
                     Ok(())
                 }
+
+                $(
+                    fn encode_items(items: &[Self], writer: &mut BinaryWriter) -> Result<(), Error> {
+                        writer.$write_items(items);
+                        Ok(())
+                    }
+                )?
             }
 
             impl Decode<Binary> for $ty {
                 fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, Error> {
                     reader.$read()
                 }
+
+                $(
+                    fn decode_items(reader: &mut BinaryReader<'_>, length: usize, _: usize) -> Result<Vec<Self>, Error> {
+                        reader.$read_items(length $(, $convert)?)
+                    }
+                )?
             }
         )*
     };
 }
 
 impl_scalar_codec! {
-    bool => write_bool, read_bool;
+    bool => write_bool, read_bool, write_bool_slice, read_bool_items;
     char => write_char, read_char;
-    u8 => write_u8, read_u8;
+    u8 => write_u8, read_u8, write_raw, read_fixed_items(u8::from_le_bytes);
     u16 => write_u16, read_u16;
     u32 => write_u32, read_u32;
     u64 => write_u64, read_u64;
-    i8 => write_i8, read_i8;
+    i8 => write_i8, read_i8, write_i8_slice, read_fixed_items(i8::from_le_bytes);
     i16 => write_i16, read_i16;
     i32 => write_i32, read_i32;
     i64 => write_i64, read_i64;
-    f32 => write_f32, read_f32;
-    f64 => write_f64, read_f64;
+    f32 => write_f32, read_f32, write_f32_slice, read_fixed_items(f32::from_le_bytes);
+    f64 => write_f64, read_f64, write_f64_slice, read_fixed_items(f64::from_le_bytes);
 }
 
 impl Encode<Binary> for str {

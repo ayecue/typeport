@@ -10,8 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Typeport.Duplex.Bench" />
     <InternalsVisibleTo Include="Typeport.Duplex.Core.Tests" />
     <InternalsVisibleTo Include="Typeport.Duplex.Driver.Stream.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Security.Tests" />
     <InternalsVisibleTo Include="Typeport.Duplex.TestSupport" />
   </ItemGroup>
 

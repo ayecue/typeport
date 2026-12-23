@@ -25,12 +25,14 @@ impl DefinitionRepository {
 fn should_report_an_open_version_and_the_definitions_it_imports() {
     let repository = DefinitionRepository::start();
 
-    repository.write_definition(
-        "protocols/report",
-        "model.protocol",
-        "use core 1.0;\nuse doctor as report;\nuse language_server;\n",
-        "# 1.0\n\nadds `Report`\n\n# 1.1 (open)\n\nadds `Summary`\n",
-    );
+    repository
+        .write_definition(
+            "protocols/report",
+            "model.protocol",
+            "  use core 1.0; use\tdoctor as report;\n// use ignored;\n\tuse language_server;\n",
+            "# 1.0\n\nadds `Report`\n\n# 1.1\n\nstale lock state\n",
+        )
+        .write_history("protocols/report", 1, 1, true);
 
     let package = repository.read_package("duplex", "protocols/report");
     let states = repository

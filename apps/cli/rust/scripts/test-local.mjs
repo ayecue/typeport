@@ -19,11 +19,29 @@ const dependencies = [
 const main = `mod generated;
 
 use generated::{gauge, ruler};
-use typecast_binary::Binary;
-use typecast_core::Codec;
+use typecast_binary::{Binary, BinaryReader};
+use typecast_core::{BorrowDecode, Codec};
 use typecast_json::Json;
 
 fn main() {
+    let submit = generated::text_provider::Submit { body: "東".into() };
+    let bytes = Binary::to_bytes(&submit).expect("encodes UTF-16LE");
+    assert_eq!(bytes, [2, 0x71, 0x67]);
+    let view = generated::text_provider::SubmitRef::decode_ref(&mut BinaryReader::new(&bytes)).expect("request view");
+    let owned = view.into_owned();
+    drop(bytes);
+    assert_eq!(owned.body, "東");
+    let label = generated::camera::Label { text: "東".into() };
+    assert_eq!(Json::to_bytes(&label).unwrap(), r#"{"text":"東"}"#.as_bytes());
+    let data = generated::camera::Data {
+        reader: 3,
+        field_reader: 7,
+        foo: 1,
+        bar: 2,
+        baz: 4,
+    };
+    let encoded = Binary::to_bytes(&data).expect("encodes");
+    assert_eq!(Binary::from_bytes::<generated::camera::Data>(&encoded).expect("decodes"), data);
     let gauge = gauge::Gauge {
         ruler: ruler::Ruler { length: 3, marks: 7 },
         unit: ruler::Unit::Inch,
@@ -51,6 +69,16 @@ for (const schema of ['gauge', 'ruler']) {
 cpSync(join(repository, 'libs/duplex/fixtures/calculator'), join(generated, 'protocols/calculator'), {
   recursive: true
 });
+mkdirSync(join(generated, 'protocols/text'), { recursive: true });
+writeFileSync(
+  join(generated, 'protocols/text/model.protocol'),
+  `use core 1.0;
+protocol Text = "text" {
+    provider Server { message Submit { body: string<utf16le> } -> string<utf16le> }
+    client Browser {}
+}
+`
+);
 // Bounds near a constant, such as π/2, long numbers and variants sharing a word, which Clippy flags in generated code.
 mkdirSync(join(generated, 'schemas/camera'), { recursive: true });
 writeFileSync(
@@ -68,6 +96,10 @@ enum Dessert {
     HummingbirdCake,
     BattenbergCake,
 }
+
+enum Status { Ok, Err, Unknown }
+struct Data { foo: u32, bar: u32, baz: u32, reader: u32, field_reader: u32 }
+struct Label { text: string<utf16le> }
 `
 );
 writeFileSync(
@@ -87,7 +119,7 @@ codecs = ["binary", "json"]
 
 [[target]]
 language = "rs"
-folders = ["protocols/calculator"]
+folders = ["protocols/calculator", "protocols/text"]
 output = "src/generated"
 role = "provider"
 migrations = true
@@ -95,10 +127,10 @@ migrations = true
 );
 writeFileSync(
   join(generated, 'src/generated.rs'),
-  'pub mod calculator_provider;\npub mod camera;\npub mod calculator_v1_provider;\npub mod calculator_v1_provider_migration;\npub mod gauge;\npub mod ruler;\n'
+  'pub mod calculator_provider;\npub mod camera;\npub mod calculator_v1_provider;\npub mod calculator_v1_provider_migration;\npub mod gauge;\npub mod ruler;\npub mod text_provider;\n'
 );
 writeFileSync(join(generated, 'src/main.rs'), main);
-run(join(repository, 'target/dist/typeport'), ['commit', '--confirmed', 'schemas/camera'], generated);
+run(join(repository, 'target/dist/typeport'), ['commit', '--confirmed', 'schemas/camera', 'protocols/text'], generated);
 run(join(repository, 'target/dist/typeport'), ['generate'], generated);
 run(join(repository, 'target/dist/typeport'), ['generate', '--check'], generated);
 

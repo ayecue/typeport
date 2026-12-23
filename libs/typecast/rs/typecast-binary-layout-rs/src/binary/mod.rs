@@ -152,6 +152,12 @@ impl<'a> BinaryCodec<'a> {
 }
 
 impl RustCodec for BinaryCodec<'_> {
+    fn runtime_marker(&self, krate: &str) -> Option<&'static str> {
+        ((krate == TYPECAST_CORE || krate == self.types.codec().runtime_crate())
+            && self.types.layout().uses_utf16_le())
+        .then_some(typedef_schema::UTF16_LE_MARKER)
+    }
+
     fn list_runtime_crates(&self) -> Vec<&'static str> {
         vec![TYPECAST_CORE, self.types.codec().runtime_crate()]
     }

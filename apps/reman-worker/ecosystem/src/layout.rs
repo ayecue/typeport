@@ -4,8 +4,10 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use reman_es_core::{Command, FileTree, Package, PathExt, VersionChange};
 use serde::Deserialize;
+use typedef_schema_definition::{Name, SchemaParser, TokenKind};
+use typedef_schema_history::HistoryFolder;
 
-/// Versions come from the last heading of the highest-numbered `.history/M.notes`.
+/// Versions and lock state come from the same history records as the CLI.
 pub struct DefinitionLayout {
     pub extensions: &'static [&'static str],
     pub claim: WorkspaceClaim,
@@ -26,8 +28,6 @@ impl DefinitionLayout {
     const FOLDERS: &str = "{folders}";
     const HISTORY_FOLDER: &str = ".history";
     const MODEL: &str = "model";
-    const NOTES_EXTENSION: &str = "notes";
-    const OPEN_MARK: &str = "(open)";
 
     pub fn find_workspaces(&self, files: &[PathBuf]) -> Vec<PathBuf> {
         let parent = |path: &Path| path.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -58,15 +58,17 @@ impl DefinitionLayout {
         }
 
         let mut workspaces = BTreeMap::<PathBuf, BTreeSet<String>>::new();
+        let mut sibling_counts = BTreeMap::new();
+        for folder in models.keys() {
+            *sibling_counts
+                .entry(folder.parent().unwrap_or_else(|| Path::new("")))
+                .or_insert(0usize) += 1;
+        }
 
         for (folder, extensions) in &models {
-            let parent_folder = parent(folder);
-            let adjacent_model_count = models
-                .keys()
-                .filter(|other| parent(other) == parent_folder)
-                .count();
-            let workspace = if adjacent_model_count > 1 {
-                parent_folder
+            let parent_folder = folder.parent().unwrap_or_else(|| Path::new(""));
+            let workspace = if sibling_counts[parent_folder] > 1 {
+                parent_folder.to_owned()
             } else {
                 folder.clone()
             };
@@ -91,16 +93,19 @@ impl DefinitionLayout {
 
     pub fn read_packages(&self, tree: &FileTree<'_>, workspace: &Path) -> Result<Vec<Package>> {
         let root = tree.root();
-        let package_folders = if Self::read_version(root, workspace)?.is_some() {
-            vec![workspace.to_owned()]
+        let package_folders = if let Some(version) = Self::read_version(root, workspace)? {
+            vec![(workspace.to_owned(), version)]
         } else {
             let mut package_folders = Vec::new();
 
             for entry in std::fs::read_dir(root.join(workspace))? {
                 let entry = entry?;
 
-                if entry.file_type()?.is_dir() {
-                    package_folders.push(workspace.join(entry.file_name()));
+                let folder = workspace.join(entry.file_name());
+                if entry.file_type()?.is_dir()
+                    && let Some(version) = Self::read_version(root, &folder)?
+                {
+                    package_folders.push((folder, version));
                 }
             }
 
@@ -110,11 +115,7 @@ impl DefinitionLayout {
         };
         let mut packages = Vec::new();
 
-        for folder in package_folders {
-            let Some(version) = Self::read_version(root, &folder)? else {
-                continue;
-            };
-
+        for (folder, version) in package_folders {
             let name = folder
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
@@ -149,8 +150,9 @@ impl DefinitionLayout {
     }
 
     pub fn has_open_version(&self, root: &Path, package: &Package) -> Result<bool> {
-        Ok(Self::read_newest_heading(root, &package.path)?
-            .is_some_and(|heading| heading.split_whitespace().nth(1) == Some(Self::OPEN_MARK)))
+        Ok(HistoryFolder::load(&root.join(&package.path))?
+            .open()
+            .is_some())
     }
 
     pub fn read_imports(&self, root: &Path, package: &Package) -> Result<Vec<String>> {
@@ -166,13 +168,27 @@ impl DefinitionLayout {
                 continue;
             }
 
-            for line in std::fs::read_to_string(&path)?.lines() {
-                if let Some(name) = line
-                    .strip_prefix("use ")
-                    .and_then(|tail| tail.split([' ', ';']).next())
-                    .filter(|name| !name.is_empty())
-                {
-                    imports.push(name.replace('_', "-"));
+            let source = std::fs::read_to_string(&path)?;
+            let mut parser = SchemaParser::new(&source, &[])?;
+            while parser.peek().kind != TokenKind::End {
+                if parser.is_keyword("use") {
+                    // Capture built-ins (core and typedef) as well as schema dependencies.
+                    let name = parser.peek_next().kind.clone();
+                    parser
+                        .parse_use()
+                        .with_context(|| path.display().to_string())?;
+                    if let TokenKind::Ident(name) = name {
+                        imports.push(Name::from_snake(&name).to_kebab());
+                    }
+                } else if *extension == "protocol" {
+                    // Protocols declare all imports before the protocol body.
+                    break;
+                } else {
+                    let docs = parser.parse_docs();
+                    let tags = parser.parse_tags()?;
+                    if !parser.parse_item(docs, tags)? {
+                        bail!("{}: expected a schema declaration", path.display());
+                    }
                 }
             }
         }
@@ -227,48 +243,8 @@ impl DefinitionLayout {
     }
 
     fn read_version(root: &Path, folder: &Path) -> Result<Option<String>> {
-        Ok(Self::read_newest_heading(root, folder)?
-            .and_then(|heading| heading.split_whitespace().next().map(str::to_owned)))
-    }
-
-    fn read_newest_heading(root: &Path, folder: &Path) -> Result<Option<String>> {
-        let history = root.join(folder).join(Self::HISTORY_FOLDER);
-        let mut highest_major: Option<u64> = None;
-
-        if !history.is_dir() {
-            return Ok(None);
-        }
-
-        for entry in std::fs::read_dir(&history)? {
-            let name = PathBuf::from(entry?.file_name());
-
-            if name
-                .extension()
-                .is_none_or(|extension| extension != Self::NOTES_EXTENSION)
-            {
-                continue;
-            }
-
-            if let Some(major) = name
-                .file_stem()
-                .and_then(|stem| stem.to_str())
-                .and_then(|stem| stem.parse().ok())
-            {
-                highest_major = highest_major.max(Some(major));
-            }
-        }
-
-        let Some(major) = highest_major else {
-            return Ok(None);
-        };
-        let notes =
-            std::fs::read_to_string(history.join(format!("{major}.{}", Self::NOTES_EXTENSION)))?;
-
-        Ok(notes
-            .lines()
-            .rev()
-            .filter_map(|line| line.strip_prefix("# "))
-            .find(|heading| !heading.trim().is_empty())
-            .map(str::to_owned))
+        Ok(HistoryFolder::load(&root.join(folder))?
+            .newest()
+            .map(|record| record.version.to_string()))
     }
 }

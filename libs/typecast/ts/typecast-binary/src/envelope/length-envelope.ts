@@ -37,6 +37,12 @@ export class LengthEnvelope implements Envelope {
   }
 
   findRecord(bytes: Uint8Array, start: number, end: number, maxLength: number): RecordSpan | undefined {
+    const span = this.readRecordHeader(bytes, start, end, maxLength);
+
+    return span !== undefined && span.end <= end ? span : undefined;
+  }
+
+  readRecordHeader(bytes: Uint8Array, start: number, end: number, maxLength: number): RecordSpan | undefined {
     let length = 0;
     let index = start;
 
@@ -52,7 +58,7 @@ export class LengthEnvelope implements Envelope {
 
       const recordEnd = index + length;
 
-      return recordEnd > end ? undefined : { start: index, end: recordEnd, next: recordEnd };
+      return { start: index, end: recordEnd, next: recordEnd };
     }
 
     if (index - start >= MAX_HEADER_BYTES) throw StreamError.createHeaderSize(MAX_HEADER_BYTES);

@@ -33,10 +33,10 @@ pub use options::{
     Bundle, ChannelOptions, DEFAULT_MAX_MESSAGE, DEFAULT_STREAM_WINDOW, HealthCheck,
     HealthCheckSetting, Limits, SendOptions, TransportFlavour,
 };
-pub use router::{NextMessage, NextNotification};
+pub use router::{HandlerAlreadyRegistered, NextMessage, NextNotification};
 use state::ChannelState;
 use typecast_binary::Binary;
-use typecast_core::{Codec, Encode};
+use typecast_core::{BorrowDecode, Codec, Encode};
 
 use crate::codec::{
     HandshakeCodec, InboundMessage, InboundNotification, OutboundMessage, PayloadCodec,
@@ -47,7 +47,7 @@ use crate::definition::{ErrorCode, Version};
 use crate::driver::Driver;
 use crate::error::Error;
 use crate::migration::{CodecMigration, Migration};
-use crate::protocol::{Exchange, Message, NotificationMessage, Peer, Protocol};
+use crate::protocol::{Exchange, Message, NotificationMessage, Peer, Protocol, RequestMessage};
 use crate::transport::Transport;
 
 type ResponderOf<M> = <<M as Message>::Exchange as Exchange>::Responder;
@@ -71,7 +71,8 @@ impl<P: Peer, D: Driver, C: Codec> Channel<P, D, C> {
         P::Protocol: ProtocolCodec<C>,
         (): Encode<C>,
     {
-        let open_payload = C::encode_to_bytes(&()).expect("the unit value encodes");
+        let open_payload = C::encode_to_bytes(&(), &typecast_core::StringLayout::Utf8)
+            .expect("the unit value encodes");
 
         Self::initialize(transport, options, open_payload)
     }
@@ -85,7 +86,7 @@ impl<P: Peer, D: Driver, C: Codec> Channel<P, D, C> {
         P::OpenPayload: Encode<C>,
         P::Protocol: ProtocolCodec<C>,
     {
-        let open_payload = C::encode_to_bytes(open_value)?;
+        let open_payload = C::encode_to_bytes(open_value, <P::Protocol as Protocol>::OPEN_LAYOUT)?;
 
         Ok(Self::initialize(transport, options, open_payload))
     }
@@ -222,6 +223,27 @@ impl<P: Peer, D: Driver, C: Codec> Channel<P, D, C> {
         N: InboundNotification<C> + NotificationMessage<Sender = P::Remote> + 'static,
     {
         self.0.channel.handlers.subscribe::<C, N>(handler);
+    }
+
+    /// The view is valid only for this call. To retain or forward a generated view,
+    /// use `message.into_owned()` and pass the result to `next.call`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`HandlerAlreadyRegistered`] if this request already has a
+    /// handler. Later handlers registered with [`Self::handle`] receive owned values.
+    pub fn handle_ref<M>(
+        &self,
+        handler: impl for<'a> Fn(M::Ref<'a>, ResponderOf<M>, NextMessage<M>) + 'static,
+    ) -> Result<(), HandlerAlreadyRegistered>
+    where
+        M: InboundMessage<C> + RequestMessage<Sender = P::Remote> + 'static,
+        for<'a> M::Ref<'a>: BorrowDecode<'a, C>,
+    {
+        const {
+            assert!(M::Exchange::HAS_RESPONSE);
+        }
+        self.0.channel.handlers.handle_ref::<C, M>(handler)
     }
 
     pub fn handle<M>(&self, handler: impl Fn(M, ResponderOf<M>, NextMessage<M>) + 'static)

@@ -222,7 +222,7 @@ impl<'a> TermbaseCodec<'a> {
             TypeShape::Number(kind, _) => {
                 code.write_line(format!("writer.Write{}({value});", kind.to_method_suffix()));
             }
-            TypeShape::String(_) => code.write_line(format!("writer.WriteString({value});")),
+            TypeShape::String(..) => code.write_line(format!("writer.WriteString({value});")),
             TypeShape::Enumeration(name) | TypeShape::Struct(name) | TypeShape::Union(name) => {
                 code.write_line(format!(
                     "{}.Write(writer, {value});",
@@ -259,7 +259,7 @@ impl<'a> TermbaseCodec<'a> {
         match shape {
             TypeShape::Bool => "reader.ReadBool()".to_owned(),
             TypeShape::Number(kind, _) => format!("reader.Read{}()", kind.to_method_suffix()),
-            TypeShape::String(_) => "reader.ReadString()".to_owned(),
+            TypeShape::String(..) => "reader.ReadString()".to_owned(),
             TypeShape::Enumeration(name) | TypeShape::Struct(name) | TypeShape::Union(name) => {
                 format!("{}.Read(reader)", name.to_codec_class_name())
             }

@@ -1,78 +1,80 @@
-use chacha20poly1305::aead::{Aead, KeyInit, Payload};
-use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
 use x25519_dalek::{PublicKey, StaticSecret};
+
+use super::cipher::Cipher;
 
 pub(super) const PROTOCOL_NAME: &[u8; HASH_LEN] = b"Noise_XX_25519_ChaChaPoly_SHA256";
 const HASH_LEN: usize = 32;
 pub(super) const KEY_LEN: usize = 32;
 pub(super) const TAG_LEN: usize = 16;
-const NONCE_LEN: usize = 12;
+pub(super) const NONCE_LEN: usize = 12;
 const COUNTER_OFFSET: usize = 4;
 
 pub(super) type Hash = [u8; HASH_LEN];
 
-#[derive(Clone, Default)]
+#[derive(Default)]
 pub(super) struct CipherState {
-    key: Option<[u8; KEY_LEN]>,
+    cipher: Option<Cipher>,
     nonce: u64,
 }
 
 impl CipherState {
     pub(super) fn from_key(key: [u8; KEY_LEN]) -> Self {
         Self {
-            key: Some(key),
+            cipher: Some(Cipher::new(&key)),
             nonce: 0,
         }
     }
 
     pub(super) fn encrypt(&mut self, ad: &[u8], plaintext: &[u8]) -> Vec<u8> {
-        let Some(key) = &self.key else {
-            return plaintext.to_vec();
-        };
-        let cipher = ChaCha20Poly1305::new(Key::from_slice(key));
-        let nonce = Self::create_nonce(self.nonce);
+        let mut message = Vec::with_capacity(plaintext.len() + TAG_LEN);
 
-        self.nonce += 1;
+        message.extend_from_slice(plaintext);
+        if let Some(tag) = self.seal(ad, &mut message) {
+            message.extend_from_slice(&tag);
+        }
 
-        cipher
-            .encrypt(
-                &nonce,
-                Payload {
-                    msg: plaintext,
-                    aad: ad,
-                },
-            )
-            .expect("ChaCha20-Poly1305 encrypts any length")
+        message
     }
 
     pub(super) fn decrypt(&mut self, ad: &[u8], ciphertext: &[u8]) -> Option<Vec<u8>> {
-        let Some(key) = &self.key else {
-            return Some(ciphertext.to_vec());
-        };
-        let cipher = ChaCha20Poly1305::new(Key::from_slice(key));
-        let plaintext = cipher
-            .decrypt(
-                &Self::create_nonce(self.nonce),
-                Payload {
-                    msg: ciphertext,
-                    aad: ad,
-                },
-            )
-            .ok()?;
+        let mut message = ciphertext.to_vec();
+        let length = self.open(ad, &mut message)?;
+
+        message.truncate(length);
+
+        Some(message)
+    }
+
+    /// Without a key, returns `None` and leaves `message` unchanged.
+    pub(super) fn seal(&mut self, ad: &[u8], message: &mut [u8]) -> Option<[u8; TAG_LEN]> {
+        let cipher = self.cipher.as_ref()?;
+        let tag = cipher.seal(Self::create_nonce(self.nonce), ad, message);
 
         self.nonce += 1;
 
-        Some(plaintext)
+        Some(tag)
     }
 
-    fn create_nonce(counter: u64) -> Nonce {
+    /// Without a key, returns the full length and leaves `message` unchanged.
+    pub(super) fn open(&mut self, ad: &[u8], message: &mut [u8]) -> Option<usize> {
+        let Some(cipher) = &self.cipher else {
+            return Some(message.len());
+        };
+        let length = cipher.open(Self::create_nonce(self.nonce), ad, message)?;
+
+        self.nonce += 1;
+
+        Some(length)
+    }
+
+    fn create_nonce(counter: u64) -> [u8; NONCE_LEN] {
         let mut nonce = [0; NONCE_LEN];
 
         nonce[COUNTER_OFFSET..].copy_from_slice(&counter.to_le_bytes());
 
-        *Nonce::from_slice(&nonce)
+        nonce
     }
 }
 

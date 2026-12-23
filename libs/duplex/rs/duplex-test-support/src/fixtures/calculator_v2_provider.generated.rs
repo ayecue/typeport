@@ -44,9 +44,13 @@ impl Metadata for Quotient {
 }
 
 impl AsValueRef for Quotient {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn as_value_ref(&self) -> ValueRef<'_> {
         match self {
-            Self::Exact { value } => {
+            Self::Exact { value: field_value } => {
                 ValueRef::Variant {
                     name: "Exact",
                     tags: &[],
@@ -56,10 +60,10 @@ impl AsValueRef for Quotient {
                             tags: &[],
                         },
                     ],
-                    values: vec![AsValueRef::as_value_ref(value)],
+                    values: vec![AsValueRef::as_value_ref(field_value)],
                 }
             }
-            Self::WithRemainder { value, remainder } => {
+            Self::WithRemainder { value: field_value, remainder: field_remainder } => {
                 ValueRef::Variant {
                     name: "WithRemainder",
                     tags: &[],
@@ -74,8 +78,8 @@ impl AsValueRef for Quotient {
                         },
                     ],
                     values: vec![
-                        AsValueRef::as_value_ref(value),
-                        AsValueRef::as_value_ref(remainder)
+                        AsValueRef::as_value_ref(field_value),
+                        AsValueRef::as_value_ref(field_remainder)
                     ],
                 }
             }
@@ -84,16 +88,20 @@ impl AsValueRef for Quotient {
 }
 
 impl Encode<Binary> for Quotient {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         match self {
-            Self::Exact { value } => {
+            Self::Exact { value: field_value } => {
                 writer.write_u32(0);
-                Encode::<Binary>::encode(value, writer)?;
+                Encode::<Binary>::encode(field_value, writer)?;
             }
-            Self::WithRemainder { value, remainder } => {
+            Self::WithRemainder { value: field_value, remainder: field_remainder } => {
                 writer.write_u32(1);
-                Encode::<Binary>::encode(value, writer)?;
-                Encode::<Binary>::encode(remainder, writer)?;
+                Encode::<Binary>::encode(field_value, writer)?;
+                Encode::<Binary>::encode(field_remainder, writer)?;
             }
         }
         Ok(())
@@ -101,19 +109,23 @@ impl Encode<Binary> for Quotient {
 }
 
 impl Decode<Binary> for Quotient {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         Ok(
             match reader.read_u32()? {
                 0 => {
-                    let value: i64 = Decode::<Binary>::decode(reader)?;
-                    Self::Exact { value }
+                    let field_value: i64 = Decode::<Binary>::decode(reader)?;
+                    Self::Exact { value: field_value }
                 }
                 1 => {
-                    let value: i64 = Decode::<Binary>::decode(reader)?;
-                    let remainder: i64 = Decode::<Binary>::decode(reader)?;
+                    let field_value: i64 = Decode::<Binary>::decode(reader)?;
+                    let field_remainder: i64 = Decode::<Binary>::decode(reader)?;
                     Self::WithRemainder {
-                        value,
-                        remainder,
+                        value: field_value,
+                        remainder: field_remainder,
                     }
                 }
                 index => {
@@ -199,7 +211,7 @@ impl RecordKey for DivisionFailure {
 
 impl FromStr for DivisionFailure {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "ByZero" => Self::ByZero,
@@ -322,7 +334,7 @@ impl RecordKey for Phase {
 
 impl FromStr for Phase {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Pending" => Self::Pending,
@@ -485,9 +497,13 @@ impl Encode<Binary> for Step {
 }
 
 impl Decode<Binary> for Step {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(3)?];
-        let name: String = {
+        let field_name: String = {
             const VALIDATION: Validation = Validation::Length {
                 min: 1,
                 max: 32,
@@ -496,17 +512,21 @@ impl Decode<Binary> for Step {
             ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let result: Option<Quotient> = if flags[0] & 1 != 0 {
+        let field_result: Option<Quotient> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let duration: Option<u32> = if flags[0] & 2 != 0 {
+        let field_duration: Option<u32> = if flags[0] & 2 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        Ok(Self { name, result, duration })
+        Ok(Self {
+            name: field_name,
+            result: field_result,
+            duration: field_duration,
+        })
     }
 }
 
@@ -527,11 +547,15 @@ pub struct StepRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for StepRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(3)?];
-        let name: &'a str = {
+        let field_name: &'a str = {
             const VALIDATION: Validation = Validation::Length {
                 min: 1,
                 max: 32,
@@ -540,17 +564,21 @@ impl<'a> BorrowDecode<'a, Binary> for StepRef<'a> {
             BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let result: Option<Quotient> = if flags[0] & 1 != 0 {
+        let field_result: Option<Quotient> = if flags[0] & 1 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let duration: Option<u32> = if flags[0] & 2 != 0 {
+        let field_duration: Option<u32> = if flags[0] & 2 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        Ok(Self { name, result, duration })
+        Ok(Self {
+            name: field_name,
+            result: field_result,
+            duration: field_duration,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -695,8 +723,8 @@ impl Encode<Binary> for Log<'_> {
 
 impl<'a> Decode<Binary> for Log<'a> {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let text: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
-        Ok(Self { text })
+        let field_text: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
+        Ok(Self { text: field_text })
     }
 }
 
@@ -718,8 +746,8 @@ impl<'a> BorrowDecode<'a, Binary> for LogRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let text: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        Ok(Self { text })
+        let field_text: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        Ok(Self { text: field_text })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -810,8 +838,8 @@ impl Encode<Binary> for Add<'_> {
 
 impl<'a> Decode<Binary> for Add<'a> {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let terms: Cow<'a, [i64]> = Decode::<Binary>::decode(reader)?;
-        Ok(Self { terms })
+        let field_terms: Cow<'a, [i64]> = Decode::<Binary>::decode(reader)?;
+        Ok(Self { terms: field_terms })
     }
 }
 
@@ -907,11 +935,15 @@ impl Encode<Binary> for Divide {
 }
 
 impl Decode<Binary> for Divide {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let dividend: i64 = Decode::<Binary>::decode(reader)?;
-        let divisor: i64 = Decode::<Binary>::decode(reader)?;
-        let precision: Option<u8> = if flags[0] & 1 != 0 {
+        let field_dividend: i64 = Decode::<Binary>::decode(reader)?;
+        let field_divisor: i64 = Decode::<Binary>::decode(reader)?;
+        let field_precision: Option<u8> = if flags[0] & 1 != 0 {
             Some({
                 const VALIDATION: Validation = Validation::Integer {
                     min: i128::MIN,
@@ -924,9 +956,9 @@ impl Decode<Binary> for Divide {
             None
         };
         Ok(Self {
-            dividend,
-            divisor,
-            precision,
+            dividend: field_dividend,
+            divisor: field_divisor,
+            precision: field_precision,
         })
     }
 }
@@ -1078,7 +1110,7 @@ impl Encode<Binary> for Count {
 
 impl Decode<Binary> for Count {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let to: u32 = {
+        let field_to: u32 = {
             const VALIDATION: Validation = Validation::Integer {
                 min: i128::MIN,
                 max: 10000,
@@ -1086,7 +1118,7 @@ impl Decode<Binary> for Count {
             ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        Ok(Self { to })
+        Ok(Self { to: field_to })
     }
 }
 
@@ -1246,8 +1278,8 @@ impl Encode<Binary> for Confirm<'_> {
 
 impl<'a> Decode<Binary> for Confirm<'a> {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let question: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
-        Ok(Self { question })
+        let field_question: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
+        Ok(Self { question: field_question })
     }
 }
 
@@ -1379,15 +1411,19 @@ impl Encode<Binary> for Progress<'_> {
 }
 
 impl<'a> Decode<Binary> for Progress<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(15)?];
-        let phase: Phase = Decode::<Binary>::decode(reader)?;
-        let done_share: Option<f64> = if flags[0] & 1 != 0 {
+        let field_phase: Phase = Decode::<Binary>::decode(reader)?;
+        let field_done_share: Option<f64> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let steps: Cow<'a, [Step]> = {
+        let field_steps: Cow<'a, [Step]> = {
             const VALIDATION: Validation = Validation::Items {
                 min: 0,
                 max: 4_294_967_295,
@@ -1396,8 +1432,8 @@ impl<'a> Decode<Binary> for Progress<'a> {
             ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(2))?
         };
-        let counts: BTreeMap<String, u32> = Decode::<Binary>::decode(reader)?;
-        let note: Option<Option<Cow<'a, str>>> = if flags[0] & 2 != 0 {
+        let field_counts: BTreeMap<String, u32> = Decode::<Binary>::decode(reader)?;
+        let field_note: Option<Option<Cow<'a, str>>> = if flags[0] & 2 != 0 {
             Some(
                 if flags[0] & 4 != 0 {
                     Some(Decode::<Binary>::decode(reader)?)
@@ -1408,18 +1444,18 @@ impl<'a> Decode<Binary> for Progress<'a> {
         } else {
             None
         };
-        let eta: Option<f64> = if flags[0] & 8 != 0 {
+        let field_eta: Option<f64> = if flags[0] & 8 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
         Ok(Self {
-            phase,
-            done_share,
-            steps,
-            counts,
-            note,
-            eta,
+            phase: field_phase,
+            done_share: field_done_share,
+            steps: field_steps,
+            counts: field_counts,
+            note: field_note,
+            eta: field_eta,
         })
     }
 }
@@ -1445,17 +1481,21 @@ pub struct ProgressRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for ProgressRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(15)?];
-        let phase: Phase = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let done_share: Option<f64> = if flags[0] & 1 != 0 {
+        let field_phase: Phase = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_done_share: Option<f64> = if flags[0] & 1 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let steps: Vec<StepRef<'a>> = {
+        let field_steps: Vec<StepRef<'a>> = {
             const VALIDATION: Validation = Validation::Items {
                 min: 0,
                 max: 4_294_967_295,
@@ -1464,8 +1504,10 @@ impl<'a> BorrowDecode<'a, Binary> for ProgressRef<'a> {
             BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(2))?
         };
-        let counts: BTreeMap<&'a str, u32> = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let note: Option<Option<&'a str>> = if flags[0] & 2 != 0 {
+        let field_counts: BTreeMap<&'a str, u32> = BorrowDecode::<
+            Binary,
+        >::decode_ref(reader)?;
+        let field_note: Option<Option<&'a str>> = if flags[0] & 2 != 0 {
             Some(
                 if flags[0] & 4 != 0 {
                     Some(BorrowDecode::<Binary>::decode_ref(reader)?)
@@ -1476,18 +1518,18 @@ impl<'a> BorrowDecode<'a, Binary> for ProgressRef<'a> {
         } else {
             None
         };
-        let eta: Option<f64> = if flags[0] & 8 != 0 {
+        let field_eta: Option<f64> = if flags[0] & 8 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
         Ok(Self {
-            phase,
-            done_share,
-            steps,
-            counts,
-            note,
-            eta,
+            phase: field_phase,
+            done_share: field_done_share,
+            steps: field_steps,
+            counts: field_counts,
+            note: field_note,
+            eta: field_eta,
         })
     }
     fn decode_ref_with_validation(

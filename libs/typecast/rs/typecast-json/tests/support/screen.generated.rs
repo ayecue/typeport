@@ -90,15 +90,23 @@ impl Encode<Binary> for Screen {
 }
 
 impl Decode<Binary> for Screen {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let limits: super::limits::Limits = {
+        let field_limits: super::limits::Limits = {
             const VALIDATION: Validation = Validation::Any;
             ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let level: super::limits::Level = Decode::<Binary>::decode(reader)?;
-        let lines: u32 = Decode::<Binary>::decode(reader)?;
-        Ok(Self { limits, level, lines })
+        let field_level: super::limits::Level = Decode::<Binary>::decode(reader)?;
+        let field_lines: u32 = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            limits: field_limits,
+            level: field_level,
+            lines: field_lines,
+        })
     }
 }
 
@@ -300,14 +308,21 @@ impl Encode<Binary> for Terminal {
 }
 
 impl Decode<Binary> for Terminal {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let name: String = Decode::<Binary>::decode(reader)?;
-        let limits: super::limits::Limits = {
+        let field_name: String = Decode::<Binary>::decode(reader)?;
+        let field_limits: super::limits::Limits = {
             const VALIDATION: Validation = Validation::Any;
             ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(1))?
         };
-        Ok(Self { name, limits })
+        Ok(Self {
+            name: field_name,
+            limits: field_limits,
+        })
     }
 }
 
@@ -327,16 +342,23 @@ pub struct TerminalRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for TerminalRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let name: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let limits: super::limits::Limits = {
+        let field_name: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_limits: super::limits::Limits = {
             const VALIDATION: Validation = Validation::Any;
             BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(1))?
         };
-        Ok(Self { name, limits })
+        Ok(Self {
+            name: field_name,
+            limits: field_limits,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,

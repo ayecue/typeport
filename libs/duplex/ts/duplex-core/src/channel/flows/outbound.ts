@@ -3,6 +3,7 @@ import { ErrorCode, type Violation } from '../../definition.generated.js';
 import { ChannelError } from '../../errors.js';
 import type { Session } from '../../migration/session.js';
 import { MessageSegment, type IMessage } from '../../protocol/message.js';
+import { Fifo } from '../streams/fifo.js';
 import { FinalEventKind } from '../streams/inbox.js';
 import { INITIAL_CREDIT } from '../../const.js';
 import { Validation } from './validation.js';
@@ -104,14 +105,14 @@ class ResponsePendingState implements OutgoingState {
       if (segment === MessageSegment.ResponseEnd || segment === MessageSegment.Failure)
         return flow.receiveFinal(() => flow.failWith(failure));
 
-      return flow.receiveItem(() => flow.cancelWith(failure));
+      return flow.receiveItemError(failure);
     }
 
     switch (segment) {
       case MessageSegment.ResponseStart:
         return flow.inbox?.start(value);
       case MessageSegment.ResponseItem:
-        return flow.receiveItem(() => flow.inbox?.push(value));
+        return flow.receiveItem(value);
       case MessageSegment.Failure:
         return flow.receiveFinal(() => flow.failWith(ChannelError.fail(value)));
       default:
@@ -243,7 +244,7 @@ export class OutgoingFlow implements ResponseSource, StreamSink, EventListenerOb
   #resolveResponse: ((value: unknown) => void) | undefined;
   #rejectResponse: ((error: Error) => void) | undefined;
   #signal: AbortSignal | undefined;
-  readonly #pendingDeliveries: (() => void)[] = [];
+  #pendingDeliveries: Fifo<() => void> | undefined;
 
   constructor(host: OutgoingHost, exchangeId: number, type: IMessage) {
     this.#host = host;
@@ -296,9 +297,18 @@ export class OutgoingFlow implements ResponseSource, StreamSink, EventListenerOb
     this.#state.handleRejection(this, code, violation);
   }
 
-  receiveItem(delivery: () => void): void {
-    if (!this.#host.deferSettlement(this)) return delivery();
-    this.#pendingDeliveries.push(delivery);
+  receiveItem(value: unknown): void {
+    if (!this.#host.deferSettlement(this)) return this.inbox?.push(value);
+    this.#deferItem(() => this.inbox?.push(value));
+  }
+
+  receiveItemError(error: ChannelError): void {
+    if (!this.#host.deferSettlement(this)) return this.cancelWith(error);
+    this.#deferItem(() => this.cancelWith(error));
+  }
+
+  #deferItem(delivery: () => void): void {
+    (this.#pendingDeliveries ??= new Fifo()).push(delivery);
     if (this.#state !== RESPONSE_PENDING_STATE) return;
     this.enter(new DeliveryPendingState());
   }
@@ -310,16 +320,16 @@ export class OutgoingFlow implements ResponseSource, StreamSink, EventListenerOb
 
   settle(): void {
     if (this.#state === OUTCOME_STATE) {
-      this.#pendingDeliveries.length = 0;
+      this.#pendingDeliveries = undefined;
 
       return;
     }
 
-    const delivery = this.#pendingDeliveries.shift();
+    const delivery = this.#pendingDeliveries?.shift();
 
     if (delivery !== undefined) {
       delivery();
-      if (this.#state instanceof DeliveryPendingState && !this.#state.isFinal && this.#pendingDeliveries.length === 0)
+      if (this.#state instanceof DeliveryPendingState && !this.#state.isFinal && this.#pendingDeliveries?.size === 0)
         this.enter(RESPONSE_PENDING_STATE);
 
       return;
@@ -356,7 +366,16 @@ export class OutgoingFlow implements ResponseSource, StreamSink, EventListenerOb
     this.cancel();
   }
 
+  get #awaitsResponse(): boolean {
+    return (
+      this.#state === RESPONSE_PENDING_STATE || (this.#state instanceof DeliveryPendingState && !this.#state.isFinal)
+    );
+  }
+
   ackItem(): void {
+    // Buffered items can remain after their exchange completes.
+    if (!this.#awaitsResponse) return;
+
     const count = this.#receiveWindow?.ackItem() ?? 0;
 
     if (count === 0) return;
@@ -364,9 +383,7 @@ export class OutgoingFlow implements ResponseSource, StreamSink, EventListenerOb
   }
 
   writeSegment(segment: MessageSegment, value: unknown): void {
-    const receivesItems = this.#state instanceof DeliveryPendingState && !this.#state.isFinal;
-
-    if (this.#state !== RESPONSE_PENDING_STATE && this.#state !== UNSENT_STATE && !receivesItems)
+    if (this.#state !== UNSENT_STATE && !this.#awaitsResponse)
       throw ChannelError.createChannelEnd(ErrorCode.ClosedChannel);
 
     const validates = this.#host.validatesOutput;

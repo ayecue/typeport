@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { BinaryReader } from '../../src/index.js';
+import { BinaryReader, BinaryWriter } from '../../src/index.js';
 
 describe('BinaryReader', () => {
+  it.each(['\uFEFF', '\uFEFFA', 'A\uFEFFB'])('preserves U+FEFF in %j', (text) => {
+    const writer = new BinaryWriter();
+
+    writer.writeString(text);
+
+    const reader = new BinaryReader(writer.getBytes());
+
+    expect(reader.readString()).toBe(text);
+    reader.offset = 0;
+    reader.validates = true;
+    expect(reader.readValidatedString(0, 10)).toBe(text);
+  });
+
   it('should read floats of a buffer that starts inside its ArrayBuffer', () => {
     const bytes = new Uint8Array(1 + 8 + 4);
     const view = new DataView(bytes.buffer);

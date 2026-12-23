@@ -377,7 +377,7 @@ impl<D: VersionedDefinition> DefinitionHistory<D> {
         Ok(action)
     }
 
-    pub fn lock(&mut self) -> Result<Version, HistoryError> {
+    pub fn check_lock(&self) -> Result<Version, HistoryError> {
         let Some(open) = self.history.open() else {
             return Err(HistoryError::Model {
                 model: self.model_file.clone(),
@@ -395,9 +395,13 @@ impl<D: VersionedDefinition> DefinitionHistory<D> {
             });
         }
 
-        let mut file = open.clone();
+        Ok(open.version)
+    }
+
+    pub fn lock(&mut self) -> Result<Version, HistoryError> {
+        let version = self.check_lock()?;
+        let mut file = self.history.open().expect("checked open version").clone();
         let previous = self.history.find_previous_hash(file.version);
-        let version = file.version;
 
         file.lock(previous);
         self.history.write_file(file)?;

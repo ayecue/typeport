@@ -64,7 +64,7 @@ impl<'r, 's> CsDeclarationBuilder<'r, 's> {
                     TypeShape::Number(..)
                         | TypeShape::Bool
                         | TypeShape::Char
-                        | TypeShape::String(_)
+                        | TypeShape::String(..)
                 ) {
                     "const"
                 } else {

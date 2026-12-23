@@ -5,6 +5,31 @@ import { Bundle, ChannelError, ErrorCode } from '../../src/index.js';
 import { BATCH_BYTES, flushAll, OTHER, collectPayloads, ROUTE, write } from '../support/egress.js';
 
 describe('the egress of a transport', () => {
+  it('can transfer each batch while later bundles and fragments still need the outbox', () => {
+    const egress = new Egress();
+    const payloads = [
+      Uint8Array.of(1),
+      new Uint8Array(BATCH_BYTES - 32).fill(2),
+      new Uint8Array(2 * BATCH_BYTES + 7).fill(3),
+      Uint8Array.of(4)
+    ];
+    const received: Uint8Array[] = [];
+
+    payloads.forEach((payload, index) => {
+      write(egress, { ...ROUTE, connection: 5 }, payload, undefined, Bundle.createWithKey(index + 1));
+    });
+    while (!egress.isEmpty) {
+      egress.flush((batch) => {
+        expect(batch.constructor).toBe(Uint8Array);
+        expect(batch.buffer.byteLength).toBe(batch.byteLength);
+        received.push(structuredClone(batch, { transfer: [batch.buffer] }));
+        expect(batch.byteLength).toBe(0);
+      });
+    }
+
+    expect(collectPayloads(received, ROUTE.channel)).toEqual(payloads);
+  });
+
   it('should refuse writes once it has the most a transport has', () => {
     const egress = new Egress();
 
@@ -80,6 +105,20 @@ describe('the egress of a transport', () => {
     expect(collectPayloads(sentBatches, ROUTE.channel)).toEqual([large]);
   });
 
+  it('should split an uneven batch share without fractional bytes as channels finish', () => {
+    const egress = new Egress();
+    const payloads = [30_000, 70_000, 120_000].map((length, channel) =>
+      Uint8Array.from({ length }, (_, index) => (index + channel) & 0xff)
+    );
+
+    payloads.forEach((payload, index) => write(egress, { ...ROUTE, channel: index + 1 }, payload));
+
+    const batches = flushAll(egress);
+
+    expect(batches).toHaveLength(4);
+    payloads.forEach((payload, index) => expect(collectPayloads(batches, index + 1)).toEqual([payload]));
+  });
+
   it('should send nothing more of a channel after its first frame past its share', () => {
     const egress = new Egress();
     const large = new Uint8Array(BATCH_BYTES / 5 + 1000).fill(5);
@@ -143,6 +182,26 @@ describe('the egress of a transport', () => {
       expect(collectPayloads([batch], ROUTE.channel)).toEqual([Uint8Array.of(index + 1)]);
       expect(collectPayloads([batch], OTHER.channel)).toEqual([Uint8Array.of(11 + index)]);
     });
+  });
+
+  it('defers later bundles until the fragmented frame finishes', () => {
+    const egress = new Egress();
+    const large = new Uint8Array(150_000).fill(2);
+
+    write(egress, ROUTE, Uint8Array.of(1), undefined, Bundle.createWithKey(1));
+    write(egress, ROUTE, large, undefined, Bundle.createWithKey(2));
+    write(egress, ROUTE, Uint8Array.of(3), undefined, Bundle.createWithKey(3));
+
+    const first: Uint8Array[] = [];
+
+    egress.flush((batch) => first.push(batch));
+    expect(first).toHaveLength(2);
+    expect(egress.isEmpty).toBe(false);
+    expect(collectPayloads([...first, ...flushAll(egress)], ROUTE.channel)).toEqual([
+      Uint8Array.of(1),
+      large,
+      Uint8Array.of(3)
+    ]);
   });
 
   it('should send what a channel wrote after another bundle in the next flush', () => {

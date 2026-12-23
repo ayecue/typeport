@@ -3,7 +3,7 @@ use std::rc::Rc;
 use typedef_core::Validation;
 
 use super::message::{
-    Arrival, Body, Event, Flow, INITIAL_CREDIT, InboundState, MESSAGE_STREAM, Message,
+    Arrival, Body, BodyBuffer, Event, Flow, INITIAL_CREDIT, InboundState, MESSAGE_STREAM, Message,
     Notification, OutboundState, RESPONSE_STREAM, ReceiveWindow, StreamPair,
 };
 use super::router::StreamMode;
@@ -30,6 +30,7 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         let matches_core_major = inbound.core == CORE_MAJOR;
         let mut active = false;
         let mut frames = FrameReader::new(inbound.batch, inbound.frames);
+        let batch = BodyBuffer::Batch(Rc::clone(inbound.batch));
 
         while let Some(frame) = frames.next() {
             let Ok(frame) = frame else {
@@ -61,7 +62,7 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
                 continue;
             }
 
-            self.route(inbound.connection, frame, inbound.batch, &mut active);
+            self.route(inbound.connection, frame, &batch, &mut active);
         }
     }
 
@@ -69,7 +70,7 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         self: &Rc<Self>,
         connection: Option<ConnectionId>,
         frame: Frame,
-        batch: &Rc<[u8]>,
+        batch: &BodyBuffer,
         active: &mut bool,
     ) {
         if let Frame::Control(control) = frame {
@@ -90,7 +91,7 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
             self.record_activity();
         }
 
-        let body = |range| Body::new(Rc::clone(batch), range, session.minor());
+        let body = |range| Body::new(batch.clone(), range, session.minor());
 
         match frame {
             Frame::Message {
@@ -309,41 +310,35 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         exchange_id: u32,
         body: Body,
     ) {
-        if !Self::VALIDATES_INPUT && session.migration_path.is_none() && segment.is_response_end() {
-            let event = if segment == MessageSegment::Failure {
-                Event::Failure(body)
-            } else {
-                Event::End(body)
+        let (id, payload) = if !Self::VALIDATES_INPUT && session.migration_path.is_none() {
+            let Some(id) = self.messages.borrow().find_outbound_id(exchange_id) else {
+                return;
             };
 
-            let id = self.messages.borrow().find_outbound_id(exchange_id);
+            (id, Ok(body))
+        } else {
+            let Some(FrameTarget {
+                id,
+                type_id,
+                requirements,
+                item_count,
+            }) = self.find_outbound_target(exchange_id)
+            else {
+                return;
+            };
+            let payload = session
+                .read_segment(segment, type_id, body)
+                .and_then(|mut body| {
+                    if Self::VALIDATES_INPUT {
+                        body.validate(requirements.validation(segment), requirements.limit)?;
+                        Self::validate_count(requirements, segment, item_count)?;
+                    }
 
-            if let Some(id) = id {
-                self.release_on_settle(id, event, &Error::ChannelEnd(ErrorCode::ClosedChannel));
-            }
+                    Ok(body)
+                });
 
-            return;
-        }
-
-        let Some(FrameTarget {
-            id,
-            type_id,
-            requirements,
-            item_count,
-        }) = self.find_outbound_target(exchange_id)
-        else {
-            return;
+            (id, payload)
         };
-        let payload = session
-            .read_segment(segment, type_id, body)
-            .and_then(|mut body| {
-                if Self::VALIDATES_INPUT {
-                    body.validate(requirements.validation(segment), requirements.limit)?;
-                    Self::validate_count(requirements, segment, item_count)?;
-                }
-
-                Ok(body)
-            });
 
         if segment.is_response_end() {
             let event = match payload {
@@ -357,7 +352,8 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
             return;
         }
 
-        let event = {
+        let has_error = payload.is_err();
+        let deferred = {
             let mut messages = self.messages.borrow_mut();
             let Some(entry) = messages.get_mut(id) else {
                 return;
@@ -367,7 +363,7 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
                 return;
             }
 
-            match payload {
+            let event = match payload {
                 Ok(body) if segment == MessageSegment::ResponseStart => {
                     let Some(input) = entry.input_mut() else {
                         return;
@@ -385,38 +381,22 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
                     Event::Item(body)
                 }
                 Err(error) => Event::Error(error),
-            }
-        };
-        let has_error = matches!(event, Event::Error(_));
-
-        if self.has_queued_work() {
-            let event = match self.messages.borrow_mut().defer_response_item(id, event) {
-                Ok(()) => {
-                    self.enqueue(Work::Settlement(id));
-
-                    return;
-                }
-                Err(event) => event,
             };
 
-            if let Some(input) = self
-                .messages
-                .borrow_mut()
-                .get_mut(id)
-                .and_then(Message::input_mut)
-            {
-                input.push(event);
+            if self.has_queued_work() {
+                entry.defer_response_item(event);
+                true
+            } else {
+                if let Some(input) = entry.input_mut() {
+                    input.push(event);
+                }
+                false
             }
-        } else if let Some(input) = self
-            .messages
-            .borrow_mut()
-            .get_mut(id)
-            .and_then(Message::input_mut)
-        {
-            input.push(event);
-        }
+        };
 
-        if has_error {
+        if deferred {
+            self.enqueue(Work::Settlement(id));
+        } else if has_error {
             self.cancel_outbound(id, ErrorCode::Cancellation);
         }
     }

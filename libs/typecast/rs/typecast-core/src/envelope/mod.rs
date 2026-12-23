@@ -24,6 +24,16 @@ pub trait Envelope {
     /// `None` while the record is incomplete.
     fn find_record(bytes: &[u8], max_length: usize) -> Result<Option<RecordSpan>, StreamError>;
 
+    /// `previous_len` bytes at the start of `bytes` were already reported incomplete.
+    /// Delimiter-based envelopes can skip that prefix; length headers still need it.
+    fn resume_record(
+        bytes: &[u8],
+        max_length: usize,
+        _previous_len: usize,
+    ) -> Result<Option<RecordSpan>, StreamError> {
+        Self::find_record(bytes, max_length)
+    }
+
     /// The incomplete record's length with its envelope, when its header already encodes it.
     fn resolve_record_size(bytes: &[u8]) -> Option<usize>;
 }

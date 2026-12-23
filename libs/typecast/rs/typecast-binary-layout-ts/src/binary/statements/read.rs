@@ -1,6 +1,6 @@
 use oxc_ast::ast::{BinaryOperator, Expression, Statement};
 use typecast_binary_layout::{Bit, BlockPlan, FieldPlan, FieldValue, FieldsPlan};
-use typedef_schema::{FillSource, Length, Name, TypeShape};
+use typedef_schema::{FillSource, Length, Name, StringEncoding, TypeShape};
 use typedef_ts::TsName;
 
 use super::{BinaryStatementBuilder, Side};
@@ -345,11 +345,20 @@ impl<'a> BinaryStatementBuilder<'_, 'a> {
         Some(match ty {
             TypeShape::Bool => self.create_reader_call("readBool", Vec::new()),
             TypeShape::Char => self.create_reader_call("readChar", Vec::new()),
-            TypeShape::String(requirements) if !requirements.is_any() => self.create_reader_call(
-                "readValidatedString",
-                self.requirements.create_string_arguments(requirements),
-            ),
-            TypeShape::String(_) => self.create_reader_call("readString", Vec::new()),
+            TypeShape::String(encoding, requirements) => {
+                let method = match (encoding, requirements.is_any()) {
+                    (StringEncoding::Utf8, true) => "readString",
+                    (StringEncoding::Utf8, false) => "readValidatedString",
+                    (StringEncoding::Utf16Le, true) => "readUtf16Le",
+                    (StringEncoding::Utf16Le, false) => "readValidatedUtf16Le",
+                };
+                let arguments = if requirements.is_any() {
+                    Vec::new()
+                } else {
+                    self.requirements.create_string_arguments(requirements)
+                };
+                self.create_reader_call(method, arguments)
+            }
             TypeShape::Bytes(length) if !length.is_any() => self.create_reader_call(
                 "readValidatedBytes",
                 self.requirements.create_length_arguments(*length),
@@ -449,7 +458,7 @@ impl<'a> BinaryStatementBuilder<'_, 'a> {
                 let key = self.create_local(KEY);
                 let local = self.create_local(ITEM);
                 let validates = self.requires(key_shape) || self.requires(item);
-                let is_object = matches!(**key_shape, TypeShape::String(_));
+                let is_object = matches!(**key_shape, TypeShape::String(..));
                 let mut body = self.read_value(key_shape, &key);
 
                 body.extend(self.read_value(item, &local));

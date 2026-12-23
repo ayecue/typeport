@@ -14,6 +14,8 @@ reman-es-typeport.workspace = true
 reman-worker = { workspace = true, features = ["ecosystem"] }
 
 [dev-dependencies]
+typedef-schema-definition.workspace = true
+typedef-schema-history.workspace = true
 anyhow.workspace = true
 reman-protocol-client.workspace = true
 reman-schema.workspace = true
@@ -43,6 +45,8 @@ repository = "https://github.com/ayecue/typeport"
 
 [workspace.dependencies]
 reman-es-typeport = { path = "ecosystem" }
+typedef-schema-definition = { path = "../../libs/typedef/rs/typedef-schema-definition" }
+typedef-schema-history = { path = "../../libs/typedef/rs/typedef-schema-history" }
 
 reman-es-core = "1.2.0"
 reman-protocol-client = "1.2.0"

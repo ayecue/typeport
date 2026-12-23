@@ -7,8 +7,12 @@ export class ImportMinorMapping {
   }
 
   resolve(minor: number): number {
-    if (minor < this.#minors.length) return this.#minors[minor];
+    return ImportMinorMapping.resolve(this.#minors, minor);
+  }
 
-    return this.#minors.at(-1) ?? minor;
+  static resolve(minors: readonly number[], minor: number): number {
+    if (minor < minors.length) return minors[minor];
+
+    return minors.at(-1) ?? minor;
   }
 }

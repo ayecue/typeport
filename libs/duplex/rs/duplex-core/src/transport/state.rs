@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
-use duplex_scheduler::{Clock, Scheduler};
+use duplex_scheduler::Scheduler;
 use typecast_stream::OutboundPool;
 
 use super::Endpoint;
@@ -123,22 +123,19 @@ impl<D: Driver> TransportState<D> {
 }
 
 impl<D: Driver> ScheduleTarget for TransportState<D> {
-    fn process_next(&self, limit: usize) -> ProcessResult {
-        Self::process_next(self, limit)
+    fn process_next(&self, limit: usize, budget: Duration) -> ProcessResult {
+        Self::process_next(self, limit, budget)
     }
 
     fn defer(&self, task: Box<dyn FnOnce()>) {
         self.driver.scheduler().defer(task);
-    }
-
-    fn current_time(&self) -> Duration {
-        self.driver.scheduler().now()
     }
 }
 
 impl<D: Driver> Drop for TransportState<D> {
     fn drop(&mut self) {
         if let Some(slot) = self.slot.get() {
+            self.clear_work_queue();
             self.hub.unregister(slot);
         }
     }

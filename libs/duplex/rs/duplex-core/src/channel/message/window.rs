@@ -4,7 +4,8 @@ const ASSUMED_ITEM_SIZE: u32 = 4 * 1024;
 
 pub(crate) struct ReceiveWindow {
     limit: u32,
-    item_size: Option<u32>,
+    tracks_size: bool,
+    needs_resize: bool,
     largest: u32,
     window: u32,
     outstanding_credit: u32,
@@ -16,16 +17,18 @@ impl ReceiveWindow {
 
         Self {
             limit,
-            item_size,
+            tracks_size: item_size.is_none(),
+            needs_resize: false,
             largest: 0,
             window: Self::fit(item_size.unwrap_or(ASSUMED_ITEM_SIZE), limit),
             outstanding_credit: INITIAL_CREDIT,
         }
     }
 
-    pub(crate) fn record_receipt(&mut self, bytes: usize) {
-        if self.item_size.is_none() {
-            self.largest = self.largest.max(u32::try_from(bytes).unwrap_or(u32::MAX));
+    pub(crate) fn record_receipt(&mut self, bytes: u32) {
+        if self.tracks_size && bytes > self.largest {
+            self.largest = bytes;
+            self.needs_resize = true;
         }
     }
 
@@ -35,8 +38,9 @@ impl ReceiveWindow {
 
     pub(crate) fn consume_item(&mut self) -> Option<u32> {
         self.outstanding_credit = self.outstanding_credit.saturating_sub(1);
-        if self.item_size.is_none() && self.largest > 0 {
+        if self.needs_resize {
             self.window = Self::fit(self.largest, self.limit);
+            self.needs_resize = false;
         }
 
         if self.outstanding_credit > self.window / 2 {

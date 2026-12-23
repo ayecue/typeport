@@ -16,6 +16,14 @@ impl Decode<Binary> for Fixed32 {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, Error> {
         reader.read_fixed32().map(Self)
     }
+
+    fn decode_items(
+        reader: &mut BinaryReader<'_>,
+        length: usize,
+        _: usize,
+    ) -> Result<Vec<Self>, Error> {
+        reader.read_fixed_items(length, |bytes| Self(u32::from_le_bytes(bytes)))
+    }
 }
 
 impl Encode<Binary> for Fixed64 {
@@ -29,6 +37,14 @@ impl Encode<Binary> for Fixed64 {
 impl Decode<Binary> for Fixed64 {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, Error> {
         reader.read_fixed64().map(Self)
+    }
+
+    fn decode_items(
+        reader: &mut BinaryReader<'_>,
+        length: usize,
+        _: usize,
+    ) -> Result<Vec<Self>, Error> {
+        reader.read_fixed_items(length, |bytes| Self(u64::from_le_bytes(bytes)))
     }
 }
 

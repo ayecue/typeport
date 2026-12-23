@@ -6,6 +6,31 @@ mod support;
 use super::AllowanceSet;
 
 #[test]
+fn should_preserve_function_bodies_and_allow_only_those_over_the_line_limit() {
+    // The opening and closing lines count toward the limit.
+    let statements = (0..AllowanceSet::MAX_LINES - 2).map(|i| quote::quote!(write(#i);));
+    let body = quote::quote!(#(#statements)*);
+    let allowed = allow(syn::parse_quote! {
+        fn short() { #body }
+        impl Writer { pub fn long(&self) { #body finish(); } }
+        trait Write { fn defaulted(&self) { #body finish(); } }
+    });
+    let allowance = quote::quote! {
+        #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
+    };
+
+    assert_eq!(
+        allowed,
+        quote::quote! {
+            fn short() { #body }
+            impl Writer { #allowance pub fn long(&self) { #body finish(); } }
+            trait Write { #allowance fn defaulted(&self) { #body finish(); } }
+        }
+        .to_string()
+    );
+}
+
+#[test]
 fn should_take_numbers_close_to_a_constant_as_clippy_does() {
     for text in [
         "1.5708",
@@ -51,6 +76,32 @@ fn should_allow_an_approximate_constant_on_the_item_that_states_it() {
                 )]
                 const PITCH: Validation = Validation::Float { min: -1.5708, max: 1.5708 };
                 const WALK: Validation = Validation::Float { min: -1.0, max: 1.0 };
+            }
+        }
+        .to_string()
+    );
+}
+
+#[test]
+fn should_allow_similar_field_bindings_only_in_the_function_that_binds_them() {
+    let allowed = allow(syn::parse_quote! {
+        fn decode() {
+            let (field_i32, field_u32) = read();
+        }
+        fn encode(field_value: u32) {
+            write(field_value);
+        }
+    });
+
+    assert_eq!(
+        allowed,
+        quote::quote! {
+            #[allow(clippy::similar_names, reason = "bindings preserve the schema's field names")]
+            fn decode() {
+                let (field_i32, field_u32) = read();
+            }
+            fn encode(field_value: u32) {
+                write(field_value);
             }
         }
         .to_string()

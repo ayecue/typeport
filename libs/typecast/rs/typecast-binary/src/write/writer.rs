@@ -1,3 +1,5 @@
+use typecast_core::StringLayout;
+
 use crate::encoding::varint::{CONTINUATION, Varuint, ZigZag};
 use crate::error::{EncodeFailure, Error};
 
@@ -9,6 +11,7 @@ pub struct BinaryWriter {
     bytes: Vec<u8>,
     minor: u16,
     length_bytes: u8,
+    pub(crate) string_layout: &'static StringLayout,
 }
 
 impl Default for BinaryWriter {
@@ -29,6 +32,7 @@ impl BinaryWriter {
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             bytes: Vec::with_capacity(capacity),
+            string_layout: &StringLayout::Utf8,
             minor: Self::NEWEST_MINOR,
             length_bytes: 1,
         }
@@ -84,6 +88,7 @@ impl BinaryWriter {
     pub fn from_vec(bytes: Vec<u8>) -> Self {
         Self {
             bytes,
+            string_layout: &StringLayout::Utf8,
             minor: Self::NEWEST_MINOR,
             length_bytes: 1,
         }
@@ -176,6 +181,36 @@ impl BinaryWriter {
         self.write_byte(u8::from(value));
     }
 
+    pub(crate) fn write_bool_slice(&mut self, items: &[bool]) {
+        self.bytes.extend(items.iter().copied().map(u8::from));
+    }
+
+    pub(crate) fn write_i8_slice(&mut self, items: &[i8]) {
+        self.bytes
+            .extend(items.iter().copied().map(i8::cast_unsigned));
+    }
+
+    pub(crate) fn write_f32_slice(&mut self, items: &[f32]) {
+        self.write_fixed_items(items, f32::to_le_bytes);
+    }
+
+    pub(crate) fn write_f64_slice(&mut self, items: &[f64]) {
+        self.write_fixed_items(items, f64::to_le_bytes);
+    }
+
+    fn write_fixed_items<T: Copy, const N: usize>(
+        &mut self,
+        items: &[T],
+        encode: impl Fn(T) -> [u8; N],
+    ) {
+        let start = self.bytes.len();
+        self.pad(items.len() * N);
+        let (chunks, _) = self.bytes[start..].as_chunks_mut::<N>();
+        for (chunk, &item) in chunks.iter_mut().zip(items) {
+            *chunk = encode(item);
+        }
+    }
+
     pub fn write_varuint(&mut self, value: u64) {
         if value < u64::from(CONTINUATION) {
             self.bytes.push(value.to_le_bytes()[0]);
@@ -196,7 +231,35 @@ impl BinaryWriter {
         Ok(())
     }
 
+    pub fn with_string_layout<T>(
+        &mut self,
+        layout: &'static StringLayout,
+        write: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let previous = std::mem::replace(&mut self.string_layout, layout);
+        let result = write(self);
+        self.string_layout = previous;
+        result
+    }
+
+    pub fn write_utf16_le(&mut self, value: &str) -> Result<(), Error> {
+        let length = value
+            .encode_utf16()
+            .count()
+            .checked_mul(2)
+            .ok_or(Error::Encode(ERR_TOO_LONG))?;
+        self.write_length(length)?;
+        self.bytes.reserve(length);
+        for unit in value.encode_utf16() {
+            self.bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        Ok(())
+    }
+
     pub fn write_string(&mut self, value: &str) -> Result<(), Error> {
+        if matches!(self.string_layout, StringLayout::Utf16Le) {
+            return self.write_utf16_le(value);
+        }
         self.write_length(value.len())?;
         self.write_raw(value.as_bytes());
 

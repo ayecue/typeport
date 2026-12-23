@@ -172,7 +172,7 @@ impl<'a> GreyScriptCodec<'a> {
     fn write_value_type(shape: &TypeShape<'a>) -> Result<String, UnsupportedItem> {
         match shape {
             TypeShape::Bool | TypeShape::Number(..) => Ok("number".to_owned()),
-            TypeShape::String(_) => Ok("string".to_owned()),
+            TypeShape::String(..) => Ok("string".to_owned()),
             TypeShape::Enumeration(name) | TypeShape::Struct(name) => Ok((*name).to_owned()),
             TypeShape::List(item, _) => Ok(format!("list<{}>", Self::write_value_type(item)?)),
             TypeShape::Nullable(inner) => Ok(format!("{}|null", Self::write_value_type(inner)?)),
@@ -281,7 +281,7 @@ impl<'a> GreyScriptCodec<'a> {
                 ));
                 code.write_line(&target.assign("_member"));
             }
-            TypeShape::String(_) => {
+            TypeShape::String(..) => {
                 code.write_line(&format!("_length = val({number})"));
                 code.write_line(
                     "if _length < 0 or _position + _length > _texts.len then return null",

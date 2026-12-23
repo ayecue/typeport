@@ -9,7 +9,9 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 pub use structure::{FieldTypeMapper, StructItem};
 use syn::Ident;
-use typedef_schema::{Constant, Field, GENERATED_CODE_MARKER, TypeDeclaration, TypeKind};
+use typedef_schema::{
+    AdditionTable, Constant, Field, GENERATED_CODE_MARKER, TypeDeclaration, TypeKind,
+};
 
 use crate::codec::RustCodec;
 use crate::declarations::metadata::RustMetadata;
@@ -25,18 +27,28 @@ pub struct RustDeclarationBuilder<'r, 's> {
     types: &'r RustTypeMapper<'s>,
     validation: &'r RustValidation<'s>,
     tags: RustMetadata<'s>,
+    additions: &'r AdditionTable,
     codecs: Vec<&'r dyn RustCodec>,
 }
 
 impl<'r, 's> RustDeclarationBuilder<'r, 's> {
     #[must_use]
     pub fn new(types: &'r RustTypeMapper<'s>, validation: &'r RustValidation<'s>) -> Self {
+        static NO_ADDITIONS: AdditionTable = AdditionTable::EMPTY;
+
         Self {
             types,
             validation,
             tags: RustMetadata::new(types.schema(), types.runtime()),
+            additions: &NO_ADDITIONS,
             codecs: Vec::new(),
         }
+    }
+
+    #[must_use]
+    pub fn with_additions(mut self, additions: &'r AdditionTable) -> Self {
+        self.additions = additions;
+        self
     }
 
     #[must_use]
@@ -84,9 +96,14 @@ impl<'r, 's> RustDeclarationBuilder<'r, 's> {
         }
 
         let markers = crates.into_iter().map(|krate| {
+            let marker = self
+                .codecs
+                .iter()
+                .find_map(|codec| codec.runtime_marker(krate))
+                .unwrap_or(GENERATED_CODE_MARKER);
             self.types
                 .runtime()
-                .item(RuntimeItem::path(krate, "", GENERATED_CODE_MARKER))
+                .item(RuntimeItem::path(krate, "", marker))
         });
 
         quote! {

@@ -18,10 +18,10 @@ mod transport;
 pub use channel::{
     Bundle, Channel, ChannelOptions, CloseFuture, ConnectionActive, ConnectionEnd,
     ConnectionFailure, ConnectionInit, ConnectionState, DEFAULT_MAX_MESSAGE, DEFAULT_STREAM_WINDOW,
-    Health, HealthCheck, HealthCheckSetting, HookId, IncomingStream, ItemWriter, Limits,
-    NextMessage, NextNotification, PendingConnection, PendingResponse, Responder, ResponseStream,
-    SendOptions, StreamResponder, StreamWriter, TransportFlavour, VersionConflict, VersionRefusal,
-    VersionSubject,
+    HandlerAlreadyRegistered, Health, HealthCheck, HealthCheckSetting, HookId, IncomingStream,
+    ItemWriter, Limits, NextMessage, NextNotification, PendingConnection, PendingResponse,
+    Responder, ResponseStream, SendOptions, StreamResponder, StreamWriter, TransportFlavour,
+    VersionConflict, VersionRefusal, VersionSubject,
 };
 pub use codec::{InboundMessage, InboundNotification, OutboundMessage, ProtocolCodec};
 pub use connection_id::ConnectionId;
@@ -33,8 +33,8 @@ pub use hub::Hub;
 pub use migration::Migration;
 pub use protocol::{
     Exchange, ExchangeCodec, Message, MessageRequirementTable, MessageSegment, NoResponse,
-    NotificationMessage, Peer, Protocol, SecurityLevel, StreamExchange, StreamResponse,
-    ValueResponse, VersionInfo, VersionStatus,
+    NotificationMessage, Peer, Protocol, RequestMessage, SecurityLevel, StreamExchange,
+    StreamResponse, ValueResponse, VersionInfo, VersionStatus,
 };
 #[cfg(feature = "security")]
 pub use security::{EntropyUnavailable, Security, SecurityRole};
@@ -42,3 +42,6 @@ pub use transport::{Port, PortReceiver, PortSender, Relay, Transport, WeakTransp
 
 /// Generated bindings for runtime contract 0.1 reference this constant.
 pub const GENERATED_CODE_0_1: () = ();
+
+/// Required by generated bindings with borrowed requests or UTF-16LE strings.
+pub const GENERATED_CODE_0_6: () = ();

@@ -27,6 +27,11 @@ export class Transport {
   readonly #workQueue: WorkQueue;
   readonly #security: TransportSecurity;
   readonly #flushTask = (): void => this.#settleThenFlush();
+  readonly #flushStream = (): void => {
+    if (this.#streamFlush !== 'scheduled') return;
+    this.flush();
+  };
+
   readonly #deferFlushTask = (): void => {
     this.#isFlushAfterEvent = false;
     this.#scheduleFlush();
@@ -41,6 +46,7 @@ export class Transport {
 
   readonly #hub = Hub.current;
   #hasPendingFlush = false;
+  #streamFlush: 'requested' | 'scheduled' | undefined;
   #isFlushAfterEvent = false;
   #writeCount = 0;
   #settledWriteCount = 0;
@@ -108,8 +114,9 @@ export class Transport {
     return this.#egress.begin(route, bundle, minor, maxFrame, this.driver.getQueuedBytes());
   }
 
-  commit(): void {
+  commit(isStream = false): void {
     if (!this.#egress.commitFrame()) return;
+    if (isStream) this.#streamFlush ??= 'requested';
     this.#handleWrite();
   }
 
@@ -135,6 +142,7 @@ export class Transport {
 
   flush(): void {
     this.#hasPendingFlush = false;
+    this.#streamFlush = undefined;
     if (!this.#security.canSend) return;
     this.#egress.flush(this.#sealAndSend);
     if (this.#egress.isEmpty) return;
@@ -163,7 +171,13 @@ export class Transport {
 
   #handleWrite(): void {
     this.#writeCount++;
-    if (this.#egress.isFull) this.flush();
+    // A chain of awaited sends can defer the driver's flush indefinitely by
+    // adding microtasks, so limit the number of deferrals too.
+    if (
+      this.#egress.isFull ||
+      (this.#streamFlush === 'scheduled' && this.#writeCount - this.#settledWriteCount >= SETTLE_ROUNDS)
+    )
+      this.flush();
     else if (this.#hub.inEvent) {
       if (this.#hasPendingFlush || this.#isFlushAfterEvent) return;
       this.#isFlushAfterEvent = true;
@@ -181,6 +195,14 @@ export class Transport {
 
   #settleThenFlush(): void {
     if (!this.#hasPendingFlush) return;
+    if (this.#streamFlush !== undefined && this.driver.deferStreamFlush !== undefined) {
+      if (this.#streamFlush === 'scheduled') return;
+      this.#streamFlush = 'scheduled';
+      this.driver.deferStreamFlush(this.#flushStream);
+
+      return;
+    }
+
     if (this.#writeCount !== this.#settledWriteCount && this.#settleRounds < SETTLE_ROUNDS) {
       this.#settledWriteCount = this.#writeCount;
       this.#settleRounds++;
@@ -196,47 +218,59 @@ export class Transport {
     if (this.#endReason !== undefined) return;
     this.#closeReceiver ??= this.driver.open({
       receive: (batch) => this.#receive(batch),
+      receiveReusable: (batch) => this.#receive(batch, true),
       handleDisconnect: () => this.#end(ErrorCode.ConnectionLoss)
     });
   }
 
-  #routeBatch(batch: Uint8Array): void {
+  #routeBatch(batch: Uint8Array, reusable = false): boolean {
     const hub = this.#hub;
 
     hub.beginEvent();
     try {
-      this.#endpoints.routeBatch(batch);
+      const released = this.#endpoints.routeBatch(batch, reusable);
+
       hub.processAfterBatch(this.#workQueue);
+
+      return released;
     } finally {
       hub.endEvent();
     }
   }
 
-  #receive(bytes: Uint8Array): void {
+  #receive(bytes: Uint8Array, reusable = false): boolean {
     const guard = this.#security;
 
-    if (!guard.hasSecureSession) return this.#routeBatch(bytes);
+    if (!guard.hasSecureSession) return this.#routeBatch(bytes, reusable);
 
     const outcome = guard.unseal(bytes);
 
     switch (outcome.kind) {
       case ReceiveOutcomeKind.Batch:
-        return this.#routeBatch(outcome.batch);
+        this.#routeBatch(outcome.batch);
+
+        return false;
       case ReceiveOutcomeKind.Reply:
         this.driver.send(outcome.reply);
         break;
       case ReceiveOutcomeKind.Failure:
-        return this.#end(ErrorCode.Insecure);
+        this.#end(ErrorCode.Insecure);
+
+        return false;
       case ReceiveOutcomeKind.NoOutput:
         break;
     }
 
     this.flushAll();
+
+    return false;
   }
 
   #end(reason: ErrorCode): void {
     if (this.#endReason !== undefined) return;
     this.#endReason = reason;
+    this.#hasPendingFlush = false;
+    this.#streamFlush = undefined;
     this.#endpoints.clearAliases();
     this.#egress.clear();
     this.#workQueue.clear();

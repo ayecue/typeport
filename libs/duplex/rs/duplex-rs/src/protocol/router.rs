@@ -68,7 +68,7 @@ impl<'a> ProtocolBuilder<'a> {
                     }
                 }
             } else {
-                let reference = self.generate_notification_ref(message, &quote!('_));
+                let reference = self.message_ref_type(message, &quote!('_));
 
                 quote! {
                     fn #method(&self, message: #reference, next: #duplex_next_notification<#body>) {

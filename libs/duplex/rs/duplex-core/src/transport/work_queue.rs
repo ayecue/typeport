@@ -1,6 +1,9 @@
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
+use std::time::Duration;
+
+use duplex_scheduler::Clock;
 
 use super::{Endpoint, TransportState};
 use crate::driver::Driver;
@@ -139,13 +142,16 @@ impl<D: Driver> TransportState<D> {
         self.hub.release(count);
     }
 
-    pub(super) fn process_next(&self, limit: usize) -> ProcessResult {
+    pub(super) fn process_next(&self, limit: usize, budget: Duration) -> ProcessResult {
         let mut turn = Turn {
             transport: self,
             count: 0,
             is_complete: false,
         };
         let mut current: Option<(EndpointId, Option<Rc<dyn Endpoint>>)> = None;
+        let clock = self.driver.scheduler();
+        let start = clock.now();
+        let mut elapsed = Duration::ZERO;
 
         while turn.count < limit {
             let next = self.work_queue.queue.borrow_mut().pop_front();
@@ -165,6 +171,13 @@ impl<D: Driver> TransportState<D> {
             if let Some((_, Some(resolved_endpoint))) = &current {
                 resolved_endpoint.process(work);
             }
+            if self.hub.incoming_count() <= turn.count {
+                break;
+            }
+            elapsed = clock.now().saturating_sub(start);
+            if elapsed >= budget {
+                break;
+            }
         }
 
         turn.is_complete = true;
@@ -182,6 +195,7 @@ impl<D: Driver> TransportState<D> {
         ProcessResult {
             count: turn.count,
             has_next,
+            elapsed,
         }
     }
 }

@@ -1,4 +1,4 @@
-use typecast_core::{Codec, CodecError, CodecFailure};
+use typecast_core::{Codec, CodecError, CodecFailure, StringLayout};
 
 use crate::error::{EncodeFailure, Error};
 use crate::{BinaryReader, BinaryWriter};
@@ -31,6 +31,22 @@ impl Codec for Binary {
 
     fn verify_end(reader: &BinaryReader<'_>) -> Result<(), Error> {
         reader.verify_end()
+    }
+
+    fn write_with_layout<T>(
+        writer: &mut BinaryWriter,
+        layout: &'static StringLayout,
+        write: impl FnOnce(&mut BinaryWriter) -> T,
+    ) -> T {
+        writer.with_string_layout(layout, write)
+    }
+
+    fn read_with_layout<'de, T>(
+        reader: &mut BinaryReader<'de>,
+        layout: &'static StringLayout,
+        read: impl FnOnce(&mut BinaryReader<'de>) -> T,
+    ) -> T {
+        reader.with_string_layout(layout, read)
     }
 }
 

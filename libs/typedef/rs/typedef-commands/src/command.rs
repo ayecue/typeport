@@ -31,7 +31,7 @@ pub enum HistoryCommand {
         #[arg(required = true)]
         folders: Vec<PathBuf>,
     },
-    /// Fail when a model differs from its history or a locked version changed.
+    /// Check the model, locked versions, footer and generated notes against the history.
     Check {
         #[arg(required = true)]
         folders: Vec<PathBuf>,

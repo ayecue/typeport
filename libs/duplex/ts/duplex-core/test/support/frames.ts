@@ -128,7 +128,7 @@ export function encode(batch: TestBatch, unknown: readonly UnknownFrame[] = []):
   if (last === undefined) throw new TypeError('a batch of no frames');
   slice.writeSlice({ kind: SliceKeyKind.NoAlias, route }, writer.getBytes(), 0, writer.size, last);
 
-  return output.copyBytes();
+  return slice.finish();
 }
 
 function encodeFrames(

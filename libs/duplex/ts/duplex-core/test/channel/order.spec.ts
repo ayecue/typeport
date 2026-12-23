@@ -70,7 +70,7 @@ describe('response ordering', () => {
     driver.deliver(Role.Client, CONNECTION, ...createNotificationSequence(2000, addResponse()));
 
     await settle();
-    expect(receivedMessages).toHaveLength(64);
+    expect(receivedMessages).toHaveLength(1);
     expect(handledCountAtSettlement).toBe(-1);
     await expect(response).resolves.toBe(3n);
     expect(handledCountAtSettlement).toBe(2000);
@@ -129,24 +129,24 @@ describe('response ordering', () => {
       })()
     );
 
-    const stream = user.send(new client.Count({ to: 1 }));
+    const stream = user.send(new client.Count({ to: 100 }));
     const start: TestFrame = {
       kind: FrameKind.ResponseStart,
       id: 0,
       body: writeToHex((writer) => provider.Count.writeResponseStart(writer, provider.Phase.Active))
     };
-    const item: TestFrame = {
+    const items = Array.from({ length: 100 }, (_, index): TestFrame => ({
       kind: FrameKind.ResponseItem,
       id: 0,
-      body: writeToHex((writer) => provider.Count.writeResponseItem(writer, 1))
-    };
+      body: writeToHex((writer) => provider.Count.writeResponseItem(writer, index + 1))
+    }));
     const end: TestFrame = {
       kind: FrameKind.ResponseEnd,
       id: 0,
-      body: writeToHex((writer) => provider.Count.writeResponseEnd(writer, 1n))
+      body: writeToHex((writer) => provider.Count.writeResponseEnd(writer, 100n))
     };
 
-    driver.deliver(Role.Client, CONNECTION, ...createNotificationSequence(1025, start, item, end));
+    driver.deliver(Role.Client, CONNECTION, ...createNotificationSequence(1025, start, ...items, end));
 
     await expect(stream.start()).resolves.toBe(client.Phase.Active);
 
@@ -161,7 +161,9 @@ describe('response ordering', () => {
     expect(handledCountAtRead).toBe(-1);
     await expect(next).resolves.toEqual({ done: false, value: 1 });
     expect(handledCountAtRead).toBe(1025);
-    await expect(stream.end()).resolves.toBe(1n);
+    for (let value = 2; value <= items.length; value++)
+      await expect(stream.next()).resolves.toEqual({ done: false, value });
+    await expect(stream.end()).resolves.toBe(100n);
   });
 
   it('should deliver a response after a notification of another channel still in fragments', async () => {

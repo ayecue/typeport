@@ -2,6 +2,7 @@ use std::rc::Rc;
 
 use typecast_stream::ChunkOutcome;
 
+use super::message::BodyBuffer;
 use super::state::ChannelState;
 use crate::connection_id::ConnectionId;
 use crate::definition::{ErrorCode, FrameKind};
@@ -56,14 +57,15 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
                 return;
             }
         };
-        let batch: Rc<[u8]> = Rc::from(batch_bytes);
+        let batch = BodyBuffer::Chunk(Rc::new(batch_bytes));
+        let bytes = batch.as_slice();
         let mut active = false;
 
         if let Some(transport) = self.transport.upgrade() {
             transport.fill_fragment_mark(self.endpoint());
         }
 
-        for frame in FrameReader::new(&batch, 0..batch.len()) {
+        for frame in FrameReader::new(bytes, 0..bytes.len()) {
             let Ok(frame) = frame else {
                 break;
             };

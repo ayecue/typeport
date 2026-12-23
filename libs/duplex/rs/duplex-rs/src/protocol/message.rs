@@ -1,7 +1,8 @@
 use duplex_protocol::{MessagePlan, Protocol, ResponseBodyPlan, StreamPlan};
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
-use typecast_binary_layout_rs::{BinaryCodec, BinaryTypeMapper, Form, RefIdent};
+use typecast_binary_layout_rs::{BinaryCodec, BinaryTypeMapper, Form};
+use typecast_rs::runtime::TYPECAST_STRING_LAYOUT;
 use typedef_rs::runtime::{
     STD_DURATION, STD_INFALLIBLE, STD_NONE, STD_OPTION, STD_SOME, TYPEDEF_VALIDATION,
 };
@@ -12,8 +13,8 @@ use super::ProtocolBuilder;
 use super::message_field_type_mapper::MessageFieldTypeMapper;
 use crate::runtime::{
     DUPLEX_INCOMING_STREAM, DUPLEX_MESSAGE, DUPLEX_MESSAGE_REQUIREMENT_TABLE, DUPLEX_NO_RESPONSE,
-    DUPLEX_NOTIFICATION_MESSAGE, DUPLEX_RESPONDER, DUPLEX_STREAM_EXCHANGE, DUPLEX_STREAM_RESPONDER,
-    DUPLEX_STREAM_RESPONSE, DUPLEX_VALUE_RESPONSE,
+    DUPLEX_NOTIFICATION_MESSAGE, DUPLEX_REQUEST_MESSAGE, DUPLEX_RESPONDER, DUPLEX_STREAM_EXCHANGE,
+    DUPLEX_STREAM_RESPONDER, DUPLEX_STREAM_RESPONSE, DUPLEX_VALUE_RESPONSE,
 };
 
 impl<'a> ProtocolBuilder<'a> {
@@ -167,14 +168,14 @@ impl<'a> ProtocolBuilder<'a> {
             }
         });
         let requirements = self.generate_requirements(plan);
-        let notification = self.generate_notification(plan);
+        let reference = self.generate_message_reference(plan);
 
         quote! {
             #body
 
             #body_codec
 
-            #notification
+            #reference
 
             impl #duplex_message for #ty {
                 const ID: u32 = #id;
@@ -192,60 +193,75 @@ impl<'a> ProtocolBuilder<'a> {
     }
 
     pub(super) fn has_reference(&self, plan: &MessagePlan<'_>) -> bool {
-        !self.type_mapper.is_plain_body(&plan.body)
+        self.reference_names
+            .contains_key(plan.message.name.as_str())
     }
 
-    pub(super) fn generate_notification_ref(
+    pub(super) fn message_ref_type(
         &self,
         plan: &MessagePlan<'_>,
         lifetime: &TokenStream2,
     ) -> TokenStream2 {
-        if self.has_reference(plan) {
-            let ident = plan.message.name.to_ref_ident();
-
+        if let Some(ident) = self.reference_names.get(plan.message.name.as_str()) {
             quote!(#ident<#lifetime>)
         } else {
             Self::generate_body(plan, &quote!('static))
         }
     }
 
-    fn generate_notification(&self, plan: &'a MessagePlan<'a>) -> Option<TokenStream2> {
-        let duplex_notification_message = self
-            .type_mapper
-            .rust()
-            .runtime()
-            .item(DUPLEX_NOTIFICATION_MESSAGE);
-
-        if !Self::is_notification(plan) {
+    fn generate_message_reference(&self, plan: &'a MessagePlan<'a>) -> Option<TokenStream2> {
+        let message_trait = if Self::is_notification(plan) {
+            DUPLEX_NOTIFICATION_MESSAGE
+        } else if self.has_reference(plan) {
+            DUPLEX_REQUEST_MESSAGE
+        } else {
             return None;
-        }
+        };
+        let message_trait = self.type_mapper.rust().runtime().item(message_trait);
 
         let owned_ty = Self::generate_body(plan, &quote!('static));
         let builder = BinaryCodec::new(self.type_mapper);
-        let reference = if self.has_reference(plan) {
+        let reference = if let Some(ident) = self.reference_names.get(plan.message.name.as_str()) {
             let form = if BinaryTypeMapper::has_borrowed_fields(&plan.body) {
                 Form::Reference
             } else {
                 Form::Value
             };
 
-            builder.generate_reference(&plan.message.name, &plan.body, &owned_ty, form)
+            builder.generate_named_reference(&plan.message.name, ident, &plan.body, &owned_ty, form)
         } else {
             builder.generate_borrow_decode(&owned_ty)
         };
         let ty = Self::generate_body(plan, &quote!('_));
-        let notification = self.generate_notification_ref(plan, &quote!('a));
+        let reference_type = self.message_ref_type(plan, &quote!('a));
 
         Some(quote! {
             #reference
 
-            impl #duplex_notification_message for #ty {
-                type Ref<'a> = #notification;
+            impl #message_trait for #ty {
+                type Ref<'a> = #reference_type;
             }
         })
     }
 
-    fn generate_requirements(&self, plan: &MessagePlan<'_>) -> Option<TokenStream2> {
+    pub(super) fn generate_string_layouts(
+        &self,
+        shapes: &[(&str, Option<&TypeShape<'_>>)],
+    ) -> TokenStream2 {
+        let items = shapes.iter().filter_map(|(name, shape)| {
+            let layout = self.type_mapper.string_layout((*shape)?)?;
+            let layout_type = self
+                .type_mapper
+                .rust()
+                .runtime()
+                .item(TYPECAST_STRING_LAYOUT);
+            let name = quote::format_ident!("{}_LAYOUT", name.to_ascii_uppercase());
+            Some(quote!(const #name: &'static #layout_type = #layout;))
+        });
+        quote!(#(#items)*)
+    }
+
+    fn generate_requirements(&self, plan: &MessagePlan<'_>) -> TokenStream2 {
         let [
             typedef_validation,
             std_some,
@@ -281,31 +297,32 @@ impl<'a> ProtocolBuilder<'a> {
             ResponseBodyPlan::Stream(stream) => stream.end.as_ref(),
             ResponseBodyPlan::Value(value) => Some(value),
         });
-        let validations = [
+        let segments = [
+            (
+                "message_item",
+                plan.stream.as_ref().map(|stream| &stream.item),
+            ),
+            (
+                "message_end",
+                plan.stream.as_ref().and_then(|stream| stream.end.as_ref()),
+            ),
+            (
+                "response_start",
+                response_stream.and_then(|stream| stream.start.as_ref()),
+            ),
+            ("response_item", response_stream.map(|stream| &stream.item)),
+            ("response_end", response_end),
+            ("failure", plan.failure()),
+        ];
+        let layouts = self.generate_string_layouts(&segments);
+        let mut validations = vec![
             (
                 "message_items",
                 generate_items_validation(plan.stream.as_ref()),
             ),
             ("response_items", generate_items_validation(response_stream)),
-            (
-                "message_item",
-                generate_validation(plan.stream.as_ref().map(|stream| &stream.item)),
-            ),
-            (
-                "message_end",
-                generate_validation(plan.stream.as_ref().and_then(|stream| stream.end.as_ref())),
-            ),
-            (
-                "response_start",
-                generate_validation(response_stream.and_then(|stream| stream.start.as_ref())),
-            ),
-            (
-                "response_item",
-                generate_validation(response_stream.map(|stream| &stream.item)),
-            ),
-            ("response_end", generate_validation(response_end)),
-            ("failure", generate_validation(plan.failure())),
         ];
+        validations.extend(segments.map(|(name, shape)| (name, generate_validation(shape))));
         let limit = plan.limit;
         let read_item_size =
             |stream: Option<&StreamPlan<'_>>| stream.and_then(|stream| stream.item_size);
@@ -321,7 +338,7 @@ impl<'a> ProtocolBuilder<'a> {
                 .iter()
                 .all(|(_, validation)| validation.is_none())
         {
-            return None;
+            return layouts;
         }
 
         let map_size = |size: Option<u32>| match size {
@@ -342,14 +359,15 @@ impl<'a> ProtocolBuilder<'a> {
             quote!(#name: #validation)
         });
 
-        Some(quote! {
+        quote! {
+            #layouts
             const REQUIREMENTS: &'static #duplex_message_requirement_table = &#duplex_message_requirement_table {
                 limit: #limit,
                 message_item_size: #message_item_size,
                 response_item_size: #response_item_size,
                 #(#validations,)*
             };
-        })
+        }
     }
 
     pub(super) fn generate_body(plan: &MessagePlan<'_>, lifetime: &TokenStream2) -> TokenStream2 {

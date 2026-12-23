@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="../src/Typeport.Typecast.Stream.csproj" />
     <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-binary/src/Typeport.Typecast.Binary.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-json/src/Typeport.Typecast.Json.csproj" />
   </ItemGroup>
 
   <ItemGroup>

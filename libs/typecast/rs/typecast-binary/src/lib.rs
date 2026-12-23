@@ -15,3 +15,4 @@ pub use write::writer::BinaryWriter;
 
 /// Code generated for the runtime contract 0.1 refers to this constant, so a runtime without it fails to compile.
 pub const GENERATED_CODE_0_1: () = ();
+pub const GENERATED_CODE_0_6: () = ();

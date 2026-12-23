@@ -18,6 +18,7 @@ public sealed class BinaryWriter
     private const int Shift = 7;
 
     public static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
+    internal static readonly UnicodeEncoding Utf16Le = new UnicodeEncoding(false, false, true);
 
     private byte[] buffer;
     private int offset;
@@ -45,7 +46,7 @@ public sealed class BinaryWriter
 
     private void Reserve(int length)
     {
-        var end = offset + length;
+        var end = checked(offset + length);
         if (end <= buffer.Length)
         {
             return;
@@ -53,7 +54,7 @@ public sealed class BinaryWriter
         var capacity = buffer.Length;
         while (capacity < end)
         {
-            capacity *= GrowthFactor;
+            capacity = capacity > int.MaxValue / GrowthFactor ? end : capacity * GrowthFactor;
         }
         Array.Resize(ref buffer, capacity);
     }
@@ -169,6 +170,23 @@ public sealed class BinaryWriter
             throw new ArgumentOutOfRangeException(nameof(length));
         }
         WriteVaruint((ulong)length);
+    }
+
+    public void WriteUtf16Le(string value)
+    {
+        var length = checked(value.Length * sizeof(char));
+        WriteLength(length);
+        Reserve(length);
+        offset += Utf16Le.GetBytes(value, 0, value.Length, buffer, offset);
+    }
+
+    public void WriteValidatedUtf16Le(string value, long min, long max, Pattern? pattern)
+    {
+        if (Validates)
+        {
+            FieldValidation.ValidateText(path, value, min, max, pattern);
+        }
+        WriteUtf16Le(value);
     }
 
     public void WriteString(string value)

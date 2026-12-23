@@ -32,6 +32,10 @@ The compact positional encoding used by duplex.
   are one byte. `fixed32`, `fixed64`, `f32` and `f64` are little-endian at their width. A `char` is the varuint of its
   scalar value, a standalone `bool` one byte.
 - `string`, `bytes`, `list` and `record` are a varuint length followed by the bytes, items or key and value pairs.
+- A [string's encoding](schemas.md#string-encodings) is fixed by its type. Its length prefix counts encoded bytes.
+  `string` and `string<utf8>` use UTF-8. `string<utf16le>` uses little-endian UTF-16 without a byte order mark.
+  For example, `🙂` is `04 f0 9f 99 82` in UTF-8 and `04 3d d8 42 de` in UTF-16LE. A leading U+FEFF is data.
+  Decoders reject malformed text, including odd byte counts and unpaired UTF-16 surrogates, even with validation off.
 - A union is the varuint index of its variant followed by the variant's payload; an enumeration the varuint value of its
   member.
 - `LengthEnvelope` frames each record of a byte stream with a varuint length header.
@@ -87,4 +91,23 @@ another `Envelope`):
 - `ChunkAssembler` joins records that arrive in chunks, with a limit per record and refusal of a record from its first
   chunk.
 
-duplex's stream drivers frame their batches with these envelopes.
+Duplex's stream drivers frame their batches with these envelopes.
+
+When a record spans reads, `RecordStream` can pass the envelope how many bytes of the current
+record it already examined. `NewlineEnvelope` searches only the newly arrived bytes while applying
+the size limit to the entire record. Custom envelopes can opt in through Rust's `resume_record`,
+TypeScript's `resumeRecord`, or .NET's `IResumableEnvelope`. The prefix length is relative to the
+record start because the buffer may have moved. Envelopes that need to reread the header can keep
+using their ordinary record lookup.
+
+In TypeScript, a length-prefixed envelope without a footer can implement `readRecordHeader` to
+describe the payload before it has all arrived. It checks the header and record size just as
+`findRecord` does. `RecordStream` can then copy subsequent reads directly into the array it passes
+to the receiver. For large records it waits for at least half the payload before allocating the
+full array. Envelopes that omit this method keep the incremental buffer.
+
+`RecordStream.process(bytes, receive, receiveReusable?)` can offer an assembled record to
+`receiveReusable` in place of `receive`. Return `true` to let the stream overwrite the array
+on a subsequent read. Return `false` if any view of it may still be needed. Each stream keeps
+at most one released array of up to 128 KiB and reuses it only for an equal-length record.
+Records that point into the caller's input always go to `receive`.

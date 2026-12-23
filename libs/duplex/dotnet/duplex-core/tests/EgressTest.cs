@@ -19,7 +19,7 @@ public class EgressTest
 
         foreach (var payload in payloads)
         {
-            egress.Begin(route, 0, long.MaxValue).WriteEncodedMessage(0, null, payload);
+            egress.Begin(route, 0, long.MaxValue, 0).WriteEncodedMessage(0, null, payload);
             Assert.True(egress.CommitFrame());
         }
 

@@ -1,5 +1,6 @@
 #nullable enable
 using Typeport.Typecast.Json.Errors;
+using Typeport.Typecast.Json.Write;
 
 namespace Typeport.Typecast.Json.Read;
 
@@ -170,6 +171,8 @@ internal sealed class JsonCursor
 
         while (true)
         {
+            Index = JsonWriter.FindSpecialCharacter(Text, Index);
+
             if (IsAtEnd)
             {
                 throw Fail("an unterminated string");
@@ -195,22 +198,9 @@ internal sealed class JsonCursor
                 Index++;
                 SkipEscape();
             }
-            else if (char.IsHighSurrogate(character))
-            {
-                if (Index + 1 >= Text.Length || !char.IsLowSurrogate(Text[Index + 1]))
-                {
-                    throw Fail("an unpaired surrogate");
-                }
-
-                Index += 2;
-            }
-            else if (char.IsLowSurrogate(character))
-            {
-                throw Fail("an unpaired surrogate");
-            }
             else
             {
-                Index++;
+                throw Fail("an unpaired surrogate");
             }
         }
     }

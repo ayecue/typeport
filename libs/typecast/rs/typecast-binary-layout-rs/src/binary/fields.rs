@@ -2,7 +2,6 @@ use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use syn::Ident;
 use typecast_binary_layout::{Bit, FieldPlan, FieldValue, FieldsPlan};
-use typecast_rs::runtime::TYPECAST_ENCODE;
 use typedef_rs::runtime::{STD_NONE, STD_SOME};
 use typedef_rs::{ElseBranch, MatchBranchTable, RustDeclarationBuilder, RustIdent, ToLiteral};
 use typedef_schema::{Field, FillSource};
@@ -328,12 +327,7 @@ impl<'a> FieldsCodec<'a> {
     }
 
     fn generate_value_write(&self, field: &FieldPlan<'_>, access: &FieldAccess) -> TokenStream2 {
-        let [typecast_encode, std_some] = self
-            .types
-            .rust()
-            .runtime()
-            .items([TYPECAST_ENCODE, STD_SOME]);
-        let codec = self.types.codec_items().codec;
+        let std_some = self.types.rust().runtime().item(STD_SOME);
 
         if Self::find_flag(field).is_some() {
             return TokenStream2::new();
@@ -344,7 +338,7 @@ impl<'a> FieldsCodec<'a> {
 
             self.types.import_minors().generate_write(
                 &field.field.ty,
-                quote! { #typecast_encode::<#codec>::encode(#value, writer)?; },
+                self.types.generate_encode(field.ty.non_null(), &value),
             )
         };
         let present_value = FieldAccess::Reference(quote!(value));

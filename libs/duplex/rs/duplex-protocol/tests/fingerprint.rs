@@ -1,6 +1,22 @@
 use crate::support::{SHOP, build_protocol_source, expect_protocol, parse_definition};
 
 #[test]
+fn should_include_string_encodings_in_each_protocol_payload() {
+    for payload in [
+        "provider D { message Send { text: string } } client C {}",
+        "provider D { message Read {} -> Stream<string> } client C {}",
+        "open string; provider D { message Ping {} } client C {}",
+    ] {
+        let fingerprint = |ty| {
+            parse_definition(&build_protocol_source(&payload.replace("string", ty), ""))
+                .fingerprint()
+        };
+        assert_eq!(fingerprint("string"), fingerprint("string<utf8>"));
+        assert_ne!(fingerprint("string"), fingerprint("string<utf16le>"));
+    }
+}
+
+#[test]
 fn should_give_the_same_definition_the_same_fingerprint() {
     let first_fingerprint = parse_definition(SHOP).fingerprint();
 

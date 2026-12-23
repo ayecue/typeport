@@ -143,7 +143,7 @@ impl<'s> RustTypeMapper<'s> {
         match shape {
             TypeShape::Bool => quote!(bool),
             TypeShape::Char => quote!(char),
-            TypeShape::String(_) => quote!(#std_string),
+            TypeShape::String(..) => quote!(#std_string),
             TypeShape::Bytes(_) => quote!(#typedef_bytes),
             TypeShape::Number(NumberKind::Fixed32, _) => quote!(#typedef_fixed32),
             TypeShape::Number(NumberKind::Fixed64, _) => quote!(#typedef_fixed64),
@@ -253,7 +253,11 @@ impl<'s> RustTypeMapper<'s> {
             }
             (Value::Bool(value), _) => quote!(#value),
             (Value::Char(value), _) => quote!(#value),
-            (Value::Text(value), _) if position == ValuePosition::Reference => quote!(#value),
+            (Value::Text(value), TypeShape::String(typedef_schema::StringEncoding::Utf8, _))
+                if position == ValuePosition::Reference =>
+            {
+                quote!(#value)
+            }
             (Value::Text(value), _) => quote!(#value.into()),
             (Value::Integer(value), TypeShape::Number(NumberKind::Fixed32, _)) => {
                 let value = Self::narrow::<u32>(*value).to_literal();
@@ -344,7 +348,7 @@ impl<'s> RustTypeMapper<'s> {
     #[must_use]
     pub fn map_constant_type(&self, shape: &TypeShape<'_>) -> TokenStream {
         match shape {
-            TypeShape::String(_) => quote!(&str),
+            TypeShape::String(..) => quote!(&str),
             _ => self.map_type(shape),
         }
     }

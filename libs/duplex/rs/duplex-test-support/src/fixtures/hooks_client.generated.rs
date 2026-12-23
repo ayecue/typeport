@@ -46,9 +46,13 @@ impl Metadata for HookChange {
 }
 
 impl AsValueRef for HookChange {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn as_value_ref(&self) -> ValueRef<'_> {
         match self {
-            Self::Install { tag, channel } => {
+            Self::Install { tag: field_tag, channel: field_channel } => {
                 ValueRef::Variant {
                     name: "Install",
                     tags: &[],
@@ -63,7 +67,8 @@ impl AsValueRef for HookChange {
                         },
                     ],
                     values: vec![
-                        AsValueRef::as_value_ref(tag), AsValueRef::as_value_ref(channel)
+                        AsValueRef::as_value_ref(field_tag),
+                        AsValueRef::as_value_ref(field_channel)
                     ],
                 }
             }
@@ -75,7 +80,7 @@ impl AsValueRef for HookChange {
                     values: vec![AsValueRef::as_value_ref(value)],
                 }
             }
-            Self::Replace { releases } => {
+            Self::Replace { releases: field_releases } => {
                 ValueRef::Variant {
                     name: "Replace",
                     tags: &[],
@@ -85,7 +90,7 @@ impl AsValueRef for HookChange {
                             tags: &[],
                         },
                     ],
-                    values: vec![AsValueRef::as_value_ref(releases)],
+                    values: vec![AsValueRef::as_value_ref(field_releases)],
                 }
             }
             Self::Remove => {
@@ -101,22 +106,26 @@ impl AsValueRef for HookChange {
 }
 
 impl Encode<Binary> for HookChange {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         match self {
-            Self::Install { tag, channel } => {
+            Self::Install { tag: field_tag, channel: field_channel } => {
                 writer.write_u32(0);
                 let mut flags = [0; 1];
-                if tag.is_some() {
+                if field_tag.is_some() {
                     flags[0] |= 1;
                 }
-                if channel.is_some() {
+                if field_channel.is_some() {
                     flags[0] |= 2;
                 }
                 writer.write_raw(&flags);
-                if let Some(value) = tag {
+                if let Some(value) = field_tag {
                     Encode::<Binary>::encode(value, writer)?;
                 }
-                if let Some(value) = channel {
+                if let Some(value) = field_channel {
                     Encode::<Binary>::encode(value, writer)?;
                 }
             }
@@ -124,9 +133,9 @@ impl Encode<Binary> for HookChange {
                 writer.write_u32(1);
                 Encode::<Binary>::encode(value, writer)?;
             }
-            Self::Replace { releases } => {
+            Self::Replace { releases: field_releases } => {
                 writer.write_u32(2);
-                Encode::<Binary>::encode(releases, writer)?;
+                Encode::<Binary>::encode(field_releases, writer)?;
             }
             Self::Remove => {
                 writer.write_u32(3);
@@ -137,30 +146,42 @@ impl Encode<Binary> for HookChange {
 }
 
 impl Decode<Binary> for HookChange {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         Ok(
             match reader.read_u32()? {
                 0 => {
                     let flags = [reader.read_flags(3)?];
-                    let tag: Option<super::releases::ReleaseTag> = if flags[0] & 1 != 0 {
-                        Some(Decode::<Binary>::decode(reader)?)
-                    } else {
-                        None
-                    };
-                    let channel: Option<super::releases::Channel> = if flags[0] & 2 != 0
+                    let field_tag: Option<super::releases::ReleaseTag> = if flags[0] & 1
+                        != 0
                     {
                         Some(Decode::<Binary>::decode(reader)?)
                     } else {
                         None
                     };
-                    Self::Install { tag, channel }
+                    let field_channel: Option<super::releases::Channel> = if flags[0] & 2
+                        != 0
+                    {
+                        Some(Decode::<Binary>::decode(reader)?)
+                    } else {
+                        None
+                    };
+                    Self::Install {
+                        tag: field_tag,
+                        channel: field_channel,
+                    }
                 }
                 1 => Self::Pin(Decode::<Binary>::decode(reader)?),
                 2 => {
-                    let releases: Vec<super::releases::Release> = Decode::<
+                    let field_releases: Vec<super::releases::Release> = Decode::<
                         Binary,
                     >::decode(reader)?;
-                    Self::Replace { releases }
+                    Self::Replace {
+                        releases: field_releases,
+                    }
                 }
                 3 => Self::Remove,
                 index => {
@@ -197,6 +218,10 @@ pub enum HookChangeRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for HookChangeRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
@@ -204,27 +229,33 @@ impl<'a> BorrowDecode<'a, Binary> for HookChangeRef<'a> {
             match reader.read_u32()? {
                 0 => {
                     let flags = [reader.read_flags(3)?];
-                    let tag: Option<super::releases::ReleaseTagRef<'a>> = if flags[0] & 1
+                    let field_tag: Option<super::releases::ReleaseTagRef<'a>> = if flags[0]
+                        & 1 != 0
+                    {
+                        Some(BorrowDecode::<Binary>::decode_ref(reader)?)
+                    } else {
+                        None
+                    };
+                    let field_channel: Option<super::releases::Channel> = if flags[0] & 2
                         != 0
                     {
                         Some(BorrowDecode::<Binary>::decode_ref(reader)?)
                     } else {
                         None
                     };
-                    let channel: Option<super::releases::Channel> = if flags[0] & 2 != 0
-                    {
-                        Some(BorrowDecode::<Binary>::decode_ref(reader)?)
-                    } else {
-                        None
-                    };
-                    Self::Install { tag, channel }
+                    Self::Install {
+                        tag: field_tag,
+                        channel: field_channel,
+                    }
                 }
                 1 => Self::Pin(BorrowDecode::<Binary>::decode_ref(reader)?),
                 2 => {
-                    let releases: Vec<super::releases::ReleaseRef<'a>> = BorrowDecode::<
+                    let field_releases: Vec<super::releases::ReleaseRef<'a>> = BorrowDecode::<
                         Binary,
                     >::decode_ref(reader)?;
-                    Self::Replace { releases }
+                    Self::Replace {
+                        releases: field_releases,
+                    }
                 }
                 3 => Self::Remove,
                 index => {
@@ -248,18 +279,22 @@ impl<'a> BorrowDecode<'a, Binary> for HookChangeRef<'a> {
 
 impl HookChangeRef<'_> {
     #[must_use]
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     pub fn into_owned(self) -> HookChange {
         match self {
-            Self::Install { tag, channel } => {
+            Self::Install { tag: field_tag, channel: field_channel } => {
                 HookChange::Install {
-                    tag: tag.map(super::releases::ReleaseTagRef::into_owned),
-                    channel,
+                    tag: field_tag.map(super::releases::ReleaseTagRef::into_owned),
+                    channel: field_channel,
                 }
             }
             Self::Pin(value) => HookChange::Pin(value.into_owned()),
-            Self::Replace { releases } => {
+            Self::Replace { releases: field_releases } => {
                 HookChange::Replace {
-                    releases: releases
+                    releases: field_releases
                         .into_iter()
                         .map(super::releases::ReleaseRef::into_owned)
                         .collect(),
@@ -345,21 +380,27 @@ impl Encode<Binary> for Installation {
 }
 
 impl Decode<Binary> for Installation {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let tag: super::releases::ReleaseTag = Decode::<Binary>::decode(reader)?;
-        let previous: Option<super::releases::ReleaseTag> = if flags[0] & 1 != 0 {
+        let field_tag: super::releases::ReleaseTag = Decode::<Binary>::decode(reader)?;
+        let field_previous: Option<super::releases::ReleaseTag> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let channel: super::releases::Channel = Decode::<Binary>::decode(reader)?;
-        let releases: Vec<super::releases::Release> = Decode::<Binary>::decode(reader)?;
+        let field_channel: super::releases::Channel = Decode::<Binary>::decode(reader)?;
+        let field_releases: Vec<super::releases::Release> = Decode::<
+            Binary,
+        >::decode(reader)?;
         Ok(Self {
-            tag,
-            previous,
-            channel,
-            releases,
+            tag: field_tag,
+            previous: field_previous,
+            channel: field_channel,
+            releases: field_releases,
         })
     }
 }
@@ -382,29 +423,35 @@ pub struct InstallationRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for InstallationRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let tag: super::releases::ReleaseTagRef<'a> = BorrowDecode::<
+        let field_tag: super::releases::ReleaseTagRef<'a> = BorrowDecode::<
             Binary,
         >::decode_ref(reader)?;
-        let previous: Option<super::releases::ReleaseTagRef<'a>> = if flags[0] & 1 != 0 {
+        let field_previous: Option<super::releases::ReleaseTagRef<'a>> = if flags[0] & 1
+            != 0
+        {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let channel: super::releases::Channel = BorrowDecode::<
+        let field_channel: super::releases::Channel = BorrowDecode::<
             Binary,
         >::decode_ref(reader)?;
-        let releases: Vec<super::releases::ReleaseRef<'a>> = BorrowDecode::<
+        let field_releases: Vec<super::releases::ReleaseRef<'a>> = BorrowDecode::<
             Binary,
         >::decode_ref(reader)?;
         Ok(Self {
-            tag,
-            previous,
-            channel,
-            releases,
+            tag: field_tag,
+            previous: field_previous,
+            channel: field_channel,
+            releases: field_releases,
         })
     }
     fn decode_ref_with_validation(
@@ -599,37 +646,41 @@ impl Encode<Binary> for Install<'_> {
 }
 
 impl<'a> Decode<Binary> for Install<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(3)?];
-        let tag: super::releases::ReleaseTag = Decode::<Binary>::decode(reader)?;
-        let pin: Option<super::releases::ReleaseTag> = if flags[0] & 1 != 0 {
+        let field_tag: super::releases::ReleaseTag = Decode::<Binary>::decode(reader)?;
+        let field_pin: Option<super::releases::ReleaseTag> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let candidates: Cow<'a, [super::releases::ReleaseTag]> = Decode::<
+        let field_candidates: Cow<'a, [super::releases::ReleaseTag]> = Decode::<
             Binary,
         >::decode(reader)?;
-        let channel: Option<super::releases::Channel> = if flags[0] & 2 != 0 {
+        let field_channel: Option<super::releases::Channel> = if flags[0] & 2 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let channels: Cow<'a, [super::releases::Channel]> = Decode::<
+        let field_channels: Cow<'a, [super::releases::Channel]> = Decode::<
             Binary,
         >::decode(reader)?;
-        let current: super::releases::Release = Decode::<Binary>::decode(reader)?;
-        let history: Cow<'a, [super::releases::Release]> = Decode::<
+        let field_current: super::releases::Release = Decode::<Binary>::decode(reader)?;
+        let field_history: Cow<'a, [super::releases::Release]> = Decode::<
             Binary,
         >::decode(reader)?;
         Ok(Self {
-            tag,
-            pin,
-            candidates,
-            channel,
-            channels,
-            current,
-            history,
+            tag: field_tag,
+            pin: field_pin,
+            candidates: field_candidates,
+            channel: field_channel,
+            channels: field_channels,
+            current: field_current,
+            history: field_history,
         })
     }
 }
@@ -698,8 +749,8 @@ impl Encode<Binary> for Change {
 
 impl Decode<Binary> for Change {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let change: HookChange = Decode::<Binary>::decode(reader)?;
-        Ok(Self { change })
+        let field_change: HookChange = Decode::<Binary>::decode(reader)?;
+        Ok(Self { change: field_change })
     }
 }
 
@@ -767,8 +818,10 @@ impl Encode<Binary> for InstallationStatus {
 
 impl Decode<Binary> for InstallationStatus {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let installation: Installation = Decode::<Binary>::decode(reader)?;
-        Ok(Self { installation })
+        let field_installation: Installation = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            installation: field_installation,
+        })
     }
 }
 
@@ -790,10 +843,12 @@ impl<'a> BorrowDecode<'a, Binary> for InstallationStatusRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let installation: InstallationRef<'a> = BorrowDecode::<
+        let field_installation: InstallationRef<'a> = BorrowDecode::<
             Binary,
         >::decode_ref(reader)?;
-        Ok(Self { installation })
+        Ok(Self {
+            installation: field_installation,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,

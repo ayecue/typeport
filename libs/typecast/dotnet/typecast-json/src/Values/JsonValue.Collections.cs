@@ -88,7 +88,11 @@ public static partial class JsonValue
 
                 foreach (var entry in entries)
                 {
-                    writer.WriteKey(key.GetText(entry.Key));
+                    writer.WriteKey(
+                        key is IVersionedJsonKeyCodec<K> versioned
+                            ? versioned.GetText(entry.Key, writer.Minor)
+                            : key.GetText(entry.Key)
+                    );
                     value.Write(writer, entry.Value);
                 }
 

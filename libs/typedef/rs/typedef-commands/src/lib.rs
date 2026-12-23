@@ -9,5 +9,5 @@ pub use command::{FolderOperation, HistoryCommand};
 pub use confirmation::Confirmation;
 pub use error::CommandError;
 pub use response_file::ResponseFile;
-pub use runner::HistoryRunner;
+pub use runner::{HistoryRunner, LockPlan};
 pub use schema_root_table::SchemaRootTable;

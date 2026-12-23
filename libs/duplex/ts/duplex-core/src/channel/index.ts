@@ -118,9 +118,11 @@ export abstract class Channel<P extends Protocol, L extends PeerOf<P>> {
 
     const connection = this.#connection;
     const exchange = this.#exchange;
+    const receive = exchange.receive.bind(exchange);
 
     this.#detach = this.#transport.attach(protocol.channelId, role, {
-      receive: (inbound) => exchange.receive(inbound),
+      receive,
+      receiveReusable: receive,
       handleDisconnect: () => connection.close(ErrorCode.ConnectionLoss, false),
       close: (reason) => this.close(reason)
     });

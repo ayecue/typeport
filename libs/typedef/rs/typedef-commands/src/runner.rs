@@ -1,6 +1,6 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::marker::PhantomData;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use typedef_schema::{
     CommitAction, DefinitionHistory, EntryKind, FillSource, HistoryFolder, MajorData, MajorFooter,
@@ -8,6 +8,22 @@ use typedef_schema::{
 };
 
 use crate::{CommandError, Confirmation, FolderOperation};
+
+/// Defers history writes, in dependency order, until every requested folder is validated.
+#[derive(Default)]
+pub struct LockPlan<'a> {
+    folders: HashSet<PathBuf>,
+    writes: Vec<Box<dyn FnOnce() -> Result<(), CommandError> + 'a>>,
+}
+
+impl LockPlan<'_> {
+    pub fn apply(self) -> Result<(), CommandError> {
+        for write in self.writes {
+            write()?;
+        }
+        Ok(())
+    }
+}
 
 pub struct HistoryRunner<'l, D: VersionedDefinition> {
     library: &'l mut SchemaLibrary,
@@ -134,14 +150,42 @@ impl<'l, D: VersionedDefinition> HistoryRunner<'l, D> {
 
     /// Without `with_imports`, fails when the open version imports an open schema version.
     pub fn lock(&mut self, folder: &Path, with_imports: bool) -> Result<(), CommandError> {
-        let mut history = DefinitionHistory::<D>::load(folder, self.library)?;
-        let Some(open) = history.history().open() else {
-            return Err(CommandError::new(format!(
-                "{}: no open version to lock",
-                folder.display()
-            )));
-        };
-        let pins = Self::find_pins(history.history(), open.version);
+        let mut plan = LockPlan::default();
+        self.plan_lock(folder, with_imports, &mut plan)?;
+        plan.apply()
+    }
+
+    pub fn plan_lock<'a>(
+        &mut self,
+        folder: &Path,
+        with_imports: bool,
+        plan: &mut LockPlan<'a>,
+    ) -> Result<(), CommandError>
+    where
+        D: 'a,
+    {
+        let history = DefinitionHistory::<D>::load(folder, self.library)?;
+        self.plan_history(history, with_imports, plan)
+    }
+
+    fn plan_history<'a>(
+        &mut self,
+        mut history: DefinitionHistory<D>,
+        with_imports: bool,
+        plan: &mut LockPlan<'a>,
+    ) -> Result<(), CommandError>
+    where
+        D: 'a,
+    {
+        let folder = history.history().folder();
+        let open = history.check_lock()?;
+        let path = folder
+            .canonicalize()
+            .map_err(|error| CommandError::new(format!("{}: {error}", folder.display())))?;
+        if !plan.folders.insert(path) {
+            return Ok(());
+        }
+        let pins = Self::find_pins(history.history(), open);
 
         for (name, version) in pins {
             let Some(import_folder) = self.library.find_folder(&name) else {
@@ -157,20 +201,26 @@ impl<'l, D: VersionedDefinition> HistoryRunner<'l, D> {
                 continue;
             }
 
-            if !with_imports {
+            if !with_imports
+                && !import_folder
+                    .canonicalize()
+                    .is_ok_and(|path| plan.folders.contains(&path))
+            {
                 return Err(CommandError::new(format!(
                     "{}: {} pins `{name}` {version}, which is open; lock it first, or pass `--with-imports`",
                     folder.display(),
-                    open.version
+                    open
                 )));
             }
 
-            HistoryRunner::<Schema>::new(self.library).lock(&import_folder, true)?;
+            HistoryRunner::<Schema>::new(self.library).plan_history(import, true, plan)?;
         }
 
-        let version = history.lock()?;
-
-        println!("{}: locked {version}", folder.display());
+        plan.writes.push(Box::new(move || {
+            let version = history.lock()?;
+            println!("{}: locked {version}", history.history().folder().display());
+            Ok(())
+        }));
 
         Ok(())
     }
@@ -195,6 +245,8 @@ impl<'l, D: VersionedDefinition> HistoryRunner<'l, D> {
                 folder.display()
             )));
         }
+
+        history.history().check_notes::<D>()?;
 
         Ok(())
     }

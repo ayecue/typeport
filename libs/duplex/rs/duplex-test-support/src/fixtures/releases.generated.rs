@@ -51,7 +51,7 @@ impl AsValueRef for ReleaseTag {
                     values: vec![AsValueRef::as_value_ref(value)],
                 }
             }
-            Self::Exact { name } => {
+            Self::Exact { name: field_name } => {
                 ValueRef::Variant {
                     name: "Exact",
                     tags: &[],
@@ -61,7 +61,7 @@ impl AsValueRef for ReleaseTag {
                             tags: &[],
                         },
                     ],
-                    values: vec![AsValueRef::as_value_ref(name)],
+                    values: vec![AsValueRef::as_value_ref(field_name)],
                 }
             }
         }
@@ -78,9 +78,9 @@ impl Encode<Binary> for ReleaseTag {
                 writer.write_u32(1);
                 Encode::<Binary>::encode(value, writer)?;
             }
-            Self::Exact { name } => {
+            Self::Exact { name: field_name } => {
                 writer.write_u32(2);
-                Encode::<Binary>::encode(name, writer)?;
+                Encode::<Binary>::encode(field_name, writer)?;
             }
         }
         Ok(())
@@ -94,8 +94,8 @@ impl Decode<Binary> for ReleaseTag {
                 0 => Self::Latest,
                 1 => Self::Label(Decode::<Binary>::decode(reader)?),
                 2 => {
-                    let name: String = Decode::<Binary>::decode(reader)?;
-                    Self::Exact { name }
+                    let field_name: String = Decode::<Binary>::decode(reader)?;
+                    Self::Exact { name: field_name }
                 }
                 index => {
                     return Err(
@@ -135,8 +135,10 @@ impl<'a> BorrowDecode<'a, Binary> for ReleaseTagRef<'a> {
                 0 => Self::Latest,
                 1 => Self::Label(BorrowDecode::<Binary>::decode_ref(reader)?),
                 2 => {
-                    let name: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-                    Self::Exact { name }
+                    let field_name: &'a str = BorrowDecode::<
+                        Binary,
+                    >::decode_ref(reader)?;
+                    Self::Exact { name: field_name }
                 }
                 index => {
                     return Err(
@@ -163,9 +165,9 @@ impl ReleaseTagRef<'_> {
         match self {
             Self::Latest => ReleaseTag::Latest,
             Self::Label(value) => ReleaseTag::Label(String::from(value)),
-            Self::Exact { name } => {
+            Self::Exact { name: field_name } => {
                 ReleaseTag::Exact {
-                    name: String::from(name),
+                    name: String::from(field_name),
                 }
             }
         }
@@ -219,7 +221,7 @@ impl RecordKey for Channel {
 
 impl FromStr for Channel {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Stable" => Self::Stable,
@@ -346,10 +348,17 @@ impl Encode<Binary> for Release {
 }
 
 impl Decode<Binary> for Release {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let tag: ReleaseTag = Decode::<Binary>::decode(reader)?;
-        let channel: Channel = Decode::<Binary>::decode(reader)?;
-        Ok(Self { tag, channel })
+        let field_tag: ReleaseTag = Decode::<Binary>::decode(reader)?;
+        let field_channel: Channel = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            tag: field_tag,
+            channel: field_channel,
+        })
     }
 }
 
@@ -369,12 +378,19 @@ pub struct ReleaseRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for ReleaseRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let tag: ReleaseTagRef<'a> = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let channel: Channel = BorrowDecode::<Binary>::decode_ref(reader)?;
-        Ok(Self { tag, channel })
+        let field_tag: ReleaseTagRef<'a> = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_channel: Channel = BorrowDecode::<Binary>::decode_ref(reader)?;
+        Ok(Self {
+            tag: field_tag,
+            channel: field_channel,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,

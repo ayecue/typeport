@@ -76,10 +76,17 @@ impl Encode<Binary> for Credentials {
 }
 
 impl Decode<Binary> for Credentials {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let user: String = Decode::<Binary>::decode(reader)?;
-        let token: String = Decode::<Binary>::decode(reader)?;
-        Ok(Self { user, token })
+        let field_user: String = Decode::<Binary>::decode(reader)?;
+        let field_token: String = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            user: field_user,
+            token: field_token,
+        })
     }
 }
 
@@ -99,12 +106,19 @@ pub struct CredentialsRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for CredentialsRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let user: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let token: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        Ok(Self { user, token })
+        let field_user: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_token: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        Ok(Self {
+            user: field_user,
+            token: field_token,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -172,8 +186,8 @@ impl Encode<Binary> for Session {
 
 impl Decode<Binary> for Session {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let greeting: String = Decode::<Binary>::decode(reader)?;
-        Ok(Self { greeting })
+        let field_greeting: String = Decode::<Binary>::decode(reader)?;
+        Ok(Self { greeting: field_greeting })
     }
 }
 
@@ -195,8 +209,8 @@ impl<'a> BorrowDecode<'a, Binary> for SessionRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let greeting: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        Ok(Self { greeting })
+        let field_greeting: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        Ok(Self { greeting: field_greeting })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -262,7 +276,7 @@ impl RecordKey for Denial {
 
 impl FromStr for Denial {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "UnknownUser" => Self::UnknownUser,

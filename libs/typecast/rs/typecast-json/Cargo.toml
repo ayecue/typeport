@@ -21,10 +21,15 @@ typecast-core.workspace = true
 typedef-core.workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
 typecast-binary.workspace = true
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "values"
+harness = false
 
 [[test]]
 name = "main"

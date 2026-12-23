@@ -193,7 +193,8 @@ public sealed class ProtocolDefinition
         MessageType[][] messages,
         SecurityLevel? security,
         Flavour[] flavours,
-        IReadOnlyList<Tag>? tags = null
+        IReadOnlyList<Tag>? tags = null,
+        bool? requiresSignedBatches = null
     )
     {
         Channel = channel;
@@ -203,6 +204,7 @@ public sealed class ProtocolDefinition
         Versions = versions;
         Messages = messages;
         Security = security;
+        RequiresSignedBatches = requiresSignedBatches;
         Flavours = flavours.ToDictionary(flavour => flavour.Transport);
         Tags = tags ?? Array.Empty<Tag>();
     }
@@ -220,6 +222,9 @@ public sealed class ProtocolDefinition
     public IReadOnlyList<MessageType[]> Messages { get; }
 
     public SecurityLevel? Security { get; }
+
+    /// <summary>Null in code generated before 0.6, which does not specify it.</summary>
+    public bool? RequiresSignedBatches { get; }
 
     public IReadOnlyDictionary<string, Flavour> Flavours { get; }
 

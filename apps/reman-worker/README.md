@@ -2,8 +2,8 @@
 
 `reman-typeport` lets [reman](https://github.com/ayecue/reman) version and release typeport's definitions: the
 ecosystem `schema`, folders of a `model.schema`, and the ecosystem `duplex`, folders of a `model.protocol` with the
-schema folders beside them. A definition's version is the newest heading of its `.history`, which `typeport commit`
-records; reman never writes one.
+schema folders beside them. The worker reads the newest version and its lock state from the `.history/*.data`
+records written by Typeport. Generated `.notes` files do not determine the release version.
 
 ## Using it
 

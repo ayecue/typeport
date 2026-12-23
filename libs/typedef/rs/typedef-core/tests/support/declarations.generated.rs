@@ -66,7 +66,7 @@ impl RecordKey for Level {
 
 impl FromStr for Level {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Info" => Self::Info,
@@ -153,7 +153,7 @@ impl RecordKey for Signal {
 
 impl FromStr for Signal {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Hang" => Self::Hang,
@@ -240,7 +240,7 @@ impl RecordKey for Feature {
 
 impl FromStr for Feature {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "number-literals" => Self::NumberLiterals,
@@ -707,7 +707,7 @@ impl RecordKey for Dialect {
 
 impl FromStr for Dialect {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "javascript" => Self::JavaScript,
@@ -757,6 +757,10 @@ impl Metadata for Output {
 }
 
 impl AsValueRef for Output {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn as_value_ref(&self) -> ValueRef<'_> {
         match self {
             Self::Text(value) => {
@@ -767,7 +771,7 @@ impl AsValueRef for Output {
                     values: vec![AsValueRef::as_value_ref(value)],
                 }
             }
-            Self::File { path, append } => {
+            Self::File { path: field_path, append: field_append } => {
                 ValueRef::Variant {
                     name: "File",
                     tags: &[],
@@ -782,7 +786,8 @@ impl AsValueRef for Output {
                         },
                     ],
                     values: vec![
-                        AsValueRef::as_value_ref(path), AsValueRef::as_value_ref(append)
+                        AsValueRef::as_value_ref(field_path),
+                        AsValueRef::as_value_ref(field_append)
                     ],
                 }
             }

@@ -41,15 +41,15 @@ typeport generate rs schemas/settings --codec json --out src/generated
 | Codec contracts        | `typecast-core`                                               | `@typeport/typecast-core`                               | `Typeport.Typecast.Core`                |
 | duplex runtime         | `duplex-core`                                                 | `@typeport/duplex-core`                                 | `Typeport.Duplex.Core`                  |
 | Stream driver          | `duplex-driver-stream`                                        | `@typeport/duplex-driver-stream`                        | `Typeport.Duplex.Driver.Stream`         |
+| Security               | feature `security` of `duplex-core`                           | in `@typeport/duplex-core`                              | `Typeport.Duplex.Security`              |
 | Other drivers          | `duplex-driver-http`, `-websocket`, `-web`, `-memory`         | `@typeport/duplex-driver-http`, `-websocket`, `-worker` |                                         |
 | The `typeport` command | `typeport-cli`                                                | `@typeport/cli`                                         | `Typeport.Tools` (with MSBuild targets) |
 | Generation             | `typeport-generator-core`, `-ts`, `-cs`, `-rs`, `-greyscript` |                                                         |                                         |
 | Test support           | `duplex-test-support`                                         |                                                         |                                         |
 
 The C# libraries target `netstandard2.1`; `Typeport.*.Sources` packages carry the sources of `Typeport.Typedef.Core`,
-the five `Typeport.Typecast.*` libraries, `Typeport.Duplex.Core` and `Typeport.Duplex.Driver.Stream` for projects that
-compile them into their own assembly, such as Unity plugins
-([docs/releasing.md](docs/releasing.md#source-packages)). The generator crates of each
+the five `Typeport.Typecast.*` libraries and the three `Typeport.Duplex.*` libraries for projects that compile them
+into their own assembly, such as Unity plugins ([docs/releasing.md](docs/releasing.md#source-packages)). The generator crates of each
 language (`typedef-{rs,ts,cs}`, `typecast-*-{rs,ts,cs}`, `typecast-termbase-greyscript`, `duplex-{rs,ts,cs}`) write the
 code, and `typeport-generator-{ts,cs,rs,greyscript}` compose them for `typeport generate`.
 

@@ -203,7 +203,9 @@ public abstract class ProviderChannel
         {
             return;
         }
-        var endReason = protocol.Security != null ? ErrorCode.Insecure : transport.EndReason;
+        var endReason = transport.MatchesSecurity(protocol)
+            ? transport.EndReason
+            : ErrorCode.Insecure;
         if (endReason != null)
         {
             Close(endReason.Value, false);
@@ -392,11 +394,19 @@ public abstract class ProviderChannel
         while (queue.Count > 0)
         {
             var (type, body) = queue.Dequeue();
-            var frames = transport.Begin(
-                GetRoute(current.Connection),
-                current.Protocol.Minor,
-                settings.MaxMessage
-            );
+            FrameEncoder frames;
+            try
+            {
+                frames = transport.Begin(
+                    GetRoute(current.Connection),
+                    current.Protocol.Minor,
+                    settings.MaxMessage
+                );
+            }
+            catch (ChannelException)
+            {
+                continue;
+            }
             try
             {
                 if (current.Protocol.Minor >= protocol.Version.Minor)
@@ -441,21 +451,26 @@ public abstract class ProviderChannel
     private SliceRoute GetRoute(uint connection) =>
         new SliceRoute(Role.Provider, protocol.ChannelId, connection);
 
+    /// <summary>Drops the frame if the queued bytes exceed their limit.</summary>
     private void WriteControl(Control control, uint connection)
     {
-        var frames = transport.Begin(
-            GetRoute(connection),
-            active?.Core.Minor ?? BinaryWriter.NewestMinor,
-            long.MaxValue
-        );
         try
         {
-            frames.WriteControl(control);
+            var frames = transport.Begin(
+                GetRoute(connection),
+                active?.Core.Minor ?? BinaryWriter.NewestMinor,
+                long.MaxValue
+            );
+            try
+            {
+                frames.WriteControl(control);
+            }
+            finally
+            {
+                transport.Commit();
+            }
         }
-        finally
-        {
-            transport.Commit();
-        }
+        catch (ChannelException) { }
     }
 
     private void WriteRejection(
@@ -597,7 +612,14 @@ public abstract class ProviderChannel
         {
             return;
         }
-        router.Notify(message);
+        try
+        {
+            router.Notify(message);
+        }
+        catch (ChannelException)
+        {
+            // A send from a handler can exceed the peer's queue limit, which must not terminate the hub.
+        }
     }
 
     private void RejectRequest(

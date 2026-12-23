@@ -3,12 +3,14 @@ use std::hint::black_box;
 use std::rc::Rc;
 
 use calculator_provider::{
-    Add, CalculatorRouter, Count, Divide, Log, Phase, Progress, Quotient, Step, Sum, User,
+    Add, CalculatorRouter, Confirm, Count, Divide, Log, Phase, Progress, Quotient, Step, Sum, User,
 };
 use criterion::{Criterion, criterion_group, criterion_main};
 use duplex_core::{Bundle, SendOptions};
 use duplex_test_support::fixtures::calculator_provider::Calculator;
-use duplex_test_support::fixtures::{Adder, calculator_provider, count_to, sum_terms};
+use duplex_test_support::fixtures::{
+    Adder, calculator_client, calculator_provider, count_to, sum_terms,
+};
 use duplex_test_support::future::poll_ready_output;
 use duplex_test_support::{Memory, TaskQueue};
 
@@ -120,7 +122,132 @@ fn benchmark_nested_notifications(criterion: &mut Criterion) {
     });
 }
 
+fn benchmark_question(criterion: &mut Criterion, name: &str, question: String) {
+    let (user, calculator, queue) =
+        Memory::create_connected_pair::<calculator_client::User, Calculator>();
+    let request = Confirm {
+        question: question.into(),
+    };
+
+    queue.seal();
+    user.handle(
+        |request: calculator_client::Confirm<'static>, response, _next| {
+            response.respond(request.question.ends_with('?'));
+        },
+    );
+    criterion.bench_function(name, |bench| {
+        bench.iter(|| {
+            let response = calculator.send(&request).expect("the channel sends");
+
+            queue.deliver();
+            assert!(poll_ready_output(response).expect("the client responds"));
+        });
+    });
+}
+
+fn benchmark_fragmented_requests(criterion: &mut Criterion) {
+    // Include both sides of the 64 KiB flush threshold. The frame header
+    // causes a 64 KiB question to require a second batch.
+    for bytes in [
+        32,
+        4096,
+        32 * 1024,
+        63 * 1024,
+        64 * 1024,
+        65 * 1024,
+        256 * 1024,
+        4095 * 1024,
+        4096 * 1024,
+        4097 * 1024,
+    ] {
+        let size = if bytes < 1024 {
+            format!("{bytes} byte")
+        } else {
+            format!("{} KiB", bytes / 1024)
+        };
+        benchmark_question(
+            criterion,
+            &format!("a {size} request"),
+            format!("{}?", "x".repeat(bytes - 1)),
+        );
+    }
+    // One byte less still requires the 65 request batches of the 4 MiB case.
+    benchmark_question(
+        criterion,
+        "a request one byte below 4 MiB",
+        format!("{}?", "x".repeat(4 * 1024 * 1024 - 2)),
+    );
+    benchmark_question(
+        criterion,
+        "a 256 KiB multibyte request",
+        format!("{}?", "界".repeat((256 * 1024 - 1) / 3)),
+    );
+}
+
+fn benchmark_request_bursts(criterion: &mut Criterion) {
+    let small = Confirm {
+        question: format!("{}?", "x".repeat(31)).into(),
+    };
+    let large = Confirm {
+        question: format!("{}?", "x".repeat(1024 * 1024 - 1)).into(),
+    };
+    for (name, large_index) in [
+        ("128 small requests", None),
+        ("1 MiB then 128 small requests", Some(0)),
+        ("128 small requests then 1 MiB", Some(128)),
+    ] {
+        let (user, calculator, queue) = Memory::create_connected_pair::<User, Calculator>();
+        queue.seal();
+        user.handle(|request: Confirm<'static>, response, _next| {
+            response.respond(request.question.ends_with('?'));
+        });
+        let mut requests = vec![&small; 128];
+        if let Some(index) = large_index {
+            requests.insert(index, &large);
+        }
+        criterion.bench_function(name, |bench| {
+            bench.iter(|| {
+                let responses: Vec<_> = requests
+                    .iter()
+                    .map(|&request| calculator.send(request).expect("the channel sends"))
+                    .collect();
+                queue.deliver();
+                for response in responses {
+                    assert!(poll_ready_output(response).expect("the client responds"));
+                }
+            });
+        });
+    }
+}
+
+fn benchmark_borrowed_requests(criterion: &mut Criterion) {
+    for size in [256, 4096] {
+        let (user, calculator, queue) =
+            Memory::create_connected_pair::<calculator_client::User, Calculator>();
+        let request = Confirm {
+            question: format!("{}?", "x".repeat(size * 1024 - 1)).into(),
+        };
+        queue.seal();
+        user.handle_ref::<calculator_client::Confirm>(|message, response, _| {
+            response.respond(message.question.ends_with('?'));
+        })
+        .expect("first handler");
+        criterion.bench_function(&format!("a borrowed {size} KiB request"), |bench| {
+            bench.iter(|| {
+                let response = calculator.send(&request).expect("the channel sends");
+                queue.deliver();
+                assert!(poll_ready_output(response).expect("the client responds"));
+            });
+        });
+    }
+}
+
 fn benchmark_streamed_response(criterion: &mut Criterion) {
+    benchmark_response_items(criterion, "a response of 1000 items", false);
+    benchmark_response_items(criterion, "a response of 1000 items using send_all", true);
+}
+
+fn benchmark_response_items(criterion: &mut Criterion, name: &str, send_all: bool) {
     let (user, calculator, queue) = Memory::create_connected_pair::<User, Calculator>();
 
     queue.seal();
@@ -131,10 +258,22 @@ fn benchmark_streamed_response(criterion: &mut Criterion) {
         let tasks = tasks.clone();
 
         move |count: Count, responder, _next| {
-            tasks.spawn(count_to(count.to, Phase::Active, responder));
+            if send_all {
+                tasks.spawn(async move {
+                    let mut items = responder.start(Phase::Active);
+
+                    items
+                        .send_all(1..=count.to)
+                        .await
+                        .expect("the channel sends");
+                    items.end((1..=u64::from(count.to)).sum());
+                });
+            } else {
+                tasks.spawn(count_to(count.to, Phase::Active, responder));
+            }
         }
     });
-    criterion.bench_function("a response of 1000 items", |bench| {
+    criterion.bench_function(name, |bench| {
         bench.iter(|| {
             let mut stream = user.send(&Count { to: 1000 }).expect("the channel sends");
             let total = Rc::new(RefCell::new(0));
@@ -220,6 +359,9 @@ criterion_group!(
     benchmark_keyed_responses,
     benchmark_notifications,
     benchmark_nested_notifications,
+    benchmark_fragmented_requests,
+    benchmark_request_bursts,
+    benchmark_borrowed_requests,
     benchmark_streamed_response,
     benchmark_message_stream
 );

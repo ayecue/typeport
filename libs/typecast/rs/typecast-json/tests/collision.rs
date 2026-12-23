@@ -7,6 +7,26 @@ use typedef_core::Validation;
 
 use crate::support::collision;
 
+#[test]
+fn should_keep_codec_bindings_distinct() {
+    let value = collision::Bindings {
+        reader: 3,
+        field_reader: 7,
+        field_writer: "a".into(),
+        writer: 1,
+        validation: 2,
+        field_validation: "b".into(),
+        field_flags: 4,
+        flags: 5,
+    };
+    let bytes = Binary::to_bytes(&value).expect("encodes");
+    assert_eq!(
+        Binary::from_bytes::<collision::Bindings>(&bytes).expect("decodes"),
+        value
+    );
+    assert_eq!("Err".parse(), Ok(collision::Binary::Err));
+}
+
 fn create_collision_result() -> collision::Result {
     collision::Result {
         value: collision::Value {

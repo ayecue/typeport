@@ -129,8 +129,8 @@ impl Encode<Binary> for Reveal<'_> {
 
 impl<'a> Decode<Binary> for Reveal<'a> {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let name: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
-        Ok(Self { name })
+        let field_name: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
+        Ok(Self { name: field_name })
     }
 }
 

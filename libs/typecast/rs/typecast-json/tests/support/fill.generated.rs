@@ -61,7 +61,7 @@ impl RecordKey for Level {
 
 impl FromStr for Level {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Low" => Self::Low,

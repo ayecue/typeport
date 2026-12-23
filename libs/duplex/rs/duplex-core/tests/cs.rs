@@ -47,3 +47,10 @@ fn should_generate_the_sensor_for_the_cs_tests() {
 
     assert_file(TEST_SUPPORT, &generate_protocol("sensor", major));
 }
+
+#[test]
+fn should_generate_the_vault_for_the_cs_tests() {
+    let major = load_major(resolve_definition_path("vault"), 1);
+
+    assert_file(TEST_SUPPORT, &generate_protocol("vault", major));
+}

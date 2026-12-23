@@ -221,6 +221,13 @@ importers:
       '@typeport/typedef-core':
         specifier: workspace:*
         version: link:../../../typedef/ts/typedef-core
+    devDependencies:
+      mitata:
+        specifier: ^1.0.34
+        version: 1.0.34
+      tsx:
+        specifier: ^4.23.0
+        version: 4.23.0
 
   libs/typecast/ts/typecast-stream:
     dependencies:
@@ -231,6 +238,9 @@ importers:
       '@typeport/typecast-binary':
         specifier: workspace:*
         version: link:../typecast-binary
+      '@typeport/typecast-json':
+        specifier: workspace:*
+        version: link:../typecast-json
 
   libs/typedef/ts/typedef-core: {}
 

@@ -15,13 +15,23 @@ impl Envelope for NewlineEnvelope {
     }
 
     fn find_record(bytes: &[u8], max_length: usize) -> Result<Option<RecordSpan>, StreamError> {
-        let window = &bytes[..bytes.len().min(max_length.saturating_add(1))];
+        Self::resume_record(bytes, max_length, 0)
+    }
+
+    fn resume_record(
+        bytes: &[u8],
+        max_length: usize,
+        previous_len: usize,
+    ) -> Result<Option<RecordSpan>, StreamError> {
+        let end = bytes.len().min(max_length.saturating_add(1));
+        let start = previous_len.min(end);
+        let window = &bytes[start..end];
 
         match window.iter().position(|&byte| byte == b'\n') {
-            Some(end) => Ok(Some(RecordSpan {
+            Some(offset) => Ok(Some(RecordSpan {
                 start: 0,
-                end,
-                next: end + 1,
+                end: start + offset,
+                next: start + offset + 1,
             })),
             None if bytes.len() > max_length => Err(StreamError::RecordSize {
                 length: bytes.len(),

@@ -1,6 +1,7 @@
 use typecast_binary_layout::{BinaryLayout, FieldValue, FlagWidth, PayloadPlan, TypeContent};
 use typedef_schema::{
-    AdditionTable, Length, Schema, StringRequirements, TypeShape, Version, VersionHistory,
+    AdditionTable, Length, Schema, StringEncoding, StringRequirements, TypeShape, Version,
+    VersionHistory,
 };
 
 use crate::support::{create_bit, create_layout, find_struct_fields_plan, parse_schema};
@@ -89,7 +90,10 @@ fn should_resolve_what_declared_types_are() {
                 Length::ANY
             ),
             TypeShape::Record {
-                key: Box::new(TypeShape::String(&StringRequirements::default())),
+                key: Box::new(TypeShape::String(
+                    StringEncoding::Utf8,
+                    &StringRequirements::default()
+                )),
                 value: Box::new(TypeShape::Struct("S")),
                 length: Length::ANY,
             },

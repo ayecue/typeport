@@ -131,9 +131,13 @@ impl Encode<Binary> for Gauge {
 }
 
 impl Decode<Binary> for Gauge {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let ruler: super::ruler::Ruler = reader
+        let field_ruler: super::ruler::Ruler = reader
             .read_at_minor(
                 ImportMinorMapping(&[1, 1]).resolve(reader.minor()),
                 |reader| {
@@ -141,7 +145,7 @@ impl Decode<Binary> for Gauge {
                     Ok(value)
                 },
             )?;
-        let rulers: Vec<super::ruler::Ruler> = reader
+        let field_rulers: Vec<super::ruler::Ruler> = reader
             .read_at_minor(
                 ImportMinorMapping(&[1, 1]).resolve(reader.minor()),
                 |reader| {
@@ -149,7 +153,7 @@ impl Decode<Binary> for Gauge {
                     Ok(value)
                 },
             )?;
-        let unit: super::ruler::Unit = reader
+        let field_unit: super::ruler::Unit = reader
             .read_at_minor(
                 ImportMinorMapping(&[1, 1]).resolve(reader.minor()),
                 |reader| {
@@ -157,22 +161,22 @@ impl Decode<Binary> for Gauge {
                     Ok(value)
                 },
             )?;
-        let reading: Option<Reading> = if flags[0] & 1 != 0 {
+        let field_reading: Option<Reading> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let label: String = if reader.minor() >= 1 {
+        let field_label: String = if reader.minor() >= 1 {
             Decode::<Binary>::decode(reader)?
         } else {
             "gauge".into()
         };
         Ok(Self {
-            ruler,
-            rulers,
-            unit,
-            reading,
-            label,
+            ruler: field_ruler,
+            rulers: field_rulers,
+            unit: field_unit,
+            reading: field_reading,
+            label: field_label,
         })
     }
 }
@@ -196,11 +200,15 @@ pub struct GaugeRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for GaugeRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let ruler: super::ruler::Ruler = reader
+        let field_ruler: super::ruler::Ruler = reader
             .read_at_minor(
                 ImportMinorMapping(&[1, 1]).resolve(reader.minor()),
                 |reader| {
@@ -208,7 +216,7 @@ impl<'a> BorrowDecode<'a, Binary> for GaugeRef<'a> {
                     Ok(value)
                 },
             )?;
-        let rulers: Vec<super::ruler::Ruler> = reader
+        let field_rulers: Vec<super::ruler::Ruler> = reader
             .read_at_minor(
                 ImportMinorMapping(&[1, 1]).resolve(reader.minor()),
                 |reader| {
@@ -216,7 +224,7 @@ impl<'a> BorrowDecode<'a, Binary> for GaugeRef<'a> {
                     Ok(value)
                 },
             )?;
-        let unit: super::ruler::Unit = reader
+        let field_unit: super::ruler::Unit = reader
             .read_at_minor(
                 ImportMinorMapping(&[1, 1]).resolve(reader.minor()),
                 |reader| {
@@ -224,22 +232,22 @@ impl<'a> BorrowDecode<'a, Binary> for GaugeRef<'a> {
                     Ok(value)
                 },
             )?;
-        let reading: Option<Reading> = if flags[0] & 1 != 0 {
+        let field_reading: Option<Reading> = if flags[0] & 1 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {
             None
         };
-        let label: &'a str = if reader.minor() >= 1 {
+        let field_label: &'a str = if reader.minor() >= 1 {
             BorrowDecode::<Binary>::decode_ref(reader)?
         } else {
             "gauge"
         };
         Ok(Self {
-            ruler,
-            rulers,
-            unit,
-            reading,
-            label,
+            ruler: field_ruler,
+            rulers: field_rulers,
+            unit: field_unit,
+            reading: field_reading,
+            label: field_label,
         })
     }
     fn decode_ref_with_validation(

@@ -14,7 +14,7 @@ impl TypeMigration<'_> {
         match (from, to) {
             (TypeShape::Bool, TypeShape::Bool)
             | (TypeShape::Char, TypeShape::Char)
-            | (TypeShape::String(_), TypeShape::String(_))
+            | (TypeShape::String(..), TypeShape::String(..))
             | (TypeShape::Bytes(_), TypeShape::Bytes(_)) => true,
             (TypeShape::Number(from, _), TypeShape::Number(to, _)) => from == to,
             (TypeShape::List(from, _), TypeShape::List(to, _))

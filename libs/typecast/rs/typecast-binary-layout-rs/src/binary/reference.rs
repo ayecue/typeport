@@ -58,8 +58,19 @@ impl<'a> BinaryCodec<'a> {
         owned_ty: &TokenStream2,
         form: Form,
     ) -> TokenStream2 {
+        self.generate_named_reference(name, &name.to_ref_ident(), fields, owned_ty, form)
+    }
+
+    /// Uses a name reserved by the containing module.
+    pub fn generate_named_reference(
+        &self,
+        name: &str,
+        ident: &Ident,
+        fields: &'a FieldsPlan<'a>,
+        owned_ty: &TokenStream2,
+        form: Form,
+    ) -> TokenStream2 {
         let std_ok = self.types.rust().runtime().item(STD_OK);
-        let ident = name.to_ref_ident();
         let owned_ident = name.to_pascal_ident();
         let derives = RustDeclarationBuilder::generate_derive_attribute(
             self.types
@@ -84,7 +95,7 @@ impl<'a> BinaryCodec<'a> {
             quote!(self.#ident)
         });
         let decode = self.generate_reference_decode(
-            &ident,
+            ident,
             &quote! {
                 #read
                 #std_ok(Self { #initializers })

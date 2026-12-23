@@ -16,12 +16,11 @@ impl JsonReader<'_> {
 
         if !text.is_empty()
             && text.len() <= MAX_EXACT_DIGITS
-            && text.bytes().all(|byte| byte.is_ascii_digit())
+            && let Some(value) = text.bytes().try_fold(0_u64, |value, byte| {
+                byte.is_ascii_digit()
+                    .then(|| value * 10 + u64::from(byte - b'0'))
+            })
         {
-            let value = text
-                .bytes()
-                .fold(0_u64, |value, digit| value * 10 + u64::from(digit - b'0'));
-
             return T::try_from(value).map_err(|_| self.fail(DecodeFailure::NumberRange));
         }
 
@@ -40,7 +39,7 @@ impl JsonReader<'_> {
 impl JsonReader<'_> {
     /// Accepts integral values written as fractions or exponents, matching `JSON.parse`.
     fn parse_integral_number<T: FromStr + TryFrom<u64>>(&self, text: &str) -> Result<T, Error> {
-        if !text.contains(['.', 'e', 'E']) {
+        if !text.bytes().any(|byte| matches!(byte, b'.' | b'e' | b'E')) {
             return self.parse_integer(text);
         }
 
@@ -155,15 +154,7 @@ impl Decode<Json> for f64 {
 
 impl Encode<Json> for f32 {
     fn encode(&self, writer: &mut JsonWriter) -> Result<(), Error> {
-        if !self.is_finite() {
-            return Err(Error::Encode(EncodeFailure::NonFinite));
-        }
-
-        writer.write_f64(
-            self.to_string()
-                .parse()
-                .expect("a finite f32 formats as an f64"),
-        )
+        writer.write_f32(*self)
     }
 }
 

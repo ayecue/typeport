@@ -57,8 +57,14 @@ impl Definition {
         match ty {
             TypeRef::Bool => Some(BOOL),
             TypeRef::Char => Some(CHAR),
-            TypeRef::String(requirements) => {
-                requirements.length.max.map(Self::measure_prefixed_length)
+            TypeRef::String(encoding, requirements) => {
+                let max = u64::from(requirements.length.max?);
+                // ASCII is the worst case: two wire bytes per UTF-8 byte.
+                let bytes = match encoding {
+                    typedef_schema::StringEncoding::Utf8 => max,
+                    typedef_schema::StringEncoding::Utf16Le => max * 2,
+                };
+                Some(Self::measure_varuint(bytes) + bytes)
             }
             TypeRef::Bytes(length) => length.max.map(Self::measure_prefixed_length),
             TypeRef::Number(kind, _) => Some(Self::measure_number(*kind)),

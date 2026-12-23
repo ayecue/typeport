@@ -2,6 +2,100 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 #[test]
+fn should_reject_conflicting_targets_before_writing() {
+    let project = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("typeport-cli/conflict");
+    let _ = std::fs::remove_dir_all(&project);
+    std::fs::create_dir_all(&project).unwrap();
+    let target = |codec: &str, output: &str| {
+        format!(
+            "[[target]]\nlanguage = \"ts\"\nfolders = [{:?}]\noutput = \"{output}\"\ncodecs = [\"{codec}\"]\n",
+            fixture("libs/typedef/fixtures/gauge"),
+        )
+    };
+    std::fs::write(
+        project.join("typeport.toml"),
+        target("json", "out") + &target("binary", "unused/../out"),
+    )
+    .unwrap();
+    for args in [&["generate"][..], &["generate", "--check"]] {
+        let output = run_typeport_in(&project, args);
+        assert!(!output.status.success());
+        assert!(
+            read_errors(&output).contains("gauge.ts: conflicting output"),
+            "{}",
+            read_errors(&output)
+        );
+        assert!(!project.join("out").exists());
+    }
+    std::fs::write(
+        project.join("typeport.toml"),
+        target("json", "out").repeat(2),
+    )
+    .unwrap();
+    let output = run_typeport_in(&project, &["generate"]);
+    assert!(output.status.success(), "{}", read_errors(&output));
+    assert_eq!(String::from_utf8_lossy(&output.stdout).lines().count(), 1);
+}
+
+#[test]
+fn should_validate_all_histories_before_locking_imports() {
+    let project = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("typeport-cli/preflight");
+    let _ = std::fs::remove_dir_all(&project);
+    for (name, source) in [
+        ("dependency", "struct Value { number: u32 }"),
+        ("local", "use dependency 1.0; struct Local { value: Value }"),
+        ("sibling", "struct Sibling {}"),
+    ] {
+        std::fs::create_dir_all(project.join(name)).unwrap();
+        std::fs::write(project.join(name).join("model.schema"), source).unwrap();
+        let output = run_typeport_in(&project, &["commit", "--confirmed", name]);
+        assert!(output.status.success(), "{}", read_errors(&output));
+    }
+    let dependency = project.join("dependency/.history/1.data");
+    let before = std::fs::read(&dependency).unwrap();
+    for name in ["local", "sibling"] {
+        let path = project.join(name).join("model.schema");
+        let source = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(&path, format!("{source}\nstruct Added {{}}")).unwrap();
+        let output = run_typeport_in(&project, &["lock", "--with-imports", "local", "sibling"]);
+        assert!(!output.status.success());
+        assert_eq!(std::fs::read(&dependency).unwrap(), before);
+        std::fs::write(&path, source).unwrap();
+    }
+    let output = run_typeport_in(
+        &project,
+        &["lock", "--with-imports", "local", "dependency", "sibling"],
+    );
+    assert!(output.status.success(), "{}", read_errors(&output));
+    assert_ne!(std::fs::read(&dependency).unwrap(), before);
+}
+
+#[test]
+fn should_reject_missing_stale_and_orphaned_notes() {
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("typeport-cli/notes/ruler");
+    let _ = std::fs::remove_dir_all(&folder);
+    copy_folder(&fixture("libs/typedef/fixtures/ruler"), &folder);
+    let notes = folder.join(".history/1.notes");
+    let original = std::fs::read_to_string(&notes).unwrap();
+    std::fs::remove_file(&notes).unwrap();
+    let check = || {
+        let output = run_typeport(&["check", folder.to_str().unwrap()]);
+        assert!(!output.status.success());
+        assert!(
+            read_errors(&output).contains(".notes"),
+            "{}",
+            read_errors(&output)
+        );
+    };
+    check();
+    std::fs::write(&notes, original.replace("1.1", "1.9")).unwrap();
+    check();
+    std::fs::write(&notes, original).unwrap();
+    std::fs::write(folder.join(".history/2.notes"), "# 2.0\n").unwrap();
+    check();
+}
+
+#[test]
 fn should_check_schema_and_protocol_folders_alike() {
     let output = run_typeport(&[
         "check",

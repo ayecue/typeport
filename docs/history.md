@@ -22,7 +22,7 @@ The `typeport` command (the [`typeport-cli`](../apps/cli) crate) takes schema an
 typeport status units          # the version the model describes and whether the history records it
 typeport commit units          # records the model: rewrites the open version, or creates one after a confirmation
 typeport lock units            # locks the open version
-typeport check units ...       # fails when a model has changes its history doesn't record or a locked version changed
+typeport check units ...       # checks the model, locked versions, footer and generated notes
 typeport show units/.history/1.data
 typeport diff units 1.0 1.1    # the entries added and removed between two versions
 ```
@@ -40,7 +40,8 @@ folder.
 3. Until it is locked, the newest version is open: each commit rewrites it. Open versions are normal between releases.
 4. A release locks the open version of each definition it releases, and of the schemas they import:
    `typeport lock --with-imports <folder>`. `lock` fails while a version records an import at an open version, unless
-   `--with-imports` locks that one too.
+   `--with-imports` locks that one too. The command validates every requested folder and the imports it
+   will lock before writing, then locks dependencies first. A write failure can still leave earlier files updated.
 
 A locked version can't change: its hash covers its entries and the hash of the version before it in its major.
 `typeport check` and `typeport generate` report an edited but uncommitted model with the folder and the exact
@@ -60,6 +61,11 @@ of the layout requires a new major:
 | Append enumeration members and union variants | Change or remove fields, variants, members or member values |
 | Add types and constants; change docs, ordinary tags and constant values | Rename types, fields, variants or members; change field defaults or the values of `const tag`s |
 | Import a newer minor of the same major of a schema | Import another major or an older minor |
+
+`string` and `string<utf8>` share the same history type code and fingerprint. Switching to or from
+`string<utf16le>` changes the binary layout, including inside collection types, and requires a new major.
+An encoding change alone allows automatic conversion: migration decodes the old representation and writes the
+same text in the target encoding.
 
 Every item records the minor that introduced it. Binary layouts are positional, but the JSON codec writes fields,
 variants and members by name, so a minor can't rename them. Protocols add rules of their own for messages, peers and
@@ -117,7 +123,9 @@ records, major and minor migrations, every literal kind, footers, statuses, mode
   reserved encoding revision (always 0), a hash, typed entries and an optional migration. `M.0`'s entries list every
   item of the major; a later minor's the items it adds, the settings it changes and the imports it records at a newer
   version. Entries store field order, variant indices and member values explicitly, so no generator derives them from
-  positions.
+  positions. String types use code 2 for UTF-8 and 9 for UTF-16LE, followed by the same minimum, maximum
+  and pattern. The attribute array format is unchanged. Tools that only understand code 2 cannot load a definition
+  containing code 9.
 - **Hashes:** a record's FNV-1a hash covers its encoding revision and body and the previous record's hash; the flags are
   outside it, so locking changes no hash.
 - **Footer:** the newest major's footer records documentation, ordinary tag declarations and values, the version
@@ -125,7 +133,8 @@ records, major and minor migrations, every literal kind, footers, statuses, mode
   record hashes, so editing documentation or ordinary tags only makes `check` request a `commit`, which rewrites the
   footer without a new version. Older majors' footers are empty and frozen.
 - **Notes:** `M.notes` lists what each version adds (`+`), changes or removes, and its migration. It is generated; the
-  `.data` file is the record.
+  `.data` file is the record. `typeport check` reports missing, stale or orphaned notes. Run `typeport commit`
+  to regenerate missing or stale notes. Remove orphaned notes after confirming their data file was intentionally deleted.
 
 `typeport show <file>` prints the records and the footer as text. With the repository's `.gitattributes`
 (`**/.history/*.data binary diff=typeport-history`), `git diff` prints them too once the driver is configured:

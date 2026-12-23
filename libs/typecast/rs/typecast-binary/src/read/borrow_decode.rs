@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::convert::Infallible;
 
@@ -13,6 +14,10 @@ macro_rules! impl_borrow_decode_via_decode {
             impl<'de> BorrowDecode<'de, Binary> for $ty {
                 fn decode_ref(reader: &mut BinaryReader<'de>) -> Result<Self, Error> {
                     <Self as Decode<Binary>>::decode(reader)
+                }
+
+                fn decode_ref_items(reader: &mut BinaryReader<'de>, length: usize, capacity: usize) -> Result<Vec<Self>, Error> {
+                    <Self as Decode<Binary>>::decode_items(reader, length, capacity)
                 }
 
                 fn decode_ref_with_validation(
@@ -44,6 +49,27 @@ impl_borrow_decode_via_decode!(
     (),
     Infallible
 );
+
+impl<'de> BorrowDecode<'de, Binary> for Cow<'de, str> {
+    fn decode_ref(reader: &mut BinaryReader<'de>) -> Result<Self, Error> {
+        if matches!(reader.string_layout, typecast_core::StringLayout::Utf16Le) {
+            reader.read_utf16_le().map(Cow::Owned)
+        } else {
+            reader.read_str().map(Cow::Borrowed)
+        }
+    }
+
+    fn decode_ref_with_validation(
+        reader: &mut BinaryReader<'de>,
+        validation: &Validation,
+    ) -> Result<Self, Error> {
+        if matches!(reader.string_layout, typecast_core::StringLayout::Utf16Le) {
+            String::decode_with_validation(reader, validation).map(Cow::Owned)
+        } else {
+            <&str>::decode_ref_with_validation(reader, validation).map(Cow::Borrowed)
+        }
+    }
+}
 
 impl<'de> BorrowDecode<'de, Binary> for &'de str {
     fn decode_ref(reader: &mut BinaryReader<'de>) -> Result<Self, Error> {
@@ -115,13 +141,8 @@ impl<'de, T: BorrowDecode<'de, Binary>> BorrowDecode<'de, Binary> for Option<T> 
 impl<'de, T: BorrowDecode<'de, Binary>> BorrowDecode<'de, Binary> for Vec<T> {
     fn decode_ref(reader: &mut BinaryReader<'de>) -> Result<Self, Error> {
         let (length, capacity) = reader.read_length_and_capacity()?;
-        let mut items = Vec::with_capacity(capacity);
 
-        for _ in 0..length {
-            items.push(T::decode_ref(reader)?);
-        }
-
-        Ok(items)
+        T::decode_ref_items(reader, length, capacity)
     }
 
     fn decode_ref_with_validation(
@@ -155,12 +176,13 @@ impl<'de, K: BorrowDecode<'de, Binary> + Ord, V: BorrowDecode<'de, Binary>>
 {
     fn decode_ref(reader: &mut BinaryReader<'de>) -> Result<Self, Error> {
         let (length, _) = reader.read_length_and_capacity()?;
+        let (key_layout, value_layout) = reader.string_layout.record_layouts();
         let mut entries = BTreeMap::new();
 
         for _ in 0..length {
-            let key = K::decode_ref(reader)?;
+            let key = reader.with_string_layout(key_layout, K::decode_ref)?;
 
-            entries.insert(key, V::decode_ref(reader)?);
+            entries.insert(key, reader.with_string_layout(value_layout, V::decode_ref)?);
         }
 
         Ok(entries)
@@ -179,12 +201,19 @@ impl<'de, K: BorrowDecode<'de, Binary> + Ord, V: BorrowDecode<'de, Binary>>
         validation.verify_length(length)?;
 
         let (key_validation, value_validation) = (validation.key(), validation.value());
+        let (key_layout, value_layout) = reader.string_layout.record_layouts();
         let mut entries = BTreeMap::new();
 
         for index in 0..length {
-            let key = K::decode_ref_with_validation(reader, key_validation)
+            let key = reader
+                .with_string_layout(key_layout, |reader| {
+                    K::decode_ref_with_validation(reader, key_validation)
+                })
                 .map_err(|error| error.prepend_field_position(index))?;
-            let value = V::decode_ref_with_validation(reader, value_validation)
+            let value = reader
+                .with_string_layout(value_layout, |reader| {
+                    V::decode_ref_with_validation(reader, value_validation)
+                })
                 .map_err(|error| error.prepend_field_position(index))?;
 
             entries.insert(key, value);

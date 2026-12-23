@@ -131,8 +131,8 @@ impl Encode<Binary> for Note<'_> {
 
 impl<'a> Decode<Binary> for Note<'a> {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let text: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
-        Ok(Self { text })
+        let field_text: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
+        Ok(Self { text: field_text })
     }
 }
 
@@ -154,8 +154,8 @@ impl<'a> BorrowDecode<'a, Binary> for NoteRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let text: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        Ok(Self { text })
+        let field_text: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        Ok(Self { text: field_text })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,

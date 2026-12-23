@@ -1,9 +1,8 @@
+import { decodeBase64, encodeBase64 } from '../encoding/base64.js';
 import { JsonEncodeError, JsonEncodeFailure } from '../errors.js';
 import type { JsonReader } from '../read/reader.js';
 import type { JsonWriter } from '../write/writer.js';
 import type { JsonValueCodec } from './codec.js';
-
-const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
 export class JsonBoolCodec implements JsonValueCodec<boolean> {
   write(writer: JsonWriter, value: boolean): void {
@@ -44,18 +43,14 @@ export class JsonCharCodec implements JsonValueCodec<string> {
 /** Written as a base64 string. */
 export class JsonBytesCodec implements JsonValueCodec<Uint8Array> {
   write(writer: JsonWriter, value: Uint8Array): void {
-    let text = '';
-
-    for (const byte of value) text += String.fromCharCode(byte);
-
-    writer.writeString(btoa(text));
+    writer.writeString(encodeBase64(value));
   }
 
   read(reader: JsonReader): Uint8Array {
-    const text = reader.readString();
+    const bytes = decodeBase64(reader.readString());
 
-    if (!BASE64.test(text) || text.length % 4 !== 0) throw reader.fail("the string isn't base64");
+    if (bytes === undefined) throw reader.fail("the string isn't base64");
 
-    return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
+    return bytes;
   }
 }

@@ -31,7 +31,8 @@
     "@typeport/typecast-core": "workspace:*"
   },
   "devDependencies": {
-    "@typeport/typecast-binary": "workspace:*"
+    "@typeport/typecast-binary": "workspace:*",
+    "@typeport/typecast-json": "workspace:*"
   },
   "publishConfig": {
     "access": "public",

@@ -124,14 +124,18 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     return handle;
   }
 
-  receive({ batch, slice, connection, core }: InboundSlice): void {
-    this.#readFrames(batch, slice.start, slice.end, connection, core);
+  receive({ batch, slice, connection, core }: InboundSlice): boolean {
+    return this.#readFrames(batch, slice.start, slice.end, connection, core);
   }
 
-  #readFrames(batch: Uint8Array, start: number, end: number, connection: number | undefined, core: number): void {
+  #readFrames(batch: Uint8Array, start: number, end: number, connection: number | undefined, core: number): boolean {
     const frameReader = new FrameReader(batch, start, end);
     const isCurrentCore = core === CORE.major;
     const maxMessage = this.#settings.maxMessage;
+
+    // The assembler copies fragments immediately. Other frames can leave a
+    // reader in the work queue or expose the batch to a custom payload codec.
+    let fragmentsOnly = true;
 
     try {
       for (;;) {
@@ -142,10 +146,15 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
 
         const frame = frameReader.readNext();
 
-        if (frame === undefined) return;
+        if (frame === undefined) return fragmentsOnly;
         if (frame.kind === FrameKind.Fragment) {
           this.#handleFragment(connection, core, frame.bytes, frame.isLastPiece);
-        } else if (frameReader.lastFrameLength > maxMessage && !FrameReader.isControl(frame.kind)) {
+          frameReader.skipFrame();
+          continue;
+        }
+
+        fragmentsOnly = false;
+        if (frameReader.lastFrameLength > maxMessage && !FrameReader.isControl(frame.kind)) {
           this.#refuseOverLimit(
             connection,
             FrameReader.readHead(
@@ -159,7 +168,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
         frameReader.skipFrame();
       }
     } catch {
-      return;
+      return false;
     }
   }
 
@@ -390,10 +399,9 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
 
     flow.startDispatch();
 
-    const frames = this.#beginFrame(route.connection, bundle, session.minor);
+    const frames = this.#beginFrame(route.connection, bundle, session.minor, validates, limit);
 
     try {
-      frames.validate(validates, limit);
       session.writeMessage(frames, message, flow.exchangeId);
     } finally {
       this.#transport.commit();
@@ -402,10 +410,10 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     flow.finishDispatch();
   }
 
-  #beginFrame(connection: number, bundle: Bundle, minor: number): FrameEncoder {
+  #beginFrame(connection: number, bundle: Bundle, minor: number, validates = false, limit = NO_LIMIT): FrameEncoder {
     const frames = this.#transport.begin(this.#routeOf(connection), bundle, minor, this.#settings.maxMessage);
 
-    frames.validate(false, NO_LIMIT);
+    frames.validate(validates, limit);
 
     return frames;
   }
@@ -540,13 +548,12 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
   ): void {
     const validates = this.#settings.validates;
     const limit = this.#getBodyLimit(type);
-    const frames = this.#beginFrame(connection, this.#settings.bundle, session.minor);
+    const frames = this.#beginFrame(connection, this.#settings.bundle, session.minor, validates, limit);
 
     try {
-      frames.validate(validates, limit);
       session.writeSegment(frames, segment, exchangeId, type, value);
     } finally {
-      this.#transport.commit();
+      this.#transport.commit(type.hasMessageStream || type.hasResponseStream);
     }
   }
 
@@ -574,7 +581,7 @@ export class MessageExchange<P extends Protocol, L extends PeerOf<P>> implements
     try {
       frames.writeCredit(kind, exchangeId, count);
     } finally {
-      this.#transport.commit();
+      this.#transport.commit(true);
     }
   }
 

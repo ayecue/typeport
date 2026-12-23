@@ -52,7 +52,7 @@ impl<'t, 'a> TsDeclarationBuilder<'_, 't, 'a> {
         let value = match self.schema.resolve_overlay_change(field) {
             OverlayChange::Replace => overlay(),
             OverlayChange::MergeEntries => match self.schema.resolve_shape(&field.ty) {
-                TypeShape::Record { key, .. } if !matches!(*key, TypeShape::String(_)) => ts
+                TypeShape::Record { key, .. } if !matches!(*key, TypeShape::String(..)) => ts
                     .create_new(
                         ts.create_id(MAP),
                         vec![ts.create_array_spread(vec![original(), overlay()])],

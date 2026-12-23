@@ -35,6 +35,8 @@ pub const DUPLEX_PEER: RuntimeItem = RuntimeItem::import(DUPLEX_CORE, "", "Peer"
 pub const DUPLEX_PENDING_CONNECTION: RuntimeItem =
     RuntimeItem::import(DUPLEX_CORE, "", "PendingConnection");
 pub const DUPLEX_PROTOCOL: RuntimeItem = RuntimeItem::import(DUPLEX_CORE, "", "Protocol");
+pub const DUPLEX_REQUEST_MESSAGE: RuntimeItem =
+    RuntimeItem::import(DUPLEX_CORE, "", "RequestMessage");
 pub const DUPLEX_RESPONDER: RuntimeItem = RuntimeItem::import(DUPLEX_CORE, "", "Responder");
 pub const DUPLEX_ROLE: RuntimeItem = RuntimeItem::import(DUPLEX_CORE, "", "Role");
 pub const DUPLEX_SECURITY_LEVEL: RuntimeItem =

@@ -89,9 +89,10 @@ fn should_read_the_version_of_each_definition_from_the_newest_major_of_its_histo
             "use typedef 1.0;\n",
             "# 1.0\n",
         )
+        .write_history("schemas/settings", 2, 1, true)
         .write(
             "schemas/settings/.history/2.notes",
-            "# 2.0\n\nremoves `Theme`\n\n# 2.1 (open)\n\nadds `Font`\n",
+            "# 2.0\n\nremoves `Theme`\n\n# 2.9\n\nstale notes\n",
         );
 
     assert_eq!(

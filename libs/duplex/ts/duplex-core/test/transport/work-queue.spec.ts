@@ -54,6 +54,95 @@ describe('processing', () => {
     expect(handledItems.length).toBe(5000);
   });
 
+  it.each([true, false])('yields to another transport after a slow handler (already deferred: %s)', (deferred) => {
+    const hub = Hub.current;
+    const driver = new CycleDriver();
+    const busy = new WorkQueue(driver, hub);
+    const otherDriver = new CycleDriver();
+    const other = new WorkQueue(otherDriver, hub);
+    const handled: string[] = [];
+    let time = 0;
+
+    driver.getTime = () => time;
+    if (!deferred) hub.beginEvent();
+    busy.enqueue({
+      proceed() {
+        handled.push('expensive');
+        time++;
+      }
+    });
+    busy.enqueue({ proceed: () => handled.push('later') });
+    other.enqueue({ proceed: () => handled.push('other') });
+    hub.processAfterBatch(busy);
+    if (!deferred) hub.endEvent();
+
+    const first = handled.slice();
+
+    // A read before the scheduled continuation must not restart the budget.
+    hub.processAfterBatch(busy);
+    if (deferred) driver.runCycle();
+
+    const beforeContinuation = handled.slice();
+
+    runAll(driver, otherDriver);
+    expect(first).toEqual(['expensive']);
+    expect(beforeContinuation).toEqual(first);
+    expect(handled).toEqual(['expensive', 'other', 'later']);
+    expect(hub.queuedCount).toBe(0);
+  });
+
+  it('runs tasks added by a flush after the other tasks of the outer event', () => {
+    const hub = Hub.current;
+    const calls: string[] = [];
+
+    hub.beginEvent();
+    hub.scheduleAfterEvent(() => {
+      calls.push('first');
+      hub.scheduleAfterEvent(() => calls.push('later'));
+    });
+    hub.beginEvent();
+    hub.scheduleAfterEvent(() => calls.push('second'));
+    hub.endEvent();
+    expect(calls).toEqual([]);
+    hub.endEvent();
+    expect(calls).toEqual(['first', 'second', 'later']);
+  });
+
+  it('shares the time budget across drivers with different clock origins', () => {
+    const hub = Hub.current;
+    const firstDriver = new CycleDriver();
+    const secondDriver = new CycleDriver();
+    const first = new WorkQueue(firstDriver, hub);
+    const second = new WorkQueue(secondDriver, hub);
+    const calls: string[] = [];
+    let time = 0;
+
+    firstDriver.getTime = () => time;
+    secondDriver.getTime = () => time + 100;
+    hub.beginEvent();
+    first.enqueue({
+      proceed() {
+        calls.push('first');
+        time += 0.75;
+      }
+    });
+    second.enqueue({
+      proceed() {
+        calls.push('second');
+        time += 0.25;
+      }
+    });
+    second.enqueue({ proceed: () => calls.push('next cycle') });
+    hub.processAfterBatch(first);
+    hub.endEvent();
+
+    const firstCycle = calls.slice();
+
+    runAll(firstDriver, secondDriver);
+    expect(firstCycle).toEqual(['first', 'second']);
+    expect(calls).toEqual(['first', 'second', 'next cycle']);
+  });
+
   it('should take turns between transports and stop reading only the busy one', () => {
     const busyDriver = new CycleDriver();
     const calmDriver = new CycleDriver();

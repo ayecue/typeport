@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use proc_macro2::{TokenStream, TokenTree};
 use quote::{ToTokens, quote};
 use typedef_schema::Value;
@@ -7,20 +9,18 @@ use typedef_schema::Value;
 #[derive(Default)]
 pub struct MatchBranchTable {
     branches: Vec<(Vec<TokenStream>, TokenStream)>,
+    by_expression: BTreeMap<String, usize>,
 }
 
 impl MatchBranchTable {
     pub fn add(&mut self, pattern: TokenStream, expression: TokenStream) {
         let key = expression.to_string();
 
-        match self
-            .branches
-            .iter_mut()
-            .find(|(_, candidate)| candidate.to_string() == key)
-        {
-            Some((patterns, _)) => patterns.push(pattern),
-            None => self.branches.push((vec![pattern], expression)),
-        }
+        let index = self.by_expression.entry(key).or_insert_with(|| {
+            self.branches.push((Vec::new(), expression));
+            self.branches.len() - 1
+        });
+        self.branches[*index].0.push(pattern);
     }
 
     /// A `match` on `binding` from its values to expressions, or an `if` when it is a `bool`, as

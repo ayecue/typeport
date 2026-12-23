@@ -1,12 +1,12 @@
 import { Requirement, ValidationError } from '@typeport/typedef-core';
 
+import { hasLoneSurrogate } from '../encoding/surrogates.js';
 import { JsonDecodeError, JsonLocation, JsonValidationError } from '../errors.js';
 import { JsonDocument } from './document.js';
 import { JsonPath } from './path.js';
 
 const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true });
 const NEWEST_MINOR = 0xffff;
-const SURROGATE = /\p{Surrogate}/u;
 
 export interface JsonReaderOptions {
   readonly minor?: number;
@@ -82,7 +82,7 @@ export class JsonReader {
 
     if (typeof value !== 'string') throw this.#failType('a string');
 
-    if (SURROGATE.test(value)) throw this.#document.createStringError(this.#path);
+    if (hasLoneSurrogate(value)) throw this.#document.createStringError(this.#path);
 
     return value;
   }

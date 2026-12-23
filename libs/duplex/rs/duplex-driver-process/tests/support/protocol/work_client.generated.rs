@@ -75,7 +75,7 @@ impl RecordKey for WorkFailure {
 
 impl FromStr for WorkFailure {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Panic" => Self::Panic,
@@ -210,10 +210,17 @@ impl Encode<Binary> for Variable {
 }
 
 impl Decode<Binary> for Variable {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let name: String = Decode::<Binary>::decode(reader)?;
-        let value: String = Decode::<Binary>::decode(reader)?;
-        Ok(Self { name, value })
+        let field_name: String = Decode::<Binary>::decode(reader)?;
+        let field_value: String = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            name: field_name,
+            value: field_value,
+        })
     }
 }
 
@@ -233,12 +240,19 @@ pub struct VariableRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for VariableRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let name: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let value: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        Ok(Self { name, value })
+        let field_name: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_value: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        Ok(Self {
+            name: field_name,
+            value: field_value,
+        })
     }
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'a>,
@@ -316,13 +330,17 @@ impl Encode<Binary> for CountReport {
 }
 
 impl Decode<Binary> for CountReport {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let last_item: u32 = Decode::<Binary>::decode(reader)?;
-        let has_cancellation: bool = flags[0] & 1 != 0;
+        let field_last_item: u32 = Decode::<Binary>::decode(reader)?;
+        let field_has_cancellation: bool = flags[0] & 1 != 0;
         Ok(Self {
-            last_item,
-            has_cancellation,
+            last_item: field_last_item,
+            has_cancellation: field_has_cancellation,
         })
     }
 }
@@ -404,10 +422,17 @@ impl Encode<Binary> for RelayReport {
 }
 
 impl Decode<Binary> for RelayReport {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let items: Vec<u32> = Decode::<Binary>::decode(reader)?;
-        let end: u32 = Decode::<Binary>::decode(reader)?;
-        Ok(Self { items, end })
+        let field_items: Vec<u32> = Decode::<Binary>::decode(reader)?;
+        let field_end: u32 = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            items: field_items,
+            end: field_end,
+        })
     }
 }
 
@@ -566,8 +591,8 @@ impl Encode<Binary> for Exit {
 
 impl Decode<Binary> for Exit {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let exit_code: u8 = Decode::<Binary>::decode(reader)?;
-        Ok(Self { exit_code })
+        let field_exit_code: u8 = Decode::<Binary>::decode(reader)?;
+        Ok(Self { exit_code: field_exit_code })
     }
 }
 
@@ -701,8 +726,10 @@ impl Encode<Binary> for Panic {
 impl Decode<Binary> for Panic {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let on_handler_thread: bool = flags[0] & 1 != 0;
-        Ok(Self { on_handler_thread })
+        let field_on_handler_thread: bool = flags[0] & 1 != 0;
+        Ok(Self {
+            on_handler_thread: field_on_handler_thread,
+        })
     }
 }
 
@@ -771,8 +798,8 @@ impl Encode<Binary> for Print<'_> {
 
 impl<'a> Decode<Binary> for Print<'a> {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let text: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
-        Ok(Self { text })
+        let field_text: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
+        Ok(Self { text: field_text })
     }
 }
 
@@ -905,10 +932,17 @@ impl Encode<Binary> for Stderr<'_> {
 }
 
 impl<'a> Decode<Binary> for Stderr<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let text: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
-        let count: u32 = Decode::<Binary>::decode(reader)?;
-        Ok(Self { text, count })
+        let field_text: Cow<'a, str> = Decode::<Binary>::decode(reader)?;
+        let field_count: u32 = Decode::<Binary>::decode(reader)?;
+        Ok(Self {
+            text: field_text,
+            count: field_count,
+        })
     }
 }
 
@@ -1049,13 +1083,17 @@ impl Encode<Binary> for Block {
 }
 
 impl Decode<Binary> for Block {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let milliseconds: u32 = Decode::<Binary>::decode(reader)?;
-        let on_handler_thread: bool = flags[0] & 1 != 0;
+        let field_milliseconds: u32 = Decode::<Binary>::decode(reader)?;
+        let field_on_handler_thread: bool = flags[0] & 1 != 0;
         Ok(Self {
-            milliseconds,
-            on_handler_thread,
+            milliseconds: field_milliseconds,
+            on_handler_thread: field_on_handler_thread,
         })
     }
 }
@@ -1125,8 +1163,8 @@ impl Encode<Binary> for Count {
 
 impl Decode<Binary> for Count {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let to: u32 = Decode::<Binary>::decode(reader)?;
-        Ok(Self { to })
+        let field_to: u32 = Decode::<Binary>::decode(reader)?;
+        Ok(Self { to: field_to })
     }
 }
 
@@ -1266,8 +1304,8 @@ impl Encode<Binary> for Relay {
 
 impl Decode<Binary> for Relay {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let count: u32 = Decode::<Binary>::decode(reader)?;
-        Ok(Self { count })
+        let field_count: u32 = Decode::<Binary>::decode(reader)?;
+        Ok(Self { count: field_count })
     }
 }
 
@@ -1336,8 +1374,8 @@ impl Encode<Binary> for Wait {
 
 impl Decode<Binary> for Wait {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let count: u32 = Decode::<Binary>::decode(reader)?;
-        Ok(Self { count })
+        let field_count: u32 = Decode::<Binary>::decode(reader)?;
+        Ok(Self { count: field_count })
     }
 }
 

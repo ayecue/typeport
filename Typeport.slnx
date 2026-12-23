@@ -31,6 +31,9 @@
     <Project Path="libs/duplex/dotnet/duplex-driver-stream/src/Typeport.Duplex.Driver.Stream.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-driver-stream/sources/Typeport.Duplex.Driver.Stream.Sources.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-driver-stream/tests/Typeport.Duplex.Driver.Stream.Tests.csproj" />
+    <Project Path="libs/duplex/dotnet/duplex-security/src/Typeport.Duplex.Security.csproj" />
+    <Project Path="libs/duplex/dotnet/duplex-security/sources/Typeport.Duplex.Security.Sources.csproj" />
+    <Project Path="libs/duplex/dotnet/duplex-security/tests/Typeport.Duplex.Security.Tests.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-test-support/src/Typeport.Duplex.TestSupport.csproj" />
   </Folder>
 </Solution>

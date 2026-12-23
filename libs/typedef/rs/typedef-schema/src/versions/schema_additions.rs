@@ -1,5 +1,8 @@
+use std::cell::LazyCell;
+use std::collections::{HashMap, HashSet};
+
 use crate::commit::{Entry, EntryKind, HistoryFileError};
-use crate::model::{Field, Member, Payload, Schema, TypeKind, Variant};
+use crate::model::{FieldId, MemberId, Payload, Schema, TypeKind, VariantId};
 use crate::versions::AdditionTable;
 
 pub struct SchemaAdditionRecorder<'s> {
@@ -18,7 +21,7 @@ impl<'s> SchemaAdditionRecorder<'s> {
         entries: &[Entry],
         minor: u16,
     ) -> Result<(), HistoryFileError> {
-        let new_types: Vec<_> = entries
+        let new_types: HashSet<_> = entries
             .iter()
             .filter(|entry| {
                 matches!(
@@ -28,64 +31,69 @@ impl<'s> SchemaAdditionRecorder<'s> {
             })
             .map(|entry| entry.path.as_str())
             .collect();
-        let new_variants: Vec<_> = entries
+        let new_variants: HashSet<_> = entries
             .iter()
             .filter(|entry| entry.kind == EntryKind::VARIANT)
-            .map(|entry| entry.path.as_str())
+            .filter_map(|entry| entry.path.rsplit_once('.'))
             .collect();
 
+        // A new type includes its children. Only additions to existing types
+        // need individual IDs, so a complete initial model needs no index.
+        let items = LazyCell::new(|| SchemaItems::new(self.schema));
+
         for entry in entries {
+            let reason = match entry.kind {
+                EntryKind::FIELD => "a missing added field",
+                EntryKind::VARIANT => "a missing added variant",
+                EntryKind::MEMBER => "a missing added member",
+                _ => continue,
+            };
+            let create_missing_item_error = || HistoryFileError::reject_entry(&entry.path, reason);
+            let (parent, name) = entry
+                .path
+                .rsplit_once('.')
+                .ok_or_else(create_missing_item_error)?;
+            if new_types.contains(parent) {
+                continue;
+            }
+
             match entry.kind {
                 EntryKind::FIELD => {
-                    if new_types.iter().chain(&new_variants).any(|parent| {
-                        entry
-                            .path
-                            .strip_prefix(*parent)
-                            .is_some_and(|suffix| suffix.starts_with('.'))
-                    }) {
+                    let parent = SchemaItems::split_parent(parent);
+                    if let (owner, Some(variant)) = parent
+                        && (new_types.contains(owner) || new_variants.contains(&(owner, variant)))
+                    {
                         continue;
                     }
+                    let field = items
+                        .fields
+                        .get(&(parent, name))
+                        .ok_or_else(create_missing_item_error)?;
 
-                    let field = self.find_field(&entry.path).ok_or_else(|| {
-                        HistoryFileError::reject_entry(&entry.path, "a missing added field")
-                    })?;
-
-                    additions.set_field(field.id, minor);
+                    additions.set_field(*field, minor);
                 }
                 EntryKind::VARIANT => {
-                    if entry
-                        .parent_path()
-                        .is_some_and(|parent| new_types.contains(&parent))
-                    {
-                        continue;
-                    }
+                    let variant = items
+                        .variants
+                        .get(&(parent, name))
+                        .ok_or_else(create_missing_item_error)?;
 
-                    let variant = self.find_variant(&entry.path).ok_or_else(|| {
-                        HistoryFileError::reject_entry(&entry.path, "a missing added variant")
-                    })?;
-
-                    additions.set_variant(variant.id, minor);
+                    additions.set_variant(*variant, minor);
                 }
                 EntryKind::MEMBER => {
-                    if entry
-                        .parent_path()
-                        .is_some_and(|parent| new_types.contains(&parent))
-                    {
-                        continue;
-                    }
+                    let member = items
+                        .members
+                        .get(&(parent, name))
+                        .ok_or_else(create_missing_item_error)?;
 
-                    let member = self.find_member(&entry.path).ok_or_else(|| {
-                        HistoryFileError::reject_entry(&entry.path, "a missing added member")
-                    })?;
-
-                    additions.set_member(member.id, minor);
+                    additions.set_member(*member, minor);
                 }
                 _ => {}
             }
         }
 
         for declaration in self.schema.types() {
-            if declaration.overlay.is_some() || new_types.contains(&declaration.name.as_str()) {
+            if declaration.overlay.is_some() || new_types.contains(declaration.name.as_str()) {
                 continue;
             }
 
@@ -103,10 +111,9 @@ impl<'s> SchemaAdditionRecorder<'s> {
 
                         additions.set_variant(variant.id, minor);
 
-                        let variant_path = format!("{}.{}", declaration.name, variant.name);
-
-                        if !new_variants.contains(&variant_path.as_str())
-                            && let Payload::Fields(fields) = &variant.payload
+                        if let Payload::Fields(fields) = &variant.payload
+                            && !new_variants
+                                .contains(&(declaration.name.as_str(), variant.name.as_str()))
                         {
                             for field in fields {
                                 let minor = additions.resolve_field_minor(field);
@@ -147,58 +154,66 @@ impl<'s> SchemaAdditionRecorder<'s> {
             additions.set_import_minor(name, previous_minors, None, minor, version.minor);
         }
     }
+}
 
-    fn find_field(&self, path: &str) -> Option<&'s Field> {
-        for declaration in self.schema.types() {
+/// The last separator in a field's parent can come from a union variant
+/// (`Event.Added`) or a qualified struct name (`alias.Item`).
+type FieldParent<'s> = (&'s str, Option<&'s str>);
+
+/// Borrow the path components so lookup never has to format a path.
+#[derive(Default)]
+struct SchemaItems<'s> {
+    fields: HashMap<(FieldParent<'s>, &'s str), FieldId>,
+    variants: HashMap<(&'s str, &'s str), VariantId>,
+    members: HashMap<(&'s str, &'s str), MemberId>,
+}
+
+impl<'s> SchemaItems<'s> {
+    fn split_parent(parent: &str) -> FieldParent<'_> {
+        match parent.rsplit_once('.') {
+            Some((prefix, name)) => (prefix, Some(name)),
+            None => (parent, None),
+        }
+    }
+
+    fn new(schema: &'s Schema) -> Self {
+        let mut items = Self::default();
+        for declaration in schema.types() {
+            let owner = declaration.name.as_str();
             match &declaration.kind {
                 TypeKind::Struct { fields, .. } => {
+                    let parent = Self::split_parent(owner);
                     for field in fields {
-                        if format!("{}.{}", declaration.name, field.name) == path {
-                            return Some(field);
-                        }
+                        items
+                            .fields
+                            .entry((parent, &field.name))
+                            .or_insert(field.id);
                     }
                 }
                 TypeKind::Union(variants) => {
                     for variant in variants {
+                        let name = variant.name.as_str();
+                        items.variants.entry((owner, name)).or_insert(variant.id);
                         if let Payload::Fields(fields) = &variant.payload {
                             for field in fields {
-                                if format!("{}.{}.{}", declaration.name, variant.name, field.name)
-                                    == path
-                                {
-                                    return Some(field);
-                                }
+                                items
+                                    .fields
+                                    .entry(((owner, Some(name)), &field.name))
+                                    .or_insert(field.id);
                             }
                         }
                     }
                 }
-                TypeKind::Enumeration(_) => {}
+                TypeKind::Enumeration(members) => {
+                    for member in members {
+                        items
+                            .members
+                            .entry((owner, &member.name))
+                            .or_insert(member.id);
+                    }
+                }
             }
         }
-
-        None
-    }
-
-    fn find_variant(&self, path: &str) -> Option<&'s Variant> {
-        self.schema.types().iter().find_map(|declaration| {
-            let TypeKind::Union(variants) = &declaration.kind else {
-                return None;
-            };
-
-            variants
-                .iter()
-                .find(|variant| format!("{}.{}", declaration.name, variant.name) == path)
-        })
-    }
-
-    fn find_member(&self, path: &str) -> Option<&'s Member> {
-        self.schema.types().iter().find_map(|declaration| {
-            let TypeKind::Enumeration(members) = &declaration.kind else {
-                return None;
-            };
-
-            members
-                .iter()
-                .find(|member| format!("{}.{}", declaration.name, member.name) == path)
-        })
+        items
     }
 }

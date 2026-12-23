@@ -63,7 +63,7 @@ pub mod older {
 
     impl FromStr for Level {
         type Err = MemberTextError;
-        fn from_str(text: &str) -> Result<Self, Self::Err> {
+        fn from_str(text: &str) -> Result<Self, MemberTextError> {
             Ok(
                 match text {
                     "Info" => Self::Info,
@@ -179,7 +179,7 @@ pub mod older {
     impl AsValueRef for Event {
         fn as_value_ref(&self) -> ValueRef<'_> {
             match self {
-                Self::Start { at } => {
+                Self::Start { at: field_at } => {
                     ValueRef::Variant {
                         name: "Start",
                         tags: &[],
@@ -189,7 +189,7 @@ pub mod older {
                                 tags: &[],
                             },
                         ],
-                        values: vec![AsValueRef::as_value_ref(at)],
+                        values: vec![AsValueRef::as_value_ref(field_at)],
                     }
                 }
                 Self::Stop => {
@@ -304,7 +304,7 @@ pub mod newer {
 
     impl FromStr for Level {
         type Err = MemberTextError;
-        fn from_str(text: &str) -> Result<Self, Self::Err> {
+        fn from_str(text: &str) -> Result<Self, MemberTextError> {
             Ok(
                 match text {
                     "Info" => Self::Info,
@@ -426,7 +426,7 @@ pub mod newer {
     impl AsValueRef for Event {
         fn as_value_ref(&self) -> ValueRef<'_> {
             match self {
-                Self::Begin { at } => {
+                Self::Begin { at: field_at } => {
                     ValueRef::Variant {
                         name: "Begin",
                         tags: &[],
@@ -436,7 +436,7 @@ pub mod newer {
                                 tags: &[],
                             },
                         ],
-                        values: vec![AsValueRef::as_value_ref(at)],
+                        values: vec![AsValueRef::as_value_ref(field_at)],
                     }
                 }
                 Self::Stop => {

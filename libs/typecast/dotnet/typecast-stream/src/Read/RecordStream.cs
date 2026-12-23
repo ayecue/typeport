@@ -13,6 +13,7 @@ public sealed class RecordStream
     private byte[] buffer = new byte[64 * 1024];
     private int start;
     private int end;
+    private int scannedLength;
 
     public RecordStream(IEnvelope envelope, int maxRecordBytes = DefaultMaxRecordBytes)
     {
@@ -55,13 +56,19 @@ public sealed class RecordStream
     {
         for (; ; )
         {
-            var span = envelope.FindRecord(buffer, start, end, maxRecordBytes);
+            var previousLength = scannedLength;
+            scannedLength = 0;
+            var span =
+                previousLength > 0 && envelope is IResumableEnvelope resumable
+                    ? resumable.ResumeRecord(buffer, start, end, maxRecordBytes, previousLength)
+                    : envelope.FindRecord(buffer, start, end, maxRecordBytes);
             if (span == null)
             {
                 if (end - start > (long)maxRecordBytes + envelope.MaxHeaderBytes)
                 {
                     throw StreamException.CreateRecordSize(end - start, maxRecordBytes);
                 }
+                scannedLength = end - start;
                 break;
             }
             var record = new byte[span.Value.End - span.Value.Start];

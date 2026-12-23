@@ -8,8 +8,6 @@ use crate::driver::Driver;
 use crate::error::Error;
 use crate::frame::{FrameEncoder, Route};
 
-const BATCH_CAPACITY: usize = 72 * 1024;
-
 impl<D: Driver> TransportState<D> {
     pub(crate) fn write(
         &self,
@@ -51,7 +49,7 @@ impl<D: Driver> TransportState<D> {
 
         self.outboxes.borrow().begin_flush(&mut pass);
         loop {
-            let mut batch = BinaryWriter::from_vec(self.batches.take(BATCH_CAPACITY));
+            let mut batch = BinaryWriter::from_vec(self.batches.take(0));
             let next_batch = self.outboxes.borrow_mut().take_next(&mut pass, &mut batch);
 
             match next_batch {

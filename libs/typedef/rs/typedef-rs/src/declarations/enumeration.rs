@@ -3,6 +3,7 @@ use quote::quote;
 use typedef_schema::{Member, TypeDeclaration};
 
 use super::RustDeclarationBuilder;
+use crate::MatchBranchTable;
 use crate::literal::ToLiteral;
 use crate::runtime::{
     STD_ERR, STD_FROM, STD_FROM_STR, STD_OK, STD_RESULT, STD_TRY_FROM, TYPEDEF_AS_VALUE_REF,
@@ -63,6 +64,24 @@ impl<'s> RustDeclarationBuilder<'_, 's> {
             .map(|member| declaration.to_item_text(&member.name))
             .collect();
         let enumeration = &declaration.name;
+        let key_minor_method = members
+            .iter()
+            .any(|member| self.additions.resolve_member_minor(member) > 0)
+            .then(|| {
+                let branches: MatchBranchTable = members
+                    .iter()
+                    .zip(&idents)
+                    .map(|(member, ident)| {
+                        let minor = self.additions.resolve_member_minor(member).to_literal();
+                        (quote!(Self::#ident), quote!(#minor))
+                    })
+                    .collect();
+                quote! {
+                    fn key_minor(&self) -> u16 {
+                        match self { #branches }
+                    }
+                }
+            });
         let values: Vec<_> = Member::resolve_values(members)
             .map(|(value, _)| value.to_literal())
             .collect();
@@ -111,6 +130,8 @@ impl<'s> RustDeclarationBuilder<'_, 's> {
             }
 
             impl #typedef_record_key for #ident {
+                #key_minor_method
+
                 fn as_key(&self) -> &str {
                     match *self {
                         #(Self::#idents => #texts,)*
@@ -121,7 +142,7 @@ impl<'s> RustDeclarationBuilder<'_, 's> {
             impl #std_from_str for #ident {
                 type Err = #typedef_member_text_error;
 
-                fn from_str(text: &str) -> #std_result<Self, Self::Err> {
+                fn from_str(text: &str) -> #std_result<Self, #typedef_member_text_error> {
                     #std_ok(match text {
                         #(#texts => Self::#idents,)*
                         text => return #std_err(#typedef_member_text_error::new(text, #enumeration)),

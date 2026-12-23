@@ -30,10 +30,10 @@ impl JsonCodec<'_> {
         match shape {
             TypeShape::Bool => format!("{JSON_VALUE}.Bool"),
             TypeShape::Char => format!("{JSON_VALUE}.Char"),
-            TypeShape::String(requirements) if requirements.is_any() => {
+            TypeShape::String(_, requirements) if requirements.is_any() => {
                 format!("{JSON_VALUE}.String")
             }
-            TypeShape::String(requirements) => Self::create_length_check(
+            TypeShape::String(_, requirements) => Self::create_length_check(
                 &format!("{JSON_VALUE}.String"),
                 &self.requirements.create_string_arguments(requirements),
             ),
@@ -110,10 +110,10 @@ impl JsonCodec<'_> {
 
     fn map_key_codec(&self, shape: &TypeShape<'_>) -> String {
         match shape {
-            TypeShape::String(requirements) if requirements.is_any() => {
+            TypeShape::String(_, requirements) if requirements.is_any() => {
                 format!("{JSON_VALUE}.StringKey")
             }
-            TypeShape::String(requirements) => format!(
+            TypeShape::String(_, requirements) => format!(
                 "new global::Typeport.Typecast.Json.Values.JsonStringKeyCodec({})",
                 self.requirements.create_string_arguments(requirements)
             ),

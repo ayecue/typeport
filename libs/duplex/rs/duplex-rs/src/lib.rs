@@ -56,10 +56,11 @@ impl<'a> Generator<'a> {
         let runtime = self.create_runtime();
         let type_mapper =
             BinaryTypeMapper::new(&Binary, &plan.layout, None, &runtime).with_imports(self.imports);
-        let protocol_builder = ProtocolBuilder::new(protocol.select_role(role), &type_mapper);
-
-        runtime.declare_names(Self::list_declaration_names(&type_mapper));
-        runtime.declare_names(protocol_builder.list_declared_names());
+        let protocol_builder = ProtocolBuilder::new(
+            protocol.select_role(role),
+            &type_mapper,
+            Self::list_declaration_names(&type_mapper),
+        );
 
         let declarations = Self::generate_declarations(&type_mapper);
         let protocol = protocol_builder.generate();
@@ -67,6 +68,11 @@ impl<'a> Generator<'a> {
 
         Ok(Self::generate_module(
             &runtime,
+            if protocol_builder.has_borrowed_requests() || plan.layout.uses_utf16_le() {
+                "GENERATED_CODE_0_6"
+            } else {
+                GENERATED_CODE_MARKER
+            },
             &quote! {
                 #declarations
                 #protocol
@@ -98,7 +104,15 @@ impl<'a> Generator<'a> {
 
         runtime.declare_names(migration.list_declared_names());
 
-        Ok(Self::generate_module(&runtime, &migration.generate()))
+        Ok(Self::generate_module(
+            &runtime,
+            if older_plan.layout.uses_utf16_le() || newer_plan.layout.uses_utf16_le() {
+                typedef_schema::UTF16_LE_MARKER
+            } else {
+                GENERATED_CODE_MARKER
+            },
+            &migration.generate(),
+        ))
     }
 
     fn create_runtime(&self) -> RuntimeImportTable {
@@ -110,8 +124,12 @@ impl<'a> Generator<'a> {
         }
     }
 
-    fn generate_module(runtime: &RuntimeImportTable, body: &TokenStream2) -> TokenStream2 {
-        let marker = runtime.item(RuntimeItem::path(DUPLEX_CORE, "", GENERATED_CODE_MARKER));
+    fn generate_module(
+        runtime: &RuntimeImportTable,
+        contract: &'static str,
+        body: &TokenStream2,
+    ) -> TokenStream2 {
+        let marker = runtime.item(RuntimeItem::path(DUPLEX_CORE, "", contract));
         let marker = quote!(const _: () = #marker;);
         let uses = runtime.generate_uses();
 

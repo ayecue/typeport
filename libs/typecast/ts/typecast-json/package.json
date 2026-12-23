@@ -25,11 +25,16 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bench": "node --expose-gc --conditions=source --import tsx bench/run.ts"
   },
   "dependencies": {
     "@typeport/typecast-core": "workspace:*",
     "@typeport/typedef-core": "workspace:*"
+  },
+  "devDependencies": {
+    "mitata": "^1.0.34",
+    "tsx": "^4.23.0"
   },
   "publishConfig": {
     "access": "public",

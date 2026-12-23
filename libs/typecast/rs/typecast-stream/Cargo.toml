@@ -17,6 +17,7 @@ typecast-core.workspace = true
 
 [dev-dependencies]
 typecast-binary.workspace = true
+typecast-json.workspace = true
 
 [lints]
 workspace = true

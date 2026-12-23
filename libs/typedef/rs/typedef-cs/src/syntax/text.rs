@@ -237,7 +237,7 @@ impl CsType for TypeShape<'_> {
         match self {
             TypeShape::Bool => "bool".to_owned(),
             TypeShape::Char => "int".to_owned(),
-            TypeShape::String(_) => "string".to_owned(),
+            TypeShape::String(..) => "string".to_owned(),
             TypeShape::Bytes(_) => "byte[]".to_owned(),
             TypeShape::Number(kind, _) => kind.to_cs_type().to_owned(),
             TypeShape::List(item, _) => format!(

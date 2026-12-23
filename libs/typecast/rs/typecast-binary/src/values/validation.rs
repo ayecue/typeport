@@ -50,6 +50,12 @@ impl ValidatedDecode<Binary> for String {
             return Self::decode(reader);
         }
 
+        if matches!(reader.string_layout, typecast_core::StringLayout::Utf16Le) {
+            let value = reader.read_utf16_le()?;
+            value.validate(validation)?;
+            return Ok(value);
+        }
+
         let length = reader.read_length()?;
 
         validation.verify_length(length)?;
@@ -135,12 +141,19 @@ impl<K: ValidatedDecode<Binary> + Ord, V: ValidatedDecode<Binary>> ValidatedDeco
         validation.verify_length(length)?;
 
         let (key_validation, value_validation) = (validation.key(), validation.value());
+        let (key_layout, value_layout) = reader.string_layout.record_layouts();
         let mut entries = BTreeMap::new();
 
         for index in 0..length {
-            let key = K::decode_with_validation(reader, key_validation)
+            let key = reader
+                .with_string_layout(key_layout, |reader| {
+                    K::decode_with_validation(reader, key_validation)
+                })
                 .map_err(|error| error.prepend_field_position(index))?;
-            let value = V::decode_with_validation(reader, value_validation)
+            let value = reader
+                .with_string_layout(value_layout, |reader| {
+                    V::decode_with_validation(reader, value_validation)
+                })
                 .map_err(|error| error.prepend_field_position(index))?;
 
             entries.insert(key, value);

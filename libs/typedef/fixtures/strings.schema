@@ -1,0 +1,12 @@
+struct TextSample {
+    title: string<utf8>,
+    body: string<utf16le>(1..=8, match ".+"),
+    labels: record<string<utf16le>, list<string>>,
+    lines: list<string<utf16le>?>,
+    suffix: string,
+}
+
+union TextValue {
+    Utf16Le(string<utf16le>),
+    Utf8(string),
+}

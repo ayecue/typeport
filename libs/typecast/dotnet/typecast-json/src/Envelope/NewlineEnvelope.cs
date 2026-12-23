@@ -5,7 +5,7 @@ using Typeport.Typecast.Core.Envelope;
 namespace Typeport.Typecast.Json.Envelope;
 
 /// <summary>Frames each JSON record with a newline footer, and no header; compact JSON contains no newline.</summary>
-public sealed class NewlineEnvelope : IEnvelope
+public sealed class NewlineEnvelope : IResumableEnvelope
 {
     private const byte Newline = 0x0a;
 
@@ -23,8 +23,19 @@ public sealed class NewlineEnvelope : IEnvelope
 
     public RecordSpan? FindRecord(byte[] bytes, int start, int end, int maxLength)
     {
-        var searchEnd = Math.Min(end, start + maxLength + 1);
-        var newline = Array.IndexOf(bytes, Newline, start, searchEnd - start);
+        return ResumeRecord(bytes, start, end, maxLength, 0);
+    }
+
+    public RecordSpan? ResumeRecord(
+        byte[] bytes,
+        int start,
+        int end,
+        int maxLength,
+        int previousLength
+    )
+    {
+        var count = (int)Math.Min(end - start, (long)maxLength + 1);
+        var newline = Array.IndexOf(bytes, Newline, start + previousLength, count - previousLength);
 
         if (newline >= 0)
         {

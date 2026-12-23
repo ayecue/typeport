@@ -203,6 +203,97 @@ fn should_generate_the_hooks_protocol_and_the_schema_it_aliases_for_the_rust_tes
 }
 
 #[test]
+fn should_select_string_layouts_for_standalone_protocol_payloads() {
+    let versions = SchemaLibrary::new(Vec::new())
+        .build_versions::<Definition>(
+            "text",
+            &[(
+                Version::new(1, 0),
+                r#"
+            use core 1.0;
+            protocol Text = "text" {
+                open string<utf16le>;
+                ack string<utf16le>;
+                provider Server {
+                    message Send { body: string<utf16le>, lines: Stream<string<utf16le>> }
+                        -> Stream(string<utf16le>, string<utf16le>)<string<utf16le>>
+                }
+                client Browser {}
+            }
+        "#,
+            )],
+        )
+        .unwrap();
+    let major = versions.find_major(1).unwrap();
+    for role in [Role::Client, Role::Provider] {
+        let file = RsGenerator
+            .generate_protocol(
+                &create_protocol_module("text", "text", major, role),
+                &RsOptions::default(),
+            )
+            .unwrap()
+            .remove(0);
+        for segment in [
+            "OPEN",
+            "ACK",
+            "MESSAGE_ITEM",
+            "RESPONSE_START",
+            "RESPONSE_ITEM",
+            "RESPONSE_END",
+        ] {
+            assert!(
+                file.text.contains(&format!("const {segment}_LAYOUT:")),
+                "{segment}"
+            );
+        }
+        assert!(file.text.contains("StringLayout::Utf16Le"));
+        for runtime in ["duplex_core", "typecast_core", "typecast_binary"] {
+            assert!(
+                file.text
+                    .contains(&format!("{runtime}::GENERATED_CODE_0_6"))
+            );
+        }
+    }
+}
+
+#[test]
+fn should_keep_request_views_distinct_from_declared_types() {
+    let versions = SchemaLibrary::new(Vec::new())
+        .build_versions::<Definition>(
+            "search",
+            &[(
+                Version::new(1, 0),
+                r#"
+                use core 1.0;
+                protocol Search = "search" {
+                    provider Index {
+                        message Lookup { key: string } -> LookupRef
+                    }
+                    client Browser {}
+                }
+                struct LookupRef { id: u32 }
+            "#,
+            )],
+        )
+        .expect("the protocol parses");
+    let major = versions.find_major(1).unwrap();
+    let file = RsGenerator
+        .generate_protocol(
+            &create_protocol_module("search", "search", major, Role::Provider),
+            &RsOptions::default(),
+        )
+        .unwrap()
+        .remove(0);
+
+    assert!(file.text.contains("struct LookupRef {"));
+    assert!(!file.text.contains("struct LookupRef<'"));
+    assert!(file.text.contains("struct LookupRef2<'a>"));
+    assert!(file.text.contains("type Ref<'a> = LookupRef2<'a>"));
+    assert!(file.text.contains("impl RequestMessage for Lookup"));
+    assert!(file.text.contains("GENERATED_CODE_0_6"));
+}
+
+#[test]
 fn should_report_the_typed_error_of_a_role_of_a_major_without_a_protocol() {
     let versions = SchemaLibrary::new(Vec::new())
         .build_versions::<Definition>(

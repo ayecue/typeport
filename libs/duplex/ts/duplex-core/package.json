@@ -27,6 +27,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "bench": "node --expose-gc --conditions=source --import tsx bench/run.ts",
+    "bench:tcp": "node --conditions=source --import tsx bench/tcp.ts",
+    "bench:clients": "node --conditions=source --import tsx bench/clients/run.ts",
     "profile": "node --expose-gc --conditions=source --import tsx bench/profile.ts"
   },
   "devDependencies": {

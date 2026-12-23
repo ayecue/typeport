@@ -242,6 +242,7 @@ export class Egress {
   readonly #batchWriter = new BinaryWriter();
   readonly #planner = new Planner();
   #pendingBytes = 0;
+  #flushByteThreshold = FLUSH_BYTES;
   #currentOutbox: Outbox | undefined;
   #currentRoute: Route | undefined;
   #currentBundle: number = Bundle.getId(Bundle.COMMON);
@@ -249,7 +250,7 @@ export class Egress {
   #maxFrameLength = NO_LIMIT;
 
   get isFull(): boolean {
-    return this.#pendingBytes >= FLUSH_BYTES;
+    return this.#pendingBytes >= this.#flushByteThreshold;
   }
 
   get isEmpty(): boolean {
@@ -325,6 +326,8 @@ export class Egress {
 
     if (isSingleBundle) {
       if (ready.length !== 1 || !this.#sendOutboxInPlace(ready[0]!, bundle, send)) this.#sendBatch(bundle, ready, send);
+    } else if (ready.length === 1) {
+      this.#sendChannelBundles(ready[0]!, send);
     } else {
       this.#sendEachBundle(send);
     }
@@ -338,12 +341,16 @@ export class Egress {
     }
 
     ready.length = retainedLength;
+    // A continuation is already scheduled for a backlog of full batches, so a
+    // subsequent small write must not flush another fragment synchronously.
+    this.#flushByteThreshold = this.#pendingBytes >= FLUSH_BYTES ? this.#pendingBytes + FLUSH_BYTES : FLUSH_BYTES;
   }
 
   clear(): void {
     this.#outboxes.clear();
     this.#readyOutboxes.length = 0;
     this.#pendingBytes = 0;
+    this.#flushByteThreshold = FLUSH_BYTES;
     this.aliases.clear();
   }
 
@@ -357,6 +364,22 @@ export class Egress {
     }
 
     return outbox;
+  }
+
+  #sendChannelBundles(outbox: Outbox, send: (batch: Uint8Array) => void): void {
+    // A repeated bundle, including the remainder of a fragment, waits for the next flush.
+    const sentBundles = new Set<number>();
+    const outboxes = [outbox];
+    const runCount = outbox.runs.length - outbox.firstRunIndex;
+
+    for (let index = 0; index < runCount; index++) {
+      const run = outbox.frontRun;
+
+      if (run === undefined || sentBundles.has(run.bundle)) break;
+      sentBundles.add(run.bundle);
+      if (this.#sendOutboxInPlace(outbox, run.bundle, send)) continue;
+      this.#sendBatch(run.bundle, outboxes, send);
+    }
   }
 
   #sendEachBundle(send: (batch: Uint8Array) => void): void {
@@ -407,7 +430,7 @@ export class Egress {
   #sendBatch(bundle: number, outboxes: readonly Outbox[], send: (batch: Uint8Array) => void): void {
     const planner = this.#planner;
 
-    planner.startBatch(FLUSH_BYTES / outboxes.length);
+    planner.startBatch(Math.floor(FLUSH_BYTES / outboxes.length));
     for (const outbox of outboxes) outbox.plan(bundle, planner);
 
     const slices = planner.slices;
@@ -431,7 +454,7 @@ export class Egress {
     for (const outbox of outboxes) outbox.compact();
     slices.length = 0;
     this.aliases.reclaimAliases();
-    send(this.#batchWriter.copyBytes());
+    send(batch.finish());
   }
 
   #sendOutboxInPlace(outbox: Outbox, bundle: number, send: (batch: Uint8Array) => void): boolean {
@@ -440,25 +463,21 @@ export class Egress {
 
     if (
       run.bundle !== bundle ||
-      outbox.runs.length - outbox.firstRunIndex !== 1 ||
+      outbox.runs[outbox.firstRunIndex + 1]?.bundle === bundle ||
       run.end - start > FLUSH_BYTES ||
       outbox.nextPieceStart !== undefined
     ) {
       return false;
     }
 
-    new BatchWriter(this.#batchWriter, CORE.major, 1).writeSlice(
-      this.aliases.assignKey(run.route),
-      outbox.frames.getBytes(),
-      start,
-      run.end,
-      run.lastFrameStart
-    );
+    const batch = new BatchWriter(this.#batchWriter, CORE.major, 1);
+
+    batch.writeSlice(this.aliases.assignKey(run.route), outbox.frames.getBytes(), start, run.end, run.lastFrameStart);
     this.#pendingBytes -= run.end - start;
     outbox.advanceSendPosition(run.end);
     outbox.compact();
     this.aliases.reclaimAliases();
-    send(this.#batchWriter.copyBytes());
+    send(batch.finish());
 
     return true;
   }

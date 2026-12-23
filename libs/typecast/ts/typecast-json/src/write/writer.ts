@@ -1,8 +1,11 @@
+import { hasLoneSurrogate } from '../encoding/surrogates.js';
 import { JsonEncodeError, JsonEncodeFailure } from '../errors.js';
 import { ImportMinorMapping } from '@typeport/typecast-core';
 
 const UTF8_ENCODER = new TextEncoder();
 const NEWEST_MINOR = 0xffff;
+/** Subnormal 32-bit floats, below this, are less precise than six decimal digits. */
+const MIN_NORMAL_F32 = 2 ** -126;
 
 /** Writes no whitespace and no raw newline. */
 export class JsonWriter {
@@ -15,7 +18,7 @@ export class JsonWriter {
   enterImportMinor(minors: readonly number[]): number {
     const importerMinor = this.minor;
 
-    this.minor = new ImportMinorMapping(minors).resolve(importerMinor);
+    this.minor = ImportMinorMapping.resolve(minors, importerMinor);
 
     return importerMinor;
   }
@@ -43,8 +46,10 @@ export class JsonWriter {
   }
 
   writeKey(key: string): void {
+    const text = JsonWriter.#quote(key);
+
     this.#beginValue();
-    this.#text += `${JSON.stringify(key)}:`;
+    this.#text += `${text}:`;
     this.#hasKey = true;
   }
 
@@ -57,7 +62,13 @@ export class JsonWriter {
   }
 
   writeString(value: string): void {
-    this.#writeToken(JSON.stringify(value));
+    this.#writeToken(JsonWriter.#quote(value));
+  }
+
+  static #quote(value: string): string {
+    if (hasLoneSurrogate(value)) throw new JsonEncodeError(JsonEncodeFailure.OutOfRange);
+
+    return JSON.stringify(value);
   }
 
   writeNumber(value: number): void {
@@ -71,15 +82,27 @@ export class JsonWriter {
   }
 
   /** The shortest text that parses back to the same 32-bit float. */
-  writeF32(value: number): void {
+  writeF32(input: number): void {
+    const value = Math.fround(input);
+
     if (!Number.isFinite(value)) throw new JsonEncodeError(JsonEncodeFailure.NonFinite);
 
     if (Object.is(value, -0)) return this.#writeToken('-0');
 
-    for (let precision = 1; precision <= 9; precision++) {
-      const text = String(Number(value.toPrecision(precision)));
+    let precision = 1;
 
-      if (Math.fround(Number(text)) === value) return this.#writeToken(text);
+    if (Math.abs(value) >= MIN_NORMAL_F32) {
+      // At most one number of six digits rounds to a normal float, so any shorter text is the same number.
+      const number = Number(value.toPrecision(6));
+
+      if (Math.fround(number) === value) return this.#writeToken(String(number));
+      precision = 7;
+    }
+
+    for (; precision <= 9; precision++) {
+      const number = Number(value.toPrecision(precision));
+
+      if (Math.fround(number) === value) return this.#writeToken(String(number));
     }
 
     this.#writeToken(String(value));

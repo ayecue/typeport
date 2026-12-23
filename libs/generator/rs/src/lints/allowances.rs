@@ -8,11 +8,12 @@ use syn::{
 
 /// Allows the pedantic Clippy lints that a schema's own numbers and names can raise, on the generated item that
 /// raises them: a number close to a constant such as `1.5708`, variants named after their enum or sharing a word, a
-/// struct of many `bool` fields, fields named after
-/// their struct, an optional field that may be null, and a function as long as the schema is.
+/// struct of many `bool` fields, fields named after their struct, similar field bindings,
+/// a nullable optional field, and a function over the line limit.
 #[derive(Default)]
 pub(crate) struct AllowanceSet {
     has_approximate_constant: bool,
+    field_binding_count: usize,
 }
 
 impl AllowanceSet {
@@ -86,7 +87,7 @@ impl AllowanceSet {
     }
 
     fn visit_body(&mut self, attrs: &mut Vec<Attribute>, visit: impl FnOnce(&mut Self)) {
-        let outer = std::mem::take(&mut self.has_approximate_constant);
+        let outer = std::mem::take(self);
 
         visit(self);
         if self.has_approximate_constant {
@@ -96,20 +97,49 @@ impl AllowanceSet {
             ));
         }
 
-        self.has_approximate_constant = outer;
+        if self.field_binding_count > 1 {
+            attrs.push(Self::create_allowance(
+                "similar_names",
+                "bindings preserve the schema's field names",
+            ));
+        }
+
+        *self = outer;
     }
 
-    fn allow_long_function(attrs: &mut Vec<Attribute>, function: ItemFn) {
-        let lines = prettyplease::unparse(&syn::File {
+    fn allow_long_function(
+        attrs: &mut Vec<Attribute>,
+        vis: &syn::Visibility,
+        sig: &syn::Signature,
+        block: &mut syn::Block,
+    ) {
+        // prettyplease takes a complete file. Move the statements into it
+        // temporarily so counting lines does not clone the function body.
+        let mut file = syn::File {
             shebang: None,
             attrs: Vec::new(),
-            items: vec![syn::Item::Fn(function)],
-        })
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .count();
+            items: vec![syn::Item::Fn(ItemFn {
+                attrs: Vec::new(),
+                vis: vis.clone(),
+                sig: sig.clone(),
+                block: Box::new(syn::Block {
+                    brace_token: block.brace_token,
+                    stmts: std::mem::take(&mut block.stmts),
+                }),
+            })],
+        };
+        let text = prettyplease::unparse(&file);
+        let Some(syn::Item::Fn(function)) = file.items.pop() else {
+            unreachable!("the file contains one function")
+        };
+        block.stmts = function.block.stmts;
 
-        if lines > Self::MAX_LINES {
+        if text
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .nth(Self::MAX_LINES)
+            .is_some()
+        {
             attrs.push(Self::create_allowance(
                 "too_many_lines",
                 "one part per item of the schema",
@@ -234,6 +264,13 @@ impl AllowanceSet {
 }
 
 impl VisitMut for AllowanceSet {
+    fn visit_pat_ident_mut(&mut self, pattern: &mut syn::PatIdent) {
+        if pattern.ident.to_string().starts_with("field_") {
+            self.field_binding_count += 1;
+        }
+        visit_mut::visit_pat_ident_mut(self, pattern);
+    }
+
     fn visit_lit_float_mut(&mut self, literal: &mut LitFloat) {
         if Self::is_approximate_constant(literal) {
             self.has_approximate_constant = true;
@@ -244,7 +281,7 @@ impl VisitMut for AllowanceSet {
         let mut attrs = std::mem::take(&mut item.attrs);
 
         self.visit_body(&mut attrs, |this| visit_mut::visit_item_fn_mut(this, item));
-        Self::allow_long_function(&mut attrs, item.clone());
+        Self::allow_long_function(&mut attrs, &item.vis, &item.sig, &mut item.block);
         item.attrs = attrs;
     }
 
@@ -254,15 +291,7 @@ impl VisitMut for AllowanceSet {
         self.visit_body(&mut attrs, |this| {
             visit_mut::visit_impl_item_fn_mut(this, item);
         });
-        Self::allow_long_function(
-            &mut attrs,
-            ItemFn {
-                attrs: Vec::new(),
-                vis: item.vis.clone(),
-                sig: item.sig.clone(),
-                block: Box::new(item.block.clone()),
-            },
-        );
+        Self::allow_long_function(&mut attrs, &item.vis, &item.sig, &mut item.block);
         item.attrs = attrs;
     }
 
@@ -272,16 +301,8 @@ impl VisitMut for AllowanceSet {
         self.visit_body(&mut attrs, |this| {
             visit_mut::visit_trait_item_fn_mut(this, item);
         });
-        if let Some(block) = &item.default {
-            Self::allow_long_function(
-                &mut attrs,
-                ItemFn {
-                    attrs: Vec::new(),
-                    vis: syn::Visibility::Inherited,
-                    sig: item.sig.clone(),
-                    block: Box::new(block.clone()),
-                },
-            );
+        if let Some(block) = &mut item.default {
+            Self::allow_long_function(&mut attrs, &syn::Visibility::Inherited, &item.sig, block);
         }
 
         item.attrs = attrs;

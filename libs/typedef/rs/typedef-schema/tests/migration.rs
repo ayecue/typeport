@@ -8,6 +8,21 @@ use crate::support::expect_error;
 use crate::support::migration::{create_rename, parse_pair};
 
 #[test]
+fn should_convert_text_automatically_between_binary_encodings() {
+    let older = Schema::parse("struct Text { labels: record<string, list<string>> }").unwrap();
+    let newer =
+        Schema::parse("struct Text { labels: record<string<utf16le>, list<string<utf16le>>> }")
+            .unwrap();
+    let rules = VersionMigration::default();
+    let migration = TypeMigration::new(&older, &newer, &rules).unwrap();
+    for direction in [Direction::Up, Direction::Down] {
+        let conversions = migration.resolve_all_conversions(direction);
+        assert_eq!(conversions.len(), 1);
+        assert!(conversions[0].is_automatic());
+    }
+}
+
+#[test]
 fn should_pair_types_by_name_or_rename() {
     let (older, newer, rules) = parse_pair();
     let migration = TypeMigration::new(&older, &newer, &rules).unwrap();

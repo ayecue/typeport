@@ -61,7 +61,7 @@ impl RecordKey for Level {
 
 impl FromStr for Level {
     type Err = MemberTextError;
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> Result<Self, MemberTextError> {
         Ok(
             match text {
                 "Low" => Self::Low,
@@ -211,18 +211,22 @@ impl Encode<Binary> for Task {
 }
 
 impl Decode<Binary> for Task {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let client: String = Decode::<Binary>::decode(reader)?;
-        let level: Level = Decode::<Binary>::decode(reader)?;
-        let (owner, priority, retries) = if reader.minor() >= 1 {
-            let owner: String = Decode::<Binary>::decode(reader)?;
-            let priority: u8 = Decode::<Binary>::decode(reader)?;
-            let retries: u8 = Decode::<Binary>::decode(reader)?;
-            (owner, priority, retries)
+        let field_client: String = Decode::<Binary>::decode(reader)?;
+        let field_level: Level = Decode::<Binary>::decode(reader)?;
+        let (field_owner, field_priority, field_retries) = if reader.minor() >= 1 {
+            let field_owner: String = Decode::<Binary>::decode(reader)?;
+            let field_priority: u8 = Decode::<Binary>::decode(reader)?;
+            let field_retries: u8 = Decode::<Binary>::decode(reader)?;
+            (field_owner, field_priority, field_retries)
         } else {
             (
-                client.clone(),
-                match level {
+                field_client.clone(),
+                match field_level {
                     Level::Low => 1,
                     Level::High => 2,
                 },
@@ -230,11 +234,11 @@ impl Decode<Binary> for Task {
             )
         };
         Ok(Self {
-            client,
-            level,
-            owner,
-            priority,
-            retries,
+            client: field_client,
+            level: field_level,
+            owner: field_owner,
+            priority: field_priority,
+            retries: field_retries,
         })
     }
 }
@@ -258,20 +262,24 @@ pub struct TaskRef<'a> {
 }
 
 impl<'a> BorrowDecode<'a, Binary> for TaskRef<'a> {
+    #[allow(
+        clippy::similar_names,
+        reason = "bindings preserve the schema's field names"
+    )]
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let client: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let level: Level = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let (owner, priority, retries) = if reader.minor() >= 1 {
-            let owner: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-            let priority: u8 = BorrowDecode::<Binary>::decode_ref(reader)?;
-            let retries: u8 = BorrowDecode::<Binary>::decode_ref(reader)?;
-            (owner, priority, retries)
+        let field_client: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_level: Level = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let (field_owner, field_priority, field_retries) = if reader.minor() >= 1 {
+            let field_owner: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+            let field_priority: u8 = BorrowDecode::<Binary>::decode_ref(reader)?;
+            let field_retries: u8 = BorrowDecode::<Binary>::decode_ref(reader)?;
+            (field_owner, field_priority, field_retries)
         } else {
             (
-                client,
-                match level {
+                field_client,
+                match field_level {
                     Level::Low => 1,
                     Level::High => 2,
                 },
@@ -279,11 +287,11 @@ impl<'a> BorrowDecode<'a, Binary> for TaskRef<'a> {
             )
         };
         Ok(Self {
-            client,
-            level,
-            owner,
-            priority,
-            retries,
+            client: field_client,
+            level: field_level,
+            owner: field_owner,
+            priority: field_priority,
+            retries: field_retries,
         })
     }
     fn decode_ref_with_validation(

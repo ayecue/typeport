@@ -87,6 +87,7 @@ impl WebSocketDriver {
                 .await
                 .is_err()
             {
+                pending_bytes.set(0);
                 transport.handle_disconnect();
 
                 return;
@@ -100,15 +101,20 @@ impl WebSocketDriver {
         batches: &mut UnboundedReceiver<Bytes>,
         pending_bytes: &Cell<usize>,
     ) -> Result<(), tokio_tungstenite::tungstenite::Error> {
+        // `feed` can buffer bytes in the sink: count them until `flush` completes.
+        let mut written = 0;
         loop {
-            pending_bytes.set(pending_bytes.get().saturating_sub(batch.len()));
+            written += batch.len();
             sink.feed(Message::Binary(batch)).await?;
 
             match batches.try_recv() {
                 Ok(next_batch) => batch = next_batch,
-                Err(_) => return sink.flush().await,
+                Err(_) => break,
             }
         }
+        sink.flush().await?;
+        pending_bytes.set(pending_bytes.get() - written);
+        Ok(())
     }
 }
 
@@ -121,11 +127,16 @@ impl Driver for WebSocketDriver {
         "websocket"
     }
 
+    fn queued_bytes(&self) -> usize {
+        self.pending_bytes.get()
+    }
+
     fn send(&self, batch: OutboundRecord) {
         let pending_total = self.pending_bytes.get() + batch.len();
 
         if pending_total > self.max_pending_bytes {
             self.write_task.abort();
+            self.pending_bytes.set(0);
 
             let transport = self.transport.clone();
 
@@ -142,7 +153,9 @@ impl Driver for WebSocketDriver {
         } else {
             Bytes::from(batch.into_vec())
         };
-        let _ = self.batches.send(bytes);
+        if self.batches.send(bytes).is_err() {
+            self.pending_bytes.set(0);
+        }
     }
 
     fn scheduler(&self) -> &TokioScheduler {
