@@ -1,5 +1,6 @@
 use std::task::{Context, Poll};
 
+use super::deferral::DeferrableFrame;
 use super::exchange::{ChannelIo, ItemSource};
 use super::message::{Event, Flow, Message, OutboundState, OutputHandle};
 use super::state::ChannelState;
@@ -65,14 +66,14 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         let Some((kind, connection, exchange_id)) = target else {
             return;
         };
-        let Some(session) = self.find_session(connection) else {
-            return;
-        };
-        let _ = self.write_frame(
-            self.settings.bundle,
-            Some(connection),
-            session.minor(),
-            |frames| frames.write_credit(kind, exchange_id, count),
+
+        self.write_or_defer(
+            connection,
+            DeferrableFrame::Credit {
+                kind,
+                exchange_id,
+                count,
+            },
         );
     }
 

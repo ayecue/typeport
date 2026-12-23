@@ -125,6 +125,68 @@ public class QueuedBytesTests
     }
 
     [Fact]
+    public void Should_queue_notifications_while_the_ack_is_delayed()
+    {
+        var driver = new QueuingDriver { QueuedBytes = MaxBufferedBytes };
+        var channel = CreateChannel(driver);
+        channel.Send(CreateNotification(0));
+
+        driver.Transport!.Receive(FixtureSetup.CreateOpenBatch());
+        hub.RunReadyWork();
+        channel.Send(CreateNotification(1));
+        driver.QueuedBytes = 0;
+        now += CapacityRetryMilliseconds;
+        hub.RunReadyWork();
+
+        Assert.Equal(
+            ["Ack", DescribeNotification(0), DescribeNotification(1)],
+            driver.ReadFrames()
+        );
+    }
+
+    [Fact]
+    public void Should_reject_a_request_after_an_overload()
+    {
+        var driver = new QueuingDriver();
+        var channel = Connect(driver);
+        driver.ReadFrames();
+        driver.QueuedBytes = MaxBufferedBytes;
+
+        driver.Transport!.Receive(CreateRequestBatch(channel, exchangeId: 7));
+        hub.RunReadyWork();
+        var framesDuringOverload = driver.ReadFrames();
+        driver.QueuedBytes = 0;
+        now += CapacityRetryMilliseconds;
+        hub.RunReadyWork();
+
+        Assert.Empty(framesDuringOverload);
+        Assert.StartsWith("Failure(id 7, UnhandledMessage", Assert.Single(driver.ReadFrames()));
+    }
+
+    [Fact]
+    public void Should_drop_the_rejections_above_their_limit()
+    {
+        const int MaxDeferredRejections = 16_384;
+        var driver = new QueuingDriver();
+        var channel = Connect(driver);
+        driver.ReadFrames();
+        driver.QueuedBytes = MaxBufferedBytes;
+
+        for (var exchangeId = 0u; exchangeId <= MaxDeferredRejections; exchangeId++)
+        {
+            driver.Transport!.Receive(CreateRequestBatch(channel, exchangeId));
+        }
+        hub.RunReadyWork();
+        driver.QueuedBytes = 0;
+        now += CapacityRetryMilliseconds;
+        hub.RunReadyWork();
+        var frames = driver.ReadFrames();
+
+        Assert.Equal(MaxDeferredRejections, frames.Count);
+        Assert.StartsWith($"Failure(id {MaxDeferredRejections - 1},", frames[^1]);
+    }
+
+    [Fact]
     public void Should_skip_a_queued_notification_that_exceeds_the_message_limit()
     {
         var driver = new QueuingDriver();
@@ -195,6 +257,19 @@ public class QueuedBytesTests
                 var body = new BinaryWriter();
                 LogCodec.Write(body, new Log("adding"));
                 encoder.WriteEncodedMessage(Log.MessageType.Id, null, body.ToArray());
+            }
+        );
+
+    private static byte[] CreateRequestBatch(CalculatorChannel channel, uint exchangeId) =>
+        TestFrames.Encode(
+            Calculation.Definition.ChannelId,
+            Role.Client,
+            channel.Connection!.Value,
+            (_, encoder) =>
+            {
+                var body = new BinaryWriter();
+                AddCodec.Write(body, new Add(1, 2));
+                encoder.WriteEncodedMessage(Add.MessageType.Id, exchangeId, body.ToArray());
             }
         );
 

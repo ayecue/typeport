@@ -1,12 +1,16 @@
+use std::pin::pin;
+use std::task::Poll;
 use std::time::Duration;
 
-use duplex_core::{Channel, ChannelOptions, Error, ErrorCode, Role};
-use duplex_test_support::fixtures::calculator_client::{Add, Log, User};
+use duplex_core::{Channel, ChannelOptions, Error, ErrorCode, Limits, ResponseStream, Role};
+use duplex_test_support::fixtures::calculator_client::{Add, Count, Log, Phase, Progress, User};
 use duplex_test_support::fixtures::calculator_provider::Calculator;
-use duplex_test_support::future::poll_ready_output;
-use duplex_test_support::{Memory, MemoryQueue};
+use duplex_test_support::future::{poll, poll_ready_output};
+use duplex_test_support::{Memory, MemoryQueue, create_recorder};
 
+use crate::support::binary::create_progress;
 use crate::support::hub::create_message_recorder;
+use crate::support::streams::{WINDOW, create_send_recorder};
 
 const MAX_BUFFERED_BYTES: usize = 16 * 1024 * 1024;
 const CAPACITY_RETRY: Duration = Duration::from_millis(10);
@@ -20,6 +24,7 @@ type ChannelPair = (
 fn create_pair() -> ChannelPair {
     Memory::create_pair_with_options(ChannelOptions {
         health_check: None,
+        stream_window: Some(WINDOW),
         ..ChannelOptions::default()
     })
 }
@@ -41,6 +46,14 @@ fn send_log(user: &Channel<User, Memory>, text: &str) -> Result<(), Error> {
 fn advance_to_retry(queue: &MemoryQueue) {
     queue.advance(CAPACITY_RETRY);
     queue.deliver();
+}
+
+fn take_items(stream: &mut ResponseStream<Phase, u64, u32>) -> Vec<u32> {
+    std::iter::from_fn(|| match poll(&mut pin!(stream.next())) {
+        Poll::Ready(item) => item.map(|item| item.expect("each response item is readable")),
+        Poll::Pending => None,
+    })
+    .collect()
 }
 
 #[test]
@@ -128,4 +141,173 @@ fn should_discard_the_queued_notifications_with_their_connection() {
 
     assert_eq!(user.close_reason(), Some(ErrorCode::ClosedChannel));
     assert!(records.borrow().is_empty());
+}
+
+#[test]
+fn should_queue_messages_while_the_response_to_an_open_is_delayed() {
+    let (user, calculator, queue) = create_pair();
+    let (records, record) = create_recorder();
+
+    user.subscribe::<Progress>(move |progress, _next| {
+        record(progress.note.flatten().map(ToOwned::to_owned));
+    });
+    queue.stall(Role::Provider, MAX_BUFFERED_BYTES);
+    calculator
+        .send(&create_progress(Some(Some("before the open"))))
+        .expect("the notification is queued");
+    queue.deliver();
+    calculator
+        .send(&create_progress(Some(Some("after the open"))))
+        .expect("the notification is queued");
+    queue.resume(Role::Provider);
+    advance_to_retry(&queue);
+
+    assert_eq!(
+        *records.borrow(),
+        ["before the open", "after the open"].map(|note| Some(note.to_owned()))
+    );
+}
+
+#[test]
+fn should_grant_the_initial_credit_of_a_queued_request_after_an_overload() {
+    let mut items_during_overload = Vec::new();
+
+    for capacity in 1..100 {
+        let (user, calculator, queue) = create_pair_with_stalled_client(capacity);
+        let (tasks, _send_records) = create_send_recorder(&calculator);
+        let mut stream = user
+            .send(&Count { to: 3 })
+            .expect("the stream request is queued");
+
+        tasks.run(&queue);
+
+        let mut items = take_items(&mut stream);
+
+        items_during_overload.push(items.clone());
+        queue.resume(Role::Client);
+        queue.advance(CAPACITY_RETRY);
+        tasks.run(&queue);
+        items.extend(take_items(&mut stream));
+
+        assert_eq!(items, [1, 2, 3], "with a capacity of {capacity} bytes");
+        assert_eq!(poll_ready_output(stream.end()), Ok(6));
+    }
+
+    assert!(items_during_overload.contains(&vec![1]));
+}
+
+#[test]
+fn should_replenish_credit_after_an_overload() {
+    let (user, calculator, queue) = create_pair();
+    let (tasks, _send_records) = create_send_recorder(&calculator);
+
+    queue.deliver();
+
+    let mut stream = user
+        .send(&Count { to: WINDOW * 2 })
+        .expect("the stream request is sent");
+
+    tasks.run(&queue);
+    queue.stall(Role::Client, MAX_BUFFERED_BYTES);
+
+    let mut items = take_items(&mut stream);
+
+    tasks.run(&queue);
+
+    let items_during_overload = take_items(&mut stream);
+
+    queue.resume(Role::Client);
+    queue.advance(CAPACITY_RETRY);
+    tasks.run(&queue);
+    items.extend(take_items(&mut stream));
+
+    assert_eq!(items_during_overload, Vec::<u32>::new());
+    assert_eq!(items, (1..=WINDOW * 2).collect::<Vec<_>>());
+}
+
+#[test]
+fn should_cancel_a_request_after_an_overload() {
+    let (user, calculator, queue) = create_pair();
+    let (tasks, send_records) = create_send_recorder(&calculator);
+
+    queue.deliver();
+
+    let stream = user
+        .send(&Count { to: WINDOW * 2 })
+        .expect("the stream request is sent");
+
+    tasks.run(&queue);
+    queue.stall(Role::Client, MAX_BUFFERED_BYTES);
+    drop(stream);
+    tasks.run(&queue);
+
+    let count_during_overload = send_records.borrow().len();
+
+    queue.resume(Role::Client);
+    queue.advance(CAPACITY_RETRY);
+    tasks.run(&queue);
+
+    assert_eq!(count_during_overload, WINDOW as usize);
+    assert_eq!(
+        send_records.borrow().last(),
+        Some(&Err(Error::Rejection(ErrorCode::Cancellation)))
+    );
+}
+
+#[test]
+fn should_reject_a_request_after_an_overload() {
+    let (user, calculator, queue) = create_pair();
+    let _records = create_message_recorder(&calculator);
+
+    queue.deliver();
+    queue.stall(Role::Provider, MAX_BUFFERED_BYTES);
+
+    let mut sum = pin!(user.send(&Add { a: 1, b: 2 }).expect("the request is sent"));
+
+    queue.deliver();
+
+    let is_pending_during_overload = poll(&mut sum).is_pending();
+
+    queue.resume(Role::Provider);
+    advance_to_retry(&queue);
+
+    assert!(is_pending_during_overload);
+    assert_eq!(
+        poll_ready_output(sum),
+        Err(Error::Rejection(ErrorCode::Overload))
+    );
+}
+
+#[test]
+fn should_drop_the_rejections_above_the_limit_of_incoming_items() {
+    let (user, calculator, queue) = Memory::create_pair_with_options(ChannelOptions {
+        health_check: None,
+        limits: Limits {
+            incoming_items: 2,
+            ..Limits::DEFAULT
+        },
+        ..ChannelOptions::default()
+    });
+    let _records = create_message_recorder(&calculator);
+
+    queue.deliver();
+    queue.stall(Role::Provider, MAX_BUFFERED_BYTES);
+
+    let sums: Vec<_> = (0..3)
+        .map(|_| {
+            let sum = user.send(&Add { a: 1, b: 2 }).expect("the request is sent");
+
+            queue.deliver();
+
+            sum
+        })
+        .collect();
+
+    queue.resume(Role::Provider);
+    advance_to_retry(&queue);
+
+    let results: Vec<_> = sums.into_iter().map(|sum| poll(&mut pin!(sum))).collect();
+    let rejection = Poll::Ready(Err(Error::Rejection(ErrorCode::Overload)));
+
+    assert_eq!(results, [rejection.clone(), rejection, Poll::Pending]);
 }

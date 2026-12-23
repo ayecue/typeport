@@ -62,7 +62,7 @@ A `Hub` runs a thread's transports and channels. Their work runs as hub tasks, a
 - `Hub.Start` runs the hub on its own thread.
 - `Hub.RunReadyWork` runs due work on the calling thread; tests use it with a manual clock.
 
-`Transport.Receive` applies a batch's control frames and handles its messages for up to 1 ms or 1024 messages. The hub handles the remaining messages in later tasks, alternating between its transports, and drops them if their transport disconnects first.
+`Transport.Receive` applies a batch's control frames and handles its messages for up to 1 ms or 1024 messages. The hub handles the remaining messages in later tasks, alternating between its transports, and drops them if their transport disconnects first. Due timers run between tasks, so sustained traffic can't delay health checks indefinitely.
 
 A channel's `Send` throws a `ChannelException` with `ErrorCode.Overload` once 16 MiB await transmission. Within a router's method, the hub ignores that exception and drops the message; a task passed to `Hub.Post` must catch it. A driver that queues batches implements `IQueuingDriver`, so its unwritten bytes count toward the limit.
 

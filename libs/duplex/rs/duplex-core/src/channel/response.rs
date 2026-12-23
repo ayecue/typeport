@@ -1,5 +1,6 @@
 use std::task::{Context, Poll, ready};
 
+use super::deferral::DeferrableFrame;
 use super::exchange::{IncomingExchange, ItemSource};
 use super::message::RESPONSE_STREAM;
 use super::state::{ChannelState, FrameOptions};
@@ -266,18 +267,8 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
                 .map(|connection| (connection, message.exchange_id))
         };
 
-        if let Some((connection, exchange_id)) = target
-            && let Some(session) = self.find_session(connection)
-        {
-            let frame_options = FrameOptions {
-                connection,
-                bundle: self.settings.bundle,
-                minor: session.minor(),
-                is_exchange_start: false,
-            };
-            let _ = self.write_message_frame(id, &frame_options, |frames| {
-                frames.write_rejection(exchange_id, &rejection)
-            });
+        if let Some((connection, exchange_id)) = target {
+            self.write_rejection(connection, exchange_id, rejection);
         }
 
         self.try_finish(id, &error, false);
@@ -293,15 +284,12 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         exchange_id: u32,
         rejection: impl Into<Rejection>,
     ) {
-        let Some(session) = self.find_session(connection) else {
-            return;
-        };
-        let rejection = rejection.into();
-        let _ = self.write_frame(
-            self.settings.bundle,
-            Some(connection),
-            session.minor(),
-            |frames| frames.write_rejection(exchange_id, &rejection),
+        self.write_or_defer(
+            connection,
+            DeferrableFrame::Rejection {
+                exchange_id,
+                rejection: rejection.into(),
+            },
         );
     }
 }

@@ -42,7 +42,8 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         self.fragments.borrow_mut().clear();
         self.remove_fragment_mark();
         self.deadline.take();
-        self.queue_retry.take();
+        self.write_retry.take();
+        self.deferred_frames.borrow_mut().clear();
         self.messages
             .borrow_mut()
             .release_all(&Error::ChannelEnd(reason));

@@ -44,6 +44,7 @@ public abstract class ProviderChannel
     private const uint ConnectionMultiplier = 0x93d765dd;
     private const int ConnectionRotation = 15;
     private const long CapacityRetryMilliseconds = 10;
+    private const int MaxDeferredRejections = 16_384;
 
     private readonly Transport transport;
     private readonly ProtocolDefinition protocol;
@@ -52,6 +53,7 @@ public abstract class ProviderChannel
     private readonly Action detach;
     private readonly Queue<(MessageType Type, byte[] Body)> queue =
         new Queue<(MessageType, byte[])>();
+    private readonly Queue<Rejection> deferredRejections = new Queue<Rejection>();
     private readonly HashSet<uint> pendingExchangeIds = new HashSet<uint>();
     private IDisposable? healthCheckTimer;
     private IDisposable? capacityRetryTimer;
@@ -273,6 +275,7 @@ public abstract class ProviderChannel
     {
         CancelCapacityRetry();
         queue.Clear();
+        deferredRejections.Clear();
         if (connection != null)
         {
             transport.Release(GetRoute(connection.Value));
@@ -409,6 +412,10 @@ public abstract class ProviderChannel
     /// <summary>Returns false if notifications remain because the bytes awaiting transmission reached their limit.</summary>
     private bool SendQueue()
     {
+        if (!SendDeferredRejections())
+        {
+            return false;
+        }
         while (queue.Count > 0)
         {
             if (!transport.HasCapacity)
@@ -531,28 +538,49 @@ public abstract class ProviderChannel
         Violation? violation = null
     )
     {
-        var current = active;
-        if (current == null || current.Connection != connection)
+        // The peer controls the number of rejections.
+        if (active?.Connection != connection || deferredRejections.Count >= MaxDeferredRejections)
         {
             return;
         }
-        try
+        deferredRejections.Enqueue(new Rejection(exchangeId, code, violation));
+        SendDeferredRejections();
+    }
+
+    /// <summary>Returns false if rejections remain because the bytes awaiting transmission reached their limit.</summary>
+    private bool SendDeferredRejections()
+    {
+        while (deferredRejections.Count > 0)
         {
-            var frames = transport.Begin(
-                GetRoute(connection),
-                current.Protocol.Minor,
-                settings.MaxMessage
-            );
+            if (!transport.HasCapacity)
+            {
+                RetryWithCapacity(() => SendQueue());
+                return false;
+            }
+            var rejection = deferredRejections.Dequeue();
             try
             {
-                frames.WriteRejection(exchangeId, code, violation);
+                var frames = transport.Begin(
+                    GetRoute(active!.Connection),
+                    active.Protocol.Minor,
+                    settings.MaxMessage
+                );
+                try
+                {
+                    frames.WriteRejection(
+                        rejection.ExchangeId,
+                        rejection.Code,
+                        rejection.Violation
+                    );
+                }
+                finally
+                {
+                    transport.Commit();
+                }
             }
-            finally
-            {
-                transport.Commit();
-            }
+            catch (ChannelException) { }
         }
-        catch (ChannelException) { }
+        return true;
     }
 
     private void ReadFrames(byte[] batch, int start, int end, uint connection, byte core)
@@ -788,6 +816,22 @@ public abstract class ProviderChannel
         {
             WriteRejection(connection, head.Value.Id.Value, ErrorCode.Overload);
         }
+    }
+
+    private sealed class Rejection
+    {
+        public Rejection(uint exchangeId, ErrorCode code, Violation? violation)
+        {
+            ExchangeId = exchangeId;
+            Code = code;
+            Violation = violation;
+        }
+
+        public uint ExchangeId { get; }
+
+        public ErrorCode Code { get; }
+
+        public Violation? Violation { get; }
     }
 
     private sealed class ActiveSession

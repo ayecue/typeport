@@ -3,14 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NO_CONNECTION } from '../../src/const.js';
 import { ErrorCode, FrameKind } from '../../src/definition.generated.js';
 import { ChannelError, Role } from '../../src/index.js';
+import * as client from '../calculator.client.generated.js';
 import * as provider from '../calculator.provider.generated.js';
 import {
   ack,
+  addFrame,
+  Adder,
   CONNECTION,
   createConnectedClient,
+  createConnectedProvider,
   createProgress,
   createProvider,
   HEALTH_CHECK,
+  logFrame,
   MemoryDriver,
   NO_CHECKS,
   open,
@@ -18,7 +23,8 @@ import {
   settle,
   zeroRandomValues
 } from '../support/channel.js';
-import { encodeBody, type TestFrame } from '../support/frames.js';
+import { encodeBody, type TestFrame, writeToHex } from '../support/frames.js';
+import { STREAM_OPTIONS, WINDOW } from '../support/streams.js';
 
 const MAX_BUFFERED_BYTES = 16 * 1024 * 1024;
 const CAPACITY_RETRY_MS = 10;
@@ -63,6 +69,14 @@ function progressFrame(index: number): TestFrame {
     id: undefined,
     body: encodeBody(createProgress(`notification ${index}`))
   };
+}
+
+function creditFrame(count: number): TestFrame {
+  return { kind: FrameKind.ResponseCredit, id: 0, count };
+}
+
+function itemFrame(item: number): TestFrame {
+  return { kind: FrameKind.ResponseItem, id: 0, body: writeToHex((writer) => writer.writeU32(item)) };
 }
 
 function takeFrames(driver: MemoryDriver): TestFrame[] {
@@ -172,6 +186,122 @@ describe('a channel over an overloaded transport', () => {
 
     expect(framesDuringOverload).toEqual([ack()]);
     expect(takeFrames(driver)).toEqual([ack(), progressFrame(1)]);
+  });
+
+  it('should queue messages while the response to an open is delayed', async () => {
+    const { driver, calculator } = await createProvider();
+
+    driver.queuedBytes = MAX_BUFFERED_BYTES;
+    calculator.send(createProgress('notification 0'));
+    driver.deliver(Role.Provider, NO_CONNECTION, open());
+    await settle();
+    calculator.send(createProgress('notification 1'));
+    driver.queuedBytes = 0;
+    await advanceToRetry();
+
+    expect(takeFrames(driver)).toEqual([ack(), progressFrame(0), progressFrame(1)]);
+  });
+
+  it('should grant the initial credit of a queued request after the overload', async () => {
+    const driver = new StalledDriver();
+    const user = new client.UserChannel(driver, STREAM_OPTIONS);
+
+    await settle();
+    driver.take();
+
+    const stream = user.send(new client.Count({ to: 3 }));
+
+    user.send(new client.Log({ text: 'log' }));
+    driver.queuedBytes = MAX_BUFFERED_BYTES - 1;
+    driver.deliver(Role.Client, NO_CONNECTION, ack());
+    await settle();
+
+    const framesDuringOverload = takeFrames(driver);
+
+    driver.resumePeer();
+    await advanceToRetry();
+
+    expect(framesDuringOverload).toMatchObject([{ kind: FrameKind.Message, typeId: client.Count.id, id: 0 }]);
+    expect(takeFrames(driver)).toEqual([creditFrame(WINDOW - 1), logFrame('log')]);
+    stream.cancel();
+  });
+
+  it('should replenish credit after the overload', async () => {
+    const { driver, user } = await createConnectedClient(STREAM_OPTIONS);
+    const stream = user.send(new client.Count({ to: WINDOW }));
+    const items: number[] = [];
+
+    await settle();
+    driver.take();
+    driver.queuedBytes = MAX_BUFFERED_BYTES;
+    driver.deliver(Role.Client, CONNECTION, ...Array.from({ length: WINDOW / 2 }, (_, index) => itemFrame(index + 1)));
+    for await (const item of stream) if (items.push(item) === WINDOW / 2) break;
+    await settle();
+
+    const framesDuringOverload = takeFrames(driver);
+
+    driver.queuedBytes = 0;
+    await advanceToRetry();
+
+    expect(items).toHaveLength(WINDOW / 2);
+    expect(framesDuringOverload).toEqual([]);
+    expect(takeFrames(driver)).toContainEqual(creditFrame(WINDOW / 2));
+  });
+
+  it('should cancel a request after the overload', async () => {
+    const { driver, user } = await createConnectedClient();
+    const controller = new AbortController();
+    const sum = user.send(new client.Add({ a: 1n, b: 2n }), { signal: controller.signal });
+
+    await settle();
+    driver.take();
+    driver.queuedBytes = MAX_BUFFERED_BYTES;
+    controller.abort();
+    await expect(sum).rejects.toEqual(ChannelError.reject(ErrorCode.Cancellation));
+
+    const framesDuringOverload = takeFrames(driver);
+
+    driver.queuedBytes = 0;
+    user.send(new client.Log({ text: 'log' }));
+    await advanceToRetry();
+
+    expect(framesDuringOverload).toEqual([]);
+    expect(takeFrames(driver)).toEqual([{ kind: FrameKind.Cancel, id: 0 }, logFrame('log')]);
+  });
+
+  it('should reject a request after the overload', async () => {
+    const { driver, calculator } = await createConnectedProvider();
+
+    calculator.use(new Adder());
+    driver.queuedBytes = MAX_BUFFERED_BYTES;
+    driver.deliver(Role.Provider, CONNECTION, addFrame(0, 1n, 2n));
+    await advanceToRetry();
+
+    const framesDuringOverload = takeFrames(driver);
+
+    driver.queuedBytes = 0;
+    await advanceToRetry();
+
+    expect(framesDuringOverload).toEqual([]);
+    expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.Failure, id: 0, code: ErrorCode.Overload }]);
+  });
+
+  it('should drop the rejections above the limit of ready items', async () => {
+    const { driver } = await createConnectedProvider({ ...NO_CHECKS, limits: { readyItems: 2 } });
+
+    driver.queuedBytes = MAX_BUFFERED_BYTES;
+    for (const id of [0, 1, 2]) {
+      driver.deliver(Role.Provider, CONNECTION, addFrame(id, 1n, 2n));
+      await settle();
+    }
+
+    driver.queuedBytes = 0;
+    await advanceToRetry();
+
+    expect(takeFrames(driver)).toMatchObject([
+      { kind: FrameKind.Failure, id: 0 },
+      { kind: FrameKind.Failure, id: 1 }
+    ]);
   });
 
   it('should drop a ping, and complete a close', async () => {

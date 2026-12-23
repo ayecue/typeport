@@ -1,5 +1,6 @@
 mod close;
 mod connection;
+mod deferral;
 mod effects;
 mod exchange;
 mod fragments;

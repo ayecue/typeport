@@ -1,10 +1,10 @@
-use std::rc::Weak;
 use std::task::{Context, Poll, ready};
 
 use typecast_core::Codec;
 use typedef_core::Validation;
 
 use super::SendOptions;
+use super::deferral::DeferrableFrame;
 use super::exchange::{ItemSource, OutgoingExchange};
 use super::message::{
     Event, Flow, INITIAL_CREDIT, MESSAGE_STREAM, Message, OutboundState, PendingBody,
@@ -19,7 +19,6 @@ use crate::error::Error;
 use crate::keys::{EntryId, Work};
 use crate::migration::{MessageWrite, MessageWriteBody, SegmentWrite, Session};
 use crate::protocol::{Exchange, MessageRequirementTable, MessageSegment, Peer};
-use crate::transport::TransportState;
 
 type HandleOf<M> = <<M as crate::protocol::Message>::Exchange as Exchange>::Handle;
 
@@ -208,8 +207,8 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
         };
 
         while self.messages.borrow().queued_count() > 0 {
-            if !transport.has_capacity() {
-                self.schedule_queue_retry(&transport);
+            if !self.flush_deferred_frames() || !transport.has_capacity() {
+                self.schedule_write_retry(&transport);
 
                 return false;
             }
@@ -257,29 +256,7 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
             }
         }
 
-        self.queue_retry.take();
-
         true
-    }
-
-    fn schedule_queue_retry(&self, transport: &TransportState<D>) {
-        if self.queue_retry.borrow().is_some() {
-            return;
-        }
-
-        let this = Weak::clone(&self.this);
-        let timer = transport.schedule_capacity_retry(move || {
-            let Some(channel) = this.upgrade() else {
-                return;
-            };
-
-            channel.queue_retry.take();
-            if let Ok(Some((connection, session))) = channel.active_target() {
-                channel.flush_queue(connection, &session);
-            }
-        });
-
-        self.queue_retry.replace(Some(timer));
     }
 
     pub(crate) fn release_on_settle(&self, id: EntryId, event: Event, stream_error: &Error) {
@@ -343,16 +320,8 @@ impl<P: Peer, D: Driver> ChannelState<P, D> {
             exchange_id
         };
 
-        if let Some((connection, session)) = route {
-            let frame_options = FrameOptions {
-                connection,
-                bundle: self.settings.bundle,
-                minor: session.minor(),
-                is_exchange_start: false,
-            };
-            let _ = self.write_message_frame(id, &frame_options, |frames| {
-                frames.write_cancel(exchange_id)
-            });
+        if let Some((connection, _)) = route {
+            self.write_or_defer(connection, DeferrableFrame::Cancel { exchange_id });
         }
     }
 
