@@ -1,5 +1,69 @@
 # typecast-binary-layout
 
+## 0.6.0 · 2026-12-23
+
+### Minor changes
+
+- Select `string<utf16le>` for UTF-16LE binary fields and Duplex payloads. `string` and `string<utf8>` retain the existing UTF-8 layout and fingerprints. Switching encodings requires a new schema or protocol major. String constraints still count UTF-8 bytes. Rust generator extensions matching `TypeRef::String` or `TypeShape::String` now receive the encoding before the requirements.
+
+### Patch changes
+
+- typeport-generator-rs, typecast-binary, typecast-core, @typeport/duplex-core, @typeport/typecast-binary: Rust binary writers use `Encode::encode_items` to write lists of bytes, booleans and floating-point values in bulk. The default method encodes each item in order. Rust generation formats modules without cloning their syntax trees.
+
+  TypeScript Duplex writes the last slice directly into an independently owned batch using `BinaryWriter.fromPrefix`. Outgoing requests allocate a delivery queue only when stream items need to wait.
+- typecast-binary-layout-rs, typecast-core, typecast-json, typecast-json-rs, typecast-module-rs, typecast-stream, typecast-termbase-rs, typedef-core, typedef-rs, @typeport/typecast-binary, @typeport/typecast-core, @typeport/typecast-json, Typeport.Typecast.Json: JSON writers check enum record keys at the same minor as enum values. Regenerate Rust modules to pick up the key metadata and the fixes for fields that shadow decoder variables and enum members named `Err`. Rust's default JSON writer uses the newest minor.
+
+  TypeScript preserves a leading U+FEFF in binary strings, avoids unnecessary UTF-8 copies, rejects out-of-range JSON floats and unpaired surrogates, and requires mandatory fields to be present on the decoded object. `ImportMinorMapping.resolve` now also accepts a mapping directly as a static method. Large newline-delimited records no longer grow byte by byte in Rust, and .NET handles the maximum configured length without overflow.
+- Typeport.Duplex.Driver.Stream, Typeport.Typecast.Binary: `LengthEnvelope.WriteHeader` appends a length prefix to an existing binary writer. The Duplex stream driver reuses that writer across direct and queued writes, avoiding per-record header allocations.
+- duplex-cs, Typeport.Duplex.Core, Typeport.Duplex.Driver.Stream, Typeport.Duplex.Security.Sources, Typeport.Duplex.Security: `Typeport.Duplex.Security` encrypts .NET transports with the same Noise handshake as Rust and TypeScript, with optional identities and signed batches. `Transport`, `StreamDriver` and `TcpProvider` take it as `security`. Protocols that declare `security` now connect on .NET once their provider is regenerated; their generated code requires `Typeport.Duplex.GeneratedCode_0_6`.
+- Typeport.Duplex.Core, Typeport.Duplex.Driver.Stream: A .NET TCP client that stops reading no longer blocks the other connections of its hub. `StreamDriver` writes a batch of up to 2 KiB immediately when the socket polls as writable, and queues other batches for a writer thread per connection. Batches of up to 16 KiB share one write with their length header. `StreamDriver.Dispose` writes the batches already sent before it closes the stream, for at most 5 seconds.
+
+  Channels fail new writes as `Overload` once 16 MiB await transmission, including the bytes a driver reports through the new `IQueuingDriver.QueuedBytes`. An `Overload` thrown by a send inside a router's method drops that message instead of ending the hub's thread.
+- duplex-core, @typeport/duplex-core, Typeport.Duplex.Core: An incomplete notification no longer causes a scan of all waiting work for every new message. Fragments from other connections and repeated handshakes no longer interfere with reassembly. Oversized duplicate requests cannot reject the original pending request.
+
+  In Rust and TypeScript, oversized final responses now release the pending request slot. TypeScript also drains deferred stream credit without repeatedly scanning removed grants.
+
+  TypeScript and .NET discard queued notifications from an earlier session even when the connection id is reused. In .NET, an old request can no longer consume a new session's pending exchange id.
+- duplex-core, @typeport/duplex-core: Secure transports encrypt with native code: Node uses `node:crypto` for ciphers, keys and signatures, and Rust uses `ring` for ChaCha20-Poly1305. Browsers and WebAssembly keep the previous implementations. The encrypted format is unchanged, so old and new peers connect. Building the Rust `security` feature now needs a C compiler, except for WebAssembly.
+- duplex-core, @typeport/duplex-core, Typeport.Duplex.Core: Messages queued before a connection are no longer lost when 16 MiB already await transmission. A provider responds to an `Open` once its `Ack` can be written; before, it became active although the client never received the `Ack`. Queued messages stay in order until they can be written. Once connected, new messages fail as `Overload` until then.
+
+  Stream credit, cancellations and rejections are no longer lost at this limit; they are written once there is capacity. Deferred credit is discarded with its stream. Before, a stream could stall, a canceled request could keep running, and a rejected request could remain without a response.
+
+  In TypeScript, health checks, `close`, cancellations and reads from a stream no longer throw `Overload`.
+
+  TypeScript no longer grants credit for items read after the end of their stream.
+- duplex-core, duplex-rs, typecast-binary, typecast-binary-layout-rs, typecast-stream: Rust Duplex channels can borrow incoming request data with `handle_ref`. Register it before other handlers for that request and call `into_owned()` to retain or forward the request. Bindings with borrowed requests require the 0.6 Duplex runtime contract. Existing bindings and owned handlers continue to work. Binary readers use SIMD UTF-8 validation on supported targets, and fragmented records reserve space for the tail once at least half the record has arrived.
+- duplex-core, @typeport/duplex-core, @typeport/duplex-driver-stream, @typeport/typecast-stream, Typeport.Duplex.Core: Rust and TypeScript Duplex check the 1 ms processing budget between handlers. Rust also transfers pending work to another scheduler if the connection due to run it is dropped.
+
+  The .NET hub handles at most 1024 messages or 1 ms of messages per task, and alternates between its transports. Before, a transport handled every message of a batch before another transport could run. `Transport.Receive` can now return before all messages of its batch are handled; the remaining ones run as hub tasks, or are dropped if the transport disconnects first, as in Rust and TypeScript.
+
+  The .NET hub alternates between tasks and due timers. Before, timers such as health checks waited until no task was left, which sustained traffic could delay indefinitely. An interval that is overdue by several periods now runs once instead of once per period.
+
+  The Node stream driver can reuse storage for split batches of fragments. TypeScript receivers opt in with `receiveReusable`, and `RecordStream.process` accepts an optional callback for assembled records. Returning `true` releases the array for reuse.
+
+  The TypeScript frame encoder calls the negotiated payload codec directly, avoiding a callback allocation for each message and stream item.
+- duplex-core, @typeport/duplex-core, @typeport/duplex-driver-stream, @typeport/typecast-binary, @typeport/typecast-core, @typeport/typecast-stream: Small writes queued behind a large Duplex request no longer flush a fragment on every write. Rust and TypeScript preserve channel order and count all pending bytes toward the transport limit. The Node stream driver groups large socket batches with their length headers without copying the payload. TypeScript length-prefixed envelopes can expose `readRecordHeader` so the stream reader can assemble split records directly in the receiving array.
+- @typeport/duplex-core, @typeport/duplex-driver-stream: The Node stream driver groups stream items, credit updates and response endings written by promise continuations in the same turn. Short batches use one buffer for the length and payload. The wire format and credit rules are unchanged.
+
+  Custom TypeScript drivers can opt into this scheduling with `deferStreamFlush`. Existing drivers keep their current flush behavior.
+- duplex-core, typecast-stream, @typeport/duplex-core: Duplex updates adaptive stream windows only when the largest observed item grows and stops replenishing credit when draining completed responses. Rust routes reassembled requests without copying the complete frame and avoids doubling the assembly buffer for a short final chunk.
+
+  TypeScript `sendAll` finishes when the last item uses the remaining credit and excludes waits for response credit from the handler timeout. Channels sharing a batch now use integer fragment sizes in bytes even when the batch length is not evenly divisible among them.
+
+  On Node.js, Duplex uses `Buffer.concat` for large contiguous payloads in the final slice. Drivers still receive an independently transferable `Uint8Array` for each batch.
+- duplex-rs, typeport-generator-rs, typecast-binary-layout-rs, typecast-json-rs, typecast-termbase-rs, typedef-rs: Generated Rust passes `cargo clippy -- -D warnings -W clippy::pedantic` without allowances in the crate that includes it. Long numbers have digit separators (`4_294_967_295`, `100_000.25`), impls elide lifetimes they name once, conversions to owned values name `into_owned` instead of a closure, defaults name their type, match branches with the same value are joined, a `bool` map with one value for both is that value, and a field read with a single key or a `bool` source is an `if`. What a schema itself states gets a narrow `#[allow(..., reason = ...)]` on the generated item: a float bound close to a constant such as `f32(-1.5708..=1.5708)` (`clippy::approx_constant`, which denies by default), enum variants named after their enum or sharing a word, structs of more than three `bool` fields, fields named after their struct, optional fields that may be null (`Option<Option<T>>`) and functions with one part per schema item. Generated send and migration methods document their errors. The generated `attach_dispatch` takes the dispatch as `&Rc<T>` instead of `Rc<T>`: callers pass `&Rc::new(dispatch)`.
+- typeport-cli, typedef-commands, typedef-schema, typedef-schema-history, reman-typeport, reman-es-typeport: `typeport generate` reports conflicting outputs before writing. `typeport lock` validates the requested definitions and their open dependencies before locking, and `typeport check` verifies generated notes. The Reman worker reads versions and lock state from `.history/*.data` and recognizes imports across whitespace and comments.
+- @typeport/typecast-core, @typeport/typecast-json, @typeport/typecast-stream, Typeport.Typecast.Core, Typeport.Typecast.Json, Typeport.Typecast.Stream: TypeScript and .NET stream readers resume newline searches at the first unread chunk of an incomplete JSON record. Custom envelopes can opt in through `resumeRecord` or `IResumableEnvelope`.
+- typecast-json, @typeport/typecast-json, Typeport.Typecast.Json: JSON codecs format and read values with less work, and write the same text. TypeScript uses Node's `Buffer` for base64 where it exists, checks strings with `String.prototype.isWellFormed`, and tries at most three more precisions for a 32-bit float that needs more than six digits. Rust formats 32-bit floats directly, reads integers in one pass, and searches escaped strings with `memchr`. .NET copies strings that require no escaping directly, and escapes others without a `StringBuilder`.
+- duplex-core, duplex-driver-stream, duplex-driver-websocket, @typeport/duplex-core, @typeport/duplex-driver-http, @typeport/duplex-driver-stream, @typeport/duplex-driver-websocket: The 16 MiB limit on bytes awaiting transmission now counts the batches a driver has queued but not yet written, through the new `Driver::queued_bytes` (Rust) and `Driver.getQueuedBytes` (TypeScript), which default to 0. The stream drivers report their unwritten bytes, so new writes over a stream whose peer stopped reading fail as `Overload` instead of queueing without limit. A stream driver whose write fails drops its queue and reports no queued bytes.
+
+  WebSocket drivers count outstanding bytes through flush in Rust and while connecting or buffered by the browser in TypeScript. The TypeScript HTTP driver counts queued and in-flight POST bodies, splits requests between complete batches at `maxPostBytes` (16 MiB by default), and creates a queue on reconnect. A single framed batch larger than the configured maximum disconnects the transport.
+
+  When only one channel is sending, both transports can send keyed bundles in order without grouping channels by bundle.
+- typeport-generator-rs, typecast-binary, typecast-core, typedef-schema: Rust binary readers decode fixed-width primitive lists in bulk. `Decode` and `BorrowDecode` provide default methods for consecutive items so existing codecs keep their scalar behavior.
+
+  Schema history replay and version comparison index item paths and declaration names. The Rust generator avoids cloning function bodies when checking their formatted length.
+
 ## 0.5.1 · 2026-12-16
 
 ### Patch changes

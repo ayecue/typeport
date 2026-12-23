@@ -1,6 +1,6 @@
 {
   "name": "@typeport/handle-error",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Reports an error to the host without throwing it",
   "license": "MIT",
   "repository": {

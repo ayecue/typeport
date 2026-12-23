@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "reman-es-typeport"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "reman-es-core",
@@ -623,7 +623,7 @@ dependencies = [
 
 [[package]]
 name = "reman-typeport"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "reman-es-typeport",
@@ -1051,7 +1051,7 @@ dependencies = [
 
 [[package]]
 name = "typedef-schema-definition"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "logos",
  "regex-automata",
@@ -1060,7 +1060,7 @@ dependencies = [
 
 [[package]]
 name = "typedef-schema-history"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "serde_json",
  "thiserror",
