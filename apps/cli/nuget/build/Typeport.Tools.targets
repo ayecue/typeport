@@ -1,13 +1,13 @@
 <Project>
   <PropertyGroup>
-    <TypeportOutput Condition="'$(TypeportOutput)' == ''"
-      >$(IntermediateOutputPath)typeport/</TypeportOutput>
     <TypeportNamespace Condition="'$(TypeportNamespace)' == ''"
       >$(RootNamespace).Generated</TypeportNamespace>
   </PropertyGroup>
 
   <Target Name="_TypeportCollectFolders" Condition="'@(TypeportSchema)@(TypeportProtocol)' != ''">
     <PropertyGroup>
+      <TypeportOutput Condition="'$(TypeportOutput)' == ''"
+        >$(IntermediateOutputPath)typeport/</TypeportOutput>
       <_TypeportOutputFolder>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(TypeportOutput)'))</_TypeportOutputFolder>
       <_TypeportRoots>@(TypeportRoot->'--root &quot;%(FullPath)&quot;', ' ')</_TypeportRoots>
     </PropertyGroup>
@@ -43,9 +43,14 @@
         OutputFile="$(_TypeportOutputFolder)%(Filename)%(Extension)%(FileSuffix).g.cs"
       />
       <_TypeportInput Include="%(_TypeportFolder.FullPath)/model.*;%(_TypeportFolder.FullPath)/.history/*.data" />
-      <_TypeportInput Include="$(MSBuildProjectFullPath)" />
+      <_TypeportInput Include="$(MSBuildProjectFullPath);$(TypeportExe);$(MSBuildThisFileFullPath)" />
+      <_TypeportDestination Include="@(_TypeportFolder->'%(OutputFile)')" />
     </ItemGroup>
 
+    <Error
+      Condition="'@(_TypeportDestination->Count())' != '@(_TypeportDestination->Distinct()->Count())'"
+      Text="Typeport.Tools: conflicting output paths: @(_TypeportDestination, ', '). Use distinct folder names and specify each protocol role once."
+    />
     <Error
       Condition="!Exists('$(TypeportExe)')"
       Text="Typeport.Tools has no typeport binary for $(TypeportRid) at $(TypeportExe); set TypeportExe to a typeport binary."
@@ -75,9 +80,13 @@
     Condition="'@(TypeportSchema)@(TypeportProtocol)' != ''"
   >
     <ItemGroup>
-      <Compile Remove="@(_TypeportFolder->'%(OutputFile)')" />
-      <Compile Include="@(_TypeportFolder->'%(OutputFile)')" />
-      <FileWrites Include="@(_TypeportFolder->'%(OutputFile)')" />
+      <Compile
+        Remove="@(_TypeportDestination)"
+        MatchOnMetadata="FullPath"
+        MatchOnMetadataOptions="PathLike"
+      />
+      <Compile Include="@(_TypeportDestination)" />
+      <FileWrites Include="@(_TypeportDestination)" />
     </ItemGroup>
   </Target>
 </Project>

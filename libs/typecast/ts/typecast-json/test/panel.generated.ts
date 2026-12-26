@@ -5,7 +5,7 @@ import { GENERATED_CODE_0_1 as TYPEDEF_CORE_0_1 } from "@typeport/typedef-core";
 import { GENERATED_CODE_0_1 as TYPECAST_JSON_0_1 } from "../src/index.js";
 [TYPEDEF_CORE_0_1, TYPECAST_JSON_0_1];
 
-import * as l from "./limits.generated.js";
+import * as TypeportL from "./limits.generated.js";
 export class Panel {
   static readonly tags: ReadonlyArray<Tag> = [];
   static readonly fields: ReadonlyArray<FieldMetadata> = [{
@@ -13,7 +13,7 @@ export class Panel {
     property: "limits",
     type: {
       kind: "struct",
-      resolve: () => l.Limits
+      resolve: () => TypeportL.Limits
     },
     tags: []
   }, {
@@ -21,7 +21,7 @@ export class Panel {
     property: "level",
     type: {
       kind: "enumeration",
-      resolve: () => l.Level
+      resolve: () => TypeportL.Level
     },
     tags: []
   }];
@@ -29,22 +29,22 @@ export class Panel {
   constructor(body: Panel.Init) {
     this[BODY] = {
       ...body,
-      limits: body.limits ?? new l.Limits({}),
-      level: body.level ?? l.Level.Info
+      limits: body.limits ?? new TypeportL.Limits({}),
+      level: body.level ?? TypeportL.Level.Info
     };
   }
-  get limits(): l.Limits {
+  get limits(): TypeportL.Limits {
     return this[BODY].limits;
   }
-  get level(): l.Level {
+  get level(): TypeportL.Level {
     return this[BODY].level;
   }
   static readonly jsonFields: ReadonlyArray<JsonFieldEntry> = [{
     property: "limits",
-    codec: JsonValue.createDeclaredCodec(() => l.Limits)
+    codec: JsonValue.createDeclaredCodec(() => TypeportL.Limits)
   }, {
     property: "level",
-    codec: JsonValue.createEnumeration("Level", () => l.Level)
+    codec: JsonValue.createEnumeration("Level", () => TypeportL.Level)
   }];
   static readonly jsonStruct: JsonStruct<Panel> = new JsonStruct(this, "Panel");
   writeJson(writer: JsonWriter): void {
@@ -56,11 +56,11 @@ export class Panel {
 }
 export namespace Panel {
   export interface Fields {
-    limits: l.Limits;
-    level: l.Level;
+    limits: TypeportL.Limits;
+    level: TypeportL.Level;
   }
   export interface Init {
-    limits?: l.Limits;
-    level?: l.Level;
+    limits?: TypeportL.Limits;
+    level?: TypeportL.Level;
   }
 }

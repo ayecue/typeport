@@ -3,9 +3,11 @@
 
 [assembly: global::Typeport.Typedef.Core.GeneratedCode_0_1]
 [assembly: global::Typeport.Typecast.Binary.GeneratedCode_0_1]
-[assembly: global::Typeport.Duplex.GeneratedCode_0_6]
+[assembly: global::Typeport.Duplex.GeneratedCode_1_0]
 
-namespace Typeport.Duplex.TestSupport.Vault;
+[assembly: global::Typeport.Duplex.GeneratedProviderCode_1_0]
+
+namespace Typeport.Duplex.TestSupport.Vault.Provider;
 
 
 public sealed class Reveal : global::Typeport.Duplex.Message
@@ -16,13 +18,9 @@ public sealed class Reveal : global::Typeport.Duplex.Message
         since: 0,
         sender: global::Typeport.Duplex.Role.Client,
         limit: 65536,
-        hasResponse: true,
-        hasStream: false,
-        write: (message, writer) => RevealCodec.Write(writer, (Reveal)message),
-        read: reader => RevealCodec.Read(reader),
+        exchange: new global::Typeport.Duplex.ExchangeType(timeout: null, requestStream: null, responseStream: null, responseEnd: RevealCodec.ResponseEndPayload, failure: null),
         tags: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(),
-        fields: new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("name", typeof(string), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Reveal)instance).Name) },
-        create: values => new Reveal((string)values[0]!));
+        fields: new global::Typeport.Duplex.MessageField[] { global::Typeport.Duplex.MessageField.Create<string>("name", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()) });
 
     public Reveal(string name)
     {
@@ -36,6 +34,28 @@ public sealed class Reveal : global::Typeport.Duplex.Message
 
 public static class RevealCodec
 {
+    public static readonly global::Typeport.Duplex.PayloadType<string> ResponseEndPayload = new global::Typeport.Duplex.PayloadType<string>("Reveal.ResponseEnd");
+    public static readonly global::Typeport.Duplex.PayloadOperations<string> ResponseEndOperations = new global::Typeport.Duplex.PayloadOperations<string>(ResponseEndPayload, WriteResponseEnd, ReadResponseEnd);
+
+    private static void WriteResponseEnd(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, string value)
+    {
+        writer.WriteString(value);
+    }
+
+    private static string ReadResponseEnd(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
+    {
+        var value = reader.ReadString();
+        return value;
+    }
+
+    internal static global::Typeport.Duplex.MessageOperations CreateOperations(global::Typeport.Duplex.MessageType type) => new global::Typeport.Duplex.MessageOperations<Reveal>(
+        type,
+        Write,
+        Read,
+        values => new Reveal((string)values[0]!),
+        global::Typeport.Duplex.ExchangeOperations.Create<global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, string>(type.Exchange!),
+        message => message.Name);
+
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Reveal value)
     {
         writer.WriteString(value.Name);
@@ -58,12 +78,38 @@ public static class Vault
         versions: new[] { new global::Typeport.Duplex.VersionInfo(1468975434u, null, false) },
         messages: new[] { global::System.Array.Empty<global::Typeport.Duplex.MessageType>(), new[] { Reveal.MessageType } },
         security: global::Typeport.Duplex.SecurityLevel.Authentication,
+        requiredCapabilities: global::Typeport.Duplex.Capabilities.None,
         requiresSignedBatches: false,
         flavours: global::System.Array.Empty<global::Typeport.Duplex.Flavour>(),
         tags: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>());
+
+    public static readonly global::Typeport.Duplex.ProtocolBinding Binding = new global::Typeport.Duplex.ProtocolBinding(
+        Definition,
+        new global::Typeport.Duplex.MessageOperations[] { RevealCodec.CreateOperations(Reveal.MessageType) },
+        new global::Typeport.Duplex.PayloadOperations[] { RevealCodec.ResponseEndOperations });
+}
+
+public class KeeperRouter : global::Typeport.Duplex.Router
+{
+    public virtual global::System.Threading.Tasks.ValueTask<string> HandleReveal(Reveal message, global::Typeport.Duplex.IRequestContext<string> context) => throw new global::Typeport.Duplex.UnhandledRequestException();
+
+    public override void Notify(global::Typeport.Duplex.Message message)
+    {
+    }
+
+    public override global::System.Threading.Tasks.ValueTask<object?> DispatchAsync(global::Typeport.Duplex.Message message, global::Typeport.Duplex.IInboundRequest request)
+    {
+        switch (message)
+        {
+            case Reveal body: return AwaitResultAsync(HandleReveal(body, request.GetContext<string>()));
+            default: return base.DispatchAsync(message, request);
+        }
+    }
 }
 
 public sealed class KeeperChannel : global::Typeport.Duplex.ProviderChannel
 {
-    public KeeperChannel(global::Typeport.Duplex.Transport transport, global::Typeport.Duplex.ChannelOptions? options = null) : base(transport, Vault.Definition, global::Typeport.Duplex.Router.None, options) { }
+    public KeeperChannel(global::Typeport.Duplex.Transport transport, KeeperRouter router, global::Typeport.Duplex.ProviderOptions? options = null) : base(transport, Vault.Binding, router, options) { }
+
+    public KeeperChannel(global::Typeport.Duplex.Transport transport, global::Typeport.Duplex.ProviderOptions? options = null) : base(transport, Vault.Binding, global::Typeport.Duplex.Router.None, options) { }
 }

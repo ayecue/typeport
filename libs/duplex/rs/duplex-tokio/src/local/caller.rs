@@ -6,8 +6,7 @@ use tokio::sync::oneshot;
 use tokio::task;
 
 use super::error::{CallError, ThreadEnd};
-use super::stream::CallStream;
-use super::writer::CallWriter;
+use super::stream::{CallStream, CallWriter};
 
 pub(super) type Job<S> = Box<dyn FnOnce(&Rc<S>) + Send>;
 

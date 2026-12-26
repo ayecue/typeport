@@ -234,7 +234,7 @@ impl<'r, 't, 'a> TsMetadata<'r, 't, 'a> {
     pub fn generate_list_type(&self, item: RuntimeSymbol) -> TSType<'a> {
         let ts = self.ts;
 
-        ts.create_type(
+        ts.create_global_type(
             "ReadonlyArray",
             vec![ts.create_type(ts.import_runtime(item), Vec::new())],
         )

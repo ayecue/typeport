@@ -1,0 +1,16 @@
+[package]
+name = "call"
+edition = "2024"
+publish = false
+
+[dependencies]
+sample-client = { path = "../client" }
+sample-provider = { path = "../provider" }
+duplex-channel.workspace = true
+duplex-client.workspace = true
+duplex-client-driver-worker = { workspace = true, features = ["local"] }
+duplex-provider.workspace = true
+duplex-provider-driver-worker = { workspace = true, features = ["local"] }
+duplex-scheduler = { workspace = true, features = ["tokio"] }
+duplex-transport.workspace = true
+tokio = { version = "1", features = ["rt", "time"] }

@@ -39,6 +39,11 @@ impl CodecItemTable {
 pub trait BinaryLayoutCodec {
     fn runtime_crate(&self) -> &'static str;
 
+    /// The writer supports scoped output through `append` and `start_append`.
+    fn supports_append(&self) -> bool {
+        false
+    }
+
     fn items(&self) -> CodecItemTable;
 
     fn flag_width(&self) -> FlagWidth;

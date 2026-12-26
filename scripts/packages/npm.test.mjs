@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { before, test } from 'node:test';
+import { pathToFileURL } from 'node:url';
+
+import { checkTarballs } from '../package-files.mjs';
+import { copyProtocol, copySchemas, createWorkspace, platform, repository, run } from './support.mjs';
+
+const { folder, feed } = createWorkspace('npm');
+const tsc = join(repository, 'node_modules/typescript/bin/tsc');
+const sample = join(folder, 'sample');
+const runtimes = ['typedef-core', 'typecast-core', 'typecast-binary', 'typecast-json'];
+const archives = checkTarballs(
+  readdirSync(feed)
+    .filter((file) => file.endsWith('.tgz'))
+    .map((file) => join(feed, file))
+);
+
+function install(project, dependencies) {
+  const files = ['cli', `cli-${platform.name}`, ...dependencies].map((name) => {
+    const file = archives.get(`@typeport/${name}`);
+    assert(file, `missing @typeport/${name}`);
+    return file;
+  });
+  copyFileSync(join(folder, 'package.json'), join(project, 'package.json'));
+  copyFileSync(join(folder, 'tsconfig.json'), join(project, 'tsconfig.json'));
+  run(project, 'npm', 'install', '--no-audit', '--no-fund', '--offline', '--strict-peer-deps', ...files);
+}
+
+function generate(project, ...args) {
+  const cli = 'node_modules/@typeport/cli/bin/typeport.js';
+  run(project, process.execPath, cli, 'generate', ...args);
+  run(project, process.execPath, cli, 'generate', ...args, '--check');
+  run(project, process.execPath, tsc, '-p', '.');
+}
+
+before(() => {
+  process.env.npm_config_cache = join(folder, 'cache');
+  copySchemas(sample);
+  install(sample, runtimes);
+  generate(sample);
+});
+
+test('should_round_trip_binary_and_json_with_the_installed_cli', () => {
+  run(sample, process.execPath, 'dist/main.js');
+});
+
+test('should_identify_the_missing_platform_package', () => {
+  const path = join(sample, `node_modules/@typeport/cli-${platform.name}`);
+  renameSync(path, `${path}.moved`);
+  try {
+    assert.throws(
+      () => run(sample, process.execPath, 'node_modules/@typeport/cli/bin/typeport.js', '--version'),
+      new RegExp(`@typeport/cli-${platform.name} isn't installed`)
+    );
+  } finally {
+    renameSync(`${path}.moved`, path);
+  }
+});
+
+test('should_reject_a_missing_marker_in_declarations_and_at_runtime', () => {
+  const paths = ['index.js', 'index.d.ts'].map((file) =>
+    join(sample, 'node_modules/@typeport/typecast-json/dist', file)
+  );
+  const originals = paths.map((path) => readFileSync(path, 'utf8'));
+  try {
+    paths.forEach((path, i) => writeFileSync(path, originals[i].replace(/^.*GENERATED_CODE_0_1.*$/gm, '')));
+    assert.throws(() => run(sample, process.execPath, tsc, '-p', '.'), { stdout: /GENERATED_CODE_0_1/ });
+    assert.throws(() => run(sample, process.execPath, 'dist/generated/gauge.js'), /GENERATED_CODE_0_1/);
+  } finally {
+    paths.forEach((path, i) => writeFileSync(path, originals[i]));
+  }
+});
+
+test('should_exchange_a_request_between_independently_installed_roles', { timeout: 30000 }, async () => {
+  const roles = [];
+  for (const role of ['client', 'provider']) {
+    const project = join(folder, role);
+    mkdirSync(join(project, 'src'), { recursive: true });
+    copyFileSync(join(folder, `${role}.ts`), join(project, 'src/main.ts'));
+    copyProtocol(project, 'calculator');
+    install(project, [
+      ...runtimes,
+      'typecast-stream',
+      'emitter',
+      'handle-error',
+      'duplex-core',
+      'duplex-transport',
+      'duplex-channel',
+      'duplex-strategy',
+      'duplex-strategy-batch',
+      'duplex-local-messaging',
+      'duplex-transport-worker',
+      `duplex-${role}`,
+      `duplex-${role}-driver-worker`,
+      `duplex-${role}-strategy`,
+      `duplex-${role}-strategy-batch`
+    ]);
+    const peer = role === 'client' ? 'provider' : 'client';
+    assert.doesNotMatch(
+      readFileSync(join(project, 'package-lock.json'), 'utf8'),
+      new RegExp(`node_modules/@typeport/duplex-${peer}[-"]`)
+    );
+    generate(project, 'ts', 'protocols/calculator', '--role', role, '--major', '1', '--out', 'src');
+    roles.push(await import(pathToFileURL(join(project, 'dist/main.js'))));
+  }
+  const { port1, port2 } = new MessageChannel();
+  const server = roles[1].listen(port2);
+  try {
+    assert.equal(await roles[0].add(port1), 42n);
+  } finally {
+    server.dispose();
+    port1.close();
+    port2.close();
+  }
+});

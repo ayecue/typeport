@@ -4,7 +4,7 @@ DOTNET ?= dotnet
 OP_LINT_ROOT ?= ../op-lint
 REMAN_WORKER = --manifest-path apps/reman-worker/Cargo.toml
 
-HISTORIES = libs/duplex/core libs/duplex/fixtures/*/ libs/duplex/ts/duplex-driver-worker/test/support/*/ \
+HISTORIES = libs/duplex/core libs/duplex/fixtures/*/ libs/duplex/ts/duplex-transport-worker/test/support/*/ \
 	libs/typedef/fixtures/*/ libs/typecast/rs/typecast-termbase/tests/fixtures/*/
 
 .PHONY: all
@@ -13,7 +13,7 @@ all: lint test
 .PHONY: install
 install:
 	$(PNPM) install
-	$(PNPM) --filter @typeport/duplex-driver-http exec playwright install chromium
+	$(PNPM) --dir libs/duplex/ts/duplex-client-driver-http exec playwright install chromium
 	$(DOTNET) tool restore
 	$(DOTNET) restore Typeport.slnx
 
@@ -82,15 +82,15 @@ test-cs:
 
 .PHONY: test-npm
 test-npm:
-	node apps/cli/npm/scripts/test-local.mjs
+	node --test scripts/packages/npm.test.mjs
 
 .PHONY: test-nuget
 test-nuget:
-	node apps/cli/nuget/scripts/test-local.mjs
+	node --test scripts/packages/nuget.test.mjs
 
 .PHONY: test-cargo
 test-cargo:
-	node apps/cli/rust/scripts/test-local.mjs
+	node --test scripts/packages/cargo.test.mjs
 
 .PHONY: test-scripts
 test-scripts:

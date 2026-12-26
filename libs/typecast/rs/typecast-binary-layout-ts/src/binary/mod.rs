@@ -1,9 +1,12 @@
 pub(crate) mod member_builder;
+mod standalone;
 pub(crate) mod statements;
 
 use oxc_ast::ast::{BinaryOperator, ClassElement, Statement};
 use oxc_span::SPAN;
-use typecast_binary_layout::{FieldsPlan, PayloadPlan, TypeContent, TypePlan, VariantPlan};
+use typecast_binary_layout::{
+    FieldsPlan, MemberPlan, PayloadPlan, TypeContent, TypePlan, VariantPlan,
+};
 use typedef_schema::{Payload, TypeDeclaration, TypeRef, TypeShape, Variant};
 use typedef_ts::{BODY_SYMBOL, ClassMemberModifiers, Parameter, Ts, TsCodec, VALUE_PROPERTY};
 
@@ -144,7 +147,7 @@ impl<'a> TsCodec<'a> for BinaryCodec<'_, 'a> {
             })
             .collect();
         let unknown_throw = ts.create_throw(ts.create_new(
-            ts.create_id(RANGE_ERROR),
+            ts.create_global(RANGE_ERROR),
             vec![ts.create_template(
                 &["no variant ", &format!(" of `{name}`")],
                 vec![ts.create_id(INDEX)],
@@ -219,35 +222,57 @@ impl<'a> TsCodec<'a> for BinaryCodec<'_, 'a> {
         let TypeContent::Enumeration(members) = &self.find_plan(declaration).content else {
             unreachable!("`declaration` is an enumeration");
         };
-        let write_function = ts.create_exported_function(
-            "write",
-            vec![
-                self.codec.create_writer_parameter(),
-                Parameter::new(VALUE_PROPERTY, ts.create_type(name, Vec::new())),
-            ],
-            ts.create_void_type(),
-            members
-                .iter()
-                .filter_map(|plan| {
-                    let guard = self.codec.create_version_guard(plan.since)?;
+        let (write, read) = self.generate_enumeration_statements(name, members);
 
-                    Some(ts.create_if(
-                        ts.create_binary(
-                            ts.create_id(VALUE_PROPERTY),
-                            BinaryOperator::StrictEquality,
-                            ts.create_path(&format!("{name}.{}", plan.member.name)),
-                        ),
-                        vec![guard],
-                        None,
-                    ))
-                })
-                .chain([ts.create_expression_statement(ts.create_method_call(
-                    ts.create_id("writer"),
-                    "writeU32",
-                    vec![ts.create_id(VALUE_PROPERTY)],
-                ))])
-                .collect(),
-        );
+        vec![
+            ts.create_exported_function(
+                "write",
+                vec![
+                    self.codec.create_writer_parameter(),
+                    Parameter::new(VALUE_PROPERTY, ts.create_type(name, Vec::new())),
+                ],
+                ts.create_void_type(),
+                write,
+            ),
+            ts.create_exported_function(
+                "read",
+                vec![self.codec.create_reader_parameter()],
+                ts.create_type(name, Vec::new()),
+                read,
+            ),
+        ]
+    }
+}
+
+impl<'a> BinaryCodec<'_, 'a> {
+    fn generate_enumeration_statements(
+        &self,
+        name: &str,
+        members: &[MemberPlan<'_>],
+    ) -> (Vec<Statement<'a>>, Vec<Statement<'a>>) {
+        let ts = self.ts;
+        let enumeration = self.codec.types().map_declared_name(name);
+        let write = members
+            .iter()
+            .filter_map(|plan| {
+                let guard = self.codec.create_version_guard(plan.since)?;
+
+                Some(ts.create_if(
+                    ts.create_binary(
+                        ts.create_id(VALUE_PROPERTY),
+                        BinaryOperator::StrictEquality,
+                        ts.create_path(&format!("{enumeration}.{}", plan.member.name)),
+                    ),
+                    vec![guard],
+                    None,
+                ))
+            })
+            .chain([ts.create_expression_statement(ts.create_method_call(
+                ts.create_id("writer"),
+                "writeU32",
+                vec![ts.create_id(VALUE_PROPERTY)],
+            ))])
+            .collect();
         let count =
             u32::try_from(members.len()).expect("an enumeration has fewer than 2^32 members");
         let positional = (0..).zip(members).all(|(index, plan)| plan.value == index);
@@ -259,33 +284,28 @@ impl<'a> TsCodec<'a> for BinaryCodec<'_, 'a> {
             )
         } else {
             ts.create_binary(
-                ts.create_index(ts.create_id(name), ts.create_id(VALUE_PROPERTY)),
+                ts.create_index(ts.create_path(&enumeration), ts.create_id(VALUE_PROPERTY)),
                 BinaryOperator::StrictEquality,
                 ts.create_undefined_literal(),
             )
         };
         let unknown_throw = ts.create_throw(ts.create_new(
-            ts.create_id(RANGE_ERROR),
+            ts.create_global(RANGE_ERROR),
             vec![ts.create_template(
                 &["no member ", &format!(" of `{name}`")],
                 vec![ts.create_id(VALUE_PROPERTY)],
             )],
         ));
-        let read_function = ts.create_exported_function(
-            "read",
-            vec![self.codec.create_reader_parameter()],
-            ts.create_type(name, Vec::new()),
-            vec![
-                ts.create_const(
-                    VALUE_PROPERTY,
-                    None,
-                    ts.create_method_call(ts.create_id("reader"), "readU32", Vec::new()),
-                ),
-                ts.create_if(is_unknown, vec![unknown_throw], None),
-                ts.create_return(Some(ts.create_id(VALUE_PROPERTY))),
-            ],
-        );
+        let read = vec![
+            ts.create_const(
+                VALUE_PROPERTY,
+                None,
+                ts.create_method_call(ts.create_id("reader"), "readU32", Vec::new()),
+            ),
+            ts.create_if(is_unknown, vec![unknown_throw], None),
+            ts.create_return(Some(ts.create_id(VALUE_PROPERTY))),
+        ];
 
-        vec![write_function, read_function]
+        (write, read)
     }
 }

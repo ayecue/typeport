@@ -1,0 +1,38 @@
+import type { TransportOptions } from '@typeport/duplex-transport';
+
+import type { WebSocketOptions } from './limits.js';
+
+const TRANSPORT_KEYS = Object.keys({
+  security: true,
+  scheduler: true,
+  metrics: true,
+  logging: true
+} satisfies Record<keyof TransportOptions, true>);
+const CONNECTION_KEYS = ['maxPayload', 'maxPendingBytes', 'transport'];
+
+type MisplacedOptions = { readonly [Key in keyof TransportOptions]?: never };
+
+export interface WebSocketConnectionOptions extends WebSocketOptions, MisplacedOptions {
+  readonly transport?: TransportOptions;
+}
+
+export class TransportSettings {
+  /** Copies the transport options. A misplaced key throws, because ignoring one could leave a connection unsecured. */
+  static read(options: WebSocketConnectionOptions): TransportOptions {
+    TransportSettings.#rejectKeys('options', options, TRANSPORT_KEYS);
+
+    const { transport = {} } = options;
+
+    TransportSettings.#rejectKeys('options.transport', transport, CONNECTION_KEYS);
+
+    const { security, scheduler, metrics, logging } = transport;
+
+    return Object.freeze({ security, scheduler, metrics, logging });
+  }
+
+  static #rejectKeys(name: string, options: object, keys: readonly string[]): void {
+    if (typeof options !== 'object' || options === null) throw new TypeError(`Expected ${name} to be an object`);
+    for (const key of keys)
+      if (Reflect.get(options, key) !== undefined) throw new TypeError(`Unexpected ${key} in ${name}`);
+  }
+}

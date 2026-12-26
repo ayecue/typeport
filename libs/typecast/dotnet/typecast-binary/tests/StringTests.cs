@@ -4,11 +4,57 @@ using Typeport.Typecast.Binary.Read;
 using Typeport.Typecast.Binary.Tests.Strings;
 using Typeport.Typedef.Core.Validation;
 using static Typeport.Typecast.Binary.Tests.Support.BinaryCodecFixture;
+using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 
 namespace Typeport.Typecast.Binary.Tests;
 
 public class StringTests
 {
+    [Fact]
+    public void ShouldBoundStringEncoding()
+    {
+        foreach (var text in new[] { "a", "漢", "🙂", new string('a', 4096) })
+        {
+            foreach (
+                var encode in new Action<BinaryWriter>[]
+                {
+                    w => w.WriteString(text),
+                    w => w.WriteUtf16Le(text),
+                    w => w.WriteValidatedString(text, 0, int.MaxValue, null),
+                    w => w.WriteValidatedUtf16Le(text, 0, int.MaxValue, null),
+                }
+            )
+            {
+                var writer = new BinaryWriter();
+                encode(writer);
+                Assert.Equal(writer.ToArray(), BinaryWriter.EncodeBounded(writer.Size, encode));
+                Assert.Null(BinaryWriter.EncodeBounded(writer.Size - 1, encode));
+                Assert.Null(BinaryWriter.EncodeBounded(0, encode));
+            }
+        }
+        Assert.Throws<EncoderFallbackException>(() =>
+            BinaryWriter.EncodeBounded(8, w => w.WriteString("\ud800"))
+        );
+    }
+
+    [Fact]
+    public void ShouldLimitValidatedStringAllocation()
+    {
+        var text = new string('x', 1_000_000);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var result = BinaryWriter.EncodeBounded(
+            80,
+            writer =>
+            {
+                writer.Validate(true);
+                writer.WriteValidatedString(text, 0, int.MaxValue, null);
+            }
+        );
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Null(result);
+        Assert.True(allocated < 64 * 1024);
+    }
+
     [Fact]
     public void ShouldSelectEachEncodingIndependently()
     {

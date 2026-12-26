@@ -73,6 +73,8 @@ const utf8Write = NodeBuffer?.prototype.utf8Write as
   ((this: Uint8Array, value: string, offset: number, length: number) => number) | undefined;
 const shortStringLimit = utf8Write === undefined ? SHORT_STRING_WRITE_LIMIT : SHORT_STRING_WRITE_LIMIT_UTF8;
 
+const CAPACITY_EXCEEDED = Symbol('capacityExceeded');
+
 export class BinaryWriter {
   static readonly NEWEST_MINOR = NEWEST_MINOR;
 
@@ -80,11 +82,30 @@ export class BinaryWriter {
   validates = false;
   private path: number[] | undefined;
   private buffer: Uint8Array;
+  private maxCapacity = Infinity;
   private dataView: DataView | undefined;
   protected offset = 0;
 
   constructor(capacity = WRITER_CAPACITY) {
     this.buffer = new Uint8Array(capacity);
+  }
+
+  static encodeBounded(limit: number, encode: (writer: BinaryWriter) => void): Uint8Array | undefined {
+    if (!Number.isSafeInteger(limit) || limit < 0) throw new RangeError('Invalid byte limit');
+
+    // UTF-8 encoding reserves three bytes per UTF-16 code unit before measuring the output.
+    const capacity = limit * MAX_UTF8_BYTES_PER_UNIT + MAX_U64_BYTES;
+    const writer = new BinaryWriter(Math.min(WRITER_CAPACITY, capacity));
+
+    writer.maxCapacity = capacity;
+    try {
+      encode(writer);
+    } catch (error) {
+      if (error === CAPACITY_EXCEEDED) return undefined;
+      throw error;
+    }
+
+    return writer.size <= limit ? writer.copyBytes() : undefined;
   }
 
   enterImportMinor(minors: readonly number[]): number {
@@ -109,12 +130,17 @@ export class BinaryWriter {
     const requiredLength = this.offset + length;
 
     if (requiredLength <= this.buffer.length) return;
+    this.grow(requiredLength);
+  }
+
+  private grow(requiredLength: number): void {
+    if (requiredLength > this.maxCapacity) throw CAPACITY_EXCEEDED;
 
     let capacity = Math.max(this.buffer.length, 1);
 
     while (capacity < requiredLength) capacity *= GROWTH_FACTOR;
 
-    const buffer = new Uint8Array(capacity);
+    const buffer = new Uint8Array(Math.min(capacity, this.maxCapacity));
 
     buffer.set(this.buffer.subarray(0, this.offset));
     this.buffer = buffer;

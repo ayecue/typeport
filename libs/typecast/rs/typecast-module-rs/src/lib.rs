@@ -1,3 +1,6 @@
+mod binary_codec;
+
+pub use binary_codec::RustBinaryCodecModule;
 use proc_macro2::TokenStream;
 use quote::quote;
 use typecast_binary_layout::{BinaryLayout, EncodingRevisionError};

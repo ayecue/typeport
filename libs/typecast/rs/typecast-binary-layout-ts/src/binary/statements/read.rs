@@ -357,6 +357,7 @@ impl<'a> BinaryStatementBuilder<'_, 'a> {
                 } else {
                     self.requirements.create_string_arguments(requirements)
                 };
+
                 self.create_reader_call(method, arguments)
             }
             TypeShape::Bytes(length) if !length.is_any() => self.create_reader_call(
@@ -379,9 +380,12 @@ impl<'a> BinaryStatementBuilder<'_, 'a> {
                     None => value,
                 }
             }
-            TypeShape::Struct(name) | TypeShape::Union(name) | TypeShape::Enumeration(name) => {
-                ts.create_method_call(ts.create_id(name), READ, vec![ts.create_id(super::READER)])
-            }
+            TypeShape::Struct(name) | TypeShape::Union(name) | TypeShape::Enumeration(name) => ts
+                .create_method_call(
+                    ts.create_path(&self.codec_name(name)),
+                    READ,
+                    vec![ts.create_id(super::READER)],
+                ),
             TypeShape::Nullable(inner) => ts.create_conditional(
                 self.create_reader_call("readBool", Vec::new()),
                 self.read_expression(inner)?,
@@ -487,7 +491,7 @@ impl<'a> BinaryStatementBuilder<'_, 'a> {
                         ts.create_object(Vec::new()),
                     )
                 } else {
-                    let map = ts.create_type(
+                    let map = ts.create_global_type(
                         MAP,
                         vec![self.types.map_type(key_shape), self.types.map_type(item)],
                     );
@@ -495,7 +499,7 @@ impl<'a> BinaryStatementBuilder<'_, 'a> {
                     ts.create_const(
                         target,
                         Some(map),
-                        ts.create_new(ts.create_id(MAP), Vec::new()),
+                        ts.create_new(ts.create_global(MAP), Vec::new()),
                     )
                 }];
                 let start = self.read_length(*length);

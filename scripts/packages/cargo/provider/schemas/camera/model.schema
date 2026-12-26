@@ -1,0 +1,17 @@
+struct View {
+    pitch: f32(-1.5708..=1.5708),
+    yaw: f64(-3.14159..=3.14159),
+    zoom: f64(0.5..=100000.25),
+    range: u64(0..=10000000) = 1000000,
+    dessert: Dessert = BlackForestCake,
+}
+
+enum Dessert {
+    BlackForestCake,
+    HummingbirdCake,
+    BattenbergCake,
+}
+
+enum Status { Ok, Err, Unknown }
+struct Data { foo: u32, bar: u32, baz: u32, reader: u32, field_reader: u32 }
+struct Label { text: string<utf16le> }

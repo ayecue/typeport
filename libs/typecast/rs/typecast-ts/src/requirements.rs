@@ -4,6 +4,7 @@ use typedef_schema::{
 };
 use typedef_ts::{PATTERN_SYMBOL, Ts};
 
+const INFINITY: &str = "Infinity";
 const PATTERN: &str = "PATTERN_";
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -11,11 +12,19 @@ const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
 pub struct TsRequirementBuilder<'t, 'a> {
     ts: &'t Ts<'a>,
     requirements: &'t RequirementTable<'t>,
+    patterns: Vec<String>,
 }
 
 impl<'t, 'a> TsRequirementBuilder<'t, 'a> {
     pub fn new(ts: &'t Ts<'a>, requirements: &'t RequirementTable<'t>) -> Self {
-        Self { ts, requirements }
+        let patterns = (0..requirements.patterns().len())
+            .map(|index| ts.allocate_name(&format!("{PATTERN}{index}")))
+            .collect();
+        Self {
+            ts,
+            requirements,
+            patterns,
+        }
     }
 
     pub fn requires(&self, shape: &TypeShape<'_>) -> bool {
@@ -28,7 +37,7 @@ impl<'t, 'a> TsRequirementBuilder<'t, 'a> {
         vec![
             ts.create_number_literal(length.min),
             length.max.map_or_else(
-                || ts.create_id("Infinity"),
+                || ts.create_global(INFINITY),
                 |max| ts.create_number_literal(max),
             ),
         ]
@@ -85,7 +94,7 @@ impl<'t, 'a> TsRequirementBuilder<'t, 'a> {
             .find_pattern_index(source)
             .expect("the requirements list every pattern");
 
-        format!("{PATTERN}{index}")
+        self.patterns[index].clone()
     }
 
     pub fn generate_patterns(&self) -> Vec<Statement<'a>> {
@@ -100,7 +109,7 @@ impl<'t, 'a> TsRequirementBuilder<'t, 'a> {
                     PatternTable::compile(source).expect("the constraints compile patterns");
 
                 ts.create_const(
-                    &format!("{PATTERN}{index}"),
+                    &self.patterns[index],
                     None,
                     ts.create_method_call(
                         ts.create_id(ts.import_runtime(PATTERN_SYMBOL)),

@@ -1,6 +1,6 @@
 using BenchmarkDotNet.Attributes;
 using Typeport.Duplex.TestSupport;
-using Typeport.Duplex.TestSupport.Calculator;
+using Typeport.Duplex.TestSupport.Calculator.Provider;
 
 namespace Typeport.Duplex.Bench;
 
@@ -27,12 +27,14 @@ public class ChannelBenchmarks
     [GlobalSetup]
     public void SetUp()
     {
-        transport = new Transport(hub, driver);
+        var owner = Transport.Prepare(hub, driver);
+        transport = owner.Transport;
         channel = new CalculatorChannel(
             transport,
             logs,
             new ChannelOptions { WithoutHealthCheck = true }
         );
+        owner.Start();
         hub.RunReadyWork();
         FragmentSetup.Open(transport, Calculation.Definition);
         hub.RunReadyWork();
@@ -52,18 +54,40 @@ public class ChannelBenchmarks
     }
 
     [Benchmark]
-    public void ReceiveOne() => transport.Receive(smallBatch);
+    public void ReceiveOne()
+    {
+        var target = logs.Count + 1;
+        driver.Receiver.Receive(smallBatch);
+        CompleteDispatch(target);
+    }
 
     [Benchmark]
-    public void ReceiveHundred() => transport.Receive(manySmall);
+    public void ReceiveHundred()
+    {
+        var target = logs.Count + 100;
+        driver.Receiver.Receive(manySmall);
+        CompleteDispatch(target);
+    }
 
     [Benchmark]
     public void ReceiveMebibyte()
     {
+        var target = logs.Count + 1;
         foreach (var fragment in largeFragments)
         {
-            transport.Receive(fragment);
+            driver.Receiver.Receive(fragment);
         }
+        CompleteDispatch(target);
+    }
+
+    private void CompleteDispatch(int target)
+    {
+        // A cold handler or a long batch can exhaust the dispatch deadline.
+        if (logs.Count == target)
+            return;
+        hub.RunReadyWork();
+        if (logs.Count != target)
+            throw new InvalidOperationException($"received {logs.Count} of {target} logs");
     }
 
     [Benchmark]
@@ -83,13 +107,9 @@ public class ChannelBenchmarks
         hub.RunReadyWork();
     }
 
-    private sealed class DiscardingDriver : IDriver
+    private sealed class DiscardingDriver : TestDriver
     {
-        public string Name => "discard";
-
-        public void Send(byte[] batch) { }
-
-        public byte[] GetRandomBytes() => new byte[16];
+        public override string Name => "discard";
     }
 
     private sealed class LogCounter : CalculatorRouter

@@ -1,6 +1,6 @@
 [package]
 name = "duplex-cs"
-description = "C# protocol bindings with binary codecs, protocol metadata, notification routers, and provider channels"
+description = "C# client and provider bindings with binary codecs, typed requests, streams, and handshake handlers"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

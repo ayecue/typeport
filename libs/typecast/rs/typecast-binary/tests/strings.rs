@@ -1,10 +1,53 @@
 use std::borrow::Cow;
 
-use typecast_binary::{BinaryReader, DecodeFailure, Error};
+use typecast_binary::{BinaryReader, BinaryWriter, DecodeFailure, Error};
 use typecast_core::{BorrowDecode, Decode};
 
 use crate::support::strings::{TextSample, TextSampleRef, TextValue, TextValueRef};
 use crate::support::values::{decode, encode};
+
+#[test]
+fn should_bound_string_encoding() {
+    let text = "a漢🙂".repeat(256);
+    for utf16 in [false, true] {
+        let encode = |writer: &mut BinaryWriter| {
+            if utf16 {
+                writer.write_utf16_le(&text)
+            } else {
+                writer.write_string(&text)
+            }
+        };
+        let mut writer = BinaryWriter::new();
+        encode(&mut writer).unwrap();
+        let size = writer.len();
+        assert_eq!(
+            BinaryWriter::encode_bounded(size, encode).unwrap(),
+            Some(writer.into_bytes())
+        );
+        for limit in [0, 1, size - 1] {
+            assert_eq!(BinaryWriter::encode_bounded(limit, encode).unwrap(), None);
+        }
+    }
+}
+
+#[test]
+fn should_bound_length_prefix_expansion() {
+    let encode = |writer: &mut BinaryWriter| {
+        let prefix = writer.reserve_length();
+        writer.write_raw(&[0; 128]);
+        writer.finish_reserved_length(prefix)
+    };
+    for limit in [0, 1, 128, 129] {
+        assert_eq!(BinaryWriter::encode_bounded(limit, encode).unwrap(), None);
+    }
+    assert_eq!(
+        BinaryWriter::encode_bounded(130, encode)
+            .unwrap()
+            .unwrap()
+            .len(),
+        130
+    );
+}
 
 #[test]
 fn should_select_the_encoding_of_each_string_independently() {

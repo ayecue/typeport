@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members = ["client", "provider", "call", "summary"]
+
+[workspace.dependencies]
+duplex-channel.path = "crates/duplex-channel"
+duplex-client.path = "crates/duplex-client"
+duplex-client-driver-worker.path = "crates/duplex-client-driver-worker"
+duplex-core.path = "crates/duplex-core"
+duplex-provider.path = "crates/duplex-provider"
+duplex-provider-driver-worker.path = "crates/duplex-provider-driver-worker"
+duplex-scheduler.path = "crates/duplex-scheduler"
+duplex-test-support.path = "crates/duplex-test-support"
+duplex-transport.path = "crates/duplex-transport"
+typecast-binary.path = "crates/typecast-binary"
+typecast-core.path = "crates/typecast-core"
+typecast-json.path = "crates/typecast-json"
+typedef-core.path = "crates/typedef-core"
+typeport-cli = { path = "crates/typeport-cli", default-features = false }
+typeport-generator-core.path = "crates/typeport-generator-core"

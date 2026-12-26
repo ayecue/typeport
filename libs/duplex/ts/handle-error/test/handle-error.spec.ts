@@ -11,6 +11,23 @@ afterEach(() => {
 
 describe("handleError", () => {
   describe("with a context handler", () => {
+    it("should_invoke_only_the_context_handler", async () => {
+      const handleError = await importFreshHandleError();
+      const reportError = vi.fn();
+      vi.stubGlobal("reportError", reportError);
+      const context = {};
+      const failure = new Error("boom");
+      const handler = vi.fn(() => false);
+
+      expect(handleError.invoke(context, failure)).toBe(false);
+      handleError.add(context, handler);
+      expect(handleError.invoke(context, failure)).toBe(false);
+      expect(handler).toHaveBeenCalledExactlyOnceWith(failure);
+      handler.mockReturnValue(true);
+      expect(handleError.invoke(context, failure)).toBe(true);
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
     it("should hand the error to the context handler", async () => {
       const handleError = await importFreshHandleError();
       const context = {};

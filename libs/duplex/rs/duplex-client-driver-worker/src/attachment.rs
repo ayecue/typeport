@@ -1,0 +1,48 @@
+use duplex_core::ClientSide;
+#[cfg(all(feature = "port", not(target_arch = "wasm32")))]
+use duplex_local_messaging::Port;
+#[cfg(any(
+    all(feature = "web", target_arch = "wasm32"),
+    all(feature = "port", not(target_arch = "wasm32"))
+))]
+use duplex_transport::PreparedTransport;
+use duplex_transport::RoleAttachment;
+#[cfg(all(feature = "port", not(target_arch = "wasm32")))]
+use duplex_transport_worker::PortDriver;
+#[cfg(any(
+    all(feature = "web", target_arch = "wasm32"),
+    all(feature = "port", not(target_arch = "wasm32"))
+))]
+use duplex_transport_worker::TransportSetup;
+use duplex_transport_worker::WorkerFamily;
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
+use duplex_transport_worker::{MessageTarget, PostMessageDriver};
+
+/// Permits client channels on a worker transport. Combine it with the provider driver's
+/// attachment in [`duplex_transport::Mixed`] to run both roles on one port.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ClientWorker;
+
+impl RoleAttachment for ClientWorker {
+    type Family = WorkerFamily;
+    type Side = ClientSide;
+}
+
+impl ClientWorker {
+    /// Call `start` on a Tokio `LocalSet` after registration.
+    #[cfg(all(feature = "port", not(target_arch = "wasm32")))]
+    pub fn prepare_port(
+        port: Port,
+        setup: impl Into<TransportSetup>,
+    ) -> PreparedTransport<PortDriver<Self>> {
+        setup.into().prepare(PortDriver::new(port, Self))
+    }
+
+    #[cfg(all(feature = "web", target_arch = "wasm32"))]
+    pub fn prepare_message_port(
+        target: MessageTarget,
+        setup: impl Into<TransportSetup>,
+    ) -> PreparedTransport<PostMessageDriver<Self>> {
+        setup.into().prepare(PostMessageDriver::new(target, Self))
+    }
+}

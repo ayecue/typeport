@@ -9,11 +9,12 @@ use typedef_ts::{
     Import, RuntimeSymbol, TYPEDEF_CORE, Ts, TsCodec, TsDeclarationBuilder, TsImportTable,
     TsMigrationBuilder, TsTypeMapper,
 };
-use typeport_generator_core::{SchemaMigrationModule, SchemaModule};
+use typeport_generator_core::{GenerationError, SchemaMigrationModule, SchemaModule};
 
 use crate::TsOptions;
 
 pub(crate) struct TsModuleText<'o> {
+    pub(crate) required_runtime: &'static str,
     pub(crate) uses_utf16_le: bool,
     pub(crate) source: &'o str,
     pub(crate) options: &'o TsOptions,
@@ -24,12 +25,11 @@ impl TsModuleText<'_> {
     /// package, values precede types, each sorted by name.
     const PACKAGES: [&'static str; 3] = [TYPEDEF_CORE, TYPECAST_BINARY, TYPECAST_JSON];
 
-    pub(crate) fn assemble(&self, symbols: &[RuntimeSymbol], body: &str) -> String {
-        let allocator = Allocator::default();
-        let ts = Ts::new(&allocator);
+    pub(crate) fn assemble(&self, ts: &Ts<'_>, body: &str) -> String {
+        let symbols = ts.list_runtime_symbols();
         let mut packages: Vec<&str> = Self::PACKAGES.to_vec();
 
-        for symbol in symbols {
+        for symbol in &symbols {
             if !packages.contains(&symbol.package) {
                 packages.push(symbol.package);
             }
@@ -47,13 +47,7 @@ impl TsModuleText<'_> {
 
                 let names: Vec<Import> = package_symbols
                     .into_iter()
-                    .map(|symbol| {
-                        if symbol.type_only {
-                            Import::new_type_only(symbol.name)
-                        } else {
-                            Import::new_value(symbol.name)
-                        }
-                    })
+                    .map(|symbol| ts.create_runtime_import(*symbol))
                     .collect();
 
                 (!names.is_empty())
@@ -67,19 +61,18 @@ impl TsModuleText<'_> {
         ));
 
         let imports = ts.print(imports);
-        let markers = self.generate_markers(symbols);
+        let markers = self.generate_markers(ts, &symbols);
 
         format!("{imports}{markers}\n{body}")
     }
 
     /// A runtime without the contract marker fails to typecheck and to load.
-    fn generate_markers(&self, symbols: &[RuntimeSymbol]) -> String {
-        let allocator = Allocator::default();
-        let ts = Ts::new(&allocator);
+    fn generate_markers(&self, ts: &Ts<'_>, symbols: &[RuntimeSymbol]) -> String {
         let packages: Vec<(&str, &str)> = Self::PACKAGES
             .into_iter()
             .filter(|package| {
-                *package == TYPEDEF_CORE || symbols.iter().any(|symbol| symbol.package == *package)
+                *package == self.required_runtime
+                    || symbols.iter().any(|symbol| symbol.package == *package)
             })
             .map(|package| (package, self.options.resolve_package(package)))
             .collect();
@@ -100,17 +93,46 @@ pub(crate) struct TsSchemaModule<'m, 'a> {
 }
 
 impl TsSchemaModule<'_, '_> {
+    pub(crate) fn generate_binary_codec(
+        &self,
+        definition_module: &str,
+    ) -> Result<String, GenerationError> {
+        let allocator = Allocator::default();
+        let ts = Ts::new(&allocator);
+        let module = self.module;
+        let layout = BinaryLayout::at_revision(
+            module.schema,
+            module.additions,
+            module.encoding_revision.unwrap_or_default(),
+        )
+        .map_err(|error| GenerationError::Definition(error.to_string()))?;
+        let statements = BinaryCodec::generate_standalone(&ts, &Binary, &layout, definition_module)
+            .map_err(GenerationError::Definition)?;
+
+        Ok(TsModuleText {
+            required_runtime: TYPECAST_BINARY,
+            uses_utf16_le: layout.uses_utf16_le(),
+            source: &module.source,
+            options: self.options,
+        }
+        .assemble(&ts, &ts.print(statements)))
+    }
+
     pub(crate) fn generate(&self) -> String {
         let allocator = Allocator::default();
         let ts = Ts::new(&allocator);
+
+        ts.reserve_schema_names(self.module.schema);
+
         let body = self.generate_body(&ts);
 
         TsModuleText {
+            required_runtime: TYPEDEF_CORE,
             uses_utf16_le: self.module.schema.uses_utf16_le(),
             source: &self.module.source,
             options: self.options,
         }
-        .assemble(&ts.list_runtime_symbols(), &body)
+        .assemble(&ts, &body)
     }
 
     fn generate_body(&self, ts: &Ts<'_>) -> String {
@@ -124,11 +146,15 @@ impl TsSchemaModule<'_, '_> {
         let binary_statements = layout
             .as_ref()
             .map(|layout| BinaryStatementBuilder::new(ts, &Binary, layout));
-        let own_requirements = TsRequirementBuilder::new(ts, &requirement_table);
+        let own_requirements;
         let own_types = TsTypeMapper::new(ts);
         let (requirements, types) = match &binary_statements {
             Some(statements) => (statements.requirements(), statements.types()),
-            None => (&own_requirements, &own_types),
+            None => {
+                own_requirements = TsRequirementBuilder::new(ts, &requirement_table);
+
+                (&own_requirements, &own_types)
+            }
         };
         let binary = binary_statements.as_ref().map(BinaryCodec::new);
         let json =
@@ -189,10 +215,11 @@ impl TsSchemaMigration<'_, '_> {
         ]);
 
         TsModuleText {
+            required_runtime: TYPEDEF_CORE,
             uses_utf16_le: false,
             source: &self.migration.source,
             options: self.options,
         }
-        .assemble(&ts.list_runtime_symbols(), &body)
+        .assemble(&ts, &body)
     }
 }

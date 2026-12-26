@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use typecast_binary::{Binary, BinaryReader, BinaryWriter};
-use typecast_core::{BorrowDecode, Decode, Encode, ValidatedDecode};
+use typecast_core::{Append, BorrowDecode, Decode, Encode, ValidatedDecode};
 use typecast_json::{Json, JsonKey, JsonOffset, JsonReader, JsonStruct, JsonWriter};
 use typedef_core::{
     AsValueRef, FieldAccess, FieldMetadata, MemberTextError, Metadata, RecordKey, Tag,
@@ -13,8 +13,8 @@ use typedef_core::{
 };
 
 const _: () = typedef_core::GENERATED_CODE_0_1;
-const _: () = typecast_core::GENERATED_CODE_0_1;
-const _: () = typecast_binary::GENERATED_CODE_0_1;
+const _: () = typecast_core::GENERATED_CODE_1_0;
+const _: () = typecast_binary::GENERATED_CODE_1_0;
 const _: () = typecast_json::GENERATED_CODE_0_1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -120,6 +120,10 @@ impl AsValueRef for Channel {
 
 impl Encode<Binary> for Channel {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         writer.write_u32(u32::from(*self));
         Ok(())
     }
@@ -257,14 +261,18 @@ impl AsValueRef for Limits {
 
 impl Encode<Binary> for Limits {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         let mut flags = [0; 1];
         if self.tags_per_line.is_some() {
             flags[0] |= 1;
         }
         writer.write_raw(&flags);
-        Encode::<Binary>::encode(&self.text_per_line, writer)?;
+        writer.write_value(&self.text_per_line)?;
         if let Some(value) = &self.tags_per_line {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         Ok(())
     }
@@ -489,15 +497,19 @@ impl AsValueRef for Output {
 }
 
 impl Encode<Binary> for Output {
+    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
     #[allow(
         clippy::similar_names,
         reason = "bindings preserve the schema's field names"
     )]
-    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Text(value) => {
                 writer.write_u32(0);
-                Encode::<Binary>::encode(value, writer)?;
+                writer.write_value(value)?;
             }
             Self::Append { path: field_path, append: field_append } => {
                 writer.write_u32(1);
@@ -506,7 +518,7 @@ impl Encode<Binary> for Output {
                     flags[0] |= 1;
                 }
                 writer.write_raw(&flags);
-                Encode::<Binary>::encode(field_path, writer)?;
+                writer.write_value(field_path)?;
             }
             Self::Nothing => {
                 writer.write_u32(2);
@@ -870,6 +882,10 @@ impl AsValueRef for Daemon {
 
 impl Encode<Binary> for Daemon {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         let mut flags = [0; 1];
         if self.output.is_some() {
             flags[0] |= 1;
@@ -878,17 +894,17 @@ impl Encode<Binary> for Daemon {
             flags[0] |= 2;
         }
         writer.write_raw(&flags);
-        Encode::<Binary>::encode(&self.seed, writer)?;
-        Encode::<Binary>::encode(&self.daemon_port, writer)?;
-        Encode::<Binary>::encode(&self.idle_timeout, writer)?;
-        Encode::<Binary>::encode(&self.limits, writer)?;
-        Encode::<Binary>::encode(&self.channels, writer)?;
-        Encode::<Binary>::encode(&self.aliases, writer)?;
+        writer.write_value(&self.seed)?;
+        writer.write_value(&self.daemon_port)?;
+        writer.write_value(&self.idle_timeout)?;
+        writer.write_value(&self.limits)?;
+        writer.write_value(&self.channels)?;
+        writer.write_value(&self.aliases)?;
         if let Some(value) = &self.output {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.history {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         Ok(())
     }
@@ -1259,7 +1275,11 @@ impl AsValueRef for Sum {
 
 impl Encode<Binary> for Sum {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.terms, writer)?;
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
+        writer.write_value(&self.terms)?;
         Ok(())
     }
 }

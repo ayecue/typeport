@@ -7,6 +7,7 @@ mod imports;
 mod names;
 mod plan;
 mod requirements;
+mod snapshots;
 mod support;
 mod syntax;
 mod tags;

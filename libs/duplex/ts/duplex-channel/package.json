@@ -1,0 +1,86 @@
+{
+  "name": "@typeport/duplex-channel",
+  "version": "1.0.0",
+  "description": "Duplex channel sessions, exchanges, streams and message routing",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "libs/duplex/ts/duplex-channel"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./endpoint": {
+      "source": "./src/endpoint/index.ts",
+      "types": "./dist/endpoint/index.d.ts",
+      "default": "./dist/endpoint/index.js"
+    },
+    "./observation": {
+      "source": "./src/monitoring/observation.ts",
+      "types": "./dist/monitoring/observation.d.ts",
+      "default": "./dist/monitoring/observation.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "bench": "node --expose-gc --conditions=source --import tsx bench/run.ts",
+    "bench:tcp": "node --conditions=source --import tsx bench/tcp.ts",
+    "bench:clients": "node --conditions=source --import tsx bench/clients/run.ts",
+    "profile": "node --expose-gc --conditions=source --import tsx bench/profile.ts"
+  },
+  "devDependencies": {
+    "@typeport/duplex-core": "workspace:*",
+    "@typeport/duplex-local-messaging": "workspace:*",
+    "@typeport/duplex-relay": "workspace:*",
+    "@typeport/duplex-strategy-snapshot": "workspace:*",
+    "@typeport/duplex-transport": "workspace:*",
+    "@typeport/duplex-transport-stream": "workspace:*",
+    "ajv": "^8.20.0",
+    "mitata": "^1.0.34",
+    "tinybench": "^6.2.6",
+    "tsx": "^4.23.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./endpoint": {
+        "types": "./dist/endpoint/index.d.ts",
+        "default": "./dist/endpoint/index.js"
+      },
+      "./observation": {
+        "types": "./dist/monitoring/observation.d.ts",
+        "default": "./dist/monitoring/observation.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@typeport/duplex-strategy": "workspace:*",
+    "@typeport/handle-error": "workspace:*",
+    "@typeport/typecast-binary": "workspace:*",
+    "@typeport/emitter": "workspace:*",
+    "@typeport/typecast-stream": "workspace:*",
+    "@typeport/typedef-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@typeport/duplex-core": "workspace:^",
+    "@typeport/duplex-transport": "workspace:^"
+  }
+}

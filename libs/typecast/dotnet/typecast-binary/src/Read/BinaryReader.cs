@@ -3,9 +3,9 @@ using System;
 using System.Collections.Generic;
 using Typeport.Typecast.Binary.Errors;
 using Typeport.Typecast.Binary.Values;
-using Typeport.Typecast.Binary.Write;
 using Typeport.Typecast.Core.Imports;
 using Typeport.Typedef.Core.Validation;
+using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 
 namespace Typeport.Typecast.Binary.Read;
 

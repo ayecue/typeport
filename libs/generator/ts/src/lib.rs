@@ -13,11 +13,28 @@ pub use crate::options::TsOptions;
 use crate::schema::{TsSchemaMigration, TsSchemaModule};
 
 pub const DUPLEX_CORE: &str = "@typeport/duplex-core";
+pub const DUPLEX_TRANSPORT: &str = "@typeport/duplex-transport";
+pub const DUPLEX_CHANNEL: &str = "@typeport/duplex-channel";
+pub const DUPLEX_CLIENT: &str = "@typeport/duplex-client";
+pub const DUPLEX_PROVIDER: &str = "@typeport/duplex-provider";
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TsGenerator;
 
 impl TsGenerator {
+    /// Internal generation job for wire codecs whose values live in a separate module.
+    pub fn generate_binary_codec(
+        &self,
+        module: &SchemaModule<'_>,
+        definition_module: &str,
+        options: &TsOptions,
+    ) -> Result<OutputFile, GenerationError> {
+        Ok(OutputFile::new(
+            self.name_file(&module.module, options),
+            TsSchemaModule { module, options }.generate_binary_codec(definition_module)?,
+        ))
+    }
+
     fn create_imports(module: &ProtocolModule<'_>, options: &TsOptions) -> TsImportTable {
         TsImportTable::new(
             module
@@ -97,6 +114,10 @@ impl DefinitionGenerator for TsGenerator {
         let source = module.describe();
         let role_module = Module::generate_role(module.versions, module.role, &source)
             .with_core(options.resolve_package(DUPLEX_CORE))
+            .with_transport(options.resolve_package(DUPLEX_TRANSPORT))
+            .with_channel(options.resolve_package(DUPLEX_CHANNEL))
+            .with_client(options.resolve_package(DUPLEX_CLIENT))
+            .with_provider(options.resolve_package(DUPLEX_PROVIDER))
             .with_imports(&imports);
 
         Ok(vec![Self::create_file(
@@ -131,6 +152,13 @@ impl DefinitionGenerator for TsGenerator {
         let (older, newer) = (&migration.older, &migration.newer);
 
         Self::verify_protocol(newer)?;
+
+        let mut files = self.generate_protocol(older, options)?;
+
+        if older.role != Role::Provider {
+            return Ok(files);
+        }
+
         MigrationPlan::new(
             &Plan::new(older.versions),
             &Plan::new(newer.versions),
@@ -138,7 +166,6 @@ impl DefinitionGenerator for TsGenerator {
         )
         .map_err(|error| GenerationError::Definition(error.to_string()))?;
 
-        let mut files = self.generate_protocol(older, options)?;
         let older_stem = options.create_role_stem(older);
         let [older_specifier, newer_specifier] = [older, newer]
             .map(|module| options.create_specifier(&options.create_role_stem(module)));
@@ -150,7 +177,10 @@ impl DefinitionGenerator for TsGenerator {
             &newer_specifier,
             &source,
         )
-        .with_core(options.resolve_package(DUPLEX_CORE));
+        .with_core(options.resolve_package(DUPLEX_CORE))
+        .with_transport(options.resolve_package(DUPLEX_TRANSPORT))
+        .with_channel(options.resolve_package(DUPLEX_CHANNEL))
+        .with_provider(options.resolve_package(DUPLEX_PROVIDER));
 
         files.push(Self::create_file(
             options,

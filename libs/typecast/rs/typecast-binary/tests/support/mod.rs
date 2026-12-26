@@ -6,6 +6,7 @@ pub mod declarations;
 #[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fill.generated.rs"]
 pub mod fill;
+pub mod nested;
 #[rustfmt::skip]
 #[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "strings.generated.rs"]

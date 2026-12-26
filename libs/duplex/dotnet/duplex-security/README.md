@@ -1,7 +1,8 @@
 # Typeport.Duplex.Security
 
-Encryption for the duplex providers of [typeport](https://github.com/ayecue/typeport) in C#: `NoiseSecurity` secures a
-transport as the crate `duplex-core` and the npm package `@typeport/duplex-core` do.
+Encryption for duplex transports of [typeport](https://github.com/ayecue/typeport) in C#: `NoiseSecurity` secures a
+transport for `SecurityRole.Initiator` or `SecurityRole.Responder`, compatible with the `security` feature of the crate
+`duplex-transport` and with `@typeport/duplex-security`.
 
 ```csharp
 var security = new NoiseSecurity(
@@ -9,11 +10,12 @@ var security = new NoiseSecurity(
     identity,
     NoiseSecurity.CreatePinnedKeyVerifier(clientPublicKey)
 );
-var provider = new TcpProvider(hub, endpoint, accept, security);
+using var server = new TcpServer(hub, endpoint, accept, security);
 ```
 
 It targets `netstandard2.1` and depends on
-[BouncyCastle.Cryptography](https://www.nuget.org/packages/BouncyCastle.Cryptography).
+[BouncyCastle.Cryptography](https://www.nuget.org/packages/BouncyCastle.Cryptography). `TcpServer` is in
+`Typeport.Duplex.Provider.Driver.Stream`; every other driver accepts the same `ITransportSecurity`.
 [libs/duplex/dotnet/README.md](https://github.com/ayecue/typeport/blob/main/libs/duplex/dotnet/README.md#security)
 describes its options.
 

@@ -1,4 +1,4 @@
-mod imports;
+pub(crate) mod imports;
 mod protocol;
 
 use std::fmt::{self, Display, Formatter};
@@ -13,6 +13,11 @@ use typedef_ts::{Ts, TsDeclarationBuilder, TsImportTable};
 use crate::declaration::{MigrationClass, RoleDeclarationBuilder};
 
 const CORE: &str = "@typeport/duplex-core";
+const TRANSPORT: &str = "@typeport/duplex-transport";
+const CHANNEL: &str = "@typeport/duplex-channel";
+const CLIENT: &str = "@typeport/duplex-client";
+const PROVIDER: &str = "@typeport/duplex-provider";
+const DUPLEX_GENERATED_CODE_MARKER: &str = "GENERATED_CODE_1_0";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Content {
@@ -32,6 +37,10 @@ pub struct Module<'a> {
     content: Content,
     source: &'a str,
     core: &'a str,
+    transport: &'a str,
+    channel: &'a str,
+    client: &'a str,
+    provider: &'a str,
     migration: Option<Migration<'a>>,
     imports: Option<&'a TsImportTable>,
 }
@@ -73,6 +82,10 @@ impl<'a> Module<'a> {
             content,
             source,
             core: CORE,
+            transport: TRANSPORT,
+            channel: CHANNEL,
+            client: CLIENT,
+            provider: PROVIDER,
             migration: None,
             imports: None,
         }
@@ -123,6 +136,34 @@ impl<'a> Module<'a> {
         self
     }
 
+    #[must_use]
+    pub fn with_transport(mut self, transport: &'a str) -> Self {
+        self.transport = transport;
+
+        self
+    }
+
+    #[must_use]
+    pub fn with_channel(mut self, channel: &'a str) -> Self {
+        self.channel = channel;
+
+        self
+    }
+
+    #[must_use]
+    pub fn with_client(mut self, client: &'a str) -> Self {
+        self.client = client;
+
+        self
+    }
+
+    #[must_use]
+    pub fn with_provider(mut self, provider: &'a str) -> Self {
+        self.provider = provider;
+
+        self
+    }
+
     fn declares_types(&self) -> bool {
         self.content != Content::Migration
     }
@@ -140,29 +181,15 @@ impl Display for Module<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let plan = self.plan();
         let allocator = Allocator::default();
-        let ts = Ts::new(&allocator);
+        let ts = Ts::new(&allocator).with_alias_prefix("Duplex");
+
+        self.reserve_names(&ts, &plan);
+
         let codec = BinaryStatementBuilder::new(&ts, &Binary, &plan.layout);
 
         ts.add_header(&self.header());
 
-        let mut body = self.generate_imports(&ts, &plan);
-        let runtimes = if self.migration.is_some() {
-            vec![(CORE, self.core)]
-        } else {
-            vec![
-                (CORE, self.core),
-                (imports::TYPECAST_BINARY, imports::TYPECAST_BINARY),
-                (imports::TYPEDEF_CORE, imports::TYPEDEF_CORE),
-            ]
-        };
-
-        body.extend(ts.create_versioned_marker_imports(&runtimes, |package| {
-            if package == imports::TYPECAST_BINARY && plan.layout.uses_utf16_le() {
-                typedef_schema::UTF16_LE_MARKER
-            } else {
-                typedef_schema::GENERATED_CODE_MARKER
-            }
-        }));
+        let mut body = Vec::new();
 
         if self.declares_types() && plan.definition.has_imported_types() {
             let imports = self.imports.unwrap_or_else(|| {
@@ -198,17 +225,20 @@ impl Display for Module<'_> {
             body.push(MigrationClass::new(&ts, &migration).generate_declaration());
         }
 
-        if let Some(protocol) = plan.protocol.as_ref().filter(|_| self.migration.is_none()) {
-            body.extend(Self::generate_protocol_declarations(&ts, &codec, protocol));
-
-            if let Content::Role(role) = self.content {
-                body.extend(
-                    RoleDeclarationBuilder::new(&ts, protocol.select_role(role))
-                        .generate_declarations(),
-                );
-            }
+        if let (Some(protocol), Content::Role(role)) = (&plan.protocol, self.content) {
+            body.extend(Self::generate_protocol_declarations(
+                &ts, &codec, protocol, role,
+            ));
+            body.extend(
+                RoleDeclarationBuilder::new(&ts, protocol.select_role(role))
+                    .generate_declarations(),
+            );
         }
 
-        f.write_str(&ts.print(body))
+        let mut statements = self.generate_imports(&ts, &plan.layout);
+
+        statements.extend(body);
+
+        f.write_str(&ts.print(statements))
     }
 }

@@ -1,20 +1,22 @@
 use std::collections::BTreeMap;
 
 use duplex_protocol::{MigrationPlan, MigrationPlanError, Plan, Role};
-use typecast_binary_layout::{FieldValue, Presence};
+use typecast_binary_layout::{Bit, FieldValue, Presence};
 use typedef_schema::{
     EntryKind, NumberKind, Range, Rename, StringEncoding, StringRequirements, TypeShape, Version,
     VersionMigration,
 };
 
-use crate::support::plan::{OLDER_SOURCE, create_bit};
-use crate::support::{SHOP, build_plan, build_version_history};
+use crate::support::definition::SHOP;
+use crate::support::plan::OLDER_SOURCE;
+use crate::support::versions::VersionFixture;
 
 #[test]
 fn should_lay_out_booleans_and_presences_in_the_flags() {
-    let versions = build_version_history(&[(1, 0, SHOP)]).expect("the shop version is accepted");
+    let versions =
+        VersionFixture::build_history(&[(1, 0, SHOP)]).expect("the shop version is accepted");
 
-    let plan = build_plan(&versions);
+    let plan = VersionFixture::build_plan(&versions);
 
     let order = &plan
         .protocol
@@ -43,15 +45,15 @@ fn should_lay_out_booleans_and_presences_in_the_flags() {
             ),
             (
                 Presence {
-                    present: Some(create_bit(0, 1)),
+                    present: Some(Bit { unit: 0, mask: 1 }),
                     non_null: None
                 },
-                FieldValue::Flag(create_bit(0, 2))
+                FieldValue::Flag(Bit { unit: 0, mask: 2 })
             ),
             (
                 Presence {
                     present: None,
-                    non_null: Some(create_bit(0, 4))
+                    non_null: Some(Bit { unit: 0, mask: 4 })
                 },
                 FieldValue::Value(TypeShape::String(
                     StringEncoding::Utf8,
@@ -65,8 +67,9 @@ fn should_lay_out_booleans_and_presences_in_the_flags() {
 
 #[test]
 fn should_plan_the_messages_a_role_handles() {
-    let versions = build_version_history(&[(1, 0, SHOP)]).expect("the shop version is accepted");
-    let plan = build_plan(&versions)
+    let versions =
+        VersionFixture::build_history(&[(1, 0, SHOP)]).expect("the shop version is accepted");
+    let plan = VersionFixture::build_plan(&versions)
         .protocol
         .expect("the shop plan has a protocol");
 
@@ -95,17 +98,17 @@ fn should_plan_the_messages_a_role_handles() {
 
 #[test]
 fn should_plan_no_protocol_for_a_definition_of_types() {
-    let versions =
-        build_version_history(&[(1, 0, "struct S {}")]).expect("the test version is accepted");
+    let versions = VersionFixture::build_history(&[(1, 0, "struct S {}")])
+        .expect("the test version is accepted");
 
-    let plan = build_plan(&versions);
+    let plan = VersionFixture::build_plan(&versions);
 
     assert!(plan.protocol.is_none());
 }
 
 #[test]
 fn should_pair_a_message_by_its_rename() {
-    let mut versions = build_version_history(&[
+    let mut versions = VersionFixture::build_history(&[
         (1, 0, OLDER_SOURCE),
         (
             2,
@@ -156,7 +159,7 @@ fn should_pair_a_message_by_its_rename() {
 
 #[test]
 fn should_refuse_to_migrate_between_majors_whose_handshakes_differ() {
-    let versions = build_version_history(&[
+    let versions = VersionFixture::build_history(&[
         (1, 0, OLDER_SOURCE),
         (
             2,

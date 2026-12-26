@@ -1,0 +1,22 @@
+[package]
+name = "sample-provider"
+edition = "2024"
+publish = false
+autotests = false
+
+[dependencies]
+duplex-channel.workspace = true
+duplex-core.workspace = true
+duplex-provider.workspace = true
+duplex-transport.workspace = true
+typecast-binary.workspace = true
+typecast-core.workspace = true
+typecast-json.workspace = true
+typedef-core.workspace = true
+
+[dev-dependencies]
+duplex-test-support.workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

@@ -89,7 +89,7 @@ another `Envelope`):
   or a record longer than its limit;
 - outbound records reserve the envelope's header bytes in front of the encoded value;
 - `ChunkAssembler` joins records that arrive in chunks, with a limit per record and refusal of a record from its first
-  chunk.
+  chunk. .NET also accepts a chunk as a `ReadOnlySpan<byte>`.
 
 Duplex's stream drivers frame their batches with these envelopes.
 
@@ -111,3 +111,8 @@ full array. Envelopes that omit this method keep the incremental buffer.
 on a subsequent read. Return `false` if any view of it may still be needed. Each stream keeps
 at most one released array of up to 128 KiB and reuses it only for an equal-length record.
 Records that point into the caller's input always go to `receive`.
+
+In .NET, `RecordStream.Process` accepts an `IRecordQuota` that reserves each record before its
+allocation. The stream releases the reservation if the allocation fails or the receiver throws;
+after the receiver returns, releasing it is up to the receiver. The buffer grows to at most the
+longest record, its header and one read, and shrinks after a record that grew it past 256 KiB.

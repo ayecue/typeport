@@ -62,6 +62,9 @@ impl<'d> Fingerprint<'d> {
                     self.additions.resolve_message_minor(message)
                 )?;
                 self.types.write_fields(&message.fields)?;
+                if let Some(key) = message.snapshot_key {
+                    write!(self.types, " snapshot@{key}")?;
+                }
                 if let Some(field) = &message.stream {
                     write!(self.types, " ~")?;
                     self.write_stream(&field.stream)?;

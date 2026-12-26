@@ -3,21 +3,12 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use duplex_scheduler::{Clock, Scheduler, TokioScheduler};
-use tokio::task::LocalSet;
 
-fn run_local<F: Future>(future: F) -> F::Output {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .start_paused(true)
-        .build()
-        .expect("Tokio's runtime builds");
-
-    LocalSet::new().block_on(&runtime, future)
-}
+use crate::support::tokio::LocalRuntime;
 
 #[test]
 fn should_run_deferred_tasks_in_order() {
-    run_local(async {
+    LocalRuntime::run(async {
         let scheduler = TokioScheduler::new();
         let order = Rc::new(RefCell::new(Vec::new()));
 
@@ -35,7 +26,7 @@ fn should_run_deferred_tasks_in_order() {
 
 #[test]
 fn should_sleep_and_fire_timers_on_tokios_clock() {
-    run_local(async {
+    LocalRuntime::run(async {
         let scheduler = TokioScheduler::new();
         let fire_count = Rc::new(RefCell::new(0));
         let _timer = {
@@ -56,7 +47,7 @@ fn should_sleep_and_fire_timers_on_tokios_clock() {
 
 #[test]
 fn should_not_run_a_dropped_timer() {
-    run_local(async {
+    LocalRuntime::run(async {
         let scheduler = TokioScheduler::new();
         let has_fired = Rc::new(RefCell::new(false));
         let timer = {

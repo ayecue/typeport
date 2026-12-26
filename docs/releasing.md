@@ -5,11 +5,13 @@ Every crate, npm package and NuGet package of typeport has the same version and 
 
 ## Published packages and assets
 
-- **crates.io:** the 51 crates, among them `typeport-cli`, the `typeport` command.
-- **npm:** the 12 runtime packages `@typeport/*`, `@typeport/cli` and its 8 platform packages
-  `@typeport/cli-<platform>`, which carry the `typeport` binary.
-- **NuGet:** the 8 runtime packages `Typeport.*`, their 8 source packages `Typeport.*.Sources` (see
-  [Source packages](#source-packages)) and `Typeport.Tools`, the `typeport` binaries with their MSBuild targets.
+- **crates.io:** the 76 crates, among them `typeport-cli`, the `typeport` command.
+- **npm:** the 39 runtime packages `@typeport/*` (34 in `libs/duplex/ts`, 4 in `libs/typecast/ts` and 1 in
+  `libs/typedef/ts`), `@typeport/cli` and its 8 platform packages `@typeport/cli-<platform>`, which carry the `typeport`
+  binary.
+- **NuGet:** the 36 runtime packages `Typeport.*` (30 in `libs/duplex/dotnet`, 5 in `libs/typecast/dotnet` and 1 in
+  `libs/typedef/dotnet`), their 36 source packages `Typeport.*.Sources` (see [Source packages](#source-packages)) and
+  `Typeport.Tools`, the `typeport` binaries with their MSBuild targets.
 - **GitHub:** the release `v<version>` with the `typeport` binary for each platform (`typeport-<target>[.exe]`), the
   reman worker for schema and protocol folders on each platform (`reman-typeport-<target>[.exe]`), its catalog
   `reman-catalog.json`, and `SHA256SUMS` with the checksum of every asset.
@@ -77,15 +79,23 @@ reman release publish --env-file .env --packages <folder>
 ## Source packages
 
 Unity loads one assembly per plugin, so a plugin compiles the runtimes into its own assembly instead of referencing
-their DLLs. `Typeport.Typedef.Core.Sources`, `Typeport.Typecast.{Core,Binary,Json,Stream,Termbase}.Sources`,
-`Typeport.Duplex.Core.Sources`, `Typeport.Duplex.Driver.Stream.Sources` and `Typeport.Duplex.Security.Sources` contain
-the `.cs` files of their projects as content files with the build action `Compile`, under `contentFiles/cs/any/<project>/`, and no assembly; each depends on
-the source packages of the projects its project references, with `include="All"` so that their content files reach the
-project too. Their projects are `libs/*/dotnet/<project>/sources/*.Sources.csproj`, beside each `src/`. Each NuGet
-package of a library has its source package, and `make test-packages` fails for one without; `Typeport.Tools`, which
-has the `typeport` binaries and MSBuild targets and no library, is the one exception
-([`scripts/source-packages.mjs`](../scripts/source-packages.mjs)). A plugin references the source packages it uses and
-sets `LangVersion` to `latest`, as the runtimes' projects do:
+their DLLs. `Typeport.Typedef.Core.Sources`, `Typeport.Typecast.{Core,Binary,Json,Stream,Termbase}.Sources` and one
+`Typeport.Duplex.*.Sources` for each [Duplex library](../libs/duplex/dotnet/README.md#packages) contain the `.cs` files of
+their projects as content files with the build action `Compile`, and no assembly. Each depends on the source packages of
+the projects its project references, with `include="All"` so that their content files reach the project too.
+
+Most packages place files under `contentFiles/cs/any/<project>/`. The HTTP and WebSocket provider drivers, both worker
+drivers and `Typeport.Duplex.Transport.Worker.Sources` have two complete groups: `contentFiles/cs/netstandard2.1/<project>/`
+and `contentFiles/cs/net10.0/<project>/`. Only the second contains the ASP.NET Core and child process adapters from
+`src/Desktop/`. NuGet selects the group for the plugin's target framework.
+
+The projects are `libs/*/dotnet/<project>/sources/*.Sources.csproj`, beside each `src/`. A Duplex source package without
+its own `sources/README.md` packs the README of its library. Each NuGet package of a library has its source package, and
+`make test-packages` fails for one without; `Typeport.Tools`, which has the `typeport` binaries and MSBuild targets and no
+library, is the one exception ([`scripts/source-packages.mjs`](../scripts/source-packages.mjs)).
+
+A plugin references the source packages it uses and sets `LangVersion` to `latest`, as the runtimes' projects do. Choose
+either the assembly or the sources of a Duplex library: a project that receives both fails with `TPD002`.
 
 ```xml
 <PropertyGroup>
@@ -94,13 +104,14 @@ sets `LangVersion` to `latest`, as the runtimes' projects do:
 </PropertyGroup>
 
 <ItemGroup>
-  <PackageReference Include="Typeport.Duplex.Core.Sources" Version="0.2.0" />
-  <PackageReference Include="Typeport.Typecast.Json.Sources" Version="0.2.0" />
+  <PackageReference Include="Typeport.Duplex.Provider.Sources" Version="1.0.0" />
+  <PackageReference Include="Typeport.Duplex.Provider.Driver.Stream.Sources" Version="1.0.0" />
+  <PackageReference Include="Typeport.Typecast.Json.Sources" Version="1.0.0" />
 </ItemGroup>
 ```
 
-`make test-packages` builds such a netstandard2.1 library with generated code and a `TcpProvider` that accepts a
-`StreamDriver`, and runs it from an application that has no Typeport assembly.
+`make test-packages` builds such a netstandard2.1 library with generated code and both roles of a protocol over TCP, and
+runs it from an application that has no Typeport assembly.
 
 ## Signing
 

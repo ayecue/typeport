@@ -1,0 +1,16 @@
+[package]
+name = "duplex-provider-strategy-batch"
+description = "Ordered and prompt send policy for Duplex providers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[dependencies]
+duplex-provider-strategy.workspace = true
+duplex-strategy.workspace = true
+
+[lints]
+workspace = true

@@ -4,13 +4,11 @@ use oxc_span::SPAN;
 use typedef_schema::Direction;
 use typedef_ts::{ClassMemberModifiers, Parameter, Ts, TsMigrationBuilder, TsTypeMapper};
 
-use crate::declaration::{CHANNEL_ERROR, UNAVAILABLE_METHOD};
+use crate::declaration::UNAVAILABLE_METHOD;
+use crate::module::imports::{CHANNEL_ERROR, IMESSAGE, MESSAGE_SEGMENT, MIGRATION};
 
 pub(crate) const OLDER: &str = "older";
 pub(crate) const NEWER: &str = "newer";
-const MIGRATION: &str = "Migration";
-const IMESSAGE: &str = "IMessage";
-const MESSAGE_SEGMENT: &str = "MessageSegment";
 const SEGMENT: &str = "segment";
 const MESSAGE: &str = "message";
 const UNUSED_MESSAGE: &str = "_message";
@@ -36,14 +34,15 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
 
     pub(crate) fn generate_declaration(&self) -> Statement<'a> {
         let ts = self.ts;
-        let protocol = &self.plan.newer_protocol.protocol.name;
+        let older_protocol = &self.plan.older_protocol.protocol.name;
+        let newer_protocol = &self.plan.newer_protocol.protocol.name;
         let mut elements = vec![ts.create_constructor(
             Vec::new(),
             vec![ts.create_expression_statement(ts.create_call(
                 ts.create_super(),
                 vec![
-                    ts.create_path(&format!("{OLDER}.{protocol}")),
-                    ts.create_path(&format!("{NEWER}.{protocol}")),
+                    ts.create_path(&format!("{OLDER}.{older_protocol}")),
+                    ts.create_path(&format!("{NEWER}.{newer_protocol}")),
                 ],
             ))],
         )];
@@ -67,10 +66,10 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
             &self.name,
             true,
             Some((
-                ts.create_id(MIGRATION),
+                ts.create_id(ts.import_runtime(MIGRATION)),
                 vec![
-                    ts.create_typeof(&format!("{OLDER}.{protocol}")),
-                    ts.create_typeof(&format!("{NEWER}.{protocol}")),
+                    ts.create_typeof(&format!("{OLDER}.{older_protocol}")),
+                    ts.create_typeof(&format!("{NEWER}.{newer_protocol}")),
                 ],
             )),
             elements,
@@ -213,9 +212,12 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
             } else {
                 "getNewerType"
             },
-            vec![Parameter::new(TYPE, ts.create_type(IMESSAGE, Vec::new()))],
+            vec![Parameter::new(
+                TYPE,
+                ts.create_type(ts.import_runtime(IMESSAGE), Vec::new()),
+            )],
             ts.create_union_type(vec![
-                ts.create_type(IMESSAGE, Vec::new()),
+                ts.create_type(ts.import_runtime(IMESSAGE), Vec::new()),
                 ts.create_undefined_type(),
             ]),
             body,
@@ -225,6 +227,7 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
 
     fn rewrite(&self) -> ClassElement<'a> {
         let ts = self.ts;
+        let segment_type = ts.import_runtime(MESSAGE_SEGMENT);
         let mut body: Vec<Statement<'a>> = Vec::new();
 
         for migration in &self.plan.messages {
@@ -259,7 +262,7 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
                     ts.create_binary(
                         ts.create_id(SEGMENT),
                         BinaryOperator::StrictEquality,
-                        ts.create_path(&format!("{MESSAGE_SEGMENT}.{}", segment.to_pascal())),
+                        ts.create_member(ts.create_id(segment_type), segment.to_pascal()),
                     ),
                 );
 
@@ -301,7 +304,7 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
                     ts.create_binary(
                         ts.create_id(SEGMENT),
                         BinaryOperator::StrictEquality,
-                        ts.create_path(&format!("{MESSAGE_SEGMENT}.{}", segment.to_pascal())),
+                        ts.create_member(ts.create_id(segment_type), segment.to_pascal()),
                     ),
                 );
 
@@ -314,7 +317,7 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
         }
 
         body.push(ts.create_throw(ts.create_method_call(
-            ts.create_id(CHANNEL_ERROR),
+            ts.create_id(ts.import_runtime(CHANNEL_ERROR)),
             UNAVAILABLE_METHOD,
             Vec::new(),
         )));
@@ -323,22 +326,16 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
             SPAN,
             "rewrite",
             vec![
-                Parameter::new(SEGMENT, ts.create_type(MESSAGE_SEGMENT, Vec::new())),
-                Parameter::new(TYPE, ts.create_type(IMESSAGE, Vec::new())),
+                Parameter::new(SEGMENT, ts.create_type(segment_type, Vec::new())),
+                Parameter::new(
+                    TYPE,
+                    ts.create_type(ts.import_runtime(IMESSAGE), Vec::new()),
+                ),
                 Parameter::new(VALUE, ts.create_unknown_type()),
             ],
             ts.create_unknown_type(),
             body,
             ClassMemberModifiers::OVERRIDE,
         )
-    }
-
-    pub(crate) fn generate_imports() -> [(&'static str, bool); 4] {
-        [
-            (CHANNEL_ERROR, false),
-            (MESSAGE_SEGMENT, false),
-            (MIGRATION, false),
-            (IMESSAGE, true),
-        ]
     }
 }

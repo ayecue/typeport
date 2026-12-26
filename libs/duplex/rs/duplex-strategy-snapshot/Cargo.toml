@@ -1,0 +1,21 @@
+[package]
+name = "duplex-strategy-snapshot"
+description = "Keyed snapshot delivery for Typeport Duplex"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[dependencies]
+duplex-strategy.workspace = true
+rustc-hash.workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

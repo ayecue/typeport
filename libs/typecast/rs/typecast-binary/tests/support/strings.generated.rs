@@ -5,15 +5,15 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use typecast_binary::{Binary, BinaryReader, BinaryWriter};
-use typecast_core::{BorrowDecode, Decode, Encode, StringLayout, ValidatedDecode};
+use typecast_core::{Append, BorrowDecode, Decode, Encode, StringLayout, ValidatedDecode};
 use typedef_core::{
     AsValueRef, FieldAccess, FieldMetadata, Metadata, Pattern, Tag, Validatable,
     Validation, ValidationError, ValueRef,
 };
 
 const _: () = typedef_core::GENERATED_CODE_0_1;
-const _: () = typecast_core::GENERATED_CODE_0_6;
-const _: () = typecast_binary::GENERATED_CODE_0_6;
+const _: () = typecast_core::GENERATED_CODE_1_0;
+const _: () = typecast_binary::GENERATED_CODE_1_0;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TextSample {
@@ -89,11 +89,15 @@ impl AsValueRef for TextSample {
 
 impl Encode<Binary> for TextSample {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.title, writer)?;
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
+        writer.write_value(&self.title)?;
         writer
             .with_string_layout(
                 &StringLayout::Utf16Le,
-                |writer| Encode::<Binary>::encode(&self.body, writer),
+                |writer| writer.write_value(&self.body),
             )?;
         writer
             .with_string_layout(
@@ -101,14 +105,14 @@ impl Encode<Binary> for TextSample {
                     key: &StringLayout::Utf16Le,
                     value: &StringLayout::Utf8,
                 },
-                |writer| Encode::<Binary>::encode(&self.labels, writer),
+                |writer| writer.write_value(&self.labels),
             )?;
         writer
             .with_string_layout(
                 &StringLayout::Utf16Le,
-                |writer| Encode::<Binary>::encode(&self.lines, writer),
+                |writer| writer.write_value(&self.lines),
             )?;
-        Encode::<Binary>::encode(&self.suffix, writer)?;
+        writer.write_value(&self.suffix)?;
         Ok(())
     }
 }
@@ -289,18 +293,22 @@ impl AsValueRef for TextValue {
 
 impl Encode<Binary> for TextValue {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Utf16Le(value) => {
                 writer.write_u32(0);
                 writer
                     .with_string_layout(
                         &StringLayout::Utf16Le,
-                        |writer| Encode::<Binary>::encode(value, writer),
+                        |writer| writer.write_value(value),
                     )?;
             }
             Self::Utf8(value) => {
                 writer.write_u32(1);
-                Encode::<Binary>::encode(value, writer)?;
+                writer.write_value(value)?;
             }
         }
         Ok(())

@@ -3,9 +3,11 @@
 
 [assembly: global::Typeport.Typedef.Core.GeneratedCode_0_1]
 [assembly: global::Typeport.Typecast.Binary.GeneratedCode_0_1]
-[assembly: global::Typeport.Duplex.GeneratedCode_0_1]
+[assembly: global::Typeport.Duplex.GeneratedCode_1_0]
 
-namespace Typeport.Duplex.TestSupport.Calculator;
+[assembly: global::Typeport.Duplex.GeneratedProviderCode_1_0]
+
+namespace Typeport.Duplex.TestSupport.Calculator.Provider;
 
 file static class Patterns
 {
@@ -242,13 +244,9 @@ public sealed class Log : global::Typeport.Duplex.Message
         since: 0,
         sender: global::Typeport.Duplex.Role.Client,
         limit: 4194304,
-        hasResponse: false,
-        hasStream: false,
-        write: (message, writer) => LogCodec.Write(writer, (Log)message),
-        read: reader => LogCodec.Read(reader),
+        exchange: null,
         tags: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(),
-        fields: new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("text", typeof(string), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Log)instance).Text) },
-        create: values => new Log((string)values[0]!));
+        fields: new global::Typeport.Duplex.MessageField[] { global::Typeport.Duplex.MessageField.Create<string>("text", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()) });
 
     public Log(string text)
     {
@@ -262,6 +260,14 @@ public sealed class Log : global::Typeport.Duplex.Message
 
 public static class LogCodec
 {
+    internal static global::Typeport.Duplex.MessageOperations CreateOperations(global::Typeport.Duplex.MessageType type) => new global::Typeport.Duplex.MessageOperations<Log>(
+        type,
+        Write,
+        Read,
+        values => new Log((string)values[0]!),
+        null,
+        message => message.Text);
+
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Log value)
     {
         writer.WriteString(value.Text);
@@ -282,13 +288,9 @@ public sealed class Add : global::Typeport.Duplex.Message
         since: 0,
         sender: global::Typeport.Duplex.Role.Client,
         limit: 65536,
-        hasResponse: true,
-        hasStream: false,
-        write: (message, writer) => AddCodec.Write(writer, (Add)message),
-        read: reader => AddCodec.Read(reader),
+        exchange: new global::Typeport.Duplex.ExchangeType(timeout: null, requestStream: null, responseStream: null, responseEnd: AddCodec.ResponseEndPayload, failure: null),
         tags: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(),
-        fields: new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("a", typeof(long), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Add)instance).A), new global::Typeport.Typedef.Core.Tags.FieldType("b", typeof(long), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Add)instance).B) },
-        create: values => new Add((long)values[0]!, (long)values[1]!));
+        fields: new global::Typeport.Duplex.MessageField[] { global::Typeport.Duplex.MessageField.Create<long>("a", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()), global::Typeport.Duplex.MessageField.Create<long>("b", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()) });
 
     public Add(long a, long b)
     {
@@ -305,6 +307,29 @@ public sealed class Add : global::Typeport.Duplex.Message
 
 public static class AddCodec
 {
+    public static readonly global::Typeport.Duplex.PayloadType<long> ResponseEndPayload = new global::Typeport.Duplex.PayloadType<long>("Add.ResponseEnd");
+    public static readonly global::Typeport.Duplex.PayloadOperations<long> ResponseEndOperations = new global::Typeport.Duplex.PayloadOperations<long>(ResponseEndPayload, WriteResponseEnd, ReadResponseEnd);
+
+    private static void WriteResponseEnd(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, long value)
+    {
+        writer.WriteI64(value);
+    }
+
+    private static long ReadResponseEnd(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
+    {
+        var value = reader.ReadI64();
+        return value;
+    }
+
+    internal static global::Typeport.Duplex.MessageOperations CreateOperations(global::Typeport.Duplex.MessageType type) => new global::Typeport.Duplex.MessageOperations<Add>(
+        type,
+        Write,
+        Read,
+        values => new Add((long)values[0]!, (long)values[1]!),
+        global::Typeport.Duplex.ExchangeOperations.Create<global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, long>(type.Exchange!),
+        message => message.A,
+        message => message.B);
+
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Add value)
     {
         writer.WriteI64(value.A);
@@ -327,13 +352,9 @@ public sealed class Divide : global::Typeport.Duplex.Message
         since: 0,
         sender: global::Typeport.Duplex.Role.Client,
         limit: 65536,
-        hasResponse: true,
-        hasStream: false,
-        write: (message, writer) => DivideCodec.Write(writer, (Divide)message),
-        read: reader => DivideCodec.Read(reader),
+        exchange: new global::Typeport.Duplex.ExchangeType(timeout: null, requestStream: null, responseStream: null, responseEnd: DivideCodec.ResponseEndPayload, failure: DivideCodec.FailurePayload),
         tags: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(),
-        fields: new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("dividend", typeof(long), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Divide)instance).Dividend), new global::Typeport.Typedef.Core.Tags.FieldType("divisor", typeof(long), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Divide)instance).Divisor), new global::Typeport.Typedef.Core.Tags.FieldType("precision", typeof(byte?), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Divide)instance).Precision) },
-        create: values => new Divide((long)values[0]!, (long)values[1]!, (byte?)values[2]));
+        fields: new global::Typeport.Duplex.MessageField[] { global::Typeport.Duplex.MessageField.Create<long>("dividend", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()), global::Typeport.Duplex.MessageField.Create<long>("divisor", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()), global::Typeport.Duplex.MessageField.Create<byte?>("precision", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()) });
 
     public Divide(long dividend, long divisor, byte? precision = default)
     {
@@ -353,6 +374,44 @@ public sealed class Divide : global::Typeport.Duplex.Message
 
 public static class DivideCodec
 {
+    public static readonly global::Typeport.Duplex.PayloadType<Quotient> ResponseEndPayload = new global::Typeport.Duplex.PayloadType<Quotient>("Divide.ResponseEnd");
+    public static readonly global::Typeport.Duplex.PayloadOperations<Quotient> ResponseEndOperations = new global::Typeport.Duplex.PayloadOperations<Quotient>(ResponseEndPayload, WriteResponseEnd, ReadResponseEnd);
+
+    private static void WriteResponseEnd(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Quotient value)
+    {
+        QuotientCodec.Write(writer, value);
+    }
+
+    private static Quotient ReadResponseEnd(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
+    {
+        var value = QuotientCodec.Read(reader);
+        return value;
+    }
+
+    public static readonly global::Typeport.Duplex.PayloadType<DivisionFailure> FailurePayload = new global::Typeport.Duplex.PayloadType<DivisionFailure>("Divide.Failure");
+    public static readonly global::Typeport.Duplex.PayloadOperations<DivisionFailure> FailureOperations = new global::Typeport.Duplex.PayloadOperations<DivisionFailure>(FailurePayload, WriteFailure, ReadFailure);
+
+    private static void WriteFailure(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, DivisionFailure value)
+    {
+        DivisionFailureCodec.Write(writer, value);
+    }
+
+    private static DivisionFailure ReadFailure(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
+    {
+        var value = DivisionFailureCodec.Read(reader);
+        return value;
+    }
+
+    internal static global::Typeport.Duplex.MessageOperations CreateOperations(global::Typeport.Duplex.MessageType type) => new global::Typeport.Duplex.MessageOperations<Divide>(
+        type,
+        Write,
+        Read,
+        values => new Divide((long)values[0]!, (long)values[1]!, (byte?)values[2]),
+        global::Typeport.Duplex.ExchangeOperations.Create<global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, Quotient, DivisionFailure>(type.Exchange!),
+        message => message.Dividend,
+        message => message.Divisor,
+        message => message.Precision);
+
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Divide value)
     {
         writer.WriteI64(value.Dividend);
@@ -397,13 +456,9 @@ public sealed class Reset : global::Typeport.Duplex.Message
         since: 1,
         sender: global::Typeport.Duplex.Role.Client,
         limit: 65536,
-        hasResponse: false,
-        hasStream: false,
-        write: (message, writer) => ResetCodec.Write(writer, (Reset)message),
-        read: reader => ResetCodec.Read(reader),
+        exchange: null,
         tags: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(),
-        fields: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.FieldType>(),
-        create: values => new Reset());
+        fields: new global::Typeport.Duplex.MessageField[] {  });
 
     public Reset()
     {
@@ -414,6 +469,13 @@ public sealed class Reset : global::Typeport.Duplex.Message
 
 public static class ResetCodec
 {
+    internal static global::Typeport.Duplex.MessageOperations CreateOperations(global::Typeport.Duplex.MessageType type) => new global::Typeport.Duplex.MessageOperations<Reset>(
+        type,
+        Write,
+        Read,
+        values => new Reset(),
+        null);
+
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Reset value)
     {
     }
@@ -432,13 +494,9 @@ public sealed class Count : global::Typeport.Duplex.Message
         since: 1,
         sender: global::Typeport.Duplex.Role.Client,
         limit: 65536,
-        hasResponse: true,
-        hasStream: true,
-        write: (message, writer) => CountCodec.Write(writer, (Count)message),
-        read: reader => CountCodec.Read(reader),
+        exchange: new global::Typeport.Duplex.ExchangeType(timeout: 1000, requestStream: null, responseStream: new global::Typeport.Duplex.StreamType(start: CountCodec.ResponseStartPayload, item: CountCodec.ResponseItemPayload, end: CountCodec.ResponseEndPayload, minItems: 0, maxItems: null, itemSize: 5), responseEnd: null, failure: null),
         tags: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(),
-        fields: new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("to", typeof(uint), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Count)instance).To) },
-        create: values => new Count((uint)values[0]!));
+        fields: new global::Typeport.Duplex.MessageField[] { global::Typeport.Duplex.MessageField.Create<uint>("to", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()) });
 
     public Count(uint to)
     {
@@ -452,6 +510,56 @@ public sealed class Count : global::Typeport.Duplex.Message
 
 public static class CountCodec
 {
+    public static readonly global::Typeport.Duplex.PayloadType<Phase> ResponseStartPayload = new global::Typeport.Duplex.PayloadType<Phase>("Count.ResponseStart");
+    public static readonly global::Typeport.Duplex.PayloadOperations<Phase> ResponseStartOperations = new global::Typeport.Duplex.PayloadOperations<Phase>(ResponseStartPayload, WriteResponseStart, ReadResponseStart);
+
+    private static void WriteResponseStart(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Phase value)
+    {
+        PhaseCodec.Write(writer, value);
+    }
+
+    private static Phase ReadResponseStart(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
+    {
+        var value = PhaseCodec.Read(reader);
+        return value;
+    }
+
+    public static readonly global::Typeport.Duplex.PayloadType<uint> ResponseItemPayload = new global::Typeport.Duplex.PayloadType<uint>("Count.ResponseItem");
+    public static readonly global::Typeport.Duplex.PayloadOperations<uint> ResponseItemOperations = new global::Typeport.Duplex.PayloadOperations<uint>(ResponseItemPayload, WriteResponseItem, ReadResponseItem);
+
+    private static void WriteResponseItem(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, uint value)
+    {
+        writer.WriteU32(value);
+    }
+
+    private static uint ReadResponseItem(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
+    {
+        var value = reader.ReadU32();
+        return value;
+    }
+
+    public static readonly global::Typeport.Duplex.PayloadType<ulong> ResponseEndPayload = new global::Typeport.Duplex.PayloadType<ulong>("Count.ResponseEnd");
+    public static readonly global::Typeport.Duplex.PayloadOperations<ulong> ResponseEndOperations = new global::Typeport.Duplex.PayloadOperations<ulong>(ResponseEndPayload, WriteResponseEnd, ReadResponseEnd);
+
+    private static void WriteResponseEnd(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, ulong value)
+    {
+        writer.WriteU64(value);
+    }
+
+    private static ulong ReadResponseEnd(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
+    {
+        var value = reader.ReadU64();
+        return value;
+    }
+
+    internal static global::Typeport.Duplex.MessageOperations CreateOperations(global::Typeport.Duplex.MessageType type) => new global::Typeport.Duplex.MessageOperations<Count>(
+        type,
+        Write,
+        Read,
+        values => new Count((uint)values[0]!),
+        global::Typeport.Duplex.ExchangeOperations.Create<global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, Phase, uint, ulong>(type.Exchange!),
+        message => message.To);
+
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Count value)
     {
         writer.Enter(0);
@@ -476,13 +584,9 @@ public sealed class Sum : global::Typeport.Duplex.Message
         since: 1,
         sender: global::Typeport.Duplex.Role.Client,
         limit: 65536,
-        hasResponse: true,
-        hasStream: true,
-        write: (message, writer) => SumCodec.Write(writer, (Sum)message),
-        read: reader => SumCodec.Read(reader),
+        exchange: new global::Typeport.Duplex.ExchangeType(timeout: 1000, requestStream: new global::Typeport.Duplex.StreamType(start: null, item: SumCodec.MessageItemPayload, end: null, minItems: 0, maxItems: 1000, itemSize: 10), responseStream: null, responseEnd: SumCodec.ResponseEndPayload, failure: null),
         tags: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(),
-        fields: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.FieldType>(),
-        create: values => new Sum());
+        fields: new global::Typeport.Duplex.MessageField[] {  });
 
     public Sum()
     {
@@ -493,6 +597,41 @@ public sealed class Sum : global::Typeport.Duplex.Message
 
 public static class SumCodec
 {
+    public static readonly global::Typeport.Duplex.PayloadType<long> MessageItemPayload = new global::Typeport.Duplex.PayloadType<long>("Sum.MessageItem");
+    public static readonly global::Typeport.Duplex.PayloadOperations<long> MessageItemOperations = new global::Typeport.Duplex.PayloadOperations<long>(MessageItemPayload, WriteMessageItem, ReadMessageItem);
+
+    private static void WriteMessageItem(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, long value)
+    {
+        writer.WriteI64(writer.ValidateRange((long)value, -1000000L, 1000000L));
+    }
+
+    private static long ReadMessageItem(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
+    {
+        var value = reader.ValidateRange((long)reader.ReadI64(), -1000000L, 1000000L);
+        return value;
+    }
+
+    public static readonly global::Typeport.Duplex.PayloadType<long> ResponseEndPayload = new global::Typeport.Duplex.PayloadType<long>("Sum.ResponseEnd");
+    public static readonly global::Typeport.Duplex.PayloadOperations<long> ResponseEndOperations = new global::Typeport.Duplex.PayloadOperations<long>(ResponseEndPayload, WriteResponseEnd, ReadResponseEnd);
+
+    private static void WriteResponseEnd(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, long value)
+    {
+        writer.WriteI64(value);
+    }
+
+    private static long ReadResponseEnd(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
+    {
+        var value = reader.ReadI64();
+        return value;
+    }
+
+    internal static global::Typeport.Duplex.MessageOperations CreateOperations(global::Typeport.Duplex.MessageType type) => new global::Typeport.Duplex.MessageOperations<Sum>(
+        type,
+        Write,
+        Read,
+        values => new Sum(),
+        global::Typeport.Duplex.ExchangeOperations.Create<long, global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, long>(type.Exchange!));
+
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Sum value)
     {
     }
@@ -511,13 +650,9 @@ public sealed class Confirm : global::Typeport.Duplex.Message
         since: 0,
         sender: global::Typeport.Duplex.Role.Provider,
         limit: 65536,
-        hasResponse: true,
-        hasStream: false,
-        write: (message, writer) => ConfirmCodec.Write(writer, (Confirm)message),
-        read: reader => ConfirmCodec.Read(reader),
+        exchange: new global::Typeport.Duplex.ExchangeType(timeout: null, requestStream: null, responseStream: null, responseEnd: ConfirmCodec.ResponseEndPayload, failure: null),
         tags: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(),
-        fields: new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("question", typeof(string), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Confirm)instance).Question) },
-        create: values => new Confirm((string)values[0]!));
+        fields: new global::Typeport.Duplex.MessageField[] { global::Typeport.Duplex.MessageField.Create<string>("question", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()) });
 
     public Confirm(string question)
     {
@@ -531,6 +666,28 @@ public sealed class Confirm : global::Typeport.Duplex.Message
 
 public static class ConfirmCodec
 {
+    public static readonly global::Typeport.Duplex.PayloadType<bool> ResponseEndPayload = new global::Typeport.Duplex.PayloadType<bool>("Confirm.ResponseEnd");
+    public static readonly global::Typeport.Duplex.PayloadOperations<bool> ResponseEndOperations = new global::Typeport.Duplex.PayloadOperations<bool>(ResponseEndPayload, WriteResponseEnd, ReadResponseEnd);
+
+    private static void WriteResponseEnd(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, bool value)
+    {
+        writer.WriteBool(value);
+    }
+
+    private static bool ReadResponseEnd(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
+    {
+        var value = reader.ReadBool();
+        return value;
+    }
+
+    internal static global::Typeport.Duplex.MessageOperations CreateOperations(global::Typeport.Duplex.MessageType type) => new global::Typeport.Duplex.MessageOperations<Confirm>(
+        type,
+        Write,
+        Read,
+        values => new Confirm((string)values[0]!),
+        global::Typeport.Duplex.ExchangeOperations.Create<global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, global::Typeport.Duplex.Unit, bool>(type.Exchange!),
+        message => message.Question);
+
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Confirm value)
     {
         writer.WriteString(value.Question);
@@ -551,13 +708,9 @@ public sealed class Progress : global::Typeport.Duplex.Message
         since: 0,
         sender: global::Typeport.Duplex.Role.Provider,
         limit: 65536,
-        hasResponse: false,
-        hasStream: false,
-        write: (message, writer) => ProgressCodec.Write(writer, (Progress)message),
-        read: reader => ProgressCodec.Read(reader),
+        exchange: null,
         tags: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(),
-        fields: new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("phase", typeof(Phase), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Progress)instance).Phase), new global::Typeport.Typedef.Core.Tags.FieldType("done_share", typeof(double?), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Progress)instance).DoneShare), new global::Typeport.Typedef.Core.Tags.FieldType("steps", typeof(global::System.Collections.Generic.IReadOnlyList<Step>), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Progress)instance).Steps), new global::Typeport.Typedef.Core.Tags.FieldType("counts", typeof(global::System.Collections.Generic.IReadOnlyDictionary<string, uint>), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Progress)instance).Counts), new global::Typeport.Typedef.Core.Tags.FieldType("note", typeof(global::Typeport.Typedef.Core.Values.Optional<string>), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Progress)instance).Note), new global::Typeport.Typedef.Core.Tags.FieldType("eta", typeof(double?), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Progress)instance).Eta) },
-        create: values => new Progress((Phase)values[0]!, (double?)values[1], (global::System.Collections.Generic.IReadOnlyList<Step>)values[2]!, (global::System.Collections.Generic.IReadOnlyDictionary<string, uint>)values[3]!, (global::Typeport.Typedef.Core.Values.Optional<string?>)values[4]!, (double?)values[5]));
+        fields: new global::Typeport.Duplex.MessageField[] { global::Typeport.Duplex.MessageField.Create<Phase>("phase", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()), global::Typeport.Duplex.MessageField.Create<double?>("done_share", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()), global::Typeport.Duplex.MessageField.Create<global::System.Collections.Generic.IReadOnlyList<Step>>("steps", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()), global::Typeport.Duplex.MessageField.Create<global::System.Collections.Generic.IReadOnlyDictionary<string, uint>>("counts", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()), global::Typeport.Duplex.MessageField.Create<global::Typeport.Typedef.Core.Values.Optional<string?>>("note", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()), global::Typeport.Duplex.MessageField.Create<double?>("eta", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()) });
 
     public Progress(Phase phase, double? doneShare, global::System.Collections.Generic.IReadOnlyList<Step> steps, global::System.Collections.Generic.IReadOnlyDictionary<string, uint> counts, global::Typeport.Typedef.Core.Values.Optional<string?> note = default, double? eta = default)
     {
@@ -586,6 +739,19 @@ public sealed class Progress : global::Typeport.Duplex.Message
 
 public static class ProgressCodec
 {
+    internal static global::Typeport.Duplex.MessageOperations CreateOperations(global::Typeport.Duplex.MessageType type) => new global::Typeport.Duplex.MessageOperations<Progress>(
+        type,
+        Write,
+        Read,
+        values => new Progress((Phase)values[0]!, (double?)values[1], (global::System.Collections.Generic.IReadOnlyList<Step>)values[2]!, (global::System.Collections.Generic.IReadOnlyDictionary<string, uint>)values[3]!, (global::Typeport.Typedef.Core.Values.Optional<string?>)values[4]!, (double?)values[5]),
+        null,
+        message => message.Phase,
+        message => message.DoneShare,
+        message => message.Steps,
+        message => message.Counts,
+        message => message.Note,
+        message => message.Eta);
+
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Progress value)
     {
         writer.WriteByte((byte)((value.DoneShare != null ? 1 : 0) | (value.Note.HasValue ? 2 : 0) | ((value.Note.HasValue && value.Note.Value != null) ? 4 : 0)));
@@ -694,15 +860,29 @@ public static class Calculation
         versions: new[] { new global::Typeport.Duplex.VersionInfo(182843871u, "1.1 tells how long a calculation takes", false), new global::Typeport.Duplex.VersionInfo(2475695100u, null, false) },
         messages: new[] { new[] { Confirm.MessageType, Progress.MessageType }, new[] { Log.MessageType, Add.MessageType, Divide.MessageType, Reset.MessageType, Count.MessageType, Sum.MessageType } },
         security: null,
+        requiredCapabilities: global::Typeport.Duplex.Capabilities.Persistent,
         flavours: global::System.Array.Empty<global::Typeport.Duplex.Flavour>(),
         tags: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>());
+
+    public static readonly global::Typeport.Duplex.ProtocolBinding Binding = new global::Typeport.Duplex.ProtocolBinding(
+        Definition,
+        new global::Typeport.Duplex.MessageOperations[] { LogCodec.CreateOperations(Log.MessageType), AddCodec.CreateOperations(Add.MessageType), DivideCodec.CreateOperations(Divide.MessageType), ResetCodec.CreateOperations(Reset.MessageType), CountCodec.CreateOperations(Count.MessageType), SumCodec.CreateOperations(Sum.MessageType), ConfirmCodec.CreateOperations(Confirm.MessageType), ProgressCodec.CreateOperations(Progress.MessageType) },
+        new global::Typeport.Duplex.PayloadOperations[] { AddCodec.ResponseEndOperations, DivideCodec.ResponseEndOperations, DivideCodec.FailureOperations, CountCodec.ResponseStartOperations, CountCodec.ResponseItemOperations, CountCodec.ResponseEndOperations, SumCodec.MessageItemOperations, SumCodec.ResponseEndOperations, ConfirmCodec.ResponseEndOperations });
 }
 
-public abstract class CalculatorRouter : global::Typeport.Duplex.Router
+public class CalculatorRouter : global::Typeport.Duplex.Router
 {
     public virtual void HandleLog(Log message) { }
 
+    public virtual global::System.Threading.Tasks.ValueTask<long> HandleAdd(Add message, global::Typeport.Duplex.IRequestContext<long> context) => throw new global::Typeport.Duplex.UnhandledRequestException();
+
+    public virtual global::System.Threading.Tasks.ValueTask<global::Typeport.Duplex.CallResult<Quotient, DivisionFailure>> HandleDivide(Divide message, global::Typeport.Duplex.IRequestContext<global::Typeport.Duplex.CallResult<Quotient, DivisionFailure>> context) => throw new global::Typeport.Duplex.UnhandledRequestException();
+
     public virtual void HandleReset(Reset message) { }
+
+    public virtual global::System.Threading.Tasks.ValueTask<ulong> HandleCount(Count message, global::Typeport.Duplex.IRequestContext<ulong> context, global::Typeport.Duplex.IResponseWriter<Phase, uint> writer) => throw new global::Typeport.Duplex.UnhandledRequestException();
+
+    public virtual global::System.Threading.Tasks.ValueTask<long> HandleSum(Sum message, global::Typeport.Duplex.IRequestContext<long> context, global::Typeport.Duplex.IStreamReader<long, global::Typeport.Duplex.Unit> reader) => throw new global::Typeport.Duplex.UnhandledRequestException();
 
     public override void Notify(global::Typeport.Duplex.Message message)
     {
@@ -712,11 +892,25 @@ public abstract class CalculatorRouter : global::Typeport.Duplex.Router
             case Reset notification: HandleReset(notification); return;
         }
     }
+
+    public override global::System.Threading.Tasks.ValueTask<object?> DispatchAsync(global::Typeport.Duplex.Message message, global::Typeport.Duplex.IInboundRequest request)
+    {
+        switch (message)
+        {
+            case Add body: return AwaitResultAsync(HandleAdd(body, request.GetContext<long>()));
+            case Divide body: return AwaitResultAsync(HandleDivide(body, request.GetContext<global::Typeport.Duplex.CallResult<Quotient, DivisionFailure>>()));
+            case Count body: return AwaitResultAsync(HandleCount(body, request.GetContext<ulong>(), request.GetWriter<Phase, uint>()));
+            case Sum body: return AwaitResultAsync(HandleSum(body, request.GetContext<long>(), request.GetReader<long, global::Typeport.Duplex.Unit>()));
+            default: return base.DispatchAsync(message, request);
+        }
+    }
 }
 
 public sealed class CalculatorChannel : global::Typeport.Duplex.ProviderChannel
 {
-    public CalculatorChannel(global::Typeport.Duplex.Transport transport, CalculatorRouter router, global::Typeport.Duplex.ChannelOptions? options = null) : base(transport, Calculation.Definition, router, options) { }
+    public CalculatorChannel(global::Typeport.Duplex.Transport transport, CalculatorRouter router, global::Typeport.Duplex.ProviderOptions? options = null) : base(transport, Calculation.Binding, router, options) { }
+
+    public global::System.Threading.Tasks.Task<bool> ConfirmAsync(Confirm message, global::System.Threading.CancellationToken cancellation = default) => base.CallAsync<bool>(message, cancellation);
 
     public void Send(Progress message) => base.Send(message);
 }

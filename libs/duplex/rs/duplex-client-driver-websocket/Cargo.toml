@@ -1,0 +1,66 @@
+[package]
+name = "duplex-client-driver-websocket"
+description = "Connect or adopt native and browser WebSockets for Duplex clients"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[features]
+security = ["duplex-transport-websocket/security"]
+
+[dependencies]
+duplex-core.workspace = true
+duplex-transport.workspace = true
+duplex-transport-websocket.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+futures-util = { workspace = true, features = ["sink"] }
+tokio = { workspace = true, features = ["net"] }
+tokio-rustls.workspace = true
+tokio-tungstenite.workspace = true
+webpki-roots.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { workspace = true, features = ["WebSocket"] }
+
+[dev-dependencies]
+duplex-channel.workspace = true
+duplex-client.workspace = true
+duplex-test-support.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+duplex-local-messaging.workspace = true
+duplex-provider.workspace = true
+duplex-provider-driver-websocket = { workspace = true, features = ["security"] }
+duplex-relay.workspace = true
+duplex-test-support = { workspace = true, features = ["tokio"] }
+duplex-tokio.workspace = true
+rcgen.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+duplex-relay.workspace = true
+duplex-scheduler.workspace = true
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+wasm-bindgen-test = "0.3"
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[[test]]
+name = "roundtrip"
+path = "tests/roundtrip.rs"
+
+[lints]
+workspace = true

@@ -1,6 +1,6 @@
 [package]
 name = "typeport-generator-cs"
-description = "The C# language of typeport's code generation: schema files with their codecs and protocol providers"
+description = "Typeport generator for C# schemas, codecs, and client and provider protocol bindings"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

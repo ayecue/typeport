@@ -1,0 +1,56 @@
+{
+  "name": "@typeport/duplex-provider",
+  "version": "1.0.0",
+  "description": "Provider channels for duplex protocols: listening, negotiation, acceptance, opening handlers and protocol migrations over @typeport/duplex-core",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "libs/duplex/ts/duplex-provider"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@typeport/duplex-provider-strategy": "workspace:*",
+    "@typeport/duplex-provider-strategy-batch": "workspace:*"
+  },
+  "peerDependencies": {
+    "@typeport/duplex-channel": "workspace:^",
+    "@typeport/duplex-core": "workspace:^",
+    "@typeport/duplex-transport": "workspace:^"
+  },
+  "devDependencies": {
+    "@typeport/duplex-channel": "workspace:*",
+    "@typeport/duplex-core": "workspace:*",
+    "@typeport/duplex-transport": "workspace:*",
+    "@typeport/typecast-binary": "workspace:*",
+    "@typeport/typedef-core": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

@@ -1,213 +1,192 @@
-use duplex_protocol::{MessagePlan, Plan, Role};
+use duplex_protocol::{Plan, Symbol};
 use oxc_ast::ast::Statement;
-use typecast_binary_layout::TypeContent;
+use typecast_binary_layout::BinaryLayout;
 use typecast_binary_layout_ts::{ENCODE_ERROR, ENCODE_FAILURE};
-use typedef_ts::{BODY_KEY, FIELD_METADATA_TYPE, Import, MEMBER_METADATA_TYPE, TAG_TYPE, Ts};
+use typecast_binary_ts::{READER_TYPE, TYPECAST_BINARY, WRITER_TYPE};
+use typedef_ts::{
+    BODY_SYMBOL, FIELD_METADATA_SYMBOL, MEMBER_METADATA_SYMBOL, PATTERN_SYMBOL, RuntimeSymbol,
+    TAG_SYMBOL, TYPEDEF_CORE, Ts,
+};
 
-use super::{Content, Module};
-use crate::declaration::{MigrationClass, NEWER, OLDER, RoleDeclarationBuilder};
+use super::{
+    CHANNEL, CLIENT, CORE, Content, DUPLEX_GENERATED_CODE_MARKER, Module, PROVIDER,
+    TRANSPORT as TRANSPORT_PACKAGE,
+};
+use crate::declaration::{NEWER, OLDER, RoleDeclarationBuilder};
 
-const MESSAGE: &str = "Message";
-const PATTERN: &str = "Pattern";
-pub(super) const TYPEDEF_CORE: &str = "@typeport/typedef-core";
-pub(super) const TYPECAST_BINARY: &str = "@typeport/typecast-binary";
-const BINARY_READER: &str = "BinaryReader";
-const BINARY_WRITER: &str = "BinaryWriter";
-const TYPECAST_NAMES: [&str; 4] = [BINARY_READER, BINARY_WRITER, ENCODE_ERROR, ENCODE_FAILURE];
-const TYPEDEF_NAMES: [&str; 5] = [
-    TAG_TYPE,
-    BODY_KEY,
-    FIELD_METADATA_TYPE,
-    MEMBER_METADATA_TYPE,
-    PATTERN,
+pub(crate) const MESSAGE: RuntimeSymbol = RuntimeSymbol::new_value(CORE, "Message");
+pub(crate) const VALUE_RESPONSE: RuntimeSymbol =
+    RuntimeSymbol::new_type_only(CORE, "ValueResponse");
+pub(crate) const STREAM_RESPONSE: RuntimeSymbol =
+    RuntimeSymbol::new_type_only(CORE, "StreamResponse");
+pub(crate) const STREAM_EXCHANGE: RuntimeSymbol =
+    RuntimeSymbol::new_type_only(CORE, "StreamExchange");
+pub(crate) const CAPABILITIES: RuntimeSymbol = RuntimeSymbol::new_value(CORE, "Capabilities");
+pub(crate) const HANDSHAKE_PAYLOAD_DESCRIPTOR: RuntimeSymbol =
+    RuntimeSymbol::new_type_only(CORE, "HandshakePayloadDescriptor");
+pub(crate) const ROUTER: RuntimeSymbol = RuntimeSymbol::new_value(CHANNEL, "Router");
+pub(crate) const TRANSPORT: RuntimeSymbol =
+    RuntimeSymbol::new_type_only(TRANSPORT_PACKAGE, "Transport");
+pub(crate) const INBOUND: RuntimeSymbol = RuntimeSymbol::new_type_only(CORE, "Inbound");
+pub(crate) const NEXT: RuntimeSymbol = RuntimeSymbol::new_type_only(CHANNEL, "NextHandler");
+pub(crate) const REPLY: RuntimeSymbol = RuntimeSymbol::new_type_only(CORE, "Reply");
+pub(crate) const ROUTE_CONTEXT: RuntimeSymbol =
+    RuntimeSymbol::new_type_only(CHANNEL, "RouteContext");
+pub(crate) const ROUTE_RESULT: RuntimeSymbol = RuntimeSymbol::new_type_only(CHANNEL, "RouteResult");
+pub(crate) const INCOMING_STREAM: RuntimeSymbol =
+    RuntimeSymbol::new_type_only(CHANNEL, "IncomingStream");
+pub(crate) const RESPONSE_WRITER: RuntimeSymbol =
+    RuntimeSymbol::new_type_only(CHANNEL, "ResponseWriter");
+pub(crate) const CLIENT_CHANNEL: RuntimeSymbol = RuntimeSymbol::new_value(CLIENT, "ClientChannel");
+pub(crate) const CLIENT_OPTIONS: RuntimeSymbol =
+    RuntimeSymbol::new_type_only(CLIENT, "ClientOptions");
+pub(crate) const PROVIDER_CHANNEL: RuntimeSymbol =
+    RuntimeSymbol::new_value(PROVIDER, "ProviderChannel");
+pub(crate) const PROVIDER_OPTIONS: RuntimeSymbol =
+    RuntimeSymbol::new_type_only(PROVIDER, "ProviderOptions");
+pub(crate) const CHANNEL_ERROR: RuntimeSymbol =
+    RuntimeSymbol::new_value(TRANSPORT_PACKAGE, "ChannelError");
+pub(crate) const MESSAGE_SEGMENT: RuntimeSymbol = RuntimeSymbol::new_value(CORE, "MessageSegment");
+pub(crate) const IMESSAGE: RuntimeSymbol = RuntimeSymbol::new_type_only(CORE, "IMessage");
+pub(crate) const MIGRATION: RuntimeSymbol = RuntimeSymbol::new_value(PROVIDER, "Migration");
+
+// Import order must be independent of declaration and traversal order.
+const IMPORT_ORDER: &[RuntimeSymbol] = &[
+    MESSAGE,
+    VALUE_RESPONSE,
+    STREAM_RESPONSE,
+    STREAM_EXCHANGE,
+    CAPABILITIES,
+    HANDSHAKE_PAYLOAD_DESCRIPTOR,
+    ROUTER,
+    TRANSPORT,
+    INBOUND,
+    NEXT,
+    REPLY,
+    ROUTE_CONTEXT,
+    ROUTE_RESULT,
+    INCOMING_STREAM,
+    RESPONSE_WRITER,
+    CLIENT_CHANNEL,
+    CLIENT_OPTIONS,
+    PROVIDER_CHANNEL,
+    PROVIDER_OPTIONS,
+    CHANNEL_ERROR,
+    MESSAGE_SEGMENT,
+    IMESSAGE,
+    MIGRATION,
+    RuntimeSymbol::new_value(TYPECAST_BINARY, READER_TYPE),
+    RuntimeSymbol::new_value(TYPECAST_BINARY, WRITER_TYPE),
+    RuntimeSymbol::new_value(TYPECAST_BINARY, ENCODE_ERROR),
+    RuntimeSymbol::new_value(TYPECAST_BINARY, ENCODE_FAILURE),
+    PATTERN_SYMBOL,
+    TAG_SYMBOL,
+    BODY_SYMBOL,
+    FIELD_METADATA_SYMBOL,
+    MEMBER_METADATA_SYMBOL,
 ];
 
 impl Module<'_> {
-    pub(super) fn collect_core_imports(&self, plan: &Plan<'_>) -> Vec<Import> {
-        let mut core = Vec::new();
+    pub(super) fn reserve_names(&self, ts: &Ts<'_>, plan: &Plan<'_>) {
+        let protocol = plan
+            .protocol
+            .as_ref()
+            .expect("a protocol module has a protocol");
+        let definition = protocol.protocol;
 
-        if self.declares_types() {
-            core.extend([
-                Import::new_value(BINARY_READER),
-                Import::new_value(BINARY_WRITER),
-            ]);
-            if !plan.layout.requirements().patterns().is_empty() {
-                core.push(Import::new_value(PATTERN));
-            }
-        }
-
-        let has_messages = self.declares_types()
-            && plan
-                .protocol
-                .as_ref()
-                .is_some_and(|protocol| !protocol.messages.is_empty());
-        let has_matching_content = |predicate: fn(&TypeContent<'_>) -> bool| {
-            self.declares_types()
-                && plan
-                    .layout
-                    .types()
-                    .iter()
-                    .any(|plan| predicate(&plan.content))
-        };
-        let has_fields = has_messages
-            || has_matching_content(|content| {
-                matches!(content, TypeContent::Struct(_) | TypeContent::Union(_))
-            });
-        let has_members =
-            has_matching_content(|content| matches!(content, TypeContent::Enumeration(_)));
-
-        if has_fields || has_members {
-            core.push(Import::new_type_only(TAG_TYPE));
-        }
-
-        if has_fields {
-            core.push(Import::new_value(BODY_KEY));
-            core.push(Import::new_type_only(FIELD_METADATA_TYPE));
-        }
-
-        if has_members {
-            core.push(Import::new_type_only(MEMBER_METADATA_TYPE));
-        }
-
-        if self.declares_types() && Self::has_gated_items(plan) {
-            core.extend([
-                Import::new_value(ENCODE_ERROR),
-                Import::new_value(ENCODE_FAILURE),
-            ]);
-        }
-
-        if let Some(protocol) = plan.protocol.as_ref().filter(|_| self.declares_types()) {
-            let messages = &protocol.messages;
-
-            if !messages.is_empty() {
-                core.push(Import::new_value(MESSAGE));
-            }
-
-            let contains_message =
-                |predicate: fn(&MessagePlan<'_>) -> bool| messages.iter().any(predicate);
-
-            if contains_message(|message| message.response_value().is_some()) {
-                core.push(Import::new_type_only("ValueResponse"));
-            }
-
-            if contains_message(|message| message.response_stream().is_some()) {
-                core.push(Import::new_type_only("StreamResponse"));
-            }
-
-            if contains_message(|message| message.stream.is_some()) {
-                core.push(Import::new_type_only("StreamExchange"));
-            }
-
-            if protocol
-                .collect_inbound_messages(Role::Client)
-                .next()
-                .is_some()
-            {
-                core.push(Import::new_value("Capabilities"));
-            }
-        }
-
-        if let (Content::Role(role), Some(protocol)) = (self.content, &plan.protocol) {
-            let has_router = RoleDeclarationBuilder::has_router(protocol.select_role(role));
-
-            core.push(Import::new_value("Channel"));
-
-            if has_router {
-                core.push(Import::new_value("Router"));
-            }
-
-            core.extend([
-                Import::new_type_only("ChannelOptions"),
-                Import::new_type_only("Driver"),
-                Import::new_type_only("Transport"),
-            ]);
-            if has_router {
-                core.extend([
-                    Import::new_type_only("Inbound"),
-                    Import::new_type_only("NextHandler"),
-                    Import::new_type_only("Reply"),
-                    Import::new_type_only("RouteContext"),
-                    Import::new_type_only("RouteResult"),
-                ]);
-            }
-
-            let inbound_messages: Vec<_> = protocol
-                .select_role(role)
-                .collect_inbound_messages()
-                .collect();
-
-            if inbound_messages
-                .iter()
-                .any(|message| message.stream.is_some())
-            {
-                core.push(Import::new_type_only("IncomingStream"));
-            }
-
-            if inbound_messages
-                .iter()
-                .any(|message| message.response_stream().is_some())
-            {
-                core.push(Import::new_type_only("ResponseWriter"));
-            }
-        }
-
-        let value_imports: Vec<String> = core
-            .iter()
-            .filter(|import| !import.type_only)
-            .map(|import| import.name.clone())
-            .collect();
-
-        core.retain(|import| !import.type_only || !value_imports.contains(&import.name));
-
-        core
-    }
-
-    pub(super) fn has_gated_items(plan: &Plan<'_>) -> bool {
-        plan.layout.types().iter().any(|plan| match &plan.content {
-            TypeContent::Struct(_) => false,
-            TypeContent::Union(variants) => variants.iter().any(|variant| variant.since > 0),
-            TypeContent::Enumeration(members) => members.iter().any(|member| member.since > 0),
-        })
-    }
-
-    pub(super) fn generate_imports<'t>(&self, ts: &Ts<'t>, plan: &Plan<'_>) -> Vec<Statement<'t>> {
         if let Some(migration) = self.migration {
-            let core_imports = MigrationClass::generate_imports()
-                .into_iter()
-                .map(|(name, type_only)| {
-                    if type_only {
-                        Import::new_type_only(name)
-                    } else {
-                        Import::new_value(name)
-                    }
-                })
-                .collect();
+            ts.reserve_name(OLDER);
+            ts.reserve_name(NEWER);
+            ts.reserve_name(
+                Symbol::Migration(definition, migration.older_versions.major()).to_pascal(),
+            );
 
-            return vec![
-                ts.create_import(core_imports, self.core),
-                ts.create_namespace_import(OLDER, migration.older_module),
-                ts.create_namespace_import(NEWER, migration.newer_module),
-            ];
+            return;
         }
 
-        let (typedef, core): (Vec<Import>, Vec<Import>) = self
-            .collect_core_imports(plan)
-            .into_iter()
-            .partition(|import| TYPEDEF_NAMES.contains(&import.name.as_str()));
-        let (typecast, core): (Vec<Import>, Vec<Import>) = core
-            .into_iter()
-            .partition(|import| TYPECAST_NAMES.contains(&import.name.as_str()));
+        ts.reserve_schema_names(plan.definition.schema());
+        ts.reserve_name(&definition.name);
+        ts.reserve_name(Symbol::Peers(definition).to_pascal());
+        if definition.handshake.is_declared() {
+            ts.reserve_name(Symbol::Handshake(definition).to_pascal());
+        }
+
+        for message in &protocol.messages {
+            ts.reserve_name(&message.message.name);
+        }
+
+        if let Content::Role(role) = self.content {
+            let role = protocol.select_role(role);
+            let peer = role.local_peer();
+
+            ts.reserve_name(Symbol::Channel(peer).to_pascal());
+            if RoleDeclarationBuilder::has_router(role) {
+                ts.reserve_name(Symbol::Router(peer).to_pascal());
+            }
+        }
+    }
+
+    pub(super) fn generate_imports<'a>(
+        &self,
+        ts: &Ts<'a>,
+        layout: &BinaryLayout<'_>,
+    ) -> Vec<Statement<'a>> {
+        let mut runtimes = vec![
+            (CORE, self.core),
+            (TRANSPORT_PACKAGE, self.transport),
+            (CHANNEL, self.channel),
+        ];
+
+        runtimes.push(match self.content {
+            Content::Role(duplex_protocol::Role::Client) => (CLIENT, self.client),
+            Content::Role(duplex_protocol::Role::Provider) | Content::Migration => {
+                (PROVIDER, self.provider)
+            }
+        });
+        if self.declares_types() {
+            runtimes.extend([
+                (TYPECAST_BINARY, TYPECAST_BINARY),
+                (TYPEDEF_CORE, TYPEDEF_CORE),
+            ]);
+        }
+
+        let mut symbols = ts.list_runtime_symbols();
+
+        symbols.sort_by_key(|symbol| {
+            IMPORT_ORDER
+                .iter()
+                .position(|item| item == symbol)
+                .unwrap_or(usize::MAX)
+        });
+
         let mut imports = Vec::new();
 
-        for (package_imports, source) in [
-            (core, self.core),
-            (typecast, TYPECAST_BINARY),
-            (typedef, TYPEDEF_CORE),
-        ] {
-            if !package_imports.is_empty() {
-                imports.push(ts.create_import(package_imports, source));
+        for &(package, source) in &runtimes {
+            let names: Vec<_> = symbols
+                .iter()
+                .filter(|symbol| symbol.package == package)
+                .map(|symbol| ts.create_runtime_import(*symbol))
+                .collect();
+
+            if !names.is_empty() {
+                imports.push(ts.create_import(names, source));
             }
         }
+
+        if let Some(migration) = self.migration {
+            imports.push(ts.create_namespace_import(OLDER, migration.older_module));
+            imports.push(ts.create_namespace_import(NEWER, migration.newer_module));
+        }
+
+        imports.extend(
+            ts.create_versioned_marker_imports(&runtimes, |package| match package {
+                TYPECAST_BINARY if layout.uses_utf16_le() => typedef_schema::UTF16_LE_MARKER,
+                CORE | TRANSPORT_PACKAGE | CHANNEL | CLIENT | PROVIDER => {
+                    DUPLEX_GENERATED_CODE_MARKER
+                }
+                _ => typedef_schema::GENERATED_CODE_MARKER,
+            }),
+        );
 
         imports
     }

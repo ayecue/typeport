@@ -1,0 +1,69 @@
+namespace Typeport.Duplex.Tests.Pressure;
+
+public class InputRetentionTests : RetentionSetup
+{
+    [Theory]
+    [InlineData(1, 8)]
+    [InlineData(2, 32)]
+    [InlineData(3, 128)]
+    public void should_match_a_recount_of_the_queue(int seed, int maxCount)
+    {
+        var random = new Random(seed);
+        var records = CreateRecords(random);
+        var exactCount = 0;
+        for (var step = 0; step < 3_000; step++)
+        {
+            var isGrowing = step / maxCount % 2 == 0;
+            if (random.Next(4) < (isGrowing ? 3 : 1) && frames.Count < maxCount)
+            {
+                if (random.Next(20) == 0)
+                    records[random.Next(records.Length)] = new byte[random.Next(1, 200_000)];
+                Enqueue(random, records[random.Next(records.Length)]);
+            }
+            else if (frames.Count > 0)
+                Dequeue();
+            if (random.Next(8) == 0)
+                VerifyCompaction();
+            if (random.Next(3) == 0 && VerifyBytes())
+                exactCount++;
+            if (random.Next(500) == 0)
+            {
+                retention.Clear();
+                frames.Clear();
+            }
+        }
+        while (frames.Count > 0)
+            Dequeue();
+        Assert.Equal(0, retention.Bytes);
+        Assert.True(exactCount > 100);
+    }
+
+    [Theory]
+    [InlineData(MaxSharedBytes - 2)]
+    [InlineData(MaxSharedBytes - 1)]
+    [InlineData(MaxSharedBytes)]
+    public void should_count_alternating_records_once_at_the_limit(int length)
+    {
+        var first = new byte[length - 1];
+        var second = new byte[1];
+        for (var index = 0; index < 4; index++)
+        {
+            Enqueue(first, 0, first.Length / 4);
+            Enqueue(second, 0, 1);
+        }
+        Assert.Equal(length, retention.Bytes);
+        Dequeue();
+        Assert.Equal(length, retention.Bytes);
+    }
+
+    [Fact]
+    public void should_retain_the_charge_until_the_last_message_of_a_record_is_dequeued()
+    {
+        var record = new byte[MaxSharedBytes];
+        Enqueue(record, 0, 1);
+        Assert.Equal(MaxSharedBytes, retention.Bytes);
+        Enqueue(record, 1, 2);
+        Dequeue();
+        Assert.Equal(MaxSharedBytes, retention.Bytes);
+    }
+}

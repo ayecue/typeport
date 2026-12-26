@@ -5,6 +5,7 @@ use typecast_binary_layout_ts::BinaryStatementBuilder;
 use typedef_ts::{EnumMember, Ts, TsMetadata};
 
 use super::Module;
+use super::imports::CAPABILITIES;
 use crate::declaration::{HandshakeClass, MessageClass};
 
 impl Module<'_> {
@@ -12,6 +13,7 @@ impl Module<'_> {
         ts: &'t Ts<'t>,
         codec: &'t BinaryStatementBuilder<'t, 't>,
         plan: &ProtocolPlan<'_>,
+        role: Role,
     ) -> Vec<Statement<'t>> {
         let protocol = plan.protocol;
         let peers = Symbol::Peers(protocol).to_pascal();
@@ -31,7 +33,7 @@ impl Module<'_> {
         }
 
         let handshake = protocol.handshake.is_declared().then(|| {
-            statements.push(HandshakeClass::new(ts, codec, plan).generate_declaration());
+            statements.push(HandshakeClass::new(ts, codec, plan).generate_declaration(role));
 
             ts.create_id(&Symbol::Handshake(protocol).to_pascal())
         });
@@ -104,7 +106,7 @@ impl Module<'_> {
         if plan.collect_inbound_messages(Role::Client).next().is_some() {
             properties.push((
                 "requiredCapabilities",
-                ts.create_path("Capabilities.PERSISTENT"),
+                ts.create_member(ts.create_id(ts.import_runtime(CAPABILITIES)), "PERSISTENT"),
             ));
         }
 

@@ -1,20 +1,11 @@
-pub mod binary;
+mod files;
 pub mod fixtures;
-mod folder;
-pub mod frames;
-pub mod future;
-pub mod generation;
-#[cfg(feature = "tokio")]
-pub mod local;
-mod memory;
-mod recorder;
-mod repository;
-mod scheduler;
-mod tasks;
+mod runtime;
+mod wire;
 
 pub use duplex_scheduler::{ManualClock, ManualTimer};
-pub use folder::TempFolder;
-pub use memory::{Memory, MemoryQueue};
-pub use recorder::create_recorder;
-pub use scheduler::ManualScheduler;
-pub use tasks::TaskQueue;
+pub use files::{TempFolder, binary, generation};
+#[cfg(feature = "tokio")]
+pub use runtime::local;
+pub use runtime::{ManualScheduler, TaskQueue, future};
+pub use wire::{Memory, MemoryQueue, Recorder, frames};

@@ -57,7 +57,7 @@ jobs:
       - name: Histories
         run: >-
           cargo run --quiet -p typeport-cli -- check libs/duplex/core libs/duplex/fixtures/*/
-          libs/duplex/ts/duplex-driver-worker/test/support/*/ libs/typedef/fixtures/*/
+          libs/duplex/ts/duplex-transport-worker/test/support/*/ libs/typedef/fixtures/*/
           libs/typecast/rs/typecast-termbase/tests/fixtures/*/
       - name: Generated files
         run: |
@@ -87,9 +87,9 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest
-      - name: Rust driver features
+      - name: Isolated Duplex crates and features
         run: |
-          check() {
+          native() {
             local crate=$1
             shift
             for features in "$@"; do
@@ -105,21 +105,89 @@ jobs:
               echo "::endgroup::"
             done
           }
-          check duplex-driver-http none
-          check duplex-driver-memory none
-          check duplex-driver-websocket none
-          check duplex-driver-stream none stdio security all
-          check duplex-driver-process none host worker all
-      - name: Web features (wasm32)
-        run: |
-          for features in "" worker security worker,security; do
-            echo "::group::duplex-driver-web (${features:-none})"
-            cargo clippy --locked -p duplex-driver-web --target wasm32-unknown-unknown --no-default-features \
-              --features "$features" --lib -- -D warnings
-            echo "::endgroup::"
+          wasm() {
+            local crate=$1
+            shift
+            for features in "$@"; do
+              echo "::group::$crate wasm32 (${features:-none})"
+              cargo clippy --locked -p "$crate" --target wasm32-unknown-unknown --no-default-features \
+                --features "$features" --lib -- -D warnings
+              echo "::endgroup::"
+            done
+          }
+
+          for crate in duplex-core duplex-local-messaging duplex-relay duplex-event-log \
+              duplex-metrics-{channel,transport} duplex-{client,provider} \
+              duplex-{,client-,provider-}strategy{,-batch,-snapshot} duplex-transport-http; do
+            native "$crate" none
+            wasm "$crate" ""
           done
-          cargo clippy --locked -p duplex-core --target wasm32-unknown-unknown --lib -- -D warnings
-          cargo clippy --locked -p duplex-core --target wasm32-unknown-unknown --features security --lib -- -D warnings
+          native duplex-scheduler none manual tokio tokio,manual web all
+          wasm duplex-scheduler "" manual web web,manual
+          native duplex-transport none scheduler security all
+          wasm duplex-transport "" scheduler security scheduler,security
+          native duplex-channel none handler
+          wasm duplex-channel ""
+          native duplex-tokio none
+          native duplex-provider-tokio none
+          native duplex-transport-stream none tcp stdio security tcp,stdio tcp,security stdio,security all
+          for role in client provider; do
+            native "duplex-$role-driver-stream" none stdio security all
+            native "duplex-$role-driver-http" none security
+          done
+          wasm duplex-client-driver-http "" security
+          native duplex-provider-driver-websocket none security
+          for crate in duplex-{transport,client-driver}-websocket; do
+            native "$crate" none security
+            wasm "$crate" "" security
+          done
+          for crate in duplex-{transport,client-driver,provider-driver}-worker; do
+            native "$crate" none local port local,port host child host,child security \
+              local,security port,security host,security child,security host,child,security all
+            wasm "$crate" "" local port web worker security local,security web,security worker,security \
+              host,child,local,port,worker,security
+          done
+      - name: Worker runtime dependencies
+        run: |
+          # Check normal edges only: native tests use Tokio even for same-thread pairs.
+          exclude() {
+            local pattern=$1 tree
+            shift
+            tree=$(cargo tree --locked --color never -e normal --prefix none --no-default-features "$@")
+            if grep -E "^($pattern) " <<< "$tree"; then
+              echo "Unexpected worker dependency: $*"
+              exit 1
+            fi
+          }
+          for crate in duplex-{transport,client-driver,provider-driver}-worker; do
+            exclude 'tokio|wasm-bindgen' -p "$crate" --features local
+            exclude 'wasm-bindgen' -p "$crate" --all-features
+            exclude 'tokio' -p "$crate" --all-features --target wasm32-unknown-unknown
+          done
+      - uses: actions/setup-node@v7
+        if: runner.os == 'Linux'
+        with:
+          node-version: 24
+      - name: Wasm driver tests in Node
+        if: runner.os == 'Linux'
+        run: |
+          version=$(cargo tree --locked --color never -p wasm-bindgen --target wasm32-unknown-unknown --depth 0 --prefix none | cut -d ' ' -f 2)
+          cargo install --locked wasm-bindgen-cli --version "=${version#v}"
+          test_wasm() {
+            local runner=$1 crate=$2 features=$3
+            shift 3
+            CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER="$runner" \
+              cargo test --locked -p "$crate" --target wasm32-unknown-unknown --no-default-features \
+                --features "$features" "$@"
+          }
+          for features in "" local web worker security local,security web,security worker,security; do
+            test_wasm 'node tests/support/web/run.mjs' duplex-transport-worker "$features" --test main
+          done
+          for features in "" security; do
+            test_wasm wasm-bindgen-test-runner duplex-client-driver-websocket "$features" --test main
+            test_wasm 'node tests/support/run.mjs' duplex-client-driver-websocket "$features" --test roundtrip
+            test_wasm wasm-bindgen-test-runner duplex-client-driver-http "$features" --test fetch
+          done
 
   reman-worker:
     name: reman worker (${{ matrix.os }})
@@ -154,6 +222,8 @@ jobs:
 
   typescript:
     name: TypeScript (${{ matrix.os }})
+    env:
+      PLAYWRIGHT_DIR: libs/duplex/ts/duplex-client-driver-http
     strategy:
       fail-fast: false
       matrix:
@@ -161,7 +231,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      # TypeScript driver tests require Rust example clients.
+      # TypeScript client driver tests start Rust example providers.
       - name: Rust
         run: |
           rustup toolchain install stable --profile minimal
@@ -179,23 +249,24 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Playwright version
         id: playwright
+        working-directory: ${{ env.PLAYWRIGHT_DIR }}
         run: |
-          echo "version=$(cd libs/duplex/ts/duplex-driver-http && node -p "require('playwright/package.json').version")" \
-            >> "$GITHUB_OUTPUT"
+          version=$(node -p "require('playwright/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/ms-playwright" >> "$GITHUB_ENV"
       - uses: actions/cache@v6
         id: browsers
         with:
           path: ${{ runner.temp }}/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - name: Chromium for the HTTP and WebSocket driver tests
+      - name: Chromium for browser tests
+        working-directory: ${{ env.PLAYWRIGHT_DIR }}
         run: |
-          playwright() { pnpm --filter @typeport/duplex-driver-http exec playwright "$@"; }
           if [ "${{ steps.browsers.outputs.cache-hit }}" != true ]; then
-            playwright install chromium
+            pnpm exec playwright install chromium
           fi
           if [ "$RUNNER_OS" = Linux ]; then
-            playwright install-deps chromium
+            pnpm exec playwright install-deps chromium
           fi
       - name: ESLint and Prettier
         run: pnpm format:check
@@ -283,7 +354,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Rust
         run: |
-          rustup toolchain install stable --profile minimal
+          rustup toolchain install stable --profile minimal --component clippy
           rustup default stable
       - uses: Swatinem/rust-cache@v2
         with:

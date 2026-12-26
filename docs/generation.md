@@ -99,18 +99,24 @@ uses LF; a checkout that converted it to CRLF still counts as current.
 | `extension` | `.js` | The extension of sibling module specifiers; empty for bundlers that resolve `.ts` |
 | `packages` | | The specifier of a runtime package, by package name (`packages = { "@typeport/typedef-core" = "../vendor/typedef-core.js" }`) |
 
-Files: `settings.ts`; for a protocol, the role's `calculator.client.ts` or `calculator.provider.ts`; with migrations,
-`calculator.v1.client.ts` and `calculator.v1.client.migration.ts`. The imports of a module list the runtime names the
-generators used, values before types, each sorted by name.
+For example, the `settings` schema produces `settings.ts`. The `calculator` protocol produces
+`calculator.client.ts` or `calculator.provider.ts`, depending on the role. With migrations,
+the generator also writes older major versions such as `calculator.v1.client.ts` or `calculator.v1.provider.ts`.
+Only the provider gets a protocol migration adapter (`calculator.v1.provider.migration.ts`). Each side of the adapter
+uses the protocol name declared by that major. The generator assigns private names to imports that could conflict with
+schema declarations or method parameters. For example, a schema imported `as reader` can be called `TypeportReader`
+inside the module. If a schema declares `Map`, the generated code refers to the built-in type as `globalThis.Map`.
+These changes preserve the exported names.
 
-**`cs`**: one file per schema or protocol major, in a namespace per folder, using the `Typeport.*` assemblies. Codecs:
-`binary`, `json`, `termbase`. Roles: `provider` (the C# runtime serves protocols). Migrations: no.
+**`cs`**: one file per schema or protocol major, in a namespace per folder, using the `Typeport.*` assemblies. Protocol
+modules append `.Client` or `.Provider` to the namespace template so both roles can coexist in one project. Codecs:
+`binary`, `json`, `termbase`. Roles: `client`, `provider`. Migrations: no.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `namespace` | `Generated` | `{Name}` is the folder's name in `PascalCase`, `{name}` the name itself; imported schemas are found in their own namespace by the same template |
+| `namespace` | `Generated` | `{Name}` is the folder's name in `PascalCase`, `{name}` the name itself; protocol modules append `.Client` or `.Provider`, and imported schemas resolve to their own namespace by the same template |
 | `file` | `{Name}.g.cs` | A schema's file name, with the placeholders of `namespace` |
-| `protocol_file` | `{Name}.{Role}.g.cs` | A protocol's file name, with the placeholders of `file`; `{Role}` is `Client` or `Provider` |
+| `protocol_file` | `{Name}.{Role}.g.cs` | A protocol's file name, with the placeholders of `file`; `{Role}` is `Client` or `Provider`, `{role}` is `client` or `provider` |
 
 **`rs`**: one module file per schema or protocol major. Codecs: `binary`, `json`, `termbase`. Roles: `client`, `provider`. Migrations: yes.
 
@@ -118,9 +124,15 @@ generators used, values before types, each sorted by name.
 |---|---|---|
 | `modules` | `super::{snake}` | The module path of an imported schema; `{snake}` is its name in `snake_case` |
 | `core` | | The path of `duplex_core` in protocol bindings, when the crate renames or re-exports it |
+| `transport` | | The path of `duplex_transport` in protocol bindings, when the crate renames or re-exports it |
+| `channel` | | The path of `duplex_channel` in protocol bindings, when the crate renames or re-exports it |
+| `client` | | The path of `duplex_client` in client protocol bindings, when the crate renames or re-exports it |
+| `provider` | | The path of `duplex_provider` in provider protocol bindings and migrations, when the crate renames or re-exports it |
 
-Files: `settings.rs`; for a protocol, the role's `calculator_client.rs` or `calculator_provider.rs`; with migrations,
-`calculator_v1_client.rs` and `calculator_v1_client_migration.rs`. Each file
+For example, the `settings` schema produces `settings.rs`. The `calculator` protocol produces
+`calculator_client.rs` or `calculator_provider.rs`, depending on the role. With migrations,
+the generator also writes older majors such as `calculator_v1_client.rs` or `calculator_v1_provider.rs`. Only a
+provider target gets the protocol migration adapter (`calculator_v1_provider_migration.rs`). Each file
 begins with `#![allow(dead_code)]`, because a crate uses only some of a schema's items, then `use` items for the runtime
 crates and `std`. Where a type of the schema has the name of such an item, as `Result` or `Binary`, the file writes that
 item with its path, as `std::result::Result` or `typecast_binary::Binary`. Every codec crate has an `Error`, so the file
@@ -184,6 +196,9 @@ npm install @typeport/typedef-core @typeport/typecast-binary @typeport/typecast-
 npx typeport generate
 ```
 
+Protocol modules also need `@typeport/duplex-core`, `@typeport/duplex-transport`, `@typeport/duplex-channel` and the
+package of their role; see [Packages](../libs/duplex/ts/README.md#packages).
+
 `@typeport/cli` contains no binary and runs no install script. Its optional dependencies are one package per platform
 (`@typeport/cli-darwin-arm64`, `-darwin-x64`, `-linux-x64-gnu`, `-linux-arm64-gnu`, `-linux-x64-musl`,
 `-linux-arm64-musl`, `-win32-x64`, `-win32-arm64`), each with `os`, `cpu` and, on Linux, `libc`, so the package manager
@@ -204,21 +219,27 @@ or written by the build, as the project prefers.
 
 <ItemGroup>
   <TypeportSchema Include="schemas/settings" Codecs="binary;json" />
-  <TypeportProtocol Include="protocols/calculator" Role="provider" />
+  <TypeportProtocol Include="protocols/calculator" Role="client" Major="1" />
+  <TypeportProtocol Include="protocols/calculator" Role="provider" Major="1" />
   <TypeportRoot Include="schemas" />
 </ItemGroup>
 ```
 
+Include only the roles the project uses. For protocol items, reference `Typeport.Duplex.Client` for `Role="client"` or
+`Typeport.Duplex.Provider` for `Role="provider"` (or the matching `.Sources` packages). Both role packages require the
+exact matching version of `Typeport.Duplex.Core`, verified before compilation.
+
 `Typeport.Tools` contains the `typeport` binary of each runtime identifier in `tools/<rid>/` and the targets in
-`build/`. Before `CoreCompile`, its `TypeportGenerate` target runs `typeport generate cs` for each folder and adds the
-files to `Compile`. It generates a folder again only when a `model.*` or `.history/*.data` file of a folder, or the
-project file, is newer than its output, so unchanged builds skip it.
+`build/`. Before `CoreCompile`, its `TypeportGenerate` target runs `typeport generate cs` for each folder, writes
+`{name}.{role}.g.cs` for protocols, checks for conflicting output paths, and adds the files to `Compile`. It generates a
+folder again only when a `model.*` or `.history/*.data` file of a folder, or the project file, is newer than its output,
+so unchanged builds skip it.
 
 | Item metadata | Default | Meaning |
 |---|---|---|
 | `Codecs` (schemas) | `binary;json` | The codecs |
-| `Role` (protocols) | | `provider`; required |
-| `Namespace` | `$(TypeportNamespace)` | The namespace template |
+| `Role` (protocols) | | `client` or `provider`; required |
+| `Namespace` | `$(TypeportNamespace)` | The namespace template; protocol modules append `.Client` or `.Provider` |
 | `Major` | | The major; the newest when empty |
 
 | Property | Default | Meaning |
@@ -257,20 +278,37 @@ mod generated {
 }
 ```
 
-The crate depends on the runtimes the modules name: `typedef-core`, `typecast-core` and the crate of each codec
-(`typecast-binary`, `typecast-json`, `typecast-termbase`), and `duplex-core` for protocols. After a commit to a folder's
-history, `typeport generate` writes the modules again; `typeport generate --check` fails while a module is stale.
+The crate depends on the runtimes the modules name: `typedef-core`, `typecast-core`, the crate of each codec
+(`typecast-binary`, `typecast-json`, `typecast-termbase`), and for protocols `duplex-core`, `duplex-transport` and
+`duplex-channel` together with `duplex-client` (for `role = "client"`) or `duplex-provider` (for `role = "provider"` and
+migrations). The application adds the [driver crate](../libs/duplex/README.md#driver-features) of its role.
+
+Generated protocol modules configure a role builder on a `Transport`:
+
+- Clients use `duplex_client::Client::<Peer, _>::new(&transport, options)`, attach routers with `router.attach(&mut client)`,
+  and call `client.connect()?` (when `Open = ()`) or `client.open(&payload)?`. Both return a `ClientChannel` or a
+  `ConnectError`.
+- Providers use `duplex_provider::Provider::<Peer, _>::new(&transport, options)`, attach routers (`router.attach(&mut provider)`),
+  migrations (`migration.attach(&mut provider)`), and a connect handler (`provider.handle_connect(...)` for protocols with
+  a declared handshake), and call `provider.listen()?`, which returns a `ProviderChannel` or a `ListenError`.
+- Drivers return a `PreparedTransport`. Register channels on `owner.transport()`, then call `owner.start()?`; see
+  [Startup order](../libs/duplex/README.md#startup-order).
+- When a router sends on its own channel, call `builder.weak_channel()` before attachment and upgrade the `WeakChannel`
+  inside handlers so the endpoint keeps no strong reference to itself. Dropping an unused builder creates no endpoint.
+
+After a commit to a folder's history, `typeport generate` writes the modules again; `typeport generate --check` fails
+while a module is stale.
 
 ## The version marker
 
 Generated code depends on its runtime's API. Each runtime exports a marker of the contract its generated code needs,
-`GENERATED_CODE_0_1`, and generated code names the marker of every runtime it uses:
+such as `GENERATED_CODE_0_1` or `GENERATED_CODE_1_0`, and generated code names the marker of every runtime it uses:
 
 | Language | Runtime | Generated code |
 |---|---|---|
-| Rust | `pub const GENERATED_CODE_0_1: () = ();` in `typedef-core`, `typecast-core`, `typecast-binary`, `typecast-json`, `typecast-termbase`, `duplex-core` | `const _: () = ::typedef_core::GENERATED_CODE_0_1;` |
-| TypeScript | `export const GENERATED_CODE_0_1 = true;` in `@typeport/typedef-core`, `typecast-binary`, `typecast-json`, `duplex-core` | `import { GENERATED_CODE_0_1 as TYPEDEF_CORE_0_1 } from "@typeport/typedef-core";` |
-| C# | `GeneratedCode_0_1Attribute` in `Typeport.Typedef.Core`, `Typecast.Binary`, `Typecast.Json`, `Typecast.Termbase`, `Duplex` | `[assembly: global::Typeport.Typedef.Core.GeneratedCode_0_1]` |
+| Rust | `GENERATED_CODE_0_1` in `typedef-core`, `typecast-json`, `typecast-termbase`; `GENERATED_CODE_1_0` in `typecast-core` and `typecast-binary` for binary output, and in `duplex-core`, `duplex-transport`, `duplex-channel`, `duplex-client`, `duplex-provider` for protocols | `const _: () = ::typedef_core::GENERATED_CODE_0_1;` |
+| TypeScript | `GENERATED_CODE_0_1` in `@typeport/typedef-core`, `typecast-binary`, `typecast-json`; `GENERATED_CODE_1_0` in `@typeport/duplex-core`, `duplex-transport`, `duplex-channel`, `duplex-client`, `duplex-provider` for protocols | `import { GENERATED_CODE_0_1 as TYPEDEF_CORE_0_1 } from "@typeport/typedef-core";` |
+| C# | `GeneratedCode_0_1Attribute` in `Typeport.Typedef.Core`, `Typecast.Binary`, `Typecast.Json`, `Typecast.Termbase`; `GeneratedCode_1_0Attribute`, `GeneratedClientCode_1_0Attribute`, and `GeneratedProviderCode_1_0Attribute` in `Typeport.Duplex` | `[assembly: global::Typeport.Typedef.Core.GeneratedCode_0_1]` |
 
 A runtime without the marker fails where the language checks it: Rust and C# at compile time
 (`cannot find value GENERATED_CODE_0_1 in crate ::typedef_core`, `The type or namespace name 'GeneratedCode_0_1Attribute'
@@ -284,16 +322,28 @@ removed or changes its signature, or generated code starts calling something old
 `GENERATED_CODE_<major>_<minor>` of the first release with the new contract. Runtimes may export the markers of several
 contracts while they still serve code generated for them. Releases that change neither side don't change the marker.
 
-Rust Duplex bindings that implement `RequestMessage` for [borrowed requests](protocols.md#borrowing-request-data-in-rust)
-require `duplex_core::GENERATED_CODE_0_6`. The runtime also exports `GENERATED_CODE_0_1` for existing
-bindings.
+Regenerate Duplex bindings when moving to the separate role packages. Duplex core no longer exports its 0.1 and 0.6
+markers. The protocol's own major and minor versions are independent of these library contracts.
 
-C# providers of protocols that declare `security` require `Typeport.Duplex.GeneratedCode_0_6`, since the module now
-specifies whether batches must be signed. Without this contract, the channel closes as `Insecure`.
+Rust Duplex protocol modules require `GENERATED_CODE_1_0` of `duplex_core`, `duplex_transport` and `duplex_channel`,
+together with that of `duplex_client` (for client modules) or `duplex_provider` (for provider modules and migrations).
+Each generated peer also lists the requirements of the messages it sends. `ClientSender` and `ProviderSender` check a
+[snapshot binding](../libs/duplex/README.md#delivery) against this list, so a handwritten peer without one can send
+ordinary messages but cannot bind snapshots.
 
-Generated binary modules using `string<utf16le>` require the 0.6 contract of the binary runtime in each language.
-The Rust modules also require the 0.6 contract of `typecast-core` and, for protocols, `duplex-core`. Spelling a
-default string as `string<utf8>` leaves the required contracts unchanged.
+C# Duplex protocol modules use two assembly attributes in the `Typeport.Duplex` namespace. The Core package supplies
+`GeneratedCode_1_0`. The selected role package supplies `GeneratedClientCode_1_0` or `GeneratedProviderCode_1_0`.
+Both role packages bring in Channel and Transport as dependencies.
+
+All generated TypeScript protocol modules and migration adapters import `GENERATED_CODE_1_0` from
+`@typeport/duplex-core`, `@typeport/duplex-transport` and `@typeport/duplex-channel`, together with that of
+`@typeport/duplex-client` (for client modules) or `@typeport/duplex-provider` (for provider modules and migrations).
+Bindings for [snapshot notifications](protocols.md#snapshot-notifications) also supply each notification's key accessor.
+
+Rust binary modules require the 1.0 contracts of `typecast-core` and `typecast-binary` for scoped append encoding.
+Both runtimes retain the 0.1 and 0.6 markers for earlier generated modules. In TypeScript and C#, generated binary
+modules using `string<utf16le>` require the 0.6 contract of the binary runtime. Spelling a default string as
+`string<utf8>` leaves the required contracts unchanged.
 
 ## Generated files in CI
 

@@ -1,16 +1,15 @@
-mod classes;
 mod comments;
-mod declarations;
-mod expressions;
+mod names;
+mod nodes;
 mod runtime;
-mod statements;
-mod types;
 
 use std::cell::RefCell;
+use std::collections::HashSet;
 
-pub use classes::{ClassMemberModifiers, Parameter, TypeParameter};
 use comments::CommentStorage;
-pub use declarations::{EnumMember, Import, InterfaceProperty};
+pub use nodes::{
+    ClassMemberModifiers, EnumMember, Import, InterfaceProperty, Parameter, TypeParameter,
+};
 use oxc_allocator::{Allocator, ArenaVec, GetAllocator};
 use oxc_ast::ast::{Program, Statement};
 use oxc_ast::builder::{AstBuilder, GetAstBuilder};
@@ -24,7 +23,10 @@ const INDENT_WIDTH: usize = 2;
 pub struct Ts<'a> {
     builder: AstBuilder<'a>,
     comments: RefCell<CommentStorage>,
-    runtime_symbols: RefCell<Vec<RuntimeSymbol>>,
+    names: RefCell<HashSet<String>>,
+    runtime_symbols: RefCell<Vec<(RuntimeSymbol, &'a str)>>,
+    alias_bindings: RefCell<Vec<(String, &'a str)>>,
+    alias_prefix: &'static str,
 }
 
 impl<'a> GetAstBuilder<'a> for Ts<'a> {
@@ -46,8 +48,17 @@ impl<'a> Ts<'a> {
         Self {
             builder: AstBuilder::new(allocator),
             comments: RefCell::default(),
+            names: RefCell::default(),
             runtime_symbols: RefCell::default(),
+            alias_bindings: RefCell::default(),
+            alias_prefix: "Typeport",
         }
+    }
+
+    #[must_use]
+    pub fn with_alias_prefix(mut self, prefix: &'static str) -> Self {
+        self.alias_prefix = prefix;
+        self
     }
 
     pub fn allocate_text(&self, text: &str) -> &'a str {

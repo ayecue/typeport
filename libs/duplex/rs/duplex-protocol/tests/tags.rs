@@ -1,14 +1,14 @@
 use duplex_protocol::{Definition, Message, Protocol};
 use typedef_schema::{Payload, TagList, TagPlace, TypeKind, Value};
 
+use crate::support::definition::ProtocolFixture;
 use crate::support::tags::DEFINITION;
-use crate::support::{expect_error_message, expect_protocol, find_struct_fields, parse_definition};
 
 #[test]
 fn should_read_the_tag_declarations() {
     let source = DEFINITION;
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
     let declarations: Vec<(&str, bool, Vec<TagPlace>, bool)> = definition
         .schema()
@@ -64,9 +64,9 @@ fn should_read_the_tag_declarations() {
 fn should_list_several_tags_of_an_item_in_their_order_with_their_values() {
     let source = DEFINITION;
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
-    let protocol = expect_protocol(&definition);
+    let protocol = ProtocolFixture::expect_protocol(&definition);
     let scan = &protocol.messages()[0];
     let collect_tag_values = |tags: &TagList| -> Vec<(String, Option<Value>)> {
         tags.tags()
@@ -102,9 +102,9 @@ fn should_list_several_tags_of_an_item_in_their_order_with_their_values() {
 fn should_put_a_repeated_tag_on_an_item_more_than_once() {
     let source = DEFINITION;
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
-    let aliases: Vec<Option<Value>> = find_struct_fields(&definition, "Point")[0]
+    let aliases: Vec<Option<Value>> = ProtocolFixture::find_struct_fields(&definition, "Point")[0]
         .tags
         .find_all("alias")
         .map(|tag| definition.schema().resolve_tag_value(tag))
@@ -123,7 +123,7 @@ fn should_put_a_repeated_tag_on_an_item_more_than_once() {
 fn should_put_tags_on_types_variants_members_and_their_fields() {
     let source = DEFINITION;
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
     let shape = definition
         .schema()
@@ -158,9 +158,9 @@ fn should_put_tags_on_types_variants_members_and_their_fields() {
 
 #[test]
 fn should_exclude_tags_and_their_declarations_from_the_fingerprint() {
-    let untagged_fingerprint = parse_definition("struct S { a: u8 }").fingerprint();
+    let untagged_fingerprint = ProtocolFixture::parse("struct S { a: u8 }").fingerprint();
 
-    let tagged_fingerprint = parse_definition(
+    let tagged_fingerprint = ProtocolFixture::parse(
         "tag name: string on field;\ntag kind on struct;\n@kind\nstruct S { @name(\"a\") a: u8 }",
     )
     .fingerprint();
@@ -172,7 +172,7 @@ fn should_exclude_tags_and_their_declarations_from_the_fingerprint() {
 fn should_reject_an_undeclared_tag() {
     let source = "struct S { @window a: u8 }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -184,7 +184,7 @@ fn should_reject_an_undeclared_tag() {
 fn should_reject_a_tag_put_where_it_is_not_declared_for() {
     let source = "tag window on field;\n@window\nstruct S { a: u8 }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -196,7 +196,7 @@ fn should_reject_a_tag_put_where_it_is_not_declared_for() {
 fn should_reject_a_tag_put_on_an_item_twice_unless_it_is_repeated() {
     let source = "tag name: string on field;\nstruct S { @name(\"a\") @name(\"b\") a: u8 }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -208,7 +208,7 @@ fn should_reject_a_tag_put_on_an_item_twice_unless_it_is_repeated() {
 fn should_reject_a_value_of_a_flag() {
     let source = "tag window on field;\nstruct S { @window(1) a: u8 }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -220,7 +220,7 @@ fn should_reject_a_value_of_a_flag() {
 fn should_reject_a_tag_without_the_value_it_takes() {
     let source = "tag id: u32 on field;\nstruct S { @id a: u8 }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(message, "2:12: the tag `id` requires a value of type u32");
 }
@@ -229,7 +229,7 @@ fn should_reject_a_tag_without_the_value_it_takes() {
 fn should_reject_a_value_of_another_type_than_the_tag_s() {
     let source = "tag id: u32 on field;\nstruct S { @id(\"one\") a: u8 }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -241,7 +241,7 @@ fn should_reject_a_value_of_another_type_than_the_tag_s() {
 fn should_reject_a_tag_of_a_type_without_literals() {
     let source = "tag point: S on field;\nstruct S { a: list<u8> }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -253,7 +253,7 @@ fn should_reject_a_tag_of_a_type_without_literals() {
 fn should_reject_a_tag_declared_twice() {
     let source = "tag id on field;\ntag id on message;";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(message, "2:1: the tag `id` is declared twice");
 }
@@ -262,7 +262,7 @@ fn should_reject_a_tag_declared_twice() {
 fn should_reject_a_tag_named_in_another_case_than_snake_case() {
     let source = "tag gameId on field;";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(message, "1:1: the tag name `gameId` must be snake_case");
 }
@@ -271,7 +271,7 @@ fn should_reject_a_tag_named_in_another_case_than_snake_case() {
 fn should_reject_a_tag_put_on_an_unknown_place() {
     let source = "tag id on peer;";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -286,7 +286,8 @@ fn should_reject_tags_on_a_constant_or_a_tag() {
         "tag id on field;\n@id\ntag other on field;",
     ];
 
-    let messages = sources.map(|source| expect_error_message(Definition::parse(source)));
+    let messages =
+        sources.map(|source| ProtocolFixture::expect_error_message(Definition::parse(source)));
 
     assert_eq!(
         messages,
@@ -301,7 +302,7 @@ fn should_reject_tags_on_a_constant_or_a_tag() {
 fn should_reject_tags_on_a_stream() {
     let source = "use core 1.0;\ntag id on field;\nprotocol P = \"p\" { client C {} provider D { message U { @id items: Stream<u8> } -> bool } }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(message, "3:61: a stream can't have tags");
 }

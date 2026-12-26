@@ -1,0 +1,40 @@
+[package]
+name = "duplex-provider-driver-websocket"
+description = "Accept or adopt WebSocket connections for Duplex providers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[features]
+security = ["duplex-transport-websocket/security"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+duplex-core.workspace = true
+duplex-provider-tokio.workspace = true
+duplex-tokio.workspace = true
+duplex-transport.workspace = true
+duplex-transport-websocket.workspace = true
+futures-util = { workspace = true, features = ["sink"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "sync"] }
+tokio-tungstenite.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+duplex-channel.workspace = true
+duplex-provider.workspace = true
+duplex-test-support = { workspace = true, features = ["tokio"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

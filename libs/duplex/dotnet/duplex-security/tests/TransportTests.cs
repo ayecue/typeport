@@ -1,31 +1,30 @@
+using Typeport.Duplex.Provider.Strategy.Snapshot;
+using Typeport.Duplex.Security.Tests.Support;
+using Typeport.Duplex.Strategy;
 using Typeport.Duplex.TestSupport;
-using Typeport.Duplex.TestSupport.Calculator;
-using Typeport.Duplex.TestSupport.Vault;
+using Typeport.Duplex.TestSupport.Tracking.Provider;
+using Typeport.Duplex.TestSupport.Vault.Provider;
 using static Typeport.Duplex.Security.Tests.Support.SecuritySetup;
 
 namespace Typeport.Duplex.Security.Tests;
 
-public class TransportTests
+public class TransportTests : SecureTransportSetup
 {
-    private const string Secret = "a secret";
-
-    private readonly Hub hub = new();
-    private readonly MemoryDriver driver = new();
-
     [Fact]
-    public void Should_queue_batches_until_the_handshake_completes()
+    public void should_queue_batches_until_the_handshake_completes()
     {
-        var transport = new Transport(hub, driver, CreateProvider());
+        using var owner = Transport.Prepare(hub, driver, security: CreateProvider());
         var logTexts = new List<string>();
-        var channel = CreateChannel(transport, new FixtureSetup.Logger(logTexts));
+        var channel = CreateChannel(owner.Transport, new FixtureSetup.Logger(logTexts));
+        owner.Start();
         channel.Send(FixtureSetup.CreateProgress(new(Secret)));
         hub.RunReadyWork();
         Assert.Empty(driver.SentBatches);
 
-        var client = Connect(transport, CreateClient());
-        transport.Receive(client.Seal(FixtureSetup.CreateOpenBatch()));
+        var client = Connect(CreateClient());
+        driver.Receiver.Receive(client.Seal(FixtureSetup.CreateOpenBatch()));
         hub.RunReadyWork();
-        transport.Receive(client.Seal(CreateLogBatch(channel)));
+        driver.Receiver.Receive(client.Seal(CreateLogBatch(channel)));
         hub.RunReadyWork();
 
         Assert.NotNull(channel.Connection);
@@ -40,24 +39,78 @@ public class TransportTests
     }
 
     [Fact]
-    public void Should_start_the_handshake_as_the_initiator()
+    public void should_schedule_snapshots_on_a_shared_encrypted_transport()
     {
-        var transport = new Transport(hub, driver, UseZeroFixtureKeys(CreateClient(true)));
-        CreateChannel(transport, new FixtureSetup.Logger([]));
+        using var owner = Transport.Prepare(hub, driver, security: CreateProvider());
+        var transport = owner.Transport;
+        var calculator = CreateChannel(transport, new FixtureSetup.Logger([]));
+        var tracker = new TrackerChannel(
+            transport,
+            new Tracker(),
+            new ChannelOptions { WithoutHealthCheck = true }
+        );
+        owner.Start();
+        var client = Connect(CreateClient());
+        driver.Receiver.Receive(client.Seal(FixtureSetup.CreateOpenBatch()));
+        driver.Receiver.Receive(client.Seal(FixtureSetup.CreateOpenBatch(Tracking.Definition)));
+        hub.RunReadyWork();
+        var limits = new SnapshotLimits(4, 240, 60);
+        var snapshots = transport.RegisterStrategy(new Snapshots(limits));
+        var binding = ProviderSnapshots.Bind<Status>(
+            tracker,
+            Status.MessageType,
+            new SnapshotOptions(limits, 10_000)
+        );
+        tracker.Send(new Notice("initial"));
+        for (uint key = 0; key < 4; key++)
+            binding.Offer(new Status("update", key));
+        binding.Flush();
+        for (var i = 0; i < 8; i++)
+        {
+            tracker.Send(new Notice("event"));
+            calculator.Send(FixtureSetup.CreateProgress(new("other")));
+            transport.Writer.Flush();
+        }
+        Assert.Equal(4, snapshots.GetStats().Committed);
+        hub.RunReadyWork();
+        var reader = new TestFrames.Reader();
+        var messages = driver
+            .SentBatches.SelectMany(batch => reader.Read(Receive(client, batch)))
+            .SelectMany(slice => slice.Frames)
+            .Where(frame => frame.StartsWith("Message("))
+            .ToArray();
+        Assert.Equal(21, messages.Length);
+        for (uint key = 0; key < 4; key++)
+        {
+            var body = FixtureSetup.EncodeToHex(writer =>
+                StatusCodec.Write(writer, new Status("update", key))
+            );
+            Assert.Single(messages, frame => frame.EndsWith($"body {body})"));
+        }
+    }
 
+    [Fact]
+    public void should_start_the_handshake_as_the_initiator()
+    {
+        var security = UseZeroFixtureKeys(CreateClient(true));
+        using var owner = Transport.Prepare(hub, driver, security: security);
+        CreateChannel(owner.Transport, new FixtureSetup.Logger([]));
+
+        owner.Start();
         hub.RunReadyWork();
 
         Assert.Equal([LoadFixture("secureFirst")], driver.SentBatches);
     }
 
     [Fact]
-    public void Should_close_as_insecure_on_a_forged_batch()
+    public void should_close_as_insecure_on_a_forged_batch()
     {
-        var transport = new Transport(hub, driver, CreateProvider());
-        var channel = CreateChannel(transport, new FixtureSetup.Logger([]));
-        var client = Connect(transport, CreateClient());
+        using var owner = Transport.Prepare(hub, driver, security: CreateProvider());
+        var channel = CreateChannel(owner.Transport, new FixtureSetup.Logger([]));
+        owner.Start();
+        var client = Connect(CreateClient());
 
-        transport.Receive(Tamper(client.Seal(FixtureSetup.CreateOpenBatch()), 5));
+        driver.Receiver.Receive(Tamper(client.Seal(FixtureSetup.CreateOpenBatch()), 5));
         hub.RunReadyWork();
 
         Assert.Equal(ErrorCode.Insecure, channel.CloseReason);
@@ -65,18 +118,19 @@ public class TransportTests
     }
 
     [Fact]
-    public void Should_close_as_insecure_on_an_untrusted_identity()
+    public void should_close_as_insecure_on_an_untrusted_identity()
     {
-        var transport = new Transport(hub, driver, CreateProvider());
-        var channel = CreateChannel(transport, new FixtureSetup.Logger([]));
+        using var owner = Transport.Prepare(hub, driver, security: CreateProvider());
+        var channel = CreateChannel(owner.Transport, new FixtureSetup.Logger([]));
+        owner.Start();
 
-        Connect(transport, new NoiseSecurity(SecurityRole.Initiator, CreateIdentity(3)));
+        Connect(new NoiseSecurity(SecurityRole.Initiator, CreateIdentity(3)));
 
         Assert.Equal(ErrorCode.Insecure, channel.CloseReason);
     }
 
     [Fact]
-    public void Should_serve_a_protocol_only_over_the_security_it_requires()
+    public void should_serve_a_protocol_only_over_the_security_it_requires()
     {
         var authenticated = CreateProvider();
         var encrypted = new NoiseSecurity(SecurityRole.Responder, ProviderIdentity);
@@ -87,60 +141,10 @@ public class TransportTests
     }
 
     [Fact]
-    public void Should_require_signed_batches_of_a_protocol_that_declares_them()
+    public void should_require_signed_batches_of_a_protocol_that_declares_them()
     {
         Assert.Null(OpenVault(CreateProvider(true), CopyVault(true)));
         Assert.Equal(ErrorCode.Insecure, OpenVault(CreateProvider(), CopyVault(true)));
         Assert.Equal(ErrorCode.Insecure, OpenVault(CreateProvider(true), CopyVault(null)));
     }
-
-    private ErrorCode? OpenVault(NoiseSecurity? security, ProtocolDefinition protocol)
-    {
-        var channel = new VaultChannel(new Transport(hub, driver, security), protocol);
-        hub.RunReadyWork();
-        return channel.CloseReason;
-    }
-
-    private static ProtocolDefinition CopyVault(bool? requiresSignedBatches) =>
-        new(
-            Vault.Definition.Channel,
-            Vault.Definition.ChannelId,
-            Vault.Definition.Version,
-            Vault.Definition.Core,
-            Vault.Definition.Versions.ToArray(),
-            Vault.Definition.Messages.ToArray(),
-            Vault.Definition.Security,
-            [],
-            requiresSignedBatches: requiresSignedBatches
-        );
-
-    private static CalculatorChannel CreateChannel(Transport transport, CalculatorRouter router) =>
-        new(transport, router, new ChannelOptions { WithoutHealthCheck = true });
-
-    private ISecureSession Connect(Transport transport, NoiseSecurity security)
-    {
-        var client = security.CreateSession(Core);
-        transport.Receive(client.StartHandshake()!);
-        var second = Assert.Single(driver.SentBatches);
-        driver.SentBatches.Clear();
-        transport.Receive(Receive(client, second));
-        hub.RunReadyWork();
-        return client;
-    }
-
-    private static byte[] CreateLogBatch(CalculatorChannel channel) =>
-        TestFrames.Encode(
-            Calculation.Definition.ChannelId,
-            Role.Client,
-            channel.Connection!.Value,
-            (_, encoder) =>
-                encoder.WriteMessage(
-                    Log.MessageType.Id,
-                    null,
-                    writer => LogCodec.Write(writer, new Log(Secret))
-                )
-        );
-
-    private sealed class VaultChannel(Transport transport, ProtocolDefinition protocol)
-        : ProviderChannel(transport, protocol, Router.None, null);
 }

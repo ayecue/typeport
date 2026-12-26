@@ -45,7 +45,7 @@ impl<'r, 't, 'a> TsFieldMemberBuilder<'r, 't, 'a> {
         self.own_property_start = properties.len();
         properties.append(&mut self.properties);
         self.properties = properties;
-        self.parent = Some(parent.name.clone());
+        self.parent = Some(self.types.map_declared_name(&parent.name));
 
         self
     }

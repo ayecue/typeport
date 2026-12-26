@@ -39,7 +39,7 @@ impl<S: Envelope> fmt::Debug for RecordStream<S> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("RecordStream")
-            .field("unread", &(self.end - self.start))
+            .field("unread", &self.unread_bytes())
             .finish_non_exhaustive()
     }
 }
@@ -58,6 +58,12 @@ impl<S: Envelope> RecordStream<S> {
     pub fn enclose(record: &mut OutboundRecord) {
         record.prepend(S::create_header(record.len()).as_ref());
         record.append(S::FOOTER);
+    }
+
+    /// The bytes read that no complete record has consumed.
+    #[must_use]
+    pub fn unread_bytes(&self) -> usize {
+        self.end - self.start
     }
 
     /// Pass the count of bytes read into it to [`Self::read`].
@@ -84,7 +90,21 @@ impl<S: Envelope> RecordStream<S> {
         count: usize,
         mut receive: impl FnMut(Record),
     ) -> Result<(), StreamError> {
-        let mut previous_len = self.end - self.start;
+        self.read_while(count, |record| {
+            receive(record);
+            true
+        })
+        .map(|_| ())
+    }
+
+    /// Returns `false` when `receive` pauses delivery. Resume with `read_while(0, ...)`
+    /// before preparing another read.
+    pub fn read_while(
+        &mut self,
+        count: usize,
+        mut receive: impl FnMut(Record) -> bool,
+    ) -> Result<bool, StreamError> {
+        let mut previous_len = if count == 0 { 0 } else { self.end - self.start };
         self.end += count;
         if count >= self.read_max_size && self.read_size < MAX_READ_BYTES {
             self.read_size *= 2;
@@ -108,7 +128,7 @@ impl<S: Envelope> RecordStream<S> {
                 });
             let span = match span {
                 Ok(Some(span)) => span,
-                Ok(None) => return Ok(()),
+                Ok(None) => return Ok(true),
                 Err(error) => {
                     self.start = 0;
                     self.end = 0;
@@ -117,11 +137,14 @@ impl<S: Envelope> RecordStream<S> {
                 }
             };
 
-            receive(Record::new(
+            let keep_reading = receive(Record::new(
                 Rc::clone(&self.buffer),
                 self.start + span.start..self.start + span.end,
             ));
             self.start += span.next;
+            if !keep_reading {
+                return Ok(false);
+            }
             previous_len = 0;
         }
     }

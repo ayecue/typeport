@@ -1,5 +1,7 @@
+mod append;
 pub(crate) mod error;
 
+pub use append::Append;
 use typedef_core::{Validatable, Validation};
 
 use crate::CodecError;
@@ -77,6 +79,24 @@ pub trait Codec: Sized + 'static {
 }
 
 pub trait Encode<C: Codec> {
+    /// Encode directly when supported. An encoder requiring an owned writer
+    /// receives an empty buffer even when nested in a generated value.
+    fn encode_append(&self, mut output: Append<'_>) -> Result<(), C::Error> {
+        let mut writer = C::create_writer(Vec::new(), output.minor());
+        C::write_with_layout(&mut writer, output.layout(), |writer| self.encode(writer))?;
+        output.write_raw(&C::into_bytes(writer));
+        Ok(())
+    }
+
+    fn encode_append_items(items: &[Self], mut output: Append<'_>) -> Result<(), C::Error>
+    where
+        Self: Sized,
+    {
+        items.iter().try_for_each(|item| {
+            item.encode_append(output.reborrow(output.minor(), output.layout()))
+        })
+    }
+
     /// Fails for a value the writer's minor doesn't declare, such as a newer variant.
     fn encode(&self, writer: &mut C::Writer) -> Result<(), C::Error>;
 
@@ -148,12 +168,20 @@ pub trait ValidatedDecode<C: Codec>: Decode<C> {
 }
 
 impl<C: Codec, T: Encode<C> + ?Sized> Encode<C> for &T {
+    fn encode_append(&self, output: Append<'_>) -> Result<(), C::Error> {
+        (**self).encode_append(output)
+    }
+
     fn encode(&self, writer: &mut C::Writer) -> Result<(), C::Error> {
         (**self).encode(writer)
     }
 }
 
 impl<C: Codec, T: Encode<C> + ?Sized> Encode<C> for Box<T> {
+    fn encode_append(&self, output: Append<'_>) -> Result<(), C::Error> {
+        (**self).encode_append(output)
+    }
+
     fn encode(&self, writer: &mut C::Writer) -> Result<(), C::Error> {
         (**self).encode(writer)
     }

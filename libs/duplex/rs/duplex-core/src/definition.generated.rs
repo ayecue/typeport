@@ -3,16 +3,12 @@
 
 use std::str::FromStr;
 
-use typecast_binary::{Binary, BinaryReader, BinaryWriter};
-use typecast_core::{BorrowDecode, Decode, Encode, ValidatedDecode};
 use typedef_core::{
     AsValueRef, FieldAccess, FieldMetadata, Fixed32, MemberTextError, Metadata,
     RecordKey, Tag, Validatable, Validation, ValidationError, ValueRef,
 };
 
 const _: () = typedef_core::GENERATED_CODE_0_1;
-const _: () = typecast_core::GENERATED_CODE_0_1;
-const _: () = typecast_binary::GENERATED_CODE_0_1;
 
 /// Peer role: the client opens the connection and the provider listens for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -94,47 +90,6 @@ impl AsValueRef for Role {
     }
 }
 
-impl Encode<Binary> for Role {
-    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        writer.write_u32(u32::from(*self));
-        Ok(())
-    }
-}
-
-impl Decode<Binary> for Role {
-    fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
-        Self::try_from(value)
-            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
-                value,
-                name: "Role",
-            }))
-    }
-}
-
-impl ValidatedDecode<Binary> for Role {
-    fn decode_with_validation(
-        reader: &mut BinaryReader<'_>,
-        _: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-}
-
-impl<'de> BorrowDecode<'de, Binary> for Role {
-    fn decode_ref(
-        reader: &mut BinaryReader<'de>,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-    fn decode_ref_with_validation(
-        reader: &mut BinaryReader<'de>,
-        validation: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        ValidatedDecode::<Binary>::decode_with_validation(reader, validation)
-    }
-}
-
 /// Each following slice contains frames for one connection on one channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BatchHeader {
@@ -180,52 +135,6 @@ impl FieldAccess for BatchHeader {
 impl AsValueRef for BatchHeader {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
-    }
-}
-
-impl Encode<Binary> for BatchHeader {
-    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.core, writer)?;
-        Encode::<Binary>::encode(&self.slices, writer)?;
-        Ok(())
-    }
-}
-
-impl Decode<Binary> for BatchHeader {
-    #[allow(
-        clippy::similar_names,
-        reason = "bindings preserve the schema's field names"
-    )]
-    fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let field_core: u8 = Decode::<Binary>::decode(reader)?;
-        let field_slices: u32 = Decode::<Binary>::decode(reader)?;
-        Ok(Self {
-            core: field_core,
-            slices: field_slices,
-        })
-    }
-}
-
-impl ValidatedDecode<Binary> for BatchHeader {
-    fn decode_with_validation(
-        reader: &mut BinaryReader<'_>,
-        _: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-}
-
-impl<'de> BorrowDecode<'de, Binary> for BatchHeader {
-    fn decode_ref(
-        reader: &mut BinaryReader<'de>,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-    fn decode_ref_with_validation(
-        reader: &mut BinaryReader<'de>,
-        validation: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        ValidatedDecode::<Binary>::decode_with_validation(reader, validation)
     }
 }
 
@@ -280,55 +189,6 @@ impl FieldAccess for Route {
 impl AsValueRef for Route {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
-    }
-}
-
-impl Encode<Binary> for Route {
-    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.from, writer)?;
-        Encode::<Binary>::encode(&self.channel, writer)?;
-        Encode::<Binary>::encode(&self.connection, writer)?;
-        Ok(())
-    }
-}
-
-impl Decode<Binary> for Route {
-    #[allow(
-        clippy::similar_names,
-        reason = "bindings preserve the schema's field names"
-    )]
-    fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let field_from: Role = Decode::<Binary>::decode(reader)?;
-        let field_channel: Fixed32 = Decode::<Binary>::decode(reader)?;
-        let field_connection: Fixed32 = Decode::<Binary>::decode(reader)?;
-        Ok(Self {
-            from: field_from,
-            channel: field_channel,
-            connection: field_connection,
-        })
-    }
-}
-
-impl ValidatedDecode<Binary> for Route {
-    fn decode_with_validation(
-        reader: &mut BinaryReader<'_>,
-        _: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-}
-
-impl<'de> BorrowDecode<'de, Binary> for Route {
-    fn decode_ref(
-        reader: &mut BinaryReader<'de>,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-    fn decode_ref_with_validation(
-        reader: &mut BinaryReader<'de>,
-        validation: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        ValidatedDecode::<Binary>::decode_with_validation(reader, validation)
     }
 }
 
@@ -597,47 +457,6 @@ impl AsValueRef for FrameKind {
     }
 }
 
-impl Encode<Binary> for FrameKind {
-    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        writer.write_u32(u32::from(*self));
-        Ok(())
-    }
-}
-
-impl Decode<Binary> for FrameKind {
-    fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
-        Self::try_from(value)
-            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
-                value,
-                name: "FrameKind",
-            }))
-    }
-}
-
-impl ValidatedDecode<Binary> for FrameKind {
-    fn decode_with_validation(
-        reader: &mut BinaryReader<'_>,
-        _: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-}
-
-impl<'de> BorrowDecode<'de, Binary> for FrameKind {
-    fn decode_ref(
-        reader: &mut BinaryReader<'de>,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-    fn decode_ref_with_validation(
-        reader: &mut BinaryReader<'de>,
-        validation: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        ValidatedDecode::<Binary>::decode_with_validation(reader, validation)
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Version {
     /// Different major versions cannot read each other.
@@ -682,52 +501,6 @@ impl FieldAccess for Version {
 impl AsValueRef for Version {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
-    }
-}
-
-impl Encode<Binary> for Version {
-    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.major, writer)?;
-        Encode::<Binary>::encode(&self.minor, writer)?;
-        Ok(())
-    }
-}
-
-impl Decode<Binary> for Version {
-    #[allow(
-        clippy::similar_names,
-        reason = "bindings preserve the schema's field names"
-    )]
-    fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let field_major: u16 = Decode::<Binary>::decode(reader)?;
-        let field_minor: u16 = Decode::<Binary>::decode(reader)?;
-        Ok(Self {
-            major: field_major,
-            minor: field_minor,
-        })
-    }
-}
-
-impl ValidatedDecode<Binary> for Version {
-    fn decode_with_validation(
-        reader: &mut BinaryReader<'_>,
-        _: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-}
-
-impl<'de> BorrowDecode<'de, Binary> for Version {
-    fn decode_ref(
-        reader: &mut BinaryReader<'de>,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-    fn decode_ref_with_validation(
-        reader: &mut BinaryReader<'de>,
-        validation: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        ValidatedDecode::<Binary>::decode_with_validation(reader, validation)
     }
 }
 
@@ -787,58 +560,6 @@ impl FieldAccess for Open {
 impl AsValueRef for Open {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
-    }
-}
-
-impl Encode<Binary> for Open {
-    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.id, writer)?;
-        Encode::<Binary>::encode(&self.core, writer)?;
-        Encode::<Binary>::encode(&self.protocol, writer)?;
-        Encode::<Binary>::encode(&self.fingerprint, writer)?;
-        Ok(())
-    }
-}
-
-impl Decode<Binary> for Open {
-    #[allow(
-        clippy::similar_names,
-        reason = "bindings preserve the schema's field names"
-    )]
-    fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let field_id: Fixed32 = Decode::<Binary>::decode(reader)?;
-        let field_core: Version = Decode::<Binary>::decode(reader)?;
-        let field_protocol: Version = Decode::<Binary>::decode(reader)?;
-        let field_fingerprint: Fixed32 = Decode::<Binary>::decode(reader)?;
-        Ok(Self {
-            id: field_id,
-            core: field_core,
-            protocol: field_protocol,
-            fingerprint: field_fingerprint,
-        })
-    }
-}
-
-impl ValidatedDecode<Binary> for Open {
-    fn decode_with_validation(
-        reader: &mut BinaryReader<'_>,
-        _: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-}
-
-impl<'de> BorrowDecode<'de, Binary> for Open {
-    fn decode_ref(
-        reader: &mut BinaryReader<'de>,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-    fn decode_ref_with_validation(
-        reader: &mut BinaryReader<'de>,
-        validation: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        ValidatedDecode::<Binary>::decode_with_validation(reader, validation)
     }
 }
 
@@ -915,125 +636,6 @@ impl AsValueRef for Ack {
     }
 }
 
-impl Encode<Binary> for Ack {
-    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        let mut flags = [0; 1];
-        if self.deprecation.is_some() {
-            flags[0] |= 1;
-        }
-        writer.write_raw(&flags);
-        Encode::<Binary>::encode(&self.id, writer)?;
-        Encode::<Binary>::encode(&self.connection, writer)?;
-        Encode::<Binary>::encode(&self.core, writer)?;
-        Encode::<Binary>::encode(&self.protocol, writer)?;
-        Encode::<Binary>::encode(&self.fingerprint, writer)?;
-        if let Some(value) = &self.deprecation {
-            Encode::<Binary>::encode(value, writer)?;
-        }
-        Ok(())
-    }
-}
-
-impl Decode<Binary> for Ack {
-    #[allow(
-        clippy::similar_names,
-        reason = "bindings preserve the schema's field names"
-    )]
-    fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let flags = [reader.read_flags(1)?];
-        let field_id: Fixed32 = Decode::<Binary>::decode(reader)?;
-        let field_connection: Fixed32 = Decode::<Binary>::decode(reader)?;
-        let field_core: Version = Decode::<Binary>::decode(reader)?;
-        let field_protocol: Version = Decode::<Binary>::decode(reader)?;
-        let field_fingerprint: Fixed32 = Decode::<Binary>::decode(reader)?;
-        let field_deprecation: Option<String> = if flags[0] & 1 != 0 {
-            Some(Decode::<Binary>::decode(reader)?)
-        } else {
-            None
-        };
-        Ok(Self {
-            id: field_id,
-            connection: field_connection,
-            core: field_core,
-            protocol: field_protocol,
-            fingerprint: field_fingerprint,
-            deprecation: field_deprecation,
-        })
-    }
-}
-
-impl ValidatedDecode<Binary> for Ack {
-    fn decode_with_validation(
-        reader: &mut BinaryReader<'_>,
-        _: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct AckRef<'a> {
-    pub id: Fixed32,
-    /// Never 0.
-    pub connection: Fixed32,
-    /// Negotiated core version: the client major and older minor.
-    pub core: Version,
-    /// Negotiated protocol version: the client major and older minor.
-    pub protocol: Version,
-    pub fingerprint: Fixed32,
-    pub deprecation: Option<&'a str>,
-}
-
-impl<'a> BorrowDecode<'a, Binary> for AckRef<'a> {
-    #[allow(
-        clippy::similar_names,
-        reason = "bindings preserve the schema's field names"
-    )]
-    fn decode_ref(
-        reader: &mut BinaryReader<'a>,
-    ) -> Result<Self, typecast_binary::Error> {
-        let flags = [reader.read_flags(1)?];
-        let field_id: Fixed32 = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_connection: Fixed32 = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_core: Version = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_protocol: Version = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_fingerprint: Fixed32 = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_deprecation: Option<&'a str> = if flags[0] & 1 != 0 {
-            Some(BorrowDecode::<Binary>::decode_ref(reader)?)
-        } else {
-            None
-        };
-        Ok(Self {
-            id: field_id,
-            connection: field_connection,
-            core: field_core,
-            protocol: field_protocol,
-            fingerprint: field_fingerprint,
-            deprecation: field_deprecation,
-        })
-    }
-    fn decode_ref_with_validation(
-        reader: &mut BinaryReader<'a>,
-        _: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        BorrowDecode::<Binary>::decode_ref(reader)
-    }
-}
-
-impl AckRef<'_> {
-    #[must_use]
-    pub fn into_owned(self) -> Ack {
-        Ack {
-            id: self.id,
-            connection: self.connection,
-            core: self.core,
-            protocol: self.protocol,
-            fingerprint: self.fingerprint,
-            deprecation: self.deprecation.map(String::from),
-        }
-    }
-}
-
 /// The protocol-declared refusal payload follows when the provider denied the client.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Refuse {
@@ -1101,61 +703,6 @@ impl AsValueRef for Refuse {
     }
 }
 
-impl Encode<Binary> for Refuse {
-    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.id, writer)?;
-        Encode::<Binary>::encode(&self.reason, writer)?;
-        Encode::<Binary>::encode(&self.core, writer)?;
-        Encode::<Binary>::encode(&self.protocol, writer)?;
-        Encode::<Binary>::encode(&self.majors, writer)?;
-        Ok(())
-    }
-}
-
-impl Decode<Binary> for Refuse {
-    #[allow(
-        clippy::similar_names,
-        reason = "bindings preserve the schema's field names"
-    )]
-    fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let field_id: Fixed32 = Decode::<Binary>::decode(reader)?;
-        let field_reason: u32 = Decode::<Binary>::decode(reader)?;
-        let field_core: Version = Decode::<Binary>::decode(reader)?;
-        let field_protocol: Version = Decode::<Binary>::decode(reader)?;
-        let field_majors: Vec<u16> = Decode::<Binary>::decode(reader)?;
-        Ok(Self {
-            id: field_id,
-            reason: field_reason,
-            core: field_core,
-            protocol: field_protocol,
-            majors: field_majors,
-        })
-    }
-}
-
-impl ValidatedDecode<Binary> for Refuse {
-    fn decode_with_validation(
-        reader: &mut BinaryReader<'_>,
-        _: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-}
-
-impl<'de> BorrowDecode<'de, Binary> for Refuse {
-    fn decode_ref(
-        reader: &mut BinaryReader<'de>,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-    fn decode_ref_with_validation(
-        reader: &mut BinaryReader<'de>,
-        validation: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        ValidatedDecode::<Binary>::decode_with_validation(reader, validation)
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Close {
     pub reason: ErrorCode,
@@ -1192,43 +739,6 @@ impl FieldAccess for Close {
 impl AsValueRef for Close {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
-    }
-}
-
-impl Encode<Binary> for Close {
-    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.reason, writer)?;
-        Ok(())
-    }
-}
-
-impl Decode<Binary> for Close {
-    fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let field_reason: ErrorCode = Decode::<Binary>::decode(reader)?;
-        Ok(Self { reason: field_reason })
-    }
-}
-
-impl ValidatedDecode<Binary> for Close {
-    fn decode_with_validation(
-        reader: &mut BinaryReader<'_>,
-        _: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-}
-
-impl<'de> BorrowDecode<'de, Binary> for Close {
-    fn decode_ref(
-        reader: &mut BinaryReader<'de>,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-    fn decode_ref_with_validation(
-        reader: &mut BinaryReader<'de>,
-        validation: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        ValidatedDecode::<Binary>::decode_with_validation(reader, validation)
     }
 }
 
@@ -1475,47 +985,6 @@ impl AsValueRef for ErrorCode {
     }
 }
 
-impl Encode<Binary> for ErrorCode {
-    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        writer.write_u32(u32::from(*self));
-        Ok(())
-    }
-}
-
-impl Decode<Binary> for ErrorCode {
-    fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
-        Self::try_from(value)
-            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
-                value,
-                name: "ErrorCode",
-            }))
-    }
-}
-
-impl ValidatedDecode<Binary> for ErrorCode {
-    fn decode_with_validation(
-        reader: &mut BinaryReader<'_>,
-        _: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-}
-
-impl<'de> BorrowDecode<'de, Binary> for ErrorCode {
-    fn decode_ref(
-        reader: &mut BinaryReader<'de>,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-    fn decode_ref_with_validation(
-        reader: &mut BinaryReader<'de>,
-        validation: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        ValidatedDecode::<Binary>::decode_with_validation(reader, validation)
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Violation {
     /// Field, list item, or record entry indices from outermost to innermost; empty for the frame itself.
@@ -1559,52 +1028,6 @@ impl FieldAccess for Violation {
 impl AsValueRef for Violation {
     fn as_value_ref(&self) -> ValueRef<'_> {
         ValueRef::Struct(self)
-    }
-}
-
-impl Encode<Binary> for Violation {
-    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.path, writer)?;
-        Encode::<Binary>::encode(&self.requirement, writer)?;
-        Ok(())
-    }
-}
-
-impl Decode<Binary> for Violation {
-    #[allow(
-        clippy::similar_names,
-        reason = "bindings preserve the schema's field names"
-    )]
-    fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let field_path: Vec<u32> = Decode::<Binary>::decode(reader)?;
-        let field_requirement: Requirement = Decode::<Binary>::decode(reader)?;
-        Ok(Self {
-            path: field_path,
-            requirement: field_requirement,
-        })
-    }
-}
-
-impl ValidatedDecode<Binary> for Violation {
-    fn decode_with_validation(
-        reader: &mut BinaryReader<'_>,
-        _: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-}
-
-impl<'de> BorrowDecode<'de, Binary> for Violation {
-    fn decode_ref(
-        reader: &mut BinaryReader<'de>,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-    fn decode_ref_with_validation(
-        reader: &mut BinaryReader<'de>,
-        validation: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        ValidatedDecode::<Binary>::decode_with_validation(reader, validation)
     }
 }
 
@@ -1730,46 +1153,5 @@ impl AsValueRef for Requirement {
                 }
             }
         }
-    }
-}
-
-impl Encode<Binary> for Requirement {
-    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        writer.write_u32(u32::from(*self));
-        Ok(())
-    }
-}
-
-impl Decode<Binary> for Requirement {
-    fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
-        Self::try_from(value)
-            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
-                value,
-                name: "Requirement",
-            }))
-    }
-}
-
-impl ValidatedDecode<Binary> for Requirement {
-    fn decode_with_validation(
-        reader: &mut BinaryReader<'_>,
-        _: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-}
-
-impl<'de> BorrowDecode<'de, Binary> for Requirement {
-    fn decode_ref(
-        reader: &mut BinaryReader<'de>,
-    ) -> Result<Self, typecast_binary::Error> {
-        Decode::<Binary>::decode(reader)
-    }
-    fn decode_ref_with_validation(
-        reader: &mut BinaryReader<'de>,
-        validation: &Validation,
-    ) -> Result<Self, typecast_binary::Error> {
-        ValidatedDecode::<Binary>::decode_with_validation(reader, validation)
     }
 }

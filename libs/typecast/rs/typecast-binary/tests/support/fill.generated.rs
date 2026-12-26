@@ -4,15 +4,15 @@
 use std::str::FromStr;
 
 use typecast_binary::{Binary, BinaryReader, BinaryWriter};
-use typecast_core::{BorrowDecode, Decode, Encode, ValidatedDecode};
+use typecast_core::{Append, BorrowDecode, Decode, Encode, ValidatedDecode};
 use typedef_core::{
     AsValueRef, FieldAccess, FieldMetadata, MemberTextError, Metadata, RecordKey, Tag,
     Validatable, Validation, ValidationError, ValueRef,
 };
 
 const _: () = typedef_core::GENERATED_CODE_0_1;
-const _: () = typecast_core::GENERATED_CODE_0_1;
-const _: () = typecast_binary::GENERATED_CODE_0_1;
+const _: () = typecast_core::GENERATED_CODE_1_0;
+const _: () = typecast_binary::GENERATED_CODE_1_0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[repr(u32)]
@@ -95,6 +95,10 @@ impl AsValueRef for Level {
 
 impl Encode<Binary> for Level {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         writer.write_u32(u32::from(*self));
         Ok(())
     }
@@ -199,12 +203,16 @@ impl AsValueRef for Task {
 
 impl Encode<Binary> for Task {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.client, writer)?;
-        Encode::<Binary>::encode(&self.level, writer)?;
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
+        writer.write_value(&self.client)?;
+        writer.write_value(&self.level)?;
         if writer.minor() >= 1 {
-            Encode::<Binary>::encode(&self.owner, writer)?;
-            Encode::<Binary>::encode(&self.priority, writer)?;
-            Encode::<Binary>::encode(&self.retries, writer)?;
+            writer.write_value(&self.owner)?;
+            writer.write_value(&self.priority)?;
+            writer.write_value(&self.retries)?;
         }
         Ok(())
     }

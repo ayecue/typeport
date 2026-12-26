@@ -1,30 +1,18 @@
-use std::path::Path;
-
 use duplex_protocol::{Definition, ProtocolAdditionTable, ProtocolEntryReader, Status};
 use typedef_schema::{
     CommitAction, HistoryDefinition, MajorFooter, MigrationResponseTable, ResponseSection,
     SchemaLibrary, Version, VersionHistory, VersionedDefinition,
 };
 
-use crate::support::folders::{
-    DUPLEX_DEFINITIONS, EXTERNAL_FOLDERS, collect_definition_folders, create_library,
-};
+use crate::support::folders::DefinitionFolders;
 use crate::support::history::{
     PING_1_0, PING_CHANNEL, PING_DEPRECATION, PING_TIMEOUT, ProtocolFolder,
 };
 
 #[test]
 fn should_read_every_protocol_version_without_source() {
-    let mut folder_paths = Vec::new();
-
-    for folder in DUPLEX_DEFINITIONS {
-        collect_definition_folders(&Path::new(env!("DUPLEX")).join(folder), &mut folder_paths);
-    }
-
-    folder_paths.extend(EXTERNAL_FOLDERS.map(|folder| Path::new(env!("DUPLEX_TS")).join(folder)));
-
-    for folder in &folder_paths {
-        let history = create_library(folder)
+    for folder in &DefinitionFolders::collect() {
+        let history = DefinitionFolders::create_library(folder)
             .load::<Definition>(folder)
             .expect("the folder to load");
 
@@ -32,7 +20,7 @@ fn should_read_every_protocol_version_without_source() {
             let name = format!("{} {}", folder.display(), version.version);
             let entries = version.definition.to_entries();
             let footer = MajorFooter::default();
-            let mut direct_library = create_library(folder);
+            let mut direct_library = DefinitionFolders::create_library(folder);
             let direct = ProtocolEntryReader::new(&entries, &footer, &footer)
                 .read(version.version, &mut direct_library)
                 .unwrap_or_else(|error| panic!("{name}: direct read: {error}"));

@@ -1,0 +1,73 @@
+[package]
+name = "duplex-provider-driver-stream"
+description = "Accept or adopt a Tokio byte stream for Duplex providers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[features]
+security = ["duplex-transport-stream/security"]
+stdio = ["duplex-transport-stream/stdio"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+duplex-core.workspace = true
+duplex-provider-tokio.workspace = true
+duplex-tokio.workspace = true
+duplex-transport-stream = { workspace = true, features = ["tcp"] }
+tokio = { workspace = true, features = ["net", "io-util"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+duplex-client.workspace = true
+duplex-client-driver-stream.workspace = true
+duplex-client-driver-worker = { workspace = true, features = ["port"] }
+duplex-event-log.workspace = true
+duplex-metrics-channel.workspace = true
+duplex-metrics-transport.workspace = true
+duplex-provider.workspace = true
+duplex-provider-driver-worker = { workspace = true, features = ["port"] }
+duplex-strategy-snapshot.workspace = true
+duplex-test-support = { workspace = true, features = ["tokio"] }
+tokio = { workspace = true, features = ["rt", "sync", "time", "macros"] }
+tokio-rustls.workspace = true
+typecast-binary.workspace = true
+typecast-stream.workspace = true
+
+[target.'cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", windows))'.dev-dependencies]
+thread-priority = "3.1"
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[[example]]
+name = "export"
+test = true
+
+[[example]]
+name = "clients"
+test = true
+required-features = ["security"]
+
+[[example]]
+name = "tcp-provider"
+test = true
+required-features = ["security"]
+
+[[example]]
+name = "stdio-calculator"
+required-features = ["stdio"]
+
+[lints]
+workspace = true
+
+[dependencies]
+duplex-transport.workspace = true
+
+[dev-dependencies]
+duplex-channel.workspace = true
+duplex-local-messaging.workspace = true
+duplex-relay.workspace = true

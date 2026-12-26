@@ -15,7 +15,10 @@
 
   <ItemGroup>
     <ProjectReference Include="../src/Typeport.Duplex.Security.csproj" />
-    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-driver-stream/src/Typeport.Duplex.Driver.Stream.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-strategy-snapshot/src/Typeport.Duplex.Strategy.Snapshot.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-provider-strategy-snapshot/src/Typeport.Duplex.Provider.Strategy.Snapshot.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-client-driver-stream/src/Typeport.Duplex.Client.Driver.Stream.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-provider-driver-stream/src/Typeport.Duplex.Provider.Driver.Stream.csproj" />
     <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-test-support/src/Typeport.Duplex.TestSupport.csproj" />
   </ItemGroup>
 

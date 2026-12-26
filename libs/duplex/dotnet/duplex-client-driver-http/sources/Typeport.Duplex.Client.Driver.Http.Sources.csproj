@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../pack/Sources.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-transport/sources/Typeport.Duplex.Transport.Sources.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-transport-http/sources/Typeport.Duplex.Transport.Http.Sources.csproj" />
+  </ItemGroup>
+</Project>

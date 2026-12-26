@@ -21,7 +21,7 @@ const ENTER_IMPORT_MINOR: &str = "enterImportMinor";
 const IMPORTER_MINOR: &str = "importerMinor";
 pub const ENCODE_ERROR: &str = "EncodeError";
 pub const ENCODE_FAILURE: &str = "EncodeFailure";
-const UNAVAILABLE_FAILURE: &str = "EncodeFailure.Unavailable";
+const UNAVAILABLE_FAILURE: &str = "Unavailable";
 const PRESENT: u8 = 1;
 const ABSENT: u8 = 0;
 
@@ -30,6 +30,7 @@ pub struct BinaryStatementBuilder<'t, 'a> {
     codec: &'t dyn BinaryLayoutCodec,
     layout: &'t BinaryLayout<'t>,
     types: TsTypeMapper<'t, 'a>,
+    standalone: bool,
     requirements: TsRequirementBuilder<'t, 'a>,
     import_minors: ImportMinorTable<'t>,
     local_count: Cell<usize>,
@@ -55,9 +56,25 @@ impl<'t, 'a> BinaryStatementBuilder<'t, 'a> {
             codec,
             layout,
             types: TsTypeMapper::new(ts),
+            standalone: false,
             requirements: TsRequirementBuilder::new(ts, layout.requirements()),
             import_minors: ImportMinorTable::new(layout.schema(), layout.additions()),
             local_count: Cell::new(0),
+        }
+    }
+
+    pub(super) fn with_definitions(mut self, namespace: &'t str) -> Self {
+        self.types = self.types.with_namespace(namespace);
+        self.standalone = true;
+
+        self
+    }
+
+    pub(super) fn codec_name(&self, name: &str) -> String {
+        if self.standalone {
+            format!("{name}Codec")
+        } else {
+            self.types.map_declared_name(name)
         }
     }
 
@@ -165,7 +182,8 @@ impl<'t, 'a> BinaryStatementBuilder<'t, 'a> {
         (minor > 0).then(|| {
             let error = ts.import_runtime(RuntimeSymbol::new_value(runtime_package, ENCODE_ERROR));
 
-            ts.import_runtime(RuntimeSymbol::new_value(runtime_package, ENCODE_FAILURE));
+            let failure =
+                ts.import_runtime(RuntimeSymbol::new_value(runtime_package, ENCODE_FAILURE));
 
             ts.create_if(
                 ts.create_binary(
@@ -175,7 +193,7 @@ impl<'t, 'a> BinaryStatementBuilder<'t, 'a> {
                 ),
                 vec![ts.create_throw(ts.create_new(
                     ts.create_id(error),
-                    vec![ts.create_path(UNAVAILABLE_FAILURE)],
+                    vec![ts.create_member(ts.create_id(failure), UNAVAILABLE_FAILURE)],
                 ))],
                 None,
             )

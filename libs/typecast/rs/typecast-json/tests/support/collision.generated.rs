@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use typecast_binary::{BinaryReader, BinaryWriter};
-use typecast_core::{BorrowDecode, Decode, Encode, ValidatedDecode};
+use typecast_core::{Append, BorrowDecode, Decode, Encode, ValidatedDecode};
 use typecast_json::{Json, JsonKey, JsonOffset, JsonReader, JsonStruct, JsonWriter};
 use typedef_core::{
     AsValueRef, FieldAccess, FieldMetadata, MemberTextError, Metadata, RecordKey, Tag,
@@ -13,8 +13,8 @@ use typedef_core::{
 };
 
 const _: () = typedef_core::GENERATED_CODE_0_1;
-const _: () = typecast_core::GENERATED_CODE_0_1;
-const _: () = typecast_binary::GENERATED_CODE_0_1;
+const _: () = typecast_core::GENERATED_CODE_1_0;
+const _: () = typecast_binary::GENERATED_CODE_1_0;
 const _: () = typecast_json::GENERATED_CODE_0_1;
 
 /// `typecast_binary::Binary`.
@@ -113,6 +113,13 @@ impl Encode<typecast_binary::Binary> for Binary {
         &self,
         writer: &mut BinaryWriter,
     ) -> std::result::Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(
+        &self,
+        output: Append<'_>,
+    ) -> std::result::Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         writer.write_u32(u32::from(*self));
         Ok(())
     }
@@ -296,14 +303,21 @@ impl Encode<typecast_binary::Binary> for Bindings {
         &self,
         writer: &mut BinaryWriter,
     ) -> std::result::Result<(), typecast_binary::Error> {
-        Encode::<typecast_binary::Binary>::encode(&self.reader, writer)?;
-        Encode::<typecast_binary::Binary>::encode(&self.field_reader, writer)?;
-        Encode::<typecast_binary::Binary>::encode(&self.field_writer, writer)?;
-        Encode::<typecast_binary::Binary>::encode(&self.writer, writer)?;
-        Encode::<typecast_binary::Binary>::encode(&self.validation, writer)?;
-        Encode::<typecast_binary::Binary>::encode(&self.field_validation, writer)?;
-        Encode::<typecast_binary::Binary>::encode(&self.field_flags, writer)?;
-        Encode::<typecast_binary::Binary>::encode(&self.flags, writer)?;
+        writer.append(self)
+    }
+    fn encode_append(
+        &self,
+        output: Append<'_>,
+    ) -> std::result::Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
+        writer.write_value(&self.reader)?;
+        writer.write_value(&self.field_reader)?;
+        writer.write_value(&self.field_writer)?;
+        writer.write_value(&self.writer)?;
+        writer.write_value(&self.validation)?;
+        writer.write_value(&self.field_validation)?;
+        writer.write_value(&self.field_flags)?;
+        writer.write_value(&self.flags)?;
         Ok(())
     }
 }
@@ -735,8 +749,15 @@ impl Encode<typecast_binary::Binary> for String {
         &self,
         writer: &mut BinaryWriter,
     ) -> std::result::Result<(), typecast_binary::Error> {
-        Encode::<typecast_binary::Binary>::encode(&self.text, writer)?;
-        Encode::<typecast_binary::Binary>::encode(&self.mode, writer)?;
+        writer.append(self)
+    }
+    fn encode_append(
+        &self,
+        output: Append<'_>,
+    ) -> std::result::Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
+        writer.write_value(&self.text)?;
+        writer.write_value(&self.mode)?;
         Ok(())
     }
 }
@@ -1004,9 +1025,16 @@ impl Encode<typecast_binary::Binary> for Value {
         &self,
         writer: &mut BinaryWriter,
     ) -> std::result::Result<(), typecast_binary::Error> {
-        Encode::<typecast_binary::Binary>::encode(&self.amount, writer)?;
-        Encode::<typecast_binary::Binary>::encode(&self.label, writer)?;
-        Encode::<typecast_binary::Binary>::encode(&self.tags, writer)?;
+        writer.append(self)
+    }
+    fn encode_append(
+        &self,
+        output: Append<'_>,
+    ) -> std::result::Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
+        writer.write_value(&self.amount)?;
+        writer.write_value(&self.label)?;
+        writer.write_value(&self.tags)?;
         Ok(())
     }
 }
@@ -1274,17 +1302,24 @@ impl Encode<typecast_binary::Binary> for Error {
         &self,
         writer: &mut BinaryWriter,
     ) -> std::result::Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(
+        &self,
+        output: Append<'_>,
+    ) -> std::result::Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Missing => {
                 writer.write_u32(0);
             }
             Self::Invalid { reason: field_reason } => {
                 writer.write_u32(1);
-                Encode::<typecast_binary::Binary>::encode(field_reason, writer)?;
+                writer.write_value(field_reason)?;
             }
             Self::Code(value) => {
                 writer.write_u32(2);
-                Encode::<typecast_binary::Binary>::encode(value, writer)?;
+                writer.write_value(value)?;
             }
         }
         Ok(())
@@ -1616,6 +1651,13 @@ impl Encode<typecast_binary::Binary> for Option {
         &self,
         writer: &mut BinaryWriter,
     ) -> std::result::Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(
+        &self,
+        output: Append<'_>,
+    ) -> std::result::Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         let mut flags = [0; 1];
         if self.choice.is_some() {
             flags[0] |= 1;
@@ -1625,10 +1667,10 @@ impl Encode<typecast_binary::Binary> for Option {
         }
         writer.write_raw(&flags);
         if let Some(value) = &self.choice {
-            Encode::<typecast_binary::Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.value {
-            Encode::<typecast_binary::Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         Ok(())
     }
@@ -1915,18 +1957,25 @@ impl Encode<typecast_binary::Binary> for Result {
         &self,
         writer: &mut BinaryWriter,
     ) -> std::result::Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(
+        &self,
+        output: Append<'_>,
+    ) -> std::result::Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         let mut flags = [0; 1];
         if self.error.is_some() {
             flags[0] |= 1;
         }
         writer.write_raw(&flags);
-        Encode::<typecast_binary::Binary>::encode(&self.value, writer)?;
+        writer.write_value(&self.value)?;
         if let Some(value) = &self.error {
-            Encode::<typecast_binary::Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
-        Encode::<typecast_binary::Binary>::encode(&self.text, writer)?;
-        Encode::<typecast_binary::Binary>::encode(&self.option, writer)?;
-        Encode::<typecast_binary::Binary>::encode(&self.counts, writer)?;
+        writer.write_value(&self.text)?;
+        writer.write_value(&self.option)?;
+        writer.write_value(&self.counts)?;
         Ok(())
     }
 }

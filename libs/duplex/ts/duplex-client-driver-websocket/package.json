@@ -1,0 +1,59 @@
+{
+  "name": "@typeport/duplex-client-driver-websocket",
+  "version": "1.0.0",
+  "description": "Channels of duplex protocols as the client of a WebSocket server: each batch one binary message, in browsers and on Node",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "libs/duplex/ts/duplex-client-driver-websocket"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@typeport/duplex-transport": "workspace:^"
+  },
+  "devDependencies": {
+    "@typeport/duplex-channel": "workspace:*",
+    "@typeport/duplex-client": "workspace:*",
+    "@typeport/duplex-core": "workspace:*",
+    "@typeport/duplex-event-log": "workspace:*",
+    "@typeport/duplex-metrics-transport": "workspace:*",
+    "@typeport/duplex-security": "workspace:*",
+    "@typeport/duplex-transport": "workspace:*",
+    "@typeport/typecast-binary": "workspace:*",
+    "@typeport/typedef-core": "workspace:*",
+    "esbuild": "0.21.0",
+    "playwright": "1.64.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@typeport/duplex-transport-websocket": "workspace:*"
+  }
+}

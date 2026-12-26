@@ -5,6 +5,22 @@ import { Requirement, ValidationError } from '@typeport/typedef-core';
 import { BinaryReader, BinaryWriter, LengthEnvelope } from '../../src/index.js';
 
 describe('BinaryWriter', () => {
+  it('bounds string encoding by the encoded length', () => {
+    for (const text of ['a', '漢', '🙂', 'a漢🙂'.repeat(256), 'a'.repeat(4096)]) {
+      for (const encoding of ['writeString', 'writeUtf16Le'] as const) {
+        const encode = (writer: BinaryWriter) => writer[encoding](text);
+        const writer = new BinaryWriter();
+
+        encode(writer);
+        expect(BinaryWriter.encodeBounded(writer.size, encode)).toEqual(writer.getBytes());
+        expect(BinaryWriter.encodeBounded(writer.size - 1, encode)).toBeUndefined();
+        expect(BinaryWriter.encodeBounded(0, encode)).toBeUndefined();
+      }
+    }
+
+    expect(() => BinaryWriter.encodeBounded(8, (writer) => writer.writeString('\ud800'))).toThrow(TypeError);
+  });
+
   it('copies only the written prefix into an independent buffer of the requested size', () => {
     for (const size of [0, 3, 128]) {
       const prefix = new BinaryWriter();

@@ -1,7 +1,7 @@
 #nullable enable
 using System;
-using Typeport.Typecast.Binary.Write;
 using Typeport.Typecast.Core.Envelope;
+using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 
 namespace Typeport.Typecast.Binary.Envelope;
 

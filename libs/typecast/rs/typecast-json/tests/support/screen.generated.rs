@@ -2,7 +2,7 @@
 #![allow(dead_code)]
 
 use typecast_binary::{Binary, BinaryReader, BinaryWriter};
-use typecast_core::{BorrowDecode, Decode, Encode, ValidatedDecode};
+use typecast_core::{Append, BorrowDecode, Decode, Encode, ValidatedDecode};
 use typecast_json::{Json, JsonOffset, JsonReader, JsonStruct, JsonWriter};
 use typedef_core::{
     AsValueRef, FieldAccess, FieldMetadata, Metadata, Tag, Validatable, Validation,
@@ -10,8 +10,8 @@ use typedef_core::{
 };
 
 const _: () = typedef_core::GENERATED_CODE_0_1;
-const _: () = typecast_core::GENERATED_CODE_0_1;
-const _: () = typecast_binary::GENERATED_CODE_0_1;
+const _: () = typecast_core::GENERATED_CODE_1_0;
+const _: () = typecast_binary::GENERATED_CODE_1_0;
 const _: () = typecast_json::GENERATED_CODE_0_1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -82,9 +82,13 @@ impl AsValueRef for Screen {
 
 impl Encode<Binary> for Screen {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.limits, writer)?;
-        Encode::<Binary>::encode(&self.level, writer)?;
-        Encode::<Binary>::encode(&self.lines, writer)?;
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
+        writer.write_value(&self.limits)?;
+        writer.write_value(&self.level)?;
+        writer.write_value(&self.lines)?;
         Ok(())
     }
 }
@@ -301,8 +305,12 @@ impl AsValueRef for Terminal {
 
 impl Encode<Binary> for Terminal {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.name, writer)?;
-        Encode::<Binary>::encode(&self.limits, writer)?;
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
+        writer.write_value(&self.name)?;
+        writer.write_value(&self.limits)?;
         Ok(())
     }
 }

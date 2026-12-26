@@ -2,7 +2,9 @@
 #![allow(dead_code)]
 
 use typecast_binary::{Binary, BinaryReader, BinaryWriter};
-use typecast_core::{BorrowDecode, Decode, Encode, ImportMinorMapping, ValidatedDecode};
+use typecast_core::{
+    Append, BorrowDecode, Decode, Encode, ImportMinorMapping, ValidatedDecode,
+};
 use typecast_json::{Json, JsonOffset, JsonReader, JsonStruct, JsonWriter};
 use typedef_core::{
     AsValueRef, FieldAccess, FieldMetadata, Metadata, Tag, Validatable, Validation,
@@ -10,8 +12,8 @@ use typedef_core::{
 };
 
 const _: () = typedef_core::GENERATED_CODE_0_1;
-const _: () = typecast_core::GENERATED_CODE_0_1;
-const _: () = typecast_binary::GENERATED_CODE_0_1;
+const _: () = typecast_core::GENERATED_CODE_1_0;
+const _: () = typecast_binary::GENERATED_CODE_1_0;
 const _: () = typecast_json::GENERATED_CODE_0_1;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -91,6 +93,10 @@ impl AsValueRef for Gauge {
 
 impl Encode<Binary> for Gauge {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         let mut flags = [0; 1];
         if self.reading.is_some() {
             flags[0] |= 1;
@@ -100,7 +106,7 @@ impl Encode<Binary> for Gauge {
             .write_at_minor(
                 ImportMinorMapping(&[1, 1]).resolve(writer.minor()),
                 |writer| {
-                    Encode::<Binary>::encode(&self.ruler, writer)?;
+                    writer.write_value(&self.ruler)?;
                     Ok(())
                 },
             )?;
@@ -108,7 +114,7 @@ impl Encode<Binary> for Gauge {
             .write_at_minor(
                 ImportMinorMapping(&[1, 1]).resolve(writer.minor()),
                 |writer| {
-                    Encode::<Binary>::encode(&self.rulers, writer)?;
+                    writer.write_value(&self.rulers)?;
                     Ok(())
                 },
             )?;
@@ -116,15 +122,15 @@ impl Encode<Binary> for Gauge {
             .write_at_minor(
                 ImportMinorMapping(&[1, 1]).resolve(writer.minor()),
                 |writer| {
-                    Encode::<Binary>::encode(&self.unit, writer)?;
+                    writer.write_value(&self.unit)?;
                     Ok(())
                 },
             )?;
         if let Some(value) = &self.reading {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if writer.minor() >= 1 {
-            Encode::<Binary>::encode(&self.label, writer)?;
+            writer.write_value(&self.label)?;
         }
         Ok(())
     }
@@ -457,6 +463,10 @@ impl AsValueRef for Reading {
 
 impl Encode<Binary> for Reading {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Measured(value) => {
                 writer.write_u32(0);
@@ -464,7 +474,7 @@ impl Encode<Binary> for Reading {
                     .write_at_minor(
                         ImportMinorMapping(&[1, 1]).resolve(writer.minor()),
                         |writer| {
-                            Encode::<Binary>::encode(value, writer)?;
+                            writer.write_value(value)?;
                             Ok(())
                         },
                     )?;

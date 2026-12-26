@@ -21,12 +21,33 @@ public sealed class BinaryWriter
     internal static readonly UnicodeEncoding Utf16Le = new UnicodeEncoding(false, false, true);
 
     private byte[] buffer;
+    private int maxCapacity = int.MaxValue;
     private int offset;
     private List<int>? path;
 
     public BinaryWriter(int capacity = 256)
     {
         buffer = new byte[Math.Max(capacity, 16)];
+    }
+
+    private sealed class CapacityExceededException : Exception { }
+
+    public static byte[]? EncodeBounded(int limit, Action<BinaryWriter> encode)
+    {
+        if (limit < 0)
+            throw new ArgumentOutOfRangeException(nameof(limit));
+        // A varuint reserves ten bytes even when its encoded length is one.
+        var capacity = (int)Math.Min(int.MaxValue, (long)limit + 10);
+        var writer = new BinaryWriter(Math.Min(capacity, 256)) { maxCapacity = capacity };
+        try
+        {
+            encode(writer);
+        }
+        catch (CapacityExceededException)
+        {
+            return null;
+        }
+        return writer.Size > limit ? null : writer.ToArray();
     }
 
     public ushort Minor { get; set; } = NewestMinor;
@@ -51,12 +72,14 @@ public sealed class BinaryWriter
         {
             return;
         }
+        if (end > maxCapacity)
+            throw new CapacityExceededException();
         var capacity = buffer.Length;
         while (capacity < end)
         {
             capacity = capacity > int.MaxValue / GrowthFactor ? end : capacity * GrowthFactor;
         }
-        Array.Resize(ref buffer, capacity);
+        Array.Resize(ref buffer, Math.Min(capacity, maxCapacity));
     }
 
     public void WriteByte(byte value)
@@ -116,6 +139,19 @@ public sealed class BinaryWriter
 
     public void WriteValidatedString(string value, long min, long max, Pattern? pattern)
     {
+        if (maxCapacity != int.MaxValue)
+        {
+            var size = Utf8.GetByteCount(value);
+            if (Validates)
+                FieldValidation.ValidateLength(path, size, min, max);
+            WriteLength(size);
+            Reserve(size);
+            Utf8.GetBytes(value, 0, value.Length, buffer, offset);
+            if (Validates)
+                FieldValidation.ValidateMatch(path, pattern, buffer, offset, offset + size);
+            offset += size;
+            return;
+        }
         var bytes = Utf8.GetBytes(value);
         if (Validates)
         {
@@ -182,6 +218,8 @@ public sealed class BinaryWriter
 
     public void WriteValidatedUtf16Le(string value, long min, long max, Pattern? pattern)
     {
+        if (maxCapacity != int.MaxValue && value.Length > (maxCapacity - offset) / sizeof(char))
+            throw new CapacityExceededException();
         if (Validates)
         {
             FieldValidation.ValidateText(path, value, min, max, pattern);
@@ -191,6 +229,14 @@ public sealed class BinaryWriter
 
     public void WriteString(string value)
     {
+        if (maxCapacity != int.MaxValue)
+        {
+            var length = Utf8.GetByteCount(value);
+            WriteLength(length);
+            Reserve(length);
+            offset += Utf8.GetBytes(value, 0, value.Length, buffer, offset);
+            return;
+        }
         var bytes = Utf8.GetBytes(value);
         WriteLength(bytes.Length);
         WriteRaw(bytes);

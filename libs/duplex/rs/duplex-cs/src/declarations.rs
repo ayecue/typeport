@@ -1,9 +1,12 @@
 use duplex_protocol::{
-    HealthCheckSetting, MessagePlan, Plan, ProtocolPlan, Role, SecurityLevel, Status, Symbol,
+    HealthCheckSetting, MessagePlan, MessageSegment, Plan, ProtocolPlan, Role, SecurityLevel,
+    Status,
 };
 use typecast_binary_cs::Binary;
 use typecast_binary_layout_cs::{BinaryLayoutCodec, BinaryStatementBuilder};
 use typedef_cs::{CsCode, CsDeclarationBuilder, CsMetadata, CsText};
+
+use crate::bindings::{Exchange, Handshake};
 
 pub(crate) struct DeclarationBuilder<'p, 'd> {
     codec: &'p BinaryStatementBuilder<'p, 'd>,
@@ -31,34 +34,82 @@ impl<'p, 'd> DeclarationBuilder<'p, 'd> {
         let metadata = self.types.metadata();
         let properties = self.types.create_properties(&name, &message.message.fields);
         let owner = self.codec.create_owner(name.clone(), &message.body);
+        let fields = properties
+            .iter()
+            .map(|property| {
+                format!(
+                    "global::Typeport.Duplex.MessageField.Create<{}>({}, {})",
+                    property.format_type(),
+                    property.field.name.to_string_literal(),
+                    metadata.format_tags(&property.field.tags)
+                )
+            })
+            .collect::<Vec<_>>();
+
+        let key = message.message.snapshot_key().map(|field| {
+            properties
+                .iter()
+                .find(|property| std::ptr::eq(property.field, field))
+                .expect("validated snapshot field")
+        });
+        let interfaces = if key.is_some() {
+            ", global::Typeport.Duplex.ISnapshotMessage"
+        } else {
+            ""
+        };
 
         code.write_docs(message.message.docs.lines());
-        code.write_block(format!("public sealed class {name} : global::Typeport.Duplex.Message"), |code| {
-            CsDeclarationBuilder::write_arguments(
-                code,
-                "public static readonly global::Typeport.Duplex.MessageType MessageType = new global::Typeport.Duplex.MessageType(",
-                vec![
+        code.write_block(format!("public sealed class {name} : global::Typeport.Duplex.Message{interfaces}"), |code| {
+            let mut arguments = vec![
                     message.message.name.to_string_literal(),
                     format!("id: {}", message.id),
                     format!("since: {}", message.added_minor),
                     format!("sender: global::Typeport.Duplex.Role.{}", Self::to_role_name(message.sender.role)),
                     format!("limit: {}", message.limit),
-                    format!("hasResponse: {}", message.has_response()),
-                    format!("hasStream: {}", message.stream.is_some() || message.response_stream().is_some()),
-                    format!("write: (message, writer) => {codec}.Write(writer, ({name})message)"),
-                    format!("read: reader => {codec}.Read(reader)"),
+                    format!("exchange: {}", Exchange::new(message).format_descriptor()),
                     format!("tags: {}", metadata.format_tags(&message.message.tags)),
-                    format!("fields: {}", metadata.format_field_types(&name, &properties)),
-                    format!("create: {}", CsMetadata::format_create(&name, &properties)),
-                ],
+                    format!("fields: new global::Typeport.Duplex.MessageField[] {{ {} }}", fields.join(", ")),
+            ];
+
+            if key.is_some() {
+                arguments.push("isSnapshot: true".to_owned());
+            }
+
+            CsDeclarationBuilder::write_arguments(
+                code,
+                "public static readonly global::Typeport.Duplex.MessageType MessageType = new global::Typeport.Duplex.MessageType(",
+                arguments,
             );
             code.write_line("");
             CsDeclarationBuilder::write_properties(code, &name, &properties, 0);
             code.write_line("");
             code.write_line("public override global::Typeport.Duplex.MessageType GetMessageType() => MessageType;");
+            if let Some(property) = key {
+                code.write_line("");
+                code.write_line(format!("uint global::Typeport.Duplex.ISnapshotMessage.GetSnapshotKey() => {};", property.name));
+            }
         });
         code.write_line("");
         code.write_block(format!("public static class {codec}"), |code| {
+            Exchange::new(message).write_payloads(code, self.codec);
+
+            let mut arguments = vec![
+                "type".to_owned(),
+                "Write".to_owned(),
+                "Read".to_owned(),
+                CsMetadata::format_create(&name, &properties),
+                Exchange::new(message).format_operations(),
+            ];
+
+            arguments.extend(properties.iter().map(|property| format!("message => message.{}", property.name)));
+            // MessageType reads segment descriptors from this class during initialization.
+            // Passing it in also avoids shadowing a message named Read or Write.
+            CsDeclarationBuilder::write_arguments(
+                code,
+                &format!("internal static global::Typeport.Duplex.MessageOperations CreateOperations(global::Typeport.Duplex.MessageType type) => new global::Typeport.Duplex.MessageOperations<{name}>("),
+                arguments,
+            );
+            code.write_line("");
             code.write_block(
                 format!(
                     "public static void Write({}, {name} value)",
@@ -91,6 +142,9 @@ impl<'p, 'd> DeclarationBuilder<'p, 'd> {
         code.write_line("");
         code.write_docs(definition.docs.lines());
         code.write_block(format!("public static class {name}"), |code| {
+            let handshake = Handshake::new(protocol);
+
+            handshake.write_payloads(code, self.codec);
             code.write_line("public static readonly global::Typeport.Duplex.ProtocolDefinition Definition = new global::Typeport.Duplex.ProtocolDefinition(");
 
             let mut arguments = vec![
@@ -143,6 +197,18 @@ impl<'p, 'd> DeclarationBuilder<'p, 'd> {
             );
 
             arguments.push(format!("security: {security}"));
+
+            let capabilities = if protocol.collect_inbound_messages(Role::Client).next().is_some() {
+                "Persistent"
+            } else {
+                "None"
+            };
+
+            arguments.push(format!("requiredCapabilities: global::Typeport.Duplex.Capabilities.{capabilities}"));
+            if definition.handshake.is_declared() {
+                arguments.push(format!("handshake: {}", handshake.format_descriptor()));
+            }
+
             if let Some(security) = &definition.security {
                 arguments.push(format!("requiresSignedBatches: {}", security.is_signed));
             }
@@ -154,7 +220,7 @@ impl<'p, 'd> DeclarationBuilder<'p, 'd> {
                     let health_check = match flavour.health_check {
                         None | Some(HealthCheckSetting::Off) => "null".to_owned(),
                         Some(HealthCheckSetting::On { interval, unhealthy_threshold, close_threshold }) => format!(
-                            "global::Typeport.Duplex.HealthCheck.Default.With({}, {}, {})",
+                            "global::Typeport.Duplex.HealthCheck.Default.ApplyOverrides({}, {}, {})",
                             Self::format_optional(interval),
                             Self::format_optional(unhealthy_threshold),
                             Self::format_optional(close_threshold)
@@ -162,10 +228,12 @@ impl<'p, 'd> DeclarationBuilder<'p, 'd> {
                     };
 
                     format!(
-                        "new global::Typeport.Duplex.Flavour({}, healthCheck: {health_check}, maxMessage: {}, withoutHealthCheck: {})",
+                        "new global::Typeport.Duplex.Flavour({}, healthCheck: {health_check}, maxMessage: {}, withoutHealthCheck: {}, timeout: {}, streamWindow: {})",
                         flavour.transport.to_string_literal(),
                         Self::format_optional(flavour.max_message),
-                        flavour.health_check == Some(HealthCheckSetting::Off)
+                        flavour.health_check == Some(HealthCheckSetting::Off),
+                        Self::format_optional(flavour.timeout),
+                        Self::format_optional(flavour.stream_window)
                     )
                 })
                 .collect();
@@ -184,99 +252,65 @@ impl<'p, 'd> DeclarationBuilder<'p, 'd> {
 
                 code.write_line(format!("    {argument}{end}"));
             }
+
+            Self::write_binding(code, protocol);
         });
     }
 
-    pub(crate) fn generate_provider(code: &mut CsCode, protocol: &ProtocolPlan<'_>) {
-        let definition = protocol.protocol;
-        let protocol_name = definition.name.to_pascal_name();
-        let peer = definition.find_peer(Role::Provider);
-        let router = Symbol::Router(peer).to_pascal();
-        let channel = Symbol::Channel(peer).to_pascal();
-        let collect_notifications = |role: Role| {
-            protocol.messages.iter().filter(move |message| {
-                message.message.receiver == role
-                    && !message.has_response()
-                    && message.stream.is_none()
-            })
-        };
+    fn write_binding(code: &mut CsCode, protocol: &ProtocolPlan<'_>) {
+        let mut messages = Vec::new();
+        let mut payloads = Vec::new();
 
-        let has_router = collect_notifications(Role::Provider).next().is_some();
+        for (segment, shape) in [
+            ("Open", &protocol.open),
+            ("Ack", &protocol.ack),
+            ("Refusal", &protocol.refusal),
+        ] {
+            if shape.is_some() {
+                payloads.push(format!("{segment}Operations"));
+            }
+        }
 
-        if has_router {
-            Self::generate_router(code, &router, collect_notifications(Role::Provider));
+        for message in &protocol.messages {
+            let codec = message.message.name.to_codec_class_name();
+
+            messages.push(format!(
+                "{codec}.CreateOperations({}.MessageType)",
+                message.message.name.to_pascal_name()
+            ));
+            for segment in MessageSegment::ALL {
+                if message.find_segment(segment).is_some() {
+                    payloads.push(format!("{codec}.{}Operations", segment.to_pascal()));
+                }
+            }
         }
 
         code.write_line("");
-        code.write_block(format!("public sealed class {channel} : global::Typeport.Duplex.ProviderChannel"), |code| {
-            if has_router {
-                code.write_line(format!(
-                    "public {channel}(global::Typeport.Duplex.Transport transport, {router} router, global::Typeport.Duplex.ChannelOptions? options = null) : base(transport, {protocol_name}.Definition, router, options) {{ }}"
-                ));
-            } else {
-                code.write_line(format!(
-                    "public {channel}(global::Typeport.Duplex.Transport transport, global::Typeport.Duplex.ChannelOptions? options = null) : base(transport, {protocol_name}.Definition, global::Typeport.Duplex.Router.None, options) {{ }}"
-                ));
-            }
-
-            for message in collect_notifications(Role::Client) {
-                code.write_line("");
-                code.write_line(format!(
-                    "public void Send({} message) => base.Send(message);",
-                    message.message.name.to_pascal_name()
-                ));
-            }
-        });
-    }
-}
-
-impl DeclarationBuilder<'_, '_> {
-    fn generate_router<'m>(
-        code: &mut CsCode,
-        router: &str,
-        notifications: impl Iterator<Item = &'m MessagePlan<'m>> + Clone,
-    ) {
-        code.write_line("");
-        code.write_block(
-            format!("public abstract class {router} : global::Typeport.Duplex.Router"),
-            |code| {
-                for message in notifications.clone() {
-                    let name = message.message.name.to_pascal_name();
-
-                    code.write_line(format!(
-                        "public virtual void {}({name} message) {{ }}",
-                        Symbol::Handler(message.message).to_pascal()
-                    ));
-                    code.write_line("");
-                }
-
-                code.write_block(
-                    "public override void Notify(global::Typeport.Duplex.Message message)",
-                    |code| {
-                        code.write_block("switch (message)", |code| {
-                            for message in notifications {
-                                let name = message.message.name.to_pascal_name();
-
-                                code.write_line(format!(
-                                    "case {name} notification: {}(notification); return;",
-                                    Symbol::Handler(message.message).to_pascal()
-                                ));
-                            }
-                        });
-                    },
-                );
-            },
+        CsDeclarationBuilder::write_arguments(
+            code,
+            "public static readonly global::Typeport.Duplex.ProtocolBinding Binding = new global::Typeport.Duplex.ProtocolBinding(",
+            vec![
+                "Definition".to_owned(),
+                format!(
+                    "new global::Typeport.Duplex.MessageOperations[] {{ {} }}",
+                    messages.join(", ")
+                ),
+                format!(
+                    "new global::Typeport.Duplex.PayloadOperations[] {{ {} }}",
+                    payloads.join(", ")
+                ),
+            ],
         );
     }
 
-    fn to_role_name(role: Role) -> &'static str {
+    pub(crate) fn to_role_name(role: Role) -> &'static str {
         match role {
             Role::Client => "Client",
             Role::Provider => "Provider",
         }
     }
 
-    fn format_optional(value: Option<u32>) -> String {
+    pub(crate) fn format_optional(value: Option<u32>) -> String {
         value.map_or_else(|| "null".to_owned(), |value| value.to_string())
     }
 }

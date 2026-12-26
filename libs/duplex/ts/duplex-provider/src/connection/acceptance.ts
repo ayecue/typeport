@@ -1,0 +1,154 @@
+import { ErrorCode, HandshakeValue } from '@typeport/duplex-core';
+import { FrameKind, NO_BYTES, type HandshakePayload, type AttemptScope } from '@typeport/duplex-channel/endpoint';
+import type { OpenCandidate, PreparedAck } from '../handshake/candidate.js';
+import type { RefusalFactory } from '../listener/refusal.js';
+import { ConnectionIdentity } from '../handshake/identity.js';
+import { OpenDecision, OpenOutcomeKind, type OpenOutcome } from '../handshake/decision.js';
+
+/**
+ * The single attempt to accept an Open. The attempt remains current while its handler decides and while it awaits
+ * capacity, so the handler, the codec and the entropy source each run once.
+ */
+export class OpenAcceptance {
+  readonly #payload: HandshakePayload;
+  readonly #refusals: RefusalFactory;
+  #candidate: OpenCandidate | undefined;
+  #attempt: AttemptScope | undefined;
+  #outcome: OpenOutcome | undefined;
+  #preparedAck: PreparedAck | undefined;
+
+  constructor(payload: HandshakePayload, refusals: RefusalFactory) {
+    this.#payload = payload;
+    this.#refusals = refusals;
+  }
+
+  get candidate(): OpenCandidate | undefined {
+    return this.#candidate;
+  }
+
+  /** Whether a decision or its Ack awaits capacity. */
+  get isBlocked(): boolean {
+    return this.#outcome !== undefined || this.#preparedAck !== undefined;
+  }
+
+  get preparedAck(): PreparedAck | undefined {
+    return this.#preparedAck;
+  }
+
+  begin(candidate: OpenCandidate): void {
+    this.clear();
+    this.#candidate = candidate;
+  }
+
+  /** The Open ID alone can't identify an attempt, since a peer can reuse it. */
+  isCurrent(candidate: OpenCandidate): boolean {
+    return this.#candidate === candidate;
+  }
+
+  storeAttempt(attempt: AttemptScope): void {
+    this.#attempt = attempt;
+  }
+
+  resumeOutput(): void {
+    const candidate = this.#candidate;
+    const attempt = this.#attempt;
+
+    if (candidate === undefined || attempt === undefined) return;
+    this.#resumeAcceptance(candidate, attempt);
+  }
+
+  applyOutcome(candidate: OpenCandidate, attempt: AttemptScope, outcome: OpenOutcome): void {
+    if (!this.isCurrent(candidate)) return;
+    this.#outcome = outcome;
+    this.#resumeAcceptance(candidate, attempt);
+  }
+
+  #resumeAcceptance(candidate: OpenCandidate, attempt: AttemptScope): void {
+    // The driver can end the attempt while it reports its capacity.
+    if (attempt.hasCapacity && this.isCurrent(candidate)) {
+      const outcome = this.#outcome;
+
+      this.#outcome = undefined;
+
+      if (outcome !== undefined) this.#prepareOutcome(candidate, attempt, outcome);
+      else this.#commitAck(attempt);
+    }
+
+    if (!this.isCurrent(candidate) || !this.isBlocked) return;
+    attempt.requestCapacity();
+  }
+
+  #prepareOutcome(candidate: OpenCandidate, attempt: AttemptScope, outcome: OpenOutcome): void {
+    let result = outcome;
+    let random: Uint8Array = NO_BYTES;
+
+    if (outcome.kind === OpenOutcomeKind.Acceptance) {
+      try {
+        random = attempt.createRandomBytes();
+      } catch {
+        // A connection ID needs entropy. The refusal ends the attempt, so the peer's next Open starts another one.
+        result = OpenDecision.HANDLER_FAILURE;
+      }
+
+      if (!this.isCurrent(candidate)) return;
+    }
+
+    let refusalReason: ErrorCode | undefined;
+    let payload: Uint8Array = NO_BYTES;
+
+    try {
+      switch (result.kind) {
+        case OpenOutcomeKind.Failure:
+          refusalReason = result.reason;
+          break;
+        case OpenOutcomeKind.Denial:
+          refusalReason = ErrorCode.Denial;
+          payload = this.#payload.encode(HandshakeValue.Refusal, result.refusal);
+          break;
+        case OpenOutcomeKind.Acceptance:
+          payload = this.#payload.encode(HandshakeValue.Ack, result.ack);
+      }
+    } catch {
+      refusalReason = ErrorCode.MalformedMessage;
+    }
+
+    if (!this.isCurrent(candidate)) return;
+    if (refusalReason !== undefined) {
+      this.clear();
+      attempt.finish(this.#refusals.createRefuse(candidate.id, refusalReason, payload));
+
+      return;
+    }
+
+    const { id, core, protocol, fingerprint, deprecation, catalog } = candidate;
+
+    this.#preparedAck = {
+      control: {
+        kind: FrameKind.Ack,
+        id,
+        connection: ConnectionIdentity.generateConnectionId(random),
+        core,
+        protocol,
+        fingerprint,
+        deprecation: deprecation?.note ?? null,
+        payload
+      },
+      session: Object.freeze({ openId: id, core, protocol, ack: undefined, deprecation, catalog })
+    };
+    this.#commitAck(attempt);
+  }
+
+  #commitAck(attempt: AttemptScope): void {
+    const preparedAck = this.#preparedAck;
+
+    if (preparedAck === undefined) return;
+    attempt.tryInstall(preparedAck.control, preparedAck.session);
+  }
+
+  clear(): void {
+    this.#candidate = undefined;
+    this.#attempt = undefined;
+    this.#outcome = undefined;
+    this.#preparedAck = undefined;
+  }
+}

@@ -1,0 +1,44 @@
+[package]
+name = "duplex-provider-driver-http"
+description = "Duplex HTTP provider for Tokio with long polling, server-sent events, and streaming binary responses"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[features]
+security = ["duplex-transport/security"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+duplex-provider-tokio.workspace = true
+duplex-transport.workspace = true
+duplex-core.workspace = true
+tokio = { workspace = true, features = ["rt", "net", "sync", "macros", "time"] }
+hyper.workspace = true
+hyper-util.workspace = true
+http-body-util.workspace = true
+bytes.workspace = true
+duplex-transport-http.workspace = true
+duplex-tokio.workspace = true
+duplex-scheduler = { workspace = true, features = ["tokio"] }
+typecast-stream.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+duplex-channel.workspace = true
+typecast-binary.workspace = true
+duplex-provider.workspace = true
+duplex-test-support = { workspace = true, features = ["tokio"] }
+tokio = { workspace = true, features = ["rt", "net", "sync", "time", "macros", "io-util", "io-std", "test-util"] }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

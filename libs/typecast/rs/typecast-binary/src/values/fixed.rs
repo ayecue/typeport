@@ -1,10 +1,15 @@
-use typecast_core::{Decode, Encode};
+use typecast_core::{Append, Decode, Encode};
 use typedef_core::{Bytes, Fixed32, Fixed64};
 
 use crate::error::Error;
 use crate::{Binary, BinaryReader, BinaryWriter};
 
 impl Encode<Binary> for Fixed32 {
+    fn encode_append(&self, output: Append<'_>) -> Result<(), Error> {
+        BinaryWriter::start_append(output).write_fixed32(self.0);
+        Ok(())
+    }
+
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), Error> {
         writer.write_fixed32(self.0);
 
@@ -27,6 +32,11 @@ impl Decode<Binary> for Fixed32 {
 }
 
 impl Encode<Binary> for Fixed64 {
+    fn encode_append(&self, output: Append<'_>) -> Result<(), Error> {
+        BinaryWriter::start_append(output).write_fixed64(self.0);
+        Ok(())
+    }
+
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), Error> {
         writer.write_fixed64(self.0);
 
@@ -49,6 +59,10 @@ impl Decode<Binary> for Fixed64 {
 }
 
 impl Encode<Binary> for Bytes {
+    fn encode_append(&self, output: Append<'_>) -> Result<(), Error> {
+        BinaryWriter::start_append(output).write_bytes(&self.0)
+    }
+
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), Error> {
         writer.write_bytes(&self.0)
     }

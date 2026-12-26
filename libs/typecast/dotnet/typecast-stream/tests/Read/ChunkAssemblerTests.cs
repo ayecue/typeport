@@ -6,6 +6,27 @@ namespace Typeport.Typecast.Stream.Tests.Read;
 public class ChunkAssemblerTests
 {
     [Fact]
+    public void should_allocate_for_received_chunks_and_accept_a_short_final_chunk()
+    {
+        var assembler = new ChunkAssembler();
+        var chunk = new byte[4096];
+        var start = GC.GetAllocatedBytesForCurrentThread();
+        var first = assembler.Add(chunk, false, _ => 8 * 1024 * 1024);
+        var allocation = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.Equal(ChunkOutcomeKind.Incomplete, first.Kind);
+        Assert.InRange(allocation, 0, 4 * chunk.Length);
+
+        Array.Fill(chunk, (byte)7);
+        for (var index = 0; index < 3; index++)
+            assembler.Add(chunk, false, _ => throw new InvalidOperationException());
+        var record = assembler.Add([9], true, _ => throw new InvalidOperationException()).Bytes!;
+        Assert.Equal(4 * chunk.Length + 1, record.Length);
+        Assert.Equal(new byte[chunk.Length], record[..chunk.Length]);
+        Assert.Equal(Enumerable.Repeat((byte)7, 3 * chunk.Length), record[chunk.Length..^1]);
+        Assert.Equal(9, record[^1]);
+    }
+
+    [Fact]
     public void ShouldJoinTheChunksOfARecord()
     {
         var outcomes = AddAll(

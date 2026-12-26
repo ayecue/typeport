@@ -1,0 +1,192 @@
+import { ErrorCode } from '@typeport/duplex-core';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+
+import { LocalWorker, WorkerBootstrap, WorkerHost } from '../src/index.js';
+import { BOTH, claimAll, CLIENT, createHost, dispatchBootstrap, PROVIDER } from './support/attach.js';
+import { Shout } from './support/echo.client.generated.js';
+import { createFakeWorker, createPageChannel, Echoer, NO_CHECKS } from './support/echo.js';
+import { WorkerChannel } from './support/echo.provider.generated.js';
+import { FakeThread } from './support/thread.js';
+
+describe('worker startup', () => {
+  it('should_serve_a_local_worker_with_one_role_on_each_side', async () => {
+    const worker = new LocalWorker();
+    const accepted = WorkerBootstrap.accept(worker.scope, (ports) => {
+      return new WorkerChannel(ports.claimMain([PROVIDER]), { ...NO_CHECKS, routers: [new Echoer()] });
+    });
+    const host = new WorkerHost(worker, [CLIENT], { echo: createPageChannel });
+
+    await expect(host.channels.echo.send(new Shout({ text: 'local' }))).resolves.toBe('local');
+
+    const { handles } = await accepted;
+    const sessionEnd = new Promise((resolve) => handles.subscribeClose(resolve));
+
+    worker.fail();
+    await expect(host.closeEvent).resolves.toBe(ErrorCode.Panic);
+    await expect(host.channels.echo.closeEvent).resolves.toBe(ErrorCode.Panic);
+    await expect(sessionEnd).resolves.toMatchObject({ reason: ErrorCode.Panic });
+  });
+
+  it('should_transfer_the_ports_in_the_order_of_their_unsorted_channels', async () => {
+    const worker = createFakeWorker();
+    const pairs = [new MessageChannel(), new MessageChannel()];
+    const post = vi.spyOn(worker, 'postMessage');
+
+    onTestFinished(() => pairs.forEach(({ port1 }) => port1.close()));
+
+    const host = createHost(
+      worker,
+      {},
+      {
+        ports: [
+          { channelId: 42, port: pairs[0]!.port2 },
+          { channelId: 7, port: pairs[1]!.port2 }
+        ]
+      }
+    );
+
+    onTestFinished(() => host.close());
+    expect(post.mock.calls[0]![0]).toEqual(Uint32Array.of(42, 7));
+    expect(post.mock.calls[0]![1]!.slice(1)).toEqual([pairs[0]!.port2, pairs[1]!.port2]);
+  });
+
+  it.each([
+    ['duplicate', Uint32Array.of(1, 1), 3],
+    ['missing', Uint32Array.of(1), 1],
+    ['additional', new Uint32Array(), 2]
+  ])('should_reject_a_bootstrap_with_a_%s_channel_and_close_its_ports', async (_, channelIds, count) => {
+    const worker = createFakeWorker();
+    const pairs = Array.from({ length: count }, () => new MessageChannel());
+    const closes = pairs.map(({ port2 }) => vi.spyOn(port2, 'close'));
+    const setup = vi.fn();
+    const accepted = WorkerBootstrap.accept(worker.scope, setup);
+
+    dispatchBootstrap(
+      channelIds,
+      pairs.map(({ port2 }) => port2),
+      worker.scope
+    );
+    await expect(accepted).rejects.toThrow('one distinct channel');
+    expect(setup).not.toHaveBeenCalled();
+    for (const close of closes) expect(close).toHaveBeenCalledOnce();
+  });
+
+  it.each(['unclaimed', 'asynchronous', 'throwing', 'twice'])(
+    'should_release_every_port_of_an_%s_setup',
+    async (kind) => {
+      const worker = createFakeWorker();
+      const [main, channel] = [new MessageChannel(), new MessageChannel()];
+      const closes = [main, channel].map(({ port2 }) => vi.spyOn(port2, 'close'));
+      const transports: { endReason: ErrorCode | undefined }[] = [];
+      const accepted = WorkerBootstrap.accept<unknown>(worker.scope, (ports) => {
+        transports.push(ports.claimMain(BOTH));
+        if (kind === 'throwing') throw new Error('setup failed');
+        if (kind === 'twice') ports.claimMain(BOTH);
+        if (kind === 'unclaimed') return undefined;
+        transports.push(ports.claimChannel(3, BOTH));
+
+        return Promise.resolve();
+      });
+
+      onTestFinished(() => [main, channel].forEach(({ port1 }) => port1.close()));
+      dispatchBootstrap(Uint32Array.of(3), [main.port2, channel.port2], worker.scope);
+      await expect(accepted).rejects.toThrow();
+      for (const close of closes) expect(close).toHaveBeenCalledOnce();
+      for (const { endReason } of transports) expect(endReason).toBe(ErrorCode.ClosedChannel);
+    }
+  );
+
+  it('should_stop_the_started_ports_if_a_later_port_cannot_start', async () => {
+    const worker = createFakeWorker();
+    const [main, channel] = [new MessageChannel(), new MessageChannel()];
+    const transports: { endReason: ErrorCode | undefined }[] = [];
+    const accepted = WorkerBootstrap.accept(worker.scope, (ports) => {
+      transports.push(ports.claimMain(BOTH), ports.claimChannel(3, BOTH));
+    });
+
+    onTestFinished(() => [main, channel].forEach(({ port1 }) => port1.close()));
+    vi.spyOn(channel.port2, 'start').mockImplementation(() => {
+      throw new Error('start failed');
+    });
+    dispatchBootstrap(Uint32Array.of(3), [main.port2, channel.port2], worker.scope);
+    await expect(accepted).rejects.toThrow('start failed');
+    expect(transports.map(({ endReason }) => endReason)).toEqual([ErrorCode.ClosedChannel, ErrorCode.ConnectionLoss]);
+  });
+
+  it('should_reject_a_second_listener_and_claims_after_the_setup', async () => {
+    const worker = createFakeWorker();
+    let claimLate = (): unknown => undefined;
+    const accepted = WorkerBootstrap.accept(worker.scope, (ports) => {
+      claimLate = () => ports.claimMain(BOTH);
+      claimAll(ports);
+    });
+
+    await expect(WorkerBootstrap.accept(worker.scope, claimAll)).rejects.toThrow('bootstrap listener');
+    createHost(worker, {});
+
+    const scope = await accepted;
+
+    expect(claimLate).toThrow('during the setup');
+    scope.dispose();
+    expect(scope.transport.endReason).toBe(ErrorCode.ClosedChannel);
+    WorkerBootstrap.listen(worker.scope, { setup: claimAll })();
+  });
+
+  it('should_pass_the_error_of_a_failed_bootstrap_to_its_handler_and_keep_listening', async () => {
+    const worker = createFakeWorker();
+    const handleError = vi.fn();
+    const handleScope = vi.fn();
+    const setup = vi.fn(claimAll).mockImplementationOnce(() => {
+      throw new Error('setup failed');
+    });
+
+    onTestFinished(WorkerBootstrap.listen(worker.scope, { setup: (ports) => setup(ports), handleScope, handleError }));
+    createHost(worker, {});
+    createHost(worker, {});
+    await vi.waitFor(() => expect(handleScope).toHaveBeenCalledOnce());
+    expect(handleError).toHaveBeenCalledExactlyOnceWith(new Error('setup failed'));
+  });
+
+  it.each(['error', 'exit'])('should_not_start_if_the_thread_emits_%s_during_the_transfer', async (event) => {
+    const thread = new FakeThread();
+    const owner = { close: vi.fn() };
+    const { port1, port2 } = new MessageChannel();
+
+    onTestFinished(() => port1.close());
+    thread.postMessage.mockImplementationOnce(() => {
+      thread.emit(event, new Error('failed'));
+    });
+
+    const host = new WorkerHost(
+      thread,
+      [CLIENT],
+      { echo: createPageChannel },
+      { ports: [{ channelId: 1, port: port2, owner }] }
+    );
+    const reason = event === 'error' ? ErrorCode.Panic : ErrorCode.ConnectionLoss;
+
+    await expect(host.closeEvent).resolves.toBe(reason);
+    await expect(host.channels.echo.closeEvent).resolves.toBe(reason);
+    expect(owner.close).toHaveBeenCalledExactlyOnceWith(reason);
+    expect(thread.listenerCount('error') + thread.listenerCount('exit')).toBe(0);
+    expect(() => host.open()).toThrow('closed');
+  });
+
+  it('should_keep_the_ports_if_the_thread_exited_before_the_transfer', () => {
+    const thread = new FakeThread();
+    const { port1, port2 } = new MessageChannel();
+    const close = vi.spyOn(port2, 'close');
+
+    onTestFinished(() => port1.close());
+    thread.threadId = -1;
+    expect(() => new WorkerHost(thread, [CLIENT], {}, { ports: [{ channelId: 1, port: port2 }] })).toThrow('exited');
+    expect(thread.postMessage).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('should_reject_a_factory_that_returns_no_channel', () => {
+    const create = () => createHost(createFakeWorker(), { echo: (() => Promise.resolve()) as never });
+
+    expect(create).toThrow("didn't return a channel");
+  });
+});

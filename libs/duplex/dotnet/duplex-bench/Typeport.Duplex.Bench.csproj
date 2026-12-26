@@ -15,7 +15,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../duplex-driver-stream/src/Typeport.Duplex.Driver.Stream.csproj" />
+    <ProjectReference Include="../duplex-provider-driver-stream/src/Typeport.Duplex.Provider.Driver.Stream.csproj" />
+    <ProjectReference Include="../duplex-provider/src/Typeport.Duplex.Provider.csproj" />
     <ProjectReference Include="../duplex-security/src/Typeport.Duplex.Security.csproj" />
     <ProjectReference Include="../duplex-test-support/src/Typeport.Duplex.TestSupport.csproj" />
   </ItemGroup>

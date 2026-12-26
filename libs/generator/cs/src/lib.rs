@@ -2,7 +2,6 @@ mod options;
 mod schema;
 
 use duplex_cs::Module;
-use duplex_protocol::{Plan, Status};
 use typedef_cs::CsNamespaceTable;
 use typeport_generator_core::{
     DefinitionGenerator, GenerationError, ModuleName, OutputFile, ProtocolModule, Role,
@@ -16,38 +15,19 @@ use crate::schema::CsSchemaModule;
 pub struct CsGenerator;
 
 impl CsGenerator {
-    /// Converts `duplex_cs::Module` assertions into errors.
-    fn verify_protocol(module: &ProtocolModule<'_>) -> Result<(), GenerationError> {
-        let latest = module.versions.latest();
-        let reject = |reason: String| {
-            GenerationError::Definition(format!(
-                "{} {}: {reason}",
-                module.module.name.as_str(),
-                latest.version
-            ))
-        };
+    /// Internal wire schema job: the definition and binary operations live in different assemblies.
+    pub fn generate_wire_schema(
+        &self,
+        module: &SchemaModule<'_>,
+        options: &CsOptions,
+        codec_file: &str,
+    ) -> Result<(OutputFile, OutputFile), GenerationError> {
+        let (definitions, codecs) = CsSchemaModule { module, options }.generate_wire()?;
 
-        if latest.definition.protocol().is_none() {
-            return Err(reject("declares no protocol".to_owned()));
-        }
-
-        if *latest.definition.status() == Status::Unavailable {
-            return Err(reject("the version is unavailable".to_owned()));
-        }
-
-        if latest
-            .definition
-            .protocol()
-            .is_some_and(|protocol| protocol.handshake.is_declared())
-        {
-            return Err(reject(
-                "the protocol has a handshake, which the C# runtime doesn't serve".to_owned(),
-            ));
-        }
-
-        Plan::new(module.versions)
-            .verify_import_minors()
-            .map_err(|error| reject(error.to_string()))
+        Ok((
+            OutputFile::new(self.name_file(&module.module, options), definitions),
+            OutputFile::new(codec_file, codecs),
+        ))
     }
 }
 
@@ -61,7 +41,7 @@ impl DefinitionGenerator for CsGenerator {
     fn describe_support(&self) -> Support {
         Support {
             codecs: vec!["binary", "json", "termbase"],
-            roles: vec![Role::Provider],
+            roles: vec![Role::Client, Role::Provider],
             migrations: false,
         }
     }
@@ -86,15 +66,6 @@ impl DefinitionGenerator for CsGenerator {
         module: &ProtocolModule<'_>,
         options: &CsOptions,
     ) -> Result<Vec<OutputFile>, GenerationError> {
-        if module.role != Role::Provider {
-            return Err(GenerationError::reject_by_language(
-                self.name(),
-                "doesn't write the `client` role; its roles are `provider`",
-            ));
-        }
-
-        Self::verify_protocol(module)?;
-
         let namespace = options.create_namespace(&module.module.name);
         let imports = CsNamespaceTable::new(
             module
@@ -103,9 +74,21 @@ impl DefinitionGenerator for CsGenerator {
                 .map(|name| (name.to_snake(), options.create_namespace(name))),
         );
         let source = module.describe();
-        let text = Module::generate_provider(module.versions, &namespace, &source)
-            .with_imports(&imports)
-            .to_string();
+        let text = Module::generate_with_imports(
+            module.versions,
+            module.role,
+            &namespace,
+            &source,
+            &imports,
+        )
+        .map_err(|reason| {
+            GenerationError::Definition(format!(
+                "{} {}: {reason}",
+                module.module.name.as_str(),
+                module.versions.latest().version
+            ))
+        })?
+        .to_string();
 
         Ok(vec![OutputFile::new(
             options.create_protocol_file_name(module),

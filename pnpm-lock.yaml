@@ -8,6 +8,48 @@ importers:
 
   .:
     devDependencies:
+      '@typeport/duplex-client':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-client
+      '@typeport/duplex-client-driver-stream':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-client-driver-stream
+      '@typeport/duplex-client-driver-worker':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-client-driver-worker
+      '@typeport/duplex-client-strategy-snapshot':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-client-strategy-snapshot
+      '@typeport/duplex-event-log':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-event-log
+      '@typeport/duplex-metrics-channel':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-metrics-channel
+      '@typeport/duplex-metrics-transport':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-metrics-transport
+      '@typeport/duplex-provider':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-provider
+      '@typeport/duplex-provider-driver-stream':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-provider-driver-stream
+      '@typeport/duplex-provider-driver-worker':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-provider-driver-worker
+      '@typeport/duplex-provider-strategy-batch':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-provider-strategy-batch
+      '@typeport/duplex-provider-strategy-snapshot':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-provider-strategy-snapshot
+      '@typeport/duplex-security':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-security
+      '@typeport/duplex-transport-worker':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-transport-worker
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
@@ -73,17 +115,11 @@ importers:
 
   apps/cli/npm/cli-win32-x64: {}
 
-  libs/duplex/ts/duplex-core:
+  libs/duplex/ts/duplex-channel:
     dependencies:
-      '@noble/ciphers':
-        specifier: ^2.4.0
-        version: 2.4.0
-      '@noble/curves':
-        specifier: ^2.4.0
-        version: 2.4.0
-      '@noble/hashes':
-        specifier: ^2.4.0
-        version: 2.4.0
+      '@typeport/duplex-strategy':
+        specifier: workspace:*
+        version: link:../duplex-strategy
       '@typeport/emitter':
         specifier: workspace:*
         version: link:../emitter
@@ -100,28 +136,98 @@ importers:
         specifier: workspace:*
         version: link:../../../typedef/ts/typedef-core
     devDependencies:
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-local-messaging':
+        specifier: workspace:*
+        version: link:../duplex-local-messaging
+      '@typeport/duplex-relay':
+        specifier: workspace:*
+        version: link:../duplex-relay
+      '@typeport/duplex-strategy-snapshot':
+        specifier: workspace:*
+        version: link:../duplex-strategy-snapshot
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+      '@typeport/duplex-transport-stream':
+        specifier: workspace:*
+        version: link:../duplex-transport-stream
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
       mitata:
         specifier: ^1.0.34
         version: 1.0.34
+      tinybench:
+        specifier: ^6.2.6
+        version: 6.2.6
       tsx:
         specifier: ^4.23.0
         version: 4.23.0
 
-  libs/duplex/ts/duplex-driver-http:
+  libs/duplex/ts/duplex-client:
     dependencies:
+      '@typeport/duplex-client-strategy':
+        specifier: workspace:*
+        version: link:../duplex-client-strategy
+      '@typeport/duplex-client-strategy-batch':
+        specifier: workspace:*
+        version: link:../duplex-client-strategy-batch
+    devDependencies:
+      '@typeport/duplex-channel':
+        specifier: workspace:*
+        version: link:../duplex-channel
       '@typeport/duplex-core':
         specifier: workspace:*
         version: link:../duplex-core
+      '@typeport/duplex-metrics-transport':
+        specifier: workspace:*
+        version: link:../duplex-metrics-transport
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
       '@typeport/typecast-binary':
         specifier: workspace:*
         version: link:../../../typecast/ts/typecast-binary
+      '@typeport/typedef-core':
+        specifier: workspace:*
+        version: link:../../../typedef/ts/typedef-core
+
+  libs/duplex/ts/duplex-client-driver-http:
+    dependencies:
+      '@typeport/duplex-transport-http':
+        specifier: workspace:*
+        version: link:../duplex-transport-http
+      '@typeport/handle-error':
+        specifier: workspace:*
+        version: link:../handle-error
+      '@typeport/typecast-binary':
+        specifier: workspace:*
+        version: link:../../../typecast/ts/typecast-binary
+    devDependencies:
+      '@typeport/duplex-channel':
+        specifier: workspace:*
+        version: link:../duplex-channel
+      '@typeport/duplex-client':
+        specifier: workspace:*
+        version: link:../duplex-client
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-event-log':
+        specifier: workspace:*
+        version: link:../duplex-event-log
+      '@typeport/duplex-metrics-transport':
+        specifier: workspace:*
+        version: link:../duplex-metrics-transport
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
       '@typeport/typecast-stream':
         specifier: workspace:*
         version: link:../../../typecast/ts/typecast-stream
-    devDependencies:
       '@typeport/typedef-core':
         specifier: workspace:*
         version: link:../../../typedef/ts/typedef-core
@@ -132,28 +238,67 @@ importers:
         specifier: 1.64.1
         version: 1.64.1
 
-  libs/duplex/ts/duplex-driver-stream:
+  libs/duplex/ts/duplex-client-driver-stream:
     dependencies:
+      '@typeport/duplex-transport-stream':
+        specifier: workspace:*
+        version: link:../duplex-transport-stream
+    devDependencies:
+      '@typeport/duplex-channel':
+        specifier: workspace:*
+        version: link:../duplex-channel
+      '@typeport/duplex-client':
+        specifier: workspace:*
+        version: link:../duplex-client
       '@typeport/duplex-core':
         specifier: workspace:*
         version: link:../duplex-core
+      '@typeport/duplex-event-log':
+        specifier: workspace:*
+        version: link:../duplex-event-log
+      '@typeport/duplex-metrics-transport':
+        specifier: workspace:*
+        version: link:../duplex-metrics-transport
+      '@typeport/duplex-relay':
+        specifier: workspace:*
+        version: link:../duplex-relay
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
       '@typeport/typecast-binary':
         specifier: workspace:*
         version: link:../../../typecast/ts/typecast-binary
-      '@typeport/typecast-stream':
-        specifier: workspace:*
-        version: link:../../../typecast/ts/typecast-stream
-    devDependencies:
       '@typeport/typedef-core':
         specifier: workspace:*
         version: link:../../../typedef/ts/typedef-core
 
-  libs/duplex/ts/duplex-driver-websocket:
+  libs/duplex/ts/duplex-client-driver-websocket:
     dependencies:
+      '@typeport/duplex-transport-websocket':
+        specifier: workspace:*
+        version: link:../duplex-transport-websocket
+    devDependencies:
+      '@typeport/duplex-channel':
+        specifier: workspace:*
+        version: link:../duplex-channel
+      '@typeport/duplex-client':
+        specifier: workspace:*
+        version: link:../duplex-client
       '@typeport/duplex-core':
         specifier: workspace:*
         version: link:../duplex-core
-    devDependencies:
+      '@typeport/duplex-event-log':
+        specifier: workspace:*
+        version: link:../duplex-event-log
+      '@typeport/duplex-metrics-transport':
+        specifier: workspace:*
+        version: link:../duplex-metrics-transport
+      '@typeport/duplex-security':
+        specifier: workspace:*
+        version: link:../duplex-security
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
       '@typeport/typecast-binary':
         specifier: workspace:*
         version: link:../../../typecast/ts/typecast-binary
@@ -167,12 +312,471 @@ importers:
         specifier: 1.64.1
         version: 1.64.1
 
-  libs/duplex/ts/duplex-driver-worker:
+  libs/duplex/ts/duplex-client-driver-worker:
     dependencies:
+      '@typeport/duplex-transport-worker':
+        specifier: workspace:*
+        version: link:../duplex-transport-worker
+    devDependencies:
       '@typeport/duplex-core':
         specifier: workspace:*
         version: link:../duplex-core
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+      '@typeport/duplex-transport-stream':
+        specifier: workspace:*
+        version: link:../duplex-transport-stream
+
+  libs/duplex/ts/duplex-client-strategy:
+    dependencies:
+      '@typeport/duplex-strategy':
+        specifier: workspace:*
+        version: link:../duplex-strategy
     devDependencies:
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+
+  libs/duplex/ts/duplex-client-strategy-batch:
+    dependencies:
+      '@typeport/duplex-client-strategy':
+        specifier: workspace:*
+        version: link:../duplex-client-strategy
+      '@typeport/duplex-strategy':
+        specifier: workspace:*
+        version: link:../duplex-strategy
+    devDependencies:
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+
+  libs/duplex/ts/duplex-client-strategy-snapshot:
+    dependencies:
+      '@typeport/duplex-client-strategy':
+        specifier: workspace:*
+        version: link:../duplex-client-strategy
+      '@typeport/duplex-strategy':
+        specifier: workspace:*
+        version: link:../duplex-strategy
+      '@typeport/duplex-strategy-snapshot':
+        specifier: workspace:*
+        version: link:../duplex-strategy-snapshot
+    devDependencies:
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+
+  libs/duplex/ts/duplex-core:
+    dependencies:
+      '@typeport/typedef-core':
+        specifier: workspace:*
+        version: link:../../../typedef/ts/typedef-core
+
+  libs/duplex/ts/duplex-event-log:
+    devDependencies:
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+
+  libs/duplex/ts/duplex-local-messaging:
+    devDependencies:
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+
+  libs/duplex/ts/duplex-metrics-channel:
+    devDependencies:
+      '@typeport/duplex-channel':
+        specifier: workspace:*
+        version: link:../duplex-channel
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+
+  libs/duplex/ts/duplex-metrics-transport:
+    devDependencies:
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+
+  libs/duplex/ts/duplex-provider:
+    dependencies:
+      '@typeport/duplex-provider-strategy':
+        specifier: workspace:*
+        version: link:../duplex-provider-strategy
+      '@typeport/duplex-provider-strategy-batch':
+        specifier: workspace:*
+        version: link:../duplex-provider-strategy-batch
+    devDependencies:
+      '@typeport/duplex-channel':
+        specifier: workspace:*
+        version: link:../duplex-channel
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+      '@typeport/typecast-binary':
+        specifier: workspace:*
+        version: link:../../../typecast/ts/typecast-binary
+      '@typeport/typedef-core':
+        specifier: workspace:*
+        version: link:../../../typedef/ts/typedef-core
+
+  libs/duplex/ts/duplex-provider-driver-http:
+    dependencies:
+      '@typeport/duplex-transport-http':
+        specifier: workspace:*
+        version: link:../duplex-transport-http
+      '@typeport/handle-error':
+        specifier: workspace:*
+        version: link:../handle-error
+    devDependencies:
+      '@typeport/duplex-channel':
+        specifier: workspace:*
+        version: link:../duplex-channel
+      '@typeport/duplex-client':
+        specifier: workspace:*
+        version: link:../duplex-client
+      '@typeport/duplex-client-driver-http':
+        specifier: workspace:*
+        version: link:../duplex-client-driver-http
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-provider':
+        specifier: workspace:*
+        version: link:../duplex-provider
+      '@typeport/duplex-security':
+        specifier: workspace:*
+        version: link:../duplex-security
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+      '@typeport/typecast-binary':
+        specifier: workspace:*
+        version: link:../../../typecast/ts/typecast-binary
+      '@typeport/typedef-core':
+        specifier: workspace:*
+        version: link:../../../typedef/ts/typedef-core
+      esbuild:
+        specifier: 0.21.0
+        version: 0.21.0
+      playwright:
+        specifier: 1.64.1
+        version: 1.64.1
+
+  libs/duplex/ts/duplex-provider-driver-stream:
+    dependencies:
+      '@typeport/duplex-transport-stream':
+        specifier: workspace:*
+        version: link:../duplex-transport-stream
+    devDependencies:
+      '@typeport/duplex-client-driver-stream':
+        specifier: workspace:*
+        version: link:../duplex-client-driver-stream
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+
+  libs/duplex/ts/duplex-provider-driver-websocket:
+    dependencies:
+      '@typeport/duplex-transport-websocket':
+        specifier: workspace:*
+        version: link:../duplex-transport-websocket
+      '@typeport/handle-error':
+        specifier: workspace:*
+        version: link:../handle-error
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
+      ws:
+        specifier: ^8.23.4
+        version: 8.23.4
+    devDependencies:
+      '@typeport/duplex-client-driver-websocket':
+        specifier: workspace:*
+        version: link:../duplex-client-driver-websocket
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-security':
+        specifier: workspace:*
+        version: link:../duplex-security
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+
+  libs/duplex/ts/duplex-provider-driver-worker:
+    dependencies:
+      '@typeport/duplex-transport-worker':
+        specifier: workspace:*
+        version: link:../duplex-transport-worker
+    devDependencies:
+      '@typeport/duplex-client':
+        specifier: workspace:*
+        version: link:../duplex-client
+      '@typeport/duplex-client-driver-worker':
+        specifier: workspace:*
+        version: link:../duplex-client-driver-worker
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-provider':
+        specifier: workspace:*
+        version: link:../duplex-provider
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+      '@typeport/duplex-transport-stream':
+        specifier: workspace:*
+        version: link:../duplex-transport-stream
+      '@typeport/typecast-binary':
+        specifier: workspace:*
+        version: link:../../../typecast/ts/typecast-binary
+      '@typeport/typedef-core':
+        specifier: workspace:*
+        version: link:../../../typedef/ts/typedef-core
+      esbuild:
+        specifier: 0.21.0
+        version: 0.21.0
+      playwright:
+        specifier: 1.64.1
+        version: 1.64.1
+
+  libs/duplex/ts/duplex-provider-strategy:
+    dependencies:
+      '@typeport/duplex-strategy':
+        specifier: workspace:*
+        version: link:../duplex-strategy
+    devDependencies:
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+
+  libs/duplex/ts/duplex-provider-strategy-batch:
+    dependencies:
+      '@typeport/duplex-provider-strategy':
+        specifier: workspace:*
+        version: link:../duplex-provider-strategy
+      '@typeport/duplex-strategy':
+        specifier: workspace:*
+        version: link:../duplex-strategy
+    devDependencies:
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+
+  libs/duplex/ts/duplex-provider-strategy-snapshot:
+    dependencies:
+      '@typeport/duplex-provider-strategy':
+        specifier: workspace:*
+        version: link:../duplex-provider-strategy
+      '@typeport/duplex-strategy':
+        specifier: workspace:*
+        version: link:../duplex-strategy
+      '@typeport/duplex-strategy-snapshot':
+        specifier: workspace:*
+        version: link:../duplex-strategy-snapshot
+    devDependencies:
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+
+  libs/duplex/ts/duplex-relay:
+    dependencies:
+      '@typeport/duplex-local-messaging':
+        specifier: workspace:*
+        version: link:../duplex-local-messaging
+      '@typeport/duplex-strategy':
+        specifier: workspace:*
+        version: link:../duplex-strategy
+      '@typeport/handle-error':
+        specifier: workspace:*
+        version: link:../handle-error
+    devDependencies:
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-metrics-transport':
+        specifier: workspace:*
+        version: link:../duplex-metrics-transport
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+
+  libs/duplex/ts/duplex-security:
+    dependencies:
+      '@noble/ciphers':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@noble/curves':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@noble/hashes':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@typeport/typecast-binary':
+        specifier: workspace:*
+        version: link:../../../typecast/ts/typecast-binary
+    devDependencies:
+      '@typeport/duplex-client-driver-worker':
+        specifier: workspace:*
+        version: link:../duplex-client-driver-worker
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-provider-driver-worker':
+        specifier: workspace:*
+        version: link:../duplex-provider-driver-worker
+      '@typeport/duplex-relay':
+        specifier: workspace:*
+        version: link:../duplex-relay
+      '@typeport/duplex-strategy-snapshot':
+        specifier: workspace:*
+        version: link:../duplex-strategy-snapshot
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+      '@typeport/duplex-transport-worker':
+        specifier: workspace:*
+        version: link:../duplex-transport-worker
+      '@typeport/typedef-core':
+        specifier: workspace:*
+        version: link:../../../typedef/ts/typedef-core
+      esbuild:
+        specifier: 0.21.0
+        version: 0.21.0
+      playwright:
+        specifier: 1.64.1
+        version: 1.64.1
+
+  libs/duplex/ts/duplex-strategy: {}
+
+  libs/duplex/ts/duplex-strategy-batch:
+    dependencies:
+      '@typeport/duplex-strategy':
+        specifier: workspace:*
+        version: link:../duplex-strategy
+
+  libs/duplex/ts/duplex-strategy-snapshot:
+    dependencies:
+      '@typeport/duplex-strategy':
+        specifier: workspace:*
+        version: link:../duplex-strategy
+
+  libs/duplex/ts/duplex-transport:
+    dependencies:
+      '@typeport/duplex-strategy':
+        specifier: workspace:*
+        version: link:../duplex-strategy
+      '@typeport/duplex-strategy-batch':
+        specifier: workspace:*
+        version: link:../duplex-strategy-batch
+      '@typeport/handle-error':
+        specifier: workspace:*
+        version: link:../handle-error
+      '@typeport/typecast-binary':
+        specifier: workspace:*
+        version: link:../../../typecast/ts/typecast-binary
+    devDependencies:
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+
+  libs/duplex/ts/duplex-transport-http:
+    dependencies:
+      '@typeport/typecast-binary':
+        specifier: workspace:*
+        version: link:../../../typecast/ts/typecast-binary
+      '@typeport/typecast-core':
+        specifier: workspace:*
+        version: link:../../../typecast/ts/typecast-core
+      '@typeport/typecast-stream':
+        specifier: workspace:*
+        version: link:../../../typecast/ts/typecast-stream
+
+  libs/duplex/ts/duplex-transport-stream:
+    dependencies:
+      '@typeport/handle-error':
+        specifier: workspace:*
+        version: link:../handle-error
+      '@typeport/typecast-binary':
+        specifier: workspace:*
+        version: link:../../../typecast/ts/typecast-binary
+      '@typeport/typecast-stream':
+        specifier: workspace:*
+        version: link:../../../typecast/ts/typecast-stream
+    devDependencies:
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+
+  libs/duplex/ts/duplex-transport-websocket:
+    devDependencies:
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+
+  libs/duplex/ts/duplex-transport-worker:
+    dependencies:
+      '@typeport/duplex-local-messaging':
+        specifier: workspace:*
+        version: link:../duplex-local-messaging
+    devDependencies:
+      '@typeport/duplex-channel':
+        specifier: workspace:*
+        version: link:../duplex-channel
+      '@typeport/duplex-client':
+        specifier: workspace:*
+        version: link:../duplex-client
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-event-log':
+        specifier: workspace:*
+        version: link:../duplex-event-log
+      '@typeport/duplex-metrics-channel':
+        specifier: workspace:*
+        version: link:../duplex-metrics-channel
+      '@typeport/duplex-metrics-transport':
+        specifier: workspace:*
+        version: link:../duplex-metrics-transport
+      '@typeport/duplex-provider':
+        specifier: workspace:*
+        version: link:../duplex-provider
+      '@typeport/duplex-relay':
+        specifier: workspace:*
+        version: link:../duplex-relay
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+      '@typeport/duplex-transport-stream':
+        specifier: workspace:*
+        version: link:../duplex-transport-stream
       '@typeport/typecast-binary':
         specifier: workspace:*
         version: link:../../../typecast/ts/typecast-binary
@@ -822,6 +1426,9 @@ packages:
   '@types/node@24.19.2':
     resolution: {integrity: sha512-93d49wCWJkCyN87MxLpNN6KXPCwFw7bVUg79mGUV1OS40JGWwVCr8n61DXCSqz7CV6/VfPkb7xec7uP2M+QHWQ==}
 
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
+
   '@typescript-eslint/eslint-plugin@8.72.1':
     resolution: {integrity: sha512-5CokTWXpmbylfFabsbvHC0CAw3XLaGnoa+nFJX5FR592h/LoZsENUE6p/rg5xvkKrFEXz6pYmgI29AgXc2N3BQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
@@ -1359,6 +1966,10 @@ packages:
     resolution: {integrity: sha512-SQ52jEncXxbMCzJuY2A/jGIbbAu6NYsBWW7grz2pNE+EnzQdoGaoBfpk4qC/opE7qiUcGmGgaGIz5EoHdS1O9w==}
     engines: {node: '>=20.0.0'}
 
+  tinybench@6.2.6:
+    resolution: {integrity: sha512-0VTuwLCnhglnPcrN1N4QAE2OIjYP25YJy6/o5YEYG6I9vrJ+z60WX4tLgozOyxo4M5P0XwLO/SnwPfH+mlR/Yg==}
+    engines: {node: '>=20.0.0'}
+
   tinyexec@1.3.1:
     resolution: {integrity: sha512-GCvB3aoys96IuDFBMcTB46JOR6mdMtAToqwiW8JlWhsoh1mhHi/xn9ss/Dg7N555GiJyEt2qzoG/NHCwM6h1EA==}
     engines: {node: '>=18'}
@@ -1502,6 +2113,18 @@ packages:
   word-wrap@1.2.5:
     resolution: {integrity: sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==}
     engines: {node: '>=0.10.0'}
+
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
 
   yaml@2.9.1:
     resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
@@ -1850,6 +2473,10 @@ snapshots:
   '@types/node@24.19.2':
     dependencies:
       undici-types: 7.24.6
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 24.19.2
 
   '@typescript-eslint/eslint-plugin@8.72.1(@typescript-eslint/parser@8.72.1(eslint@10.15.0)(typescript@5.9.3))(eslint@10.15.0)(typescript@5.9.3)':
     dependencies:
@@ -2399,6 +3026,8 @@ snapshots:
 
   tinybench@6.2.4: {}
 
+  tinybench@6.2.6: {}
+
   tinyexec@1.3.1: {}
 
   tinyglobby@0.2.17:
@@ -2506,6 +3135,8 @@ snapshots:
   why-is-node-running@3.2.1: {}
 
   word-wrap@1.2.5: {}
+
+  ws@8.23.4: {}
 
   yaml@2.9.1:
     optional: true

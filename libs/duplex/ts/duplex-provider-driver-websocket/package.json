@@ -1,0 +1,57 @@
+{
+  "name": "@typeport/duplex-provider-driver-websocket",
+  "version": "1.0.0",
+  "description": "Listen for WebSocket upgrades or adopt accepted sockets for Duplex providers on Node",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "libs/duplex/ts/duplex-provider-driver-websocket"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "node": {
+        "source": "./src/index.ts",
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@typeport/duplex-transport": "workspace:^"
+  },
+  "dependencies": {
+    "@typeport/duplex-transport-websocket": "workspace:*",
+    "@typeport/handle-error": "workspace:*",
+    "@types/ws": "^8.18.2",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@typeport/duplex-client-driver-websocket": "workspace:*",
+    "@typeport/duplex-core": "workspace:*",
+    "@typeport/duplex-security": "workspace:*",
+    "@typeport/duplex-transport": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "exports": {
+      ".": {
+        "node": {
+          "types": "./dist/index.d.ts",
+          "import": "./dist/index.js"
+        }
+      }
+    }
+  }
+}

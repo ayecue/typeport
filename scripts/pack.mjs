@@ -3,6 +3,7 @@ import {
   chmodSync,
   copyFileSync,
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -44,12 +45,17 @@ class PackageFolder {
     this.packTools();
   }
 
-  packAll() {
-    this.packCrates();
-    this.packNpmRuntimes();
-    this.run('pnpm', ['pack', '--pack-destination', this.path], join(repository, 'apps/cli/npm/cli'));
-    this.packNugetRuntimes();
-    this.packPrebuilt();
+  packAll(only) {
+    if (!only) this.packCrates();
+    if (!only || only === 'npm') {
+      this.packNpmRuntimes();
+      this.run('pnpm', ['pack', '--pack-destination', this.path], join(repository, 'apps/cli/npm/cli'));
+      this.packPlatforms();
+    }
+    if (!only || only === 'nuget') {
+      this.packNugetRuntimes();
+      this.packTools();
+    }
   }
 
   /** `cargo package` verifies the crates in a target folder of its own, against freshly unpacked sources. */
@@ -88,6 +94,11 @@ class PackageFolder {
   }
 
   packNpmRuntimes() {
+    // tsc leaves output for moved and deleted modules in the directory pnpm packs.
+    for (const config of globSync('libs/*/ts/*/tsconfig.build.json', { cwd: repository })) {
+      rmSync(join(repository, dirname(config), 'dist'), { recursive: true, force: true });
+    }
+
     this.run('pnpm', ['--filter', './libs/**', 'build']);
     this.run('pnpm', ['--filter', './libs/**', 'exec', 'pnpm', 'pack', '--pack-destination', this.path]);
   }
@@ -168,14 +179,19 @@ class PackageFolder {
 const { values: options } = parseArgs({
   options: {
     out: { type: 'string' },
+    only: { type: 'string' },
     binary: { type: 'string', multiple: true, default: [] },
     prebuilt: { type: 'boolean', default: false }
   }
 });
 
-if (!options.out) {
+if (
+  !options.out ||
+  !options.binary.length ||
+  (options.only && (options.prebuilt || !['npm', 'nuget'].includes(options.only)))
+) {
   throw new Error(
-    'usage: node scripts/pack.mjs --out <folder> [--binary <platform>=<path>]... [--prebuilt: only the packages with the binaries]'
+    'usage: node scripts/pack.mjs --out <folder> --binary <platform>=<path>... [--prebuilt | --only npm|nuget]'
   );
 }
 
@@ -185,7 +201,7 @@ try {
   if (options.prebuilt) {
     packageFolder.packPrebuilt();
   } else {
-    packageFolder.packAll();
+    packageFolder.packAll(options.only);
   }
 } finally {
   packageFolder.removeScratch();

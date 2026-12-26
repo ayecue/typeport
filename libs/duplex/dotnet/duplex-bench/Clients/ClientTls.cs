@@ -3,7 +3,7 @@ using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using Typeport.Duplex.Driver.Stream;
+using Typeport.Duplex.Provider.Driver.Stream;
 
 namespace Typeport.Duplex.Bench.Clients;
 
@@ -13,32 +13,8 @@ internal static class ClientTls
 
     public static bool IsEnabled => Environment.GetEnvironmentVariable("ENCRYPTION") == "tls";
 
-    public static int Listen(Hub hub, Action<StreamDriver> accept)
-    {
-        var certificate = CreateCertificate();
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        new Thread(() =>
-        {
-            while (true)
-            {
-                var client = listener.AcceptTcpClient();
-                client.NoDelay = true;
-                var stream = new SslStream(client.GetStream());
-                stream.AuthenticateAsServer(certificate);
-                var driver = new StreamDriver(hub, stream, "tcp");
-                hub.Post(() =>
-                {
-                    accept(driver);
-                    driver.Start();
-                });
-            }
-        })
-        {
-            IsBackground = true,
-        }.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
-    }
+    /// <summary>Returns the port. Stopping the hub closes the listener and the clients without a driver.</summary>
+    public static int Listen(Hub hub, Action<Transport> accept) => new Server(hub, accept).Start();
 
     public static System.IO.Stream Connect(NetworkStream socket)
     {
@@ -48,7 +24,15 @@ internal static class ClientTls
         }
         // The certificate is self-signed.
         var stream = new SslStream(socket, false, (_, certificate, _, _) => certificate != null);
-        stream.AuthenticateAsClient(Host);
+        try
+        {
+            stream.AuthenticateAsClient(Host);
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
         if (Environment.GetEnvironmentVariable("PRINT_CIPHER") != null)
         {
             Console.Error.WriteLine($"{stream.SslProtocol} {stream.NegotiatedCipherSuite}");
@@ -63,5 +47,157 @@ internal static class ClientTls
         var now = DateTimeOffset.UtcNow;
         using var certificate = request.CreateSelfSigned(now.AddDays(-1), now.AddDays(1));
         return X509CertificateLoader.LoadPkcs12(certificate.Export(X509ContentType.Pfx), null);
+    }
+
+    /// <summary>Authenticates one client at a time on its own thread and opens their drivers on the hub.</summary>
+    private sealed class Server(Hub hub, Action<Transport> accept)
+    {
+        private readonly TcpListener listener = new(IPAddress.Loopback, 0);
+        private readonly X509Certificate2 certificate = CreateCertificate();
+        private readonly object syncRoot = new();
+        private readonly Queue<SslStream> pendingStreams = new();
+        private Socket? unauthenticatedSocket;
+        private bool isStopped;
+
+        public int Start()
+        {
+            listener.Start();
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            hub.StopToken.Register(Stop);
+            new Thread(AcceptClients) { IsBackground = true }.Start();
+            return port;
+        }
+
+        private void AcceptClients()
+        {
+            while (true)
+            {
+                Socket socket;
+                try
+                {
+                    socket = listener.AcceptSocket();
+                }
+                catch (Exception error)
+                    when (error
+                            is SocketException
+                                or ObjectDisposedException
+                                or InvalidOperationException
+                    )
+                {
+                    // The listener has stopped.
+                    return;
+                }
+                if (!TryBeginAuthentication(socket))
+                    return;
+                var stream = Authenticate(socket);
+                if (!TryEndAuthentication(stream))
+                    return;
+                if (stream != null && !hub.Post(OpenNext))
+                {
+                    Stop();
+                    return;
+                }
+            }
+        }
+
+        private bool TryBeginAuthentication(Socket socket)
+        {
+            lock (syncRoot)
+            {
+                if (!isStopped)
+                {
+                    unauthenticatedSocket = socket;
+                    return true;
+                }
+            }
+            socket.Dispose();
+            return false;
+        }
+
+        /// <summary>Closes a client that fails the handshake and returns null.</summary>
+        private SslStream? Authenticate(Socket socket)
+        {
+            SslStream? stream = null;
+            try
+            {
+                socket.NoDelay = true;
+                stream = new SslStream(new NetworkStream(socket, true));
+                stream.AuthenticateAsServer(certificate);
+                return stream;
+            }
+            catch (Exception)
+            {
+                // Closing the socket during the handshake can cause any exception. None may escape this thread.
+                stream?.Dispose();
+                socket.Dispose();
+                return null;
+            }
+        }
+
+        private bool TryEndAuthentication(SslStream? stream)
+        {
+            lock (syncRoot)
+            {
+                unauthenticatedSocket = null;
+                if (!isStopped)
+                {
+                    if (stream != null)
+                        pendingStreams.Enqueue(stream);
+                    return true;
+                }
+            }
+            stream?.Dispose();
+            return false;
+        }
+
+        private void OpenNext()
+        {
+            SslStream stream;
+            lock (syncRoot)
+            {
+                if (isStopped)
+                    return;
+                stream = pendingStreams.Dequeue();
+            }
+            PreparedTransport? owner = null;
+            try
+            {
+                owner = ProviderStreamDriver.CreateFromStream(stream, "tcp").Prepare(hub);
+                if (hub.StopToken.IsCancellationRequested)
+                {
+                    owner.Dispose();
+                    return;
+                }
+                accept(owner.Transport);
+                owner.Start();
+            }
+            catch (InvalidOperationException error) when (IsRefusal(error))
+            {
+                owner?.Dispose();
+            }
+            catch
+            {
+                owner?.Dispose();
+                throw;
+            }
+        }
+
+        /// <summary>A stop can begin at any time, even while the callback attaches a channel.</summary>
+        private bool IsRefusal(InvalidOperationException error) =>
+            error.InnerException is OperationCanceledException refusal
+            && refusal.CancellationToken == hub.StopToken;
+
+        /// <summary>Closing the socket interrupts a handshake that waits for its client.</summary>
+        private void Stop()
+        {
+            lock (syncRoot)
+            {
+                isStopped = true;
+                unauthenticatedSocket?.Dispose();
+                while (pendingStreams.Count > 0)
+                    pendingStreams.Dequeue().Dispose();
+            }
+            listener.Stop();
+        }
     }
 }

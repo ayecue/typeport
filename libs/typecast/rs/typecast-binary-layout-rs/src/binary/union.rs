@@ -32,7 +32,6 @@ impl<'a> BinaryCodec<'a> {
         let CodecRefTable {
             codec,
             reader: reader_type,
-            writer: writer_type,
             error,
             decode_failure,
             ..
@@ -113,16 +112,20 @@ impl<'a> BinaryCodec<'a> {
                 }
             }
         });
+        let encoder = self.generate_encoder(
+            &quote!(writer),
+            &quote! {
+                match self {
+                    #(#writes)*
+                }
+                #std_ok(())
+            },
+        );
         let validated_decode = self.generate_validated_decode(&quote!(#ident), None);
 
         quote! {
             impl #typecast_encode<#codec> for #ident {
-                fn encode(&self, writer: &mut #writer_type) -> #std_result<(), #error> {
-                    match self {
-                        #(#writes)*
-                    }
-                    #std_ok(())
-                }
+                #encoder
             }
 
             impl #typecast_decode<#codec> for #ident {

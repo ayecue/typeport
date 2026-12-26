@@ -14,18 +14,40 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="Typeport.Duplex.Integration" />
     <Using Include="Xunit" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Typeport.Duplex.Bench" />
-    <InternalsVisibleTo Include="Typeport.Duplex.Core.Tests" />
-    <InternalsVisibleTo Include="Typeport.Duplex.Driver.Stream.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Transport.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Channel.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Transport.Stream.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Client.Driver.Stream.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Provider.Driver.Stream.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Client.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Provider.Tests" />
     <InternalsVisibleTo Include="Typeport.Duplex.Security.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Metrics.Transport.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Metrics.Channel.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.EventLog.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Provider.Strategy.Snapshot.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Provider.Strategy.Batch.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Provider.Strategy.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Client.Strategy.Snapshot.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Client.Strategy.Batch.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Client.Strategy.Tests" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-core/src/Typeport.Duplex.Core.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-transport/src/Typeport.Duplex.Transport.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-channel/src/Typeport.Duplex.Channel.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-client/src/Typeport.Duplex.Client.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-provider/src/Typeport.Duplex.Provider.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-metrics-transport/src/Typeport.Duplex.Metrics.Transport.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-metrics-channel/src/Typeport.Duplex.Metrics.Channel.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-event-log/src/Typeport.Duplex.EventLog.csproj" />
   </ItemGroup>
 
   <ItemGroup>

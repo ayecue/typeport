@@ -5,15 +5,15 @@ use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use typecast_binary::{Binary, BinaryReader, BinaryWriter};
-use typecast_core::{BorrowDecode, Decode, Encode, ValidatedDecode};
+use typecast_core::{Append, BorrowDecode, Decode, Encode, ValidatedDecode};
 use typedef_core::{
     AsValueRef, FieldAccess, FieldMetadata, MemberTextError, Metadata, RecordKey, Tag,
     TagField, TagValue, Validatable, Validation, ValidationError, ValueRef,
 };
 
 const _: () = typedef_core::GENERATED_CODE_0_1;
-const _: () = typecast_core::GENERATED_CODE_0_1;
-const _: () = typecast_binary::GENERATED_CODE_0_1;
+const _: () = typecast_core::GENERATED_CODE_1_0;
+const _: () = typecast_binary::GENERATED_CODE_1_0;
 
 pub const MAX_CHARS: u32 = 160_000;
 
@@ -112,6 +112,10 @@ impl AsValueRef for Level {
 
 impl Encode<Binary> for Level {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         writer.write_u32(u32::from(*self));
         Ok(())
     }
@@ -232,6 +236,10 @@ impl AsValueRef for Signal {
 
 impl Encode<Binary> for Signal {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         writer.write_u32(u32::from(*self));
         Ok(())
     }
@@ -373,6 +381,10 @@ impl AsValueRef for Feature {
 
 impl Encode<Binary> for Feature {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         writer.write_u32(u32::from(*self));
         Ok(())
     }
@@ -460,8 +472,12 @@ impl AsValueRef for Scale {
 
 impl Encode<Binary> for Scale {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.units, writer)?;
-        Encode::<Binary>::encode(&self.per, writer)?;
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
+        writer.write_value(&self.units)?;
+        writer.write_value(&self.per)?;
         Ok(())
     }
 }
@@ -584,14 +600,18 @@ impl AsValueRef for LineLimits {
 
 impl Encode<Binary> for LineLimits {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         let mut flags = [0; 1];
         if self.tags_per_line.is_some() {
             flags[0] |= 1;
         }
         writer.write_raw(&flags);
-        Encode::<Binary>::encode(&self.text_per_line, writer)?;
+        writer.write_value(&self.text_per_line)?;
         if let Some(value) = &self.tags_per_line {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         Ok(())
     }
@@ -824,6 +844,10 @@ impl AsValueRef for Settings {
 
 impl Encode<Binary> for Settings {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         let mut flags = [0; 1];
         if self.level.is_some() {
             flags[0] |= 1;
@@ -835,24 +859,24 @@ impl Encode<Binary> for Settings {
             flags[0] |= 4;
         }
         writer.write_raw(&flags);
-        Encode::<Binary>::encode(&self.name, writer)?;
-        Encode::<Binary>::encode(&self.max_chars, writer)?;
-        Encode::<Binary>::encode(&self.greeting, writer)?;
+        writer.write_value(&self.name)?;
+        writer.write_value(&self.max_chars)?;
+        writer.write_value(&self.greeting)?;
         if let Some(value) = &self.level {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
-        Encode::<Binary>::encode(&self.signal, writer)?;
-        Encode::<Binary>::encode(&self.extensions, writer)?;
-        Encode::<Binary>::encode(&self.levels, writer)?;
-        Encode::<Binary>::encode(&self.features, writer)?;
-        Encode::<Binary>::encode(&self.variables, writer)?;
+        writer.write_value(&self.signal)?;
+        writer.write_value(&self.extensions)?;
+        writer.write_value(&self.levels)?;
+        writer.write_value(&self.features)?;
+        writer.write_value(&self.variables)?;
         if let Some(value) = &self.aliases {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.line_limits {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
-        Encode::<Binary>::encode(&self.ratio, writer)?;
+        writer.write_value(&self.ratio)?;
         Ok(())
     }
 }
@@ -1183,16 +1207,20 @@ impl AsValueRef for Tool {
 
 impl Encode<Binary> for Tool {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         let mut flags = [0; 1];
         if self.schema.is_some() {
             flags[0] |= 1;
         }
         writer.write_raw(&flags);
         if let Some(value) = &self.schema {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
-        Encode::<Binary>::encode(&self.settings, writer)?;
-        Encode::<Binary>::encode(&self.dialect, writer)?;
+        writer.write_value(&self.settings)?;
+        writer.write_value(&self.dialect)?;
         Ok(())
     }
 }
@@ -1370,6 +1398,10 @@ impl AsValueRef for Dialect {
 
 impl Encode<Binary> for Dialect {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         writer.write_u32(u32::from(*self));
         Ok(())
     }
@@ -1474,15 +1506,19 @@ impl AsValueRef for Output {
 }
 
 impl Encode<Binary> for Output {
+    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
     #[allow(
         clippy::similar_names,
         reason = "bindings preserve the schema's field names"
     )]
-    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Text(value) => {
                 writer.write_u32(0);
-                Encode::<Binary>::encode(value, writer)?;
+                writer.write_value(value)?;
             }
             Self::File { path: field_path, append: field_append } => {
                 writer.write_u32(1);
@@ -1491,7 +1527,7 @@ impl Encode<Binary> for Output {
                     flags[0] |= 1;
                 }
                 writer.write_raw(&flags);
-                Encode::<Binary>::encode(field_path, writer)?;
+                writer.write_value(field_path)?;
             }
             Self::Nothing => {
                 writer.write_u32(2);
@@ -1657,10 +1693,14 @@ impl AsValueRef for Change {
 
 impl Encode<Binary> for Change {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::SetName(value) => {
                 writer.write_u32(0);
-                Encode::<Binary>::encode(value, writer)?;
+                writer.write_value(value)?;
             }
             Self::ResetAll => {
                 writer.write_u32(1);
@@ -1793,8 +1833,12 @@ impl AsValueRef for Program {
 
 impl Encode<Binary> for Program {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.name, writer)?;
-        Encode::<Binary>::encode(&self.params, writer)?;
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
+        writer.write_value(&self.name)?;
+        writer.write_value(&self.params)?;
         Ok(())
     }
 }
@@ -1915,9 +1959,13 @@ impl AsValueRef for GameProgram {
 
 impl Encode<Binary> for GameProgram {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.name, writer)?;
-        Encode::<Binary>::encode(&self.params, writer)?;
-        Encode::<Binary>::encode(&self.user, writer)?;
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
+        writer.write_value(&self.name)?;
+        writer.write_value(&self.params)?;
+        writer.write_value(&self.user)?;
         Ok(())
     }
 }
@@ -2050,10 +2098,14 @@ impl AsValueRef for ScheduledProgram {
 
 impl Encode<Binary> for ScheduledProgram {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.name, writer)?;
-        Encode::<Binary>::encode(&self.params, writer)?;
-        Encode::<Binary>::encode(&self.user, writer)?;
-        Encode::<Binary>::encode(&self.delay, writer)?;
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
+        writer.write_value(&self.name)?;
+        writer.write_value(&self.params)?;
+        writer.write_value(&self.user)?;
+        writer.write_value(&self.delay)?;
         Ok(())
     }
 }
@@ -2201,6 +2253,10 @@ impl AsValueRef for Profile {
 
 impl Encode<Binary> for Profile {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         let mut flags = [0; 1];
         if self.extends.is_some() {
             flags[0] |= 1;
@@ -2213,13 +2269,13 @@ impl Encode<Binary> for Profile {
         }
         writer.write_raw(&flags);
         if let Some(value) = &self.extends {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.settings {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.program {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         Ok(())
     }
@@ -2369,7 +2425,11 @@ impl AsValueRef for Account {
 
 impl Encode<Binary> for Account {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
-        Encode::<Binary>::encode(&self.login, writer)?;
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
+        writer.write_value(&self.login)?;
         Ok(())
     }
 }
@@ -2501,6 +2561,10 @@ impl LineLimitsOverlay {
 
 impl Encode<Binary> for LineLimitsOverlay {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         let mut flags = [0; 1];
         if self.text_per_line.is_some() {
             flags[0] |= 1;
@@ -2513,10 +2577,10 @@ impl Encode<Binary> for LineLimitsOverlay {
         }
         writer.write_raw(&flags);
         if let Some(value) = &self.text_per_line {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(Some(value)) = &self.tags_per_line {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         Ok(())
     }
@@ -2781,6 +2845,10 @@ impl SettingsOverlay {
 
 impl Encode<Binary> for SettingsOverlay {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         let mut flags = [0; 2];
         if self.name.is_some() {
             flags[0] |= 1;
@@ -2823,40 +2891,40 @@ impl Encode<Binary> for SettingsOverlay {
         }
         writer.write_raw(&flags);
         if let Some(value) = &self.name {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.max_chars {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.greeting {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.level {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.signal {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.extensions {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.levels {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.features {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.variables {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.aliases {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(Some(value)) = &self.line_limits {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.ratio {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         Ok(())
     }
@@ -3260,6 +3328,10 @@ impl ProgramOverlay {
 
 impl Encode<Binary> for ProgramOverlay {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         let mut flags = [0; 1];
         if self.name.is_some() {
             flags[0] |= 1;
@@ -3269,10 +3341,10 @@ impl Encode<Binary> for ProgramOverlay {
         }
         writer.write_raw(&flags);
         if let Some(value) = &self.name {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.params {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         Ok(())
     }
@@ -3425,6 +3497,10 @@ impl GameProgramOverlay {
 
 impl Encode<Binary> for GameProgramOverlay {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
+        writer.append(self)
+    }
+    fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
+        let writer = &mut BinaryWriter::start_append(output);
         let mut flags = [0; 1];
         if self.name.is_some() {
             flags[0] |= 1;
@@ -3437,13 +3513,13 @@ impl Encode<Binary> for GameProgramOverlay {
         }
         writer.write_raw(&flags);
         if let Some(value) = &self.name {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.params {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         if let Some(value) = &self.user {
-            Encode::<Binary>::encode(value, writer)?;
+            writer.write_value(value)?;
         }
         Ok(())
     }

@@ -20,6 +20,10 @@ export class RecordStream {
     this.#maxRecordBytes = Math.min(maxRecordBytes, envelope.maxRecordBytes);
   }
 
+  get isEmpty(): boolean {
+    return this.#payload === undefined && this.#start === this.#end;
+  }
+
   static enclose(envelope: Envelope, record: Uint8Array): Uint8Array<ArrayBuffer> {
     const header = envelope.createHeader(record.byteLength);
     const data = new Uint8Array(header.byteLength + record.byteLength + envelope.footer.byteLength);
@@ -50,15 +54,15 @@ export class RecordStream {
   }
 
   /**
-   * For records assembled in a private array, `receiveReusable` replaces `receive`.
-   * Return true only if the callback retains no view into that array: the next
-   * record of the same size may overwrite it.
+   * `receiveReusable` may return true only if it retains no views into the buffer.
+   * After a pause, pass empty input to process buffered records before the next read.
    * @throws {StreamError} for an oversized or malformed record, after resetting the stream.
    */
   process(
     bytes: Uint8Array,
     receive: (record: Uint8Array) => void,
-    receiveReusable?: (record: Uint8Array) => boolean
+    receiveReusable?: (record: Uint8Array) => boolean,
+    isPaused?: () => boolean
   ): void {
     const payload = this.#payload;
 
@@ -78,10 +82,15 @@ export class RecordStream {
       else if (receiveReusable(payload) === true) this.#reusablePayload = payload;
       if (remaining === bytes.length) return;
       bytes = bytes.subarray(remaining);
+      if (isPaused?.()) {
+        this.#append(bytes);
+
+        return;
+      }
     }
 
     if (this.#start === this.#end) {
-      const consumedLength = this.#readRecords(bytes, 0, bytes.byteLength, receive, 0);
+      const consumedLength = this.#readRecords(bytes, 0, bytes.byteLength, receive, 0, isPaused);
 
       if (consumedLength < bytes.byteLength) this.#append(bytes.subarray(consumedLength));
 
@@ -92,7 +101,7 @@ export class RecordStream {
     const buffer = this.#append(bytes);
 
     try {
-      this.#start = this.#readRecords(buffer, this.#start, this.#end, receive, previousLength);
+      this.#start = this.#readRecords(buffer, this.#start, this.#end, receive, previousLength, isPaused);
     } catch (error) {
       this.#start = this.#end = 0;
       throw error;
@@ -107,14 +116,18 @@ export class RecordStream {
     start: number,
     end: number,
     receive: (record: Uint8Array) => void,
-    previousLength: number
+    previousLength: number,
+    isPaused?: () => boolean
   ): number {
     const copies = previousLength > 0;
     let offset = start;
 
     for (;;) {
       const span =
-        offset === start && previousLength > 0 && this.#envelope.resumeRecord !== undefined
+        offset === start &&
+        previousLength > 0 &&
+        previousLength < end - start &&
+        this.#envelope.resumeRecord !== undefined
           ? this.#envelope.resumeRecord(bytes, offset, end, this.#maxRecordBytes, previousLength)
           : this.#envelope.findRecord(bytes, offset, end, this.#maxRecordBytes);
 
@@ -128,6 +141,7 @@ export class RecordStream {
 
       receive(copies ? bytes.slice(span.start, span.end) : bytes.subarray(span.start, span.end));
       offset = span.next;
+      if (isPaused?.()) return offset;
     }
   }
 

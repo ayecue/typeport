@@ -1,0 +1,50 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework Condition="'$(TargetFrameworks)' == ''">netstandard2.1</TargetFramework>
+    <DuplexLibrary>$(MSBuildProjectName.Replace('.Sources', ''))</DuplexLibrary>
+    <Description>C# sources of $(DuplexLibrary), compiled into the referencing project.</Description>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- A source package intentionally omits lib/. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackDuplexSources</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <!-- NuGet propagates transitive contentFiles only for dependencies with include="All". -->
+  <ItemDefinitionGroup>
+    <ProjectReference>
+      <PrivateAssets>none</PrivateAssets>
+    </ProjectReference>
+    <PackageReference>
+      <PrivateAssets>none</PrivateAssets>
+    </PackageReference>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Condition="Exists('README.md')" Pack="true" PackagePath="" />
+    <None Include="../README.md" Condition="!Exists('README.md')" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <Target Name="PackDuplexSources">
+    <MSBuild
+      Projects="../src/$(DuplexLibrary).csproj"
+      Targets="GetDuplexSources"
+      Properties="TargetFramework=$(TargetFramework)"
+    >
+      <Output TaskParameter="TargetOutputs" ItemName="DuplexSource" />
+    </MSBuild>
+    <PropertyGroup>
+      <DuplexGroup Condition="'$(TargetFrameworks)' == ''">any</DuplexGroup>
+      <DuplexGroup Condition="'$(TargetFrameworks)' != ''">$(TargetFramework)</DuplexGroup>
+    </PropertyGroup>
+    <ItemGroup>
+      <TfmSpecificPackageFile
+        Include="@(DuplexSource->'../src/%(Identity)')"
+        PackagePath="contentFiles/cs/$(DuplexGroup)/$(DuplexLibrary)/%(DuplexSource.Identity)"
+        BuildAction="Compile"
+        PackageCopyToOutput="false"
+      />
+    </ItemGroup>
+  </Target>
+</Project>

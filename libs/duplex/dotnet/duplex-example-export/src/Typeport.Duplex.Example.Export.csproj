@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <RootNamespace>Typeport.Duplex.Example.Export</RootNamespace>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-core/src/Typeport.Duplex.Core.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-metrics-transport/src/Typeport.Duplex.Metrics.Transport.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-metrics-channel/src/Typeport.Duplex.Metrics.Channel.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-event-log/src/Typeport.Duplex.EventLog.csproj" />
+  </ItemGroup>
+</Project>

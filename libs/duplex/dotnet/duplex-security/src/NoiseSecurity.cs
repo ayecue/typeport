@@ -10,7 +10,7 @@ namespace Typeport.Duplex.Security;
 /// Implements <c>Noise_XX_25519_ChaChaPoly_SHA256</c>, compatible with the Rust and TypeScript cores.
 /// Without a verifier, any peer is accepted.
 /// </summary>
-public sealed class NoiseSecurity : ITransportSecurity
+public sealed class NoiseSecurity : ITransportSecurity, IBatchOverhead
 {
     private readonly byte[]? identity;
     private readonly byte[]? publicKey;
@@ -43,6 +43,8 @@ public sealed class NoiseSecurity : ITransportSecurity
         verify == null ? SecurityLevel.Encryption : SecurityLevel.Authentication;
 
     public bool SignsBatches { get; }
+
+    public int BatchOverhead => NoiseLengths.Tag + (SignsBatches ? Ed25519.SignatureSize : 0);
 
     internal byte[]? PublicKey => publicKey;
 

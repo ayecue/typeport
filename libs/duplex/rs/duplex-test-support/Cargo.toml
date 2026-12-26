@@ -7,15 +7,20 @@ license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 include.workspace = true
+autotests = false
 
 [lib]
 doctest = false
 
 [features]
-security = ["duplex-core/security"]
+security = ["duplex-transport/security"]
 tokio = ["dep:tokio"]
 
 [dependencies]
+duplex-channel.workspace = true
+duplex-transport.workspace = true
+duplex-client.workspace = true
+duplex-provider.workspace = true
 duplex-core.workspace = true
 duplex-protocol.workspace = true
 duplex-scheduler = { workspace = true, features = ["manual"] }
@@ -26,6 +31,10 @@ typedef-core.workspace = true
 typedef-schema.workspace = true
 typecast-core.workspace = true
 typecast-stream.workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
 
 [lints]
 workspace = true

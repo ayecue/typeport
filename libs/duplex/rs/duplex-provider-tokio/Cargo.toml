@@ -1,0 +1,16 @@
+[package]
+name = "duplex-provider-tokio"
+description = "TCP accept retries and worker dispatch for Duplex providers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+duplex-tokio.workspace = true
+tokio = { workspace = true, features = ["net", "time", "sync", "macros"] }
+
+[lints]
+workspace = true

@@ -14,6 +14,7 @@ doctest = false
 [dependencies]
 proc-macro2.workspace = true
 quote.workspace = true
+syn.workspace = true
 thiserror.workspace = true
 typecast-binary-layout.workspace = true
 typecast-binary-layout-rs.workspace = true

@@ -12,6 +12,7 @@ use crate::codec::CsCodec;
 use crate::declarations::metadata::CsMetadata;
 use crate::declarations::owner::CsOwner;
 use crate::declarations::property::{CsProperty, PropertyForm};
+use crate::names::CsNameTable;
 use crate::syntax::code::CsCode;
 use crate::syntax::text::{CsLiteral, CsText, CsType};
 
@@ -94,10 +95,41 @@ impl<'r, 's> CsDeclarationBuilder<'r, 's> {
     }
 
     pub fn write_type(&self, code: &mut CsCode, declaration: &'s TypeDeclaration) {
+        self.write_declaration(code, declaration, None);
+    }
+
+    pub fn write_wire_types(
+        &self,
+        definitions: &mut CsCode,
+        codecs: &mut CsCode,
+        names: &mut CsNameTable,
+    ) -> Result<(), String> {
+        for declaration in self.schema.types().iter().filter(|ty| ty.origin.is_none()) {
+            if matches!(declaration.kind, TypeKind::Enumeration(_)) {
+                names.insert(Self::format_metadata_name(declaration))?;
+            }
+
+            definitions.write_line("");
+            self.write_declaration(definitions, declaration, Some(codecs));
+        }
+
+        Ok(())
+    }
+
+    fn write_declaration(
+        &self,
+        code: &mut CsCode,
+        declaration: &'s TypeDeclaration,
+        codecs: Option<&mut CsCode>,
+    ) {
         match &declaration.kind {
-            TypeKind::Struct { fields, .. } => self.write_structure(code, declaration, fields),
-            TypeKind::Union(variants) => self.write_union(code, declaration, variants),
-            TypeKind::Enumeration(members) => self.write_enumeration(code, declaration, members),
+            TypeKind::Struct { fields, .. } => {
+                self.write_structure(code, declaration, fields, codecs);
+            }
+            TypeKind::Union(variants) => self.write_union(code, declaration, variants, codecs),
+            TypeKind::Enumeration(members) => {
+                self.write_enumeration(code, declaration, members, codecs);
+            }
         }
     }
 
@@ -151,6 +183,16 @@ impl<'r, 's> CsDeclarationBuilder<'r, 's> {
         properties: &[CsProperty<'_>],
         base_property_count: usize,
     ) {
+        Self::write_fields(code, owner, properties, base_property_count, false);
+    }
+
+    fn write_fields(
+        code: &mut CsCode,
+        owner: &str,
+        properties: &[CsProperty<'_>],
+        base_property_count: usize,
+        copy_lists: bool,
+    ) {
         let trailing_omittable_count = properties
             .iter()
             .rev()
@@ -187,11 +229,14 @@ impl<'r, 's> CsDeclarationBuilder<'r, 's> {
 
         code.write_block(head, |code| {
             for property in own_properties {
-                code.write_line(format!(
-                    "{} = {};",
-                    property.name,
-                    Self::format_assigned_value(property)
-                ));
+                let value = Self::format_assigned_value(property);
+                let value = if copy_lists {
+                    Self::format_list_copy(property, value)
+                } else {
+                    value
+                };
+
+                code.write_line(format!("{} = {value};", property.name));
             }
         });
         for property in own_properties {
@@ -202,6 +247,27 @@ impl<'r, 's> CsDeclarationBuilder<'r, 's> {
                 property.format_type(),
                 property.name
             ));
+        }
+    }
+
+    fn format_list_copy(property: &CsProperty<'_>, value: String) -> String {
+        let TypeShape::List(item, _) = property.inner() else {
+            return value;
+        };
+        let list = format!(
+            "global::System.Collections.Generic.List<{}>",
+            item.to_cs_type()
+        );
+
+        match property.form() {
+            PropertyForm::Mandatory => format!("new {list}({value}).AsReadOnly()"),
+            PropertyForm::Optional | PropertyForm::Nullable => {
+                format!("({value}) == null ? null : new {list}({value}).AsReadOnly()")
+            }
+            PropertyForm::OptionalNullable => format!(
+                "({value}).HasValue && ({value}).Value != null ? new {}(new {list}(({value}).Value).AsReadOnly()) : ({value})",
+                property.format_type()
+            ),
         }
     }
 

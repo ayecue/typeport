@@ -7,12 +7,14 @@ use std::collections::HashSet;
 
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
-use syn::Path;
+use syn::{Ident, Path};
 use typecast_binary_layout::{BinaryLayout, FieldPlan};
 use typecast_rs::RustImportMinorBuilder;
 use typedef_rs::runtime::{STD_BTREE_MAP, STD_COW, STD_OPTION, STD_STRING, STD_VEC, TYPEDEF_BYTES};
-use typedef_rs::{ImportModuleTable, RuntimeImportTable, RustTypeMapper, RustValidation};
-use typedef_schema::{StringEncoding, TypeShape, Value};
+use typedef_rs::{
+    ImportModuleTable, RuntimeImportTable, RustIdent, RustTypeMapper, RustValidation,
+};
+use typedef_schema::{Import, Name, StringEncoding, TypeShape, Value};
 
 use crate::binary::ref_ident::RefIdent;
 use crate::{BinaryLayoutCodec, CodecRefTable};
@@ -30,6 +32,7 @@ pub struct BinaryTypeMapper<'a> {
     rust: RustTypeMapper<'a>,
     validation: RustValidation<'a>,
     import_minors: RustImportMinorBuilder<'a>,
+    uses_codec_structs: bool,
     path_names: RefCell<HashSet<&'a str>>,
 }
 
@@ -57,6 +60,7 @@ impl<'a> BinaryTypeMapper<'a> {
             rust: RustTypeMapper::new(schema, type_module, runtime),
             validation: RustValidation::new(schema, layout.requirements(), runtime),
             import_minors: RustImportMinorBuilder::new(schema, layout.additions(), runtime),
+            uses_codec_structs: false,
             path_names: RefCell::default(),
         }
     }
@@ -66,6 +70,78 @@ impl<'a> BinaryTypeMapper<'a> {
         self.rust = self.rust.with_imports(imports);
 
         self
+    }
+
+    #[must_use]
+    pub fn with_codec_structs(mut self) -> Self {
+        self.uses_codec_structs = true;
+
+        self
+    }
+
+    pub fn uses_codec_structs(&self) -> bool {
+        self.uses_codec_structs
+    }
+
+    pub fn is_local_declaration(&self, name: &str) -> bool {
+        self.uses_codec_structs
+            && self.layout.find_type(name).is_some()
+            && !self.rust.is_import(name)
+    }
+
+    pub fn uses_local_codec(&self, shape: &TypeShape<'_>) -> bool {
+        if !self.uses_codec_structs {
+            return false;
+        }
+
+        match shape {
+            TypeShape::Struct(name) | TypeShape::Union(name) | TypeShape::Enumeration(name) => {
+                self.is_local_declaration(name)
+            }
+            TypeShape::Nullable(inner) | TypeShape::List(inner, _) => self.uses_local_codec(inner),
+            TypeShape::Record { key, value, .. } => {
+                self.uses_local_codec(key) || self.uses_local_codec(value)
+            }
+            _ => false,
+        }
+    }
+
+    pub fn format_codec_ident(name: &str) -> Ident {
+        format!(
+            "{}Codec",
+            Name::from_pascal(Import::strip_alias(name)).to_pascal()
+        )
+        .to_ident()
+    }
+
+    pub fn codec_encoder_ident(&self) -> Ident {
+        let is_taken = |candidate: &str| {
+            self.rust.schema().types().iter().any(|declaration| {
+                if declaration.origin.is_some() {
+                    return false;
+                }
+
+                let name = declaration.name.as_str();
+
+                Self::format_codec_ident(name) == candidate || name.to_ref_ident() == candidate
+            })
+        };
+
+        if !is_taken("CodecEncoder") {
+            return "CodecEncoder".to_ident();
+        }
+
+        let mut suffix = 2_u32;
+
+        loop {
+            let candidate = format!("CodecEncoder{suffix}");
+
+            if !is_taken(&candidate) {
+                return candidate.to_ident();
+            }
+
+            suffix += 1;
+        }
     }
 
     pub fn codec(&self) -> &'a dyn BinaryLayoutCodec {
@@ -93,9 +169,14 @@ impl<'a> BinaryTypeMapper<'a> {
     }
 
     pub fn map_declared_ref(&self, name: &str) -> TokenStream2 {
-        let ty = self
-            .rust
-            .map_declared_item(name, <str as RefIdent>::to_ref_ident);
+        let ty = if self.is_local_declaration(name) {
+            let ident = Import::strip_alias(name).to_ref_ident();
+
+            quote!(#ident)
+        } else {
+            self.rust
+                .map_declared_item(name, <str as RefIdent>::to_ref_ident)
+        };
 
         quote!(#ty<'a>)
     }
@@ -246,9 +327,14 @@ impl<'a> BinaryTypeMapper<'a> {
         match ty {
             TypeShape::String(..) if form != Form::Reference => Some(quote!(#std_string::from)),
             TypeShape::Struct(name) | TypeShape::Union(name) if !self.is_plain(ty) => {
-                let reference = self
-                    .rust
-                    .map_declared_item(name, <str as RefIdent>::to_ref_ident);
+                let reference = if self.is_local_declaration(name) {
+                    let ident = Import::strip_alias(name).to_ref_ident();
+
+                    quote!(#ident)
+                } else {
+                    self.rust
+                        .map_declared_item(name, <str as RefIdent>::to_ref_ident)
+                };
 
                 Some(quote!(#reference::into_owned))
             }

@@ -1,5 +1,7 @@
+using Typeport.Duplex.Integration;
+using Typeport.Duplex.Internal.Frames;
 using Typeport.Duplex.TestSupport;
-using Typeport.Duplex.TestSupport.Calculator;
+using Typeport.Duplex.TestSupport.Calculator.Provider;
 
 namespace Typeport.Duplex.Bench;
 

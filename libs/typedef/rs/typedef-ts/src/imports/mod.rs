@@ -31,20 +31,14 @@ impl TsImportTable {
         names
             .into_iter()
             .map(|(source, imported_names)| {
-                let imports = imported_names
-                    .into_iter()
-                    .map(|name| Import {
-                        name,
-                        type_only: false,
-                    })
-                    .collect();
+                let imports = imported_names.into_iter().map(Import::new_value).collect();
 
                 ts.create_import(imports, source)
             })
             .chain(
-                namespaces
-                    .into_iter()
-                    .map(|(alias, source)| ts.create_namespace_import(&alias, source)),
+                namespaces.into_iter().map(|(alias, source)| {
+                    ts.create_namespace_import(ts.bind_alias(&alias), source)
+                }),
             )
             .collect()
     }

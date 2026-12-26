@@ -1,0 +1,23 @@
+<Project>
+  <ItemGroup Condition="'$(DuplexLibrary)' != '' or '$(DuplexCore)' != ''">
+    <None
+      Include="$(MSBuildThisFileDirectory)pack/Versions.targets"
+      Pack="true"
+      PackagePath="buildTransitive/$(MSBuildProjectName).targets"
+      Visible="false"
+    />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(DuplexLibrary)' == '' and '$(IsPackable)' != 'false'">
+    <Compile Remove="Desktop/**/*.cs" Condition="'$(TargetFramework)' == 'netstandard2.1'" />
+    <!-- Snapshot at evaluation: solution builds can add generated assembly attributes before pack runs. -->
+    <DuplexSource Include="@(Compile)" />
+  </ItemGroup>
+
+  <Target Name="GetDuplexSources" Returns="@(DuplexSource)">
+    <Error
+      Condition="!$([System.String]::Copy('%(DuplexSource.FullPath)').StartsWith('$(MSBuildProjectDirectory)$([System.IO.Path]::DirectorySeparatorChar)'))"
+      Text="$(MSBuildProjectName) must own its sources. Move %(DuplexSource.Identity) under src/."
+    />
+  </Target>
+</Project>

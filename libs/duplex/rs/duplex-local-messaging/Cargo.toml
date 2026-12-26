@@ -1,0 +1,21 @@
+[package]
+name = "duplex-local-messaging"
+description = "Local Duplex message pairs with explicit batch acknowledgments"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[dependencies]
+duplex-core.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -14,7 +14,7 @@ decode code to the declarations that typedef generates; `typeport generate --cod
 | [`typecast-json`](rs/typecast-json) | The JSON encoding: camelCase fields, reads that report the path, line and column of a failure, `NewlineEnvelope` |
 | [`typecast-termbase`](rs/typecast-termbase) | The termbase encoding: numbers separated by commas, concatenated strings, unit lists in 15-bit characters |
 | [`typecast-stream`](rs/typecast-stream) | Records of byte streams: incremental reads, shared buffers, outbound records and chunk assembly |
-| [`typecast-module-rs`](rs/typecast-module-rs) | The Rust module of a schema major: the declarations with the codecs a target lists, as `typeport generate rs` writes it |
+| [`typecast-module-rs`](rs/typecast-module-rs) | The Rust module of a schema major: the declarations with the codecs a target lists, as `typeport generate rs` writes it; `RustBinaryCodecModule` generates a separate binary codec module for types declared in another module |
 | [`typecast-binary-layout`](rs/typecast-binary-layout), [`typecast-termbase-layout`](rs/typecast-termbase-layout) | The layouts the generators share: flag bits, field blocks by minor, variant and member numbers |
 | [`typecast-rs`](rs/typecast-rs), [`typecast-ts`](rs/typecast-ts), [`typecast-cs`](rs/typecast-cs) | The codec-neutral parts of the generators of each language: requirement arguments and patterns |
 | `typecast-binary-layout-{rs,ts,cs}` | The code generation the binary-layout codecs (binary, termbase) share, per language |

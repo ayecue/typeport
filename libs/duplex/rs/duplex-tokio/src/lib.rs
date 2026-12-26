@@ -1,11 +1,9 @@
-mod acceptor;
 mod local;
 mod random;
 mod read_gate;
 mod thread_setup;
 mod worker_pool;
 
-pub use acceptor::Acceptor;
 pub use local::{
     CallError, CallStream, CallWriter, Cancellation, LocalCaller, LocalThread, ThreadEnd,
 };

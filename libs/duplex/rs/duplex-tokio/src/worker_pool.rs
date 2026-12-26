@@ -4,12 +4,9 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 
-use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Builder;
 use tokio::sync::mpsc::{self, UnboundedSender};
 use tokio::task::{self, LocalSet};
-
-use crate::Acceptor;
 
 type Job = Box<dyn FnOnce() -> Pin<Box<dyn Future<Output = ()>>> + Send>;
 
@@ -80,28 +77,6 @@ impl WorkerPool {
 
         if let Some(job_sender) = &self.workers[worker_index].job_sender {
             let _ = job_sender.send(job);
-        }
-    }
-
-    pub async fn serve_tcp<F, Fut>(&self, listener: TcpListener, serve: F)
-    where
-        F: Fn(TcpStream) -> Fut + Clone + Send + 'static,
-        Fut: Future<Output = ()> + 'static,
-    {
-        let acceptor = Acceptor::new(listener);
-
-        loop {
-            let (stream, _) = acceptor.accept().await;
-            let Ok(stream) = stream.into_std() else {
-                continue;
-            };
-            let serve = serve.clone();
-
-            self.spawn(move || async move {
-                if let Ok(stream) = TcpStream::from_std(stream) {
-                    serve(stream).await;
-                }
-            });
         }
     }
 }

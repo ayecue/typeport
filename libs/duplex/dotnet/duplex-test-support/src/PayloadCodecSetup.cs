@@ -1,4 +1,6 @@
-using Typeport.Duplex.TestSupport.Calculator;
+using Typeport.Duplex.Integration;
+using Typeport.Duplex.Internal.Frames;
+using Typeport.Duplex.TestSupport.Calculator.Provider;
 
 namespace Typeport.Duplex.TestSupport;
 
@@ -6,7 +8,7 @@ internal static class PayloadCodecSetup
 {
     public static Transport ConnectCalculator(IPayloadCodec codec, List<string> logTexts)
     {
-        var hub = new Hub(() => 0);
+        var hub = TransportSetup.CreateHub(() => 0);
         var transport = new Transport(hub, new MemoryDriver());
         _ = new CalculatorChannel(
             transport,
@@ -44,7 +46,12 @@ internal static class PayloadCodecSetup
                 encoder.WriteMessage(
                     Log.MessageType.Id,
                     null,
-                    writer => codec.EncodeMessage(new Log(text), writer)
+                    writer =>
+                        codec.EncodeMessage(
+                            Calculation.Binding.GetMessage(Log.MessageType),
+                            new Log(text),
+                            writer
+                        )
                 )
         );
 }

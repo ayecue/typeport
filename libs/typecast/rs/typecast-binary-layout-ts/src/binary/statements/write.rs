@@ -212,6 +212,7 @@ impl<'a> BinaryStatementBuilder<'_, 'a> {
                 if !requirements.is_any() {
                     arguments.extend(self.requirements.create_string_arguments(requirements));
                 }
+
                 vec![ts.create_expression_statement(self.create_writer_call(method, arguments))]
             }
             TypeShape::Bytes(length) if !length.is_any() => {
@@ -241,18 +242,18 @@ impl<'a> BinaryStatementBuilder<'_, 'a> {
                     vec![value],
                 ))]
             }
-            TypeShape::Enumeration(name) => {
-                vec![ts.create_expression_statement(ts.create_method_call(
-                    ts.create_id(name),
-                    WRITE,
-                    vec![ts.create_id(super::WRITER), ts.create_path(value)],
-                ))]
-            }
-            TypeShape::Struct(_) | TypeShape::Union(_) => {
+            TypeShape::Struct(_) | TypeShape::Union(_) if !self.standalone => {
                 vec![ts.create_expression_statement(ts.create_method_call(
                     ts.create_path(value),
                     WRITE,
                     vec![ts.create_id(super::WRITER)],
+                ))]
+            }
+            TypeShape::Enumeration(name) | TypeShape::Struct(name) | TypeShape::Union(name) => {
+                vec![ts.create_expression_statement(ts.create_method_call(
+                    ts.create_path(&self.codec_name(name)),
+                    WRITE,
+                    vec![ts.create_id(super::WRITER), ts.create_path(value)],
                 ))]
             }
             TypeShape::Nullable(inner) => {
@@ -331,7 +332,7 @@ impl<'a> BinaryStatementBuilder<'_, 'a> {
                                 &keys,
                                 None,
                                 ts.create_method_call(
-                                    ts.create_id(OBJECT),
+                                    ts.create_global(OBJECT),
                                     OBJECT_KEYS,
                                     vec![ts.create_id(&record)],
                                 ),

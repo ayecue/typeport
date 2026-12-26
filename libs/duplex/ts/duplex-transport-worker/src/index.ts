@@ -1,0 +1,11 @@
+export { WorkerAttachment } from './attachment.js';
+export { WorkerBootstrap, type ListenOptions } from './bootstrap/listener.js';
+export type { BootstrapPorts, ChannelDescriptor } from './bootstrap/ports.js';
+export type { ScopeSetup, WorkerScope } from './bootstrap/scope.js';
+export type { ChannelFactory, ChannelFactoryTable, ClosableChannel } from './host/channel.js';
+export type { PortDeclaration, PortOwner, WorkerHostOptions } from './host/options.js';
+export { WorkerHost } from './host/worker.js';
+export { LocalWorker } from './host/worker/local.js';
+export type { NodeWorkerLike, WorkerEventType, WorkerLike } from './host/worker/target.js';
+export { PortDriver, type PreparedPort } from './port/driver.js';
+export type { MessageEventLike, MessageListener, MessageTarget } from './port/target.js';

@@ -24,7 +24,8 @@ make lint                   # clippy, nightly rustfmt (both Cargo workspaces), E
 make test                   # nextest (both Cargo workspaces), TypeScript typecheck and Vitest, dotnet test
 make generate               # rewrites the generated files the generator tests check
 make lint-op                # op-lint, locally, from a checkout next to this repository
-make test-npm               # packs @typeport/cli and builds a TypeScript project with it (also test-nuget, test-cargo)
+make test-npm               # packs @typeport/cli and builds a TypeScript project with it (also test-nuget)
+make test-cargo             # generates and builds a Rust project against local crates
 make test-packages          # builds TypeScript, C# and Rust projects from the packed packages alone
 ```
 

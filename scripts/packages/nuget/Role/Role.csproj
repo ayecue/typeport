@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
+    <Suffix Condition="'$(TargetFramework)' == 'netstandard2.1'">.Sources</Suffix>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Typeport.Tools" Version="$(TypeportVersion)" />
+    <PackageReference Include="Typeport.Duplex.$(Role)$(Suffix)" Version="$(TypeportVersion)" />
+    <PackageReference
+      Include="Typeport.Duplex.$(Role).Driver.Http$(Suffix)"
+      Version="$(TypeportVersion)"
+    />
+    <PackageReference
+      Include="Typeport.Duplex.$(Role).Driver.Stream$(Suffix)"
+      Version="$(TypeportVersion)"
+    />
+    <PackageReference
+      Include="Typeport.Duplex.$(Role).Driver.WebSocket$(Suffix)"
+      Version="$(TypeportVersion)"
+    />
+    <PackageReference
+      Include="Typeport.Duplex.$(Role).Driver.Worker$(Suffix)"
+      Version="$(TypeportVersion)"
+    />
+    <PackageReference
+      Include="Typeport.Duplex.$(Role).Strategy.Snapshot$(Suffix)"
+      Version="$(TypeportVersion)"
+    />
+    <TypeportProtocol Include="protocols/calculator" Role="$(Role.ToLowerInvariant())" Major="1" />
+  </ItemGroup>
+</Project>

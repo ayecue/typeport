@@ -31,25 +31,34 @@ typeport generate rs schemas/settings --codec json --out src/generated
 
 ## Packages
 
-|                        | Rust (crates.io)                                              | TypeScript (npm)                                        | C# (NuGet)                              |
-| ---------------------- | ------------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------- |
-| typedef runtime        | `typedef-core`                                                | `@typeport/typedef-core`                                | `Typeport.Typedef.Core`                 |
-| Binary codec           | `typecast-binary`                                             | `@typeport/typecast-binary`                             | `Typeport.Typecast.Binary`              |
-| JSON codec             | `typecast-json`                                               | `@typeport/typecast-json`                               | `Typeport.Typecast.Json`                |
-| Termbase codec         | `typecast-termbase`                                           |                                                         | `Typeport.Typecast.Termbase`            |
-| Byte-stream records    | `typecast-stream`                                             | `@typeport/typecast-stream`                             | `Typeport.Typecast.Stream`              |
-| Codec contracts        | `typecast-core`                                               | `@typeport/typecast-core`                               | `Typeport.Typecast.Core`                |
-| duplex runtime         | `duplex-core`                                                 | `@typeport/duplex-core`                                 | `Typeport.Duplex.Core`                  |
-| Stream driver          | `duplex-driver-stream`                                        | `@typeport/duplex-driver-stream`                        | `Typeport.Duplex.Driver.Stream`         |
-| Security               | feature `security` of `duplex-core`                           | in `@typeport/duplex-core`                              | `Typeport.Duplex.Security`              |
-| Other drivers          | `duplex-driver-http`, `-websocket`, `-web`, `-memory`         | `@typeport/duplex-driver-http`, `-websocket`, `-worker` |                                         |
-| The `typeport` command | `typeport-cli`                                                | `@typeport/cli`                                         | `Typeport.Tools` (with MSBuild targets) |
-| Generation             | `typeport-generator-core`, `-ts`, `-cs`, `-rs`, `-greyscript` |                                                         |                                         |
-| Test support           | `duplex-test-support`                                         |                                                         |                                         |
+|                        | Rust (crates.io)                                              | TypeScript (npm)                                                                       | C# (NuGet)                              |
+| ---------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------- |
+| typedef runtime        | `typedef-core`                                                | `@typeport/typedef-core`                                                               | `Typeport.Typedef.Core`                 |
+| Binary codec           | `typecast-binary`                                             | `@typeport/typecast-binary`                                                            | `Typeport.Typecast.Binary`              |
+| JSON codec             | `typecast-json`                                               | `@typeport/typecast-json`                                                              | `Typeport.Typecast.Json`                |
+| Termbase codec         | `typecast-termbase`                                           |                                                                                        | `Typeport.Typecast.Termbase`            |
+| Byte-stream records    | `typecast-stream`                                             | `@typeport/typecast-stream`                                                            | `Typeport.Typecast.Stream`              |
+| Codec contracts        | `typecast-core`                                               | `@typeport/typecast-core`                                                              | `Typeport.Typecast.Core`                |
+| Duplex runtime         | `duplex-core`, `duplex-transport`, `duplex-channel`           | `@typeport/duplex-core`, `-transport`, `-channel`                                      | `Typeport.Duplex.{Core,Transport,Channel}` |
+| Client                 | `duplex-client`                                               | `@typeport/duplex-client`                                                              | `Typeport.Duplex.Client`                |
+| Provider               | `duplex-provider`                                             | `@typeport/duplex-provider`                                                            | `Typeport.Duplex.Provider`              |
+| Delivery contracts     | `duplex-strategy`, `duplex-{client,provider}-strategy`        | `@typeport/duplex-strategy`, `@typeport/duplex-{client,provider}-strategy`             | `Typeport.Duplex.Strategy`, `Typeport.Duplex.{Client,Provider}.Strategy` |
+| Ordered batch planner  | `duplex-strategy-batch`, `duplex-{client,provider}-strategy-batch` | `@typeport/duplex-strategy-batch`, `@typeport/duplex-{client,provider}-strategy-batch` | `Typeport.Duplex.Strategy.Batch`, `Typeport.Duplex.{Client,Provider}.Strategy.Batch` |
+| Keyed snapshots        | `duplex-{client,provider}-strategy-snapshot`                  | `@typeport/duplex-{client,provider}-strategy-snapshot`                                 | `Typeport.Duplex.{Client,Provider}.Strategy.Snapshot` |
+| Stream driver          | `duplex-{client,provider}-driver-stream`                      | `@typeport/duplex-{client,provider}-driver-stream`                                     | `Typeport.Duplex.{Client,Provider}.Driver.Stream` |
+| Security               | feature `security` of the driver crates                       | `@typeport/duplex-security`                                                            | `Typeport.Duplex.Security`              |
+| Other drivers          | `duplex-{client,provider}-driver-{http,websocket,worker}`     | `@typeport/duplex-{client,provider}-driver-{http,websocket,worker}`                    | `Typeport.Duplex.{Client,Provider}.Driver.{Http,WebSocket,Worker}` |
+| Relays                 | `duplex-relay`, `duplex-local-messaging`                      | `@typeport/duplex-relay`, `-local-messaging`                                           |                                         |
+| Monitoring             | `duplex-event-log`, `duplex-metrics-{channel,transport}`      | `@typeport/duplex-event-log`, `@typeport/duplex-metrics-{channel,transport}`           | `Typeport.Duplex.EventLog`, `Typeport.Duplex.Metrics.{Channel,Transport}` |
+| The `typeport` command | `typeport-cli`                                                | `@typeport/cli`                                                                        | `Typeport.Tools` (with MSBuild targets) |
+| Generation             | `typeport-generator-core`, `-ts`, `-cs`, `-rs`, `-greyscript` |                                                                                        |                                         |
+| Test support           | `duplex-test-support`                                         |                                                                                        |                                         |
 
-The C# libraries target `netstandard2.1`; `Typeport.*.Sources` packages carry the sources of `Typeport.Typedef.Core`,
-the five `Typeport.Typecast.*` libraries and the three `Typeport.Duplex.*` libraries for projects that compile them
-into their own assembly, such as Unity plugins ([docs/releasing.md](docs/releasing.md#source-packages)). The generator crates of each
+All C# libraries target `netstandard2.1`. The [desktop adapters](libs/duplex/dotnet/README.md) for ASP.NET Core and
+child processes require `net10.0`. Each library has a matching `Typeport.*.Sources` package for projects that compile
+it into their own assembly, such as [Unity plugins](docs/releasing.md#source-packages).
+
+The generator crates of each
 language (`typedef-{rs,ts,cs}`, `typecast-*-{rs,ts,cs}`, `typecast-termbase-greyscript`, `duplex-{rs,ts,cs}`) write the
 code, and `typeport-generator-{ts,cs,rs,greyscript}` compose them for `typeport generate`.
 

@@ -69,7 +69,7 @@
           }
         },
         {
-          "match": "\\b(?:limit|timeout)(?=\\s+[0-9])",
+          "match": "\\b(?:limit|timeout)(?=\\s+[0-9])|\\bsnapshot\\s+by\\b",
           "name": "keyword.other.setting.duplex"
         },
         {

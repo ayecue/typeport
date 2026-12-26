@@ -10,7 +10,7 @@ The multi-major [calculator conformance definition](../libs/duplex/fixtures/calc
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Rust       | `typeport generate rs protocols/calculator --role client` writes `calculator_client.rs`                                                                                            |
 | TypeScript | `typeport generate ts protocols/calculator --role client`; see the [TypeScript guide](../libs/duplex/ts/README.md#generated-modules)                                               |
-| C#         | `typeport generate cs protocols/calculator --role provider`, or `TypeportProtocol` items of `Typeport.Tools`; see the [.NET guide](../libs/duplex/dotnet/README.md#generated-code) |
+| C#         | `typeport generate cs protocols/calculator --role client` (or `provider`), or `TypeportProtocol` items of `Typeport.Tools`; see the [.NET guide](../libs/duplex/dotnet/README.md#generated-code) |
 
 [generation.md](generation.md) describes the command, `typeport.toml` and the packages.
 
@@ -91,7 +91,27 @@ Providers validate client traffic before reading unbounded values and reject vio
 - `open`, `ack`, and `refuse` declare handshake payloads. Their acceptance and denial behavior is part of [negotiation](../libs/duplex/SPEC.md#negotiation).
 - Message type ids are assigned per receiver in declaration order, then stored explicitly in each message entry. Client role is 0; provider role is 1. Field order, variant indices and resolved enum member values are likewise explicit in codec-neutral entries rather than derived from generator-side positions.
 
-Stream credit, cancellation, timeout, validation, and failure behavior are defined in [Messages and streams](../libs/duplex/SPEC.md#messages-and-streams). Rust stream writers use `send_all` to write as credit permits. TypeScript stream APIs, including `sendAll`, are documented in the [TypeScript guide](../libs/duplex/ts/README.md#channels-and-streams).
+Stream credit, cancellation, timeout, validation, and failure behavior are defined in [Messages and streams](../libs/duplex/SPEC.md#messages-and-streams). Rust stream writers use `send_all` to write as credit permits. TypeScript stream APIs, including `sendAll`, are documented in the [TypeScript guide](../libs/duplex/ts/README.md#channels-and-streams). C# typed exchanges, stream handles (`IDownload`, `IUpload`, `IDuplexCall`), cancellation, and error reasons are documented in the [.NET guide](../libs/duplex/dotnet/README.md#typed-exchanges-streams-cancellation-and-reasons).
+
+### Snapshot notifications
+
+```text
+message Position { entity_id: u32, x: f32, y: f32 } snapshot by entity_id
+```
+
+Use `snapshot by` for independent values where the receiver can skip intermediate
+updates. It names one required `u32` field with no default. Only notifications can
+declare a key. The generated accessor reads the field from the message.
+
+The sender [registers a policy and binds the notification](../libs/duplex/README.md#delivery)
+on a connected channel. Only an explicit offer can replace a pending value. An ordinary
+send remains ordered. An offer for the same key retains the previous value's position
+in the delivery order. Invalidate the key before sending a dependent event.
+
+The field index is part of the protocol fingerprint. Adding, removing or changing the
+key on an existing message requires a new major. A minor can append a new snapshot
+notification. Binding fails if the negotiated minor predates that notification or
+the connection uses a migration. Timing and storage limits are local settings.
 
 ### Imports
 
@@ -137,7 +157,12 @@ Generated code retains tags as data. See the [TypeScript tag API](../libs/duplex
 
 A struct-typed tag's value is `TagValue::Fields`, each field in declaration order, and `Tag::field(name)` reads one. In C# it is a `Dictionary<string, object?>` of the field names and values, and in TypeScript an object of them.
 
-Rust also generates, per peer, an enum of handled notifications (`{Peer}Notification`) with `attach`. It presents every notification a channel receives as one value with its `name`, `tags`, and fields. The generated `{Peer}Channel` trait has a `send_{message}` method per message the peer sends. Any driver's peer channel implements it, so sending code can store a `dyn {Peer}Channel` without naming the driver type.
+Rust also generates an enum of handled notifications (`{Peer}Notification`) for each receiving peer. Call
+`{Peer}Notification::attach(&mut builder, handler)` before connecting or listening. The handler receives one value
+with its `name`, `tags`, and fields. The generated `{Peer}Channel` trait has a `send_{message}` method per message
+the peer sends. The peer's `ClientChannel` or `ProviderChannel` implements it for any driver, so sending code can store a
+`dyn {Peer}Channel` without naming the driver type. `WeakChannel::upgrade()` returns the shared `Channel`; convert it with
+`ClientChannel::from` or `ProviderChannel::from` to use the trait.
 
 ### Flavours and security
 
@@ -194,6 +219,8 @@ mod generated {
 
 Generated migrations pair messages by name or rename and receiver, and typedef pairs their fields and the fields, variants and members of their types the same way. A message or segment converts automatically when everything in it pairs up: paired fields agree on being optional and flattened, fields only the target has are optional, defaulted or filled, fields only the source has are optional, defaulted or dropped, and declared types convert through one method per type, such as `up_daemon` or `downPhase`. That method has a body when every field, variant and member of the type pairs up or has a rule, fails when the migration marks the type unavailable, and is written by hand otherwise; a hand-written conversion fails with typedef-core's `MigrationError`, which duplex reports as `UnsupportedVersion`. Messages present in only one major fail as `UnsupportedVersion`. Handshake payloads cannot change across migrated majors.
 
+Register each consecutive migration step on `duplex_provider::Provider` with `migration.attach(&mut provider)` before calling `provider.listen()?`. Steps may be registered in any order; `listen()` validates that the chain ends at the listener's peer.
+
 TypeScript migration generation and channel registration are described in the [TypeScript guide](../libs/duplex/ts/README.md#migrations).
 
 ## Binary layout and shared contract
@@ -216,25 +243,25 @@ between handlers. When a handler exhausts the 1 ms budget, the hub yields before
 next queued handler. A single synchronous decode or handler can still take longer than 1 ms
 and delay other connections on the same thread.
 
-| Transport                       | Rust                               | TypeScript                                 |
-| ------------------------------- | ---------------------------------- | ------------------------------------------ |
-| Worker                          | `duplex-driver-web`                | `@typeport/duplex-driver-worker`           |
-| Byte stream                     | `duplex-driver-stream`             | `@typeport/duplex-driver-stream`           |
-| Child-process worker            | `duplex-driver-process`            | `@typeport/duplex-driver-stream`           |
-| HTTP                            | `duplex-driver-http` provider      | `@typeport/duplex-driver-http` client      |
-| WebSocket                       | `duplex-driver-websocket` provider | `@typeport/duplex-driver-websocket` client |
-| Memory, for peers on one thread | `duplex-driver-memory`             | none                                       |
-| Tests                           | `duplex-test-support::Memory`      | Package test drivers                       |
+| Transport                       | Rust                                                                                           | TypeScript                                             | .NET                                                                          |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| Worker                          | `duplex-{client,provider}-driver-worker`: `worker` in WebAssembly, `port` between native tasks | `@typeport/duplex-{client,provider}-driver-worker`     | `Typeport.Duplex.{Client,Provider}.Driver.Worker`: `WorkerPort` between hubs  |
+| Byte stream                     | `duplex-{client,provider}-driver-stream`                                                       | `@typeport/duplex-{client,provider}-driver-stream`     | `Typeport.Duplex.{Client,Provider}.Driver.Stream`                             |
+| Child-process worker            | `duplex-{client,provider}-driver-worker`: `host` and `child`                                   | `/process` of the worker drivers                       | `PrepareProcess` and `PrepareStandardIO` of the worker drivers, on `net10.0`  |
+| HTTP                            | `duplex-{client,provider}-driver-http`                                                         | `@typeport/duplex-{client,provider}-driver-http`       | `Typeport.Duplex.{Client,Provider}.Driver.Http`                               |
+| WebSocket                       | `duplex-{client,provider}-driver-websocket`                                                    | `@typeport/duplex-{client,provider}-driver-websocket`  | `Typeport.Duplex.{Client,Provider}.Driver.WebSocket`                          |
+| Memory, for peers on one thread | `duplex-{client,provider}-driver-worker`: `local`                                              | `LocalWorker` of the worker drivers                    | `WorkerPort` between two hubs that the thread pumps                           |
+| Tests                           | `duplex-test-support::Memory`                                                                  | Package test drivers                                   | `Typeport.Duplex.TestSupport` (`MemoryDriver`, `QueuingDriver`)               |
 
-Rust drivers enable no feature by default; the [driver features](../libs/duplex/README.md#driver-features) list what a program enables, such as `stdio` of `duplex-driver-stream` for duplex over standard input and output.
+Rust separates `duplex-client` (`Client`, `ClientChannel`) and `duplex-provider` (`Provider`, `ProviderChannel`) over shared `duplex-channel` (`Channel`), `duplex-transport` (`Transport`, `Driver`) and `duplex-core` (protocol descriptors). TypeScript has the same division under `@typeport/`, and .NET under `Typeport.Duplex.`: `Client` (`ClientChannel`) and `Provider` (`ProviderChannel`) over `Channel` (`DuplexChannel`), `Transport` (`Transport`, `Hub`, `IDriver`) and `Core` (protocol descriptors). Rust drivers enable no feature by default; the [driver features](../libs/duplex/README.md#driver-features) list what a program enables, such as `stdio` of `duplex-provider-driver-stream` for a provider on standard input and output.
 
-Drivers advertise `CLIENT`, `PROVIDER`, and `PERSISTENT` capabilities. Channels require a compatible driver. Protocols whose clients receive unsolicited messages require `PERSISTENT`. Driver packages document transport-specific setup and limits; TypeScript packages are indexed in the [TypeScript guide](../libs/duplex/ts/README.md#packages).
+Drivers advertise `CLIENT`, `PROVIDER`, and `PERSISTENT` capabilities. Channels require a compatible driver. The client drivers grant `CLIENT` and the provider drivers `PROVIDER`; .NET declares them as `DriverRoles`. One transport can combine both: stream, WebSocket and worker transports [in Rust](../libs/duplex/README.md#startup-order), stream and worker transports [in TypeScript](../libs/duplex/ts/README.md#using-both-roles-on-one-transport), and stream, WebSocket and worker transports [in .NET](../libs/duplex/dotnet/README.md#both-roles-on-one-transport). Protocols whose clients receive unsolicited messages require `PERSISTENT`. Driver packages document transport-specific setup and limits; the packages are indexed in the [TypeScript](../libs/duplex/ts/README.md#packages) and [.NET](../libs/duplex/dotnet/README.md#packages) guides.
 
 ### Borrowing request data in Rust
 
 `Channel::handle` and generated routers receive owned requests. For an incoming request with fields
 that can borrow from the frame, the Rust generator also supplies a view such as `ConfirmRef<'a>`.
-Register `handle_ref` on the receiving channel to use it:
+Register `handle_ref` on the `Client` or `Provider` builder (or on the attached `Channel`) to use it:
 
 ```rust
 user.handle_ref::<Confirm>(|message, response, next| {

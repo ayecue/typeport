@@ -3,7 +3,7 @@ using System;
 using System.Text;
 using Org.BouncyCastle.Math.EC.Rfc8032;
 using Typeport.Typecast.Binary.Errors;
-using Typeport.Typecast.Binary.Read;
+using BinaryReader = Typeport.Typecast.Binary.Read.BinaryReader;
 
 namespace Typeport.Duplex.Security;
 

@@ -1,0 +1,51 @@
+import { Role } from '@typeport/duplex-core';
+import { FrameKind } from '@typeport/duplex-core/wire';
+import { Relay } from '@typeport/duplex-relay';
+import { Snapshots } from '@typeport/duplex-strategy-snapshot';
+import { expect } from 'vitest';
+
+import { Position } from '../../tracking.client.generated.js';
+import { CONNECTION } from '../channel.js';
+import { encodeFrame, encodeSlices } from '../frames.js';
+import { createObserver } from '../tracking.js';
+
+export const RELAY_CHANNEL_ID = 3311066957;
+export const LIMIT = 16 * 1024 * 1024;
+
+const LARGE_TEXT = 'x'.repeat(3_350_000);
+
+export const KINDS = [FrameKind.Ping, FrameKind.Pong] as const;
+
+export function createTwoSliceBatch(): Uint8Array {
+  const route = { from: Role.Provider, channel: RELAY_CHANNEL_ID, connection: CONNECTION };
+
+  return encodeSlices(KINDS.map((kind) => ({ route, bytes: encodeFrame({ kind }) })));
+}
+
+/** Leaves `room` bytes between the pending snapshots and the output limit. */
+export async function createRelay(room: number) {
+  const { driver, transport, observer } = await createObserver();
+  const limits = { keys: 5, bytes: LIMIT - 1, updateBytes: 4 * 1024 * 1024 };
+  const getPendingBytes = () => transport.getDeliveryStats(Snapshots)!.pendingBytes;
+  const offer = (entityId: number, text: string) => observer.offerDelivery(new Position({ entityId, text }));
+
+  transport.registerStrategy(new Snapshots(limits));
+  observer.bindDelivery(Position, Snapshots, { limits, maxAge: 60_000 });
+  for (let id = 1; id <= 4; id++) offer(id, LARGE_TEXT);
+
+  const usedBytes = getPendingBytes();
+
+  offer(5, 'y'.repeat(LIMIT - usedBytes - room - (usedBytes / 4 - LARGE_TEXT.length)));
+  expect(getPendingBytes()).toBe(LIMIT - room);
+
+  const relay = Relay.attach(transport, RELAY_CHANNEL_ID, Role.Provider);
+  const events: unknown[] = [];
+
+  relay.port.onmessage = ({ data }: MessageEvent) => events.push(data);
+
+  const takeKinds = (): FrameKind[] => driver.take().flatMap((batch) => batch.frames.map((frame) => frame.kind));
+
+  return { driver, observer, transport, relay, events, takeKinds, getPendingBytes };
+}
+
+export const BATCH_SIZE = createTwoSliceBatch().length;

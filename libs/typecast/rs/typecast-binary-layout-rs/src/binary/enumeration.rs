@@ -30,10 +30,10 @@ impl BinaryCodec<'_> {
         let CodecRefTable {
             codec,
             reader: reader_type,
-            writer: writer_type,
             error,
             encode_failure,
             decode_failure,
+            ..
         } = self.types.codec_items();
         let ident = name.to_pascal_ident();
         let guard = members.iter().any(|plan| plan.since > 0).then(|| {
@@ -56,15 +56,19 @@ impl BinaryCodec<'_> {
                 }
             }
         });
+        let encoder = self.generate_encoder(
+            &quote!(writer),
+            &quote! {
+                #guard
+                writer.write_u32(u32::from(*self));
+                #std_ok(())
+            },
+        );
         let validated_decode = self.generate_validated_decode(&quote!(#ident), None);
 
         quote! {
             impl #typecast_encode<#codec> for #ident {
-                fn encode(&self, writer: &mut #writer_type) -> #std_result<(), #error> {
-                    #guard
-                    writer.write_u32(u32::from(*self));
-                    #std_ok(())
-                }
+                #encoder
             }
 
             impl #typecast_decode<#codec> for #ident {

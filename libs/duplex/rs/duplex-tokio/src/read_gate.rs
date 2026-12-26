@@ -13,6 +13,11 @@ struct Gate {
 }
 
 impl ReadGate {
+    #[must_use]
+    pub fn is_paused(&self) -> bool {
+        self.0.is_closed.get()
+    }
+
     pub fn pause(&self) {
         self.0.is_closed.set(true);
     }

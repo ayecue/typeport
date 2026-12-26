@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../pack/Sources.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-strategy/sources/Typeport.Duplex.Strategy.Sources.csproj" />
+  </ItemGroup>
+</Project>

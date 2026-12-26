@@ -1,0 +1,22 @@
+[[target]]
+language = "rs"
+folders = ["schemas/camera", "schemas/gauge", "schemas/ruler"]
+output = "src"
+codecs = ["binary", "json"]
+
+[[target]]
+language = "rs"
+folders = ["protocols/calculator", "protocols/text", "protocols/tracking"]
+output = "src"
+role = "provider"
+migrations = true
+
+[[target]]
+language = "greyscript"
+folders = ["schemas/minors"]
+output = "codecs"
+codecs = ["termbase"]
+
+[target.options]
+encoders = ["Shape"]
+decoders = ["Report"]

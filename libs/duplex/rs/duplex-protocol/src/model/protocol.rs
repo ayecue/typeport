@@ -1,5 +1,6 @@
 use typedef_schema::{
-    DocumentationRef, ExtensionPlace, Field, Length, Span, TagList, TypeFingerprint, TypeRef,
+    DocumentationRef, ExtensionPlace, Field, Length, NumberKind, Span, TagList, TypeFingerprint,
+    TypeRef,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -78,6 +79,13 @@ impl Protocol {
     #[must_use]
     pub fn messages(&self) -> &[Message] {
         &self.messages
+    }
+
+    #[must_use]
+    pub fn has_snapshots(&self) -> bool {
+        self.messages
+            .iter()
+            .any(|message| message.snapshot_key.is_some())
     }
 
     pub fn collect_inbound_messages(&self, role: Role) -> impl Iterator<Item = &Message> {
@@ -169,6 +177,7 @@ pub struct Message {
     pub fields: Vec<Field>,
     pub stream: Option<StreamField>,
     pub response: Option<Response>,
+    pub(crate) snapshot_key: Option<u32>,
     pub timeout: Option<u32>,
     pub limit: Option<u32>,
     pub(crate) span: Span,
@@ -176,6 +185,30 @@ pub struct Message {
 
 impl Message {
     pub const TAG_PLACE: ExtensionPlace = ExtensionPlace("message");
+
+    #[must_use]
+    pub fn snapshot_key(&self) -> Option<&Field> {
+        let order = self.snapshot_key?;
+        self.fields.iter().find(|field| field.order == order)
+    }
+
+    pub(crate) fn verify_snapshot(&self) -> Result<(), &'static str> {
+        if self.snapshot_key.is_none() {
+            return Ok(());
+        }
+        if self.response.is_some() || self.stream.is_some() {
+            return Err("only a notification can declare a snapshot key");
+        }
+        let field = self.snapshot_key().ok_or("unknown snapshot key field")?;
+        if field.optional
+            || field.flatten
+            || field.default.is_some()
+            || !matches!(field.ty, TypeRef::Number(NumberKind::U32, _))
+        {
+            return Err("a snapshot key must be a required u32 field without a default");
+        }
+        Ok(())
+    }
 
     #[must_use]
     pub fn sender(&self) -> Role {

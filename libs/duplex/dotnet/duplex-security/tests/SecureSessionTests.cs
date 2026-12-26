@@ -1,4 +1,3 @@
-using Typeport.Duplex.TestSupport;
 using static Typeport.Duplex.Security.Tests.Support.SecuritySetup;
 
 namespace Typeport.Duplex.Security.Tests;
@@ -6,7 +5,7 @@ namespace Typeport.Duplex.Security.Tests;
 public class SecureSessionTests
 {
     [Fact]
-    public void Should_match_the_security_fixtures_of_the_other_cores()
+    public void should_match_the_security_fixtures_of_the_other_cores()
     {
         var client = UseZeroFixtureKeys(CreateClient(true)).CreateSession(Core);
         var provider = UseZeroFixtureKeys(CreateProvider(true)).CreateSession(Core);
@@ -30,7 +29,7 @@ public class SecureSessionTests
     [InlineData(1, true)]
     [InlineData(100_000, false)]
     [InlineData(100_000, true)]
-    public void Should_exchange_batches_in_both_directions(int length, bool signsBatches)
+    public void should_exchange_batches_in_both_directions(int length, bool signsBatches)
     {
         var (client, provider) = CompleteHandshake(
             CreateClient(signsBatches),
@@ -48,7 +47,7 @@ public class SecureSessionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Should_refuse_a_batch_with_a_modified_byte(bool signsBatches)
+    public void should_refuse_a_batch_with_a_modified_byte(bool signsBatches)
     {
         var length = CompleteHandshake(CreateClient(signsBatches), CreateProvider(signsBatches))
             .Client.Seal(CreateBatch(3))
@@ -72,24 +71,24 @@ public class SecureSessionTests
     [InlineData("secureFirst")]
     [InlineData("secureSecond")]
     [InlineData("secureThird")]
-    public void Should_refuse_a_handshake_with_a_modified_byte(string name)
+    public void should_refuse_a_handshake_with_a_modified_byte(string name)
     {
         var message = LoadFixture(name);
 
         // The first two bytes mark the batch as part of a handshake.
         for (var index = 2; index < message.Length; index++)
         {
-            Assert.False(CompletesHandshake(name, Tamper(message, index)), $"byte {index}");
+            Assert.False(CanCompleteHandshake(name, Tamper(message, index)), $"byte {index}");
         }
         for (var length = 2; length < message.Length; length++)
         {
-            Assert.False(CompletesHandshake(name, message[..length]), $"length {length}");
+            Assert.False(CanCompleteHandshake(name, message[..length]), $"length {length}");
         }
-        Assert.True(CompletesHandshake(name, message));
+        Assert.True(CanCompleteHandshake(name, message));
     }
 
     [Fact]
-    public void Should_refuse_a_public_key_that_makes_the_shared_secret_predictable()
+    public void should_refuse_a_public_key_that_makes_the_shared_secret_predictable()
     {
         var provider = CreateProvider().CreateSession(Core);
 
@@ -100,7 +99,7 @@ public class SecureSessionTests
     }
 
     [Fact]
-    public void Should_refuse_a_repeated_batch()
+    public void should_refuse_a_repeated_batch()
     {
         var (client, provider) = CompleteHandshake(CreateClient(), CreateProvider());
         var sealedBatch = client.Seal(CreateBatch(3));
@@ -113,7 +112,7 @@ public class SecureSessionTests
     }
 
     [Fact]
-    public void Should_ignore_batches_that_arrive_before_the_handshake()
+    public void should_ignore_batches_that_arrive_before_the_handshake()
     {
         var provider = CreateProvider().CreateSession(Core);
 
@@ -125,18 +124,18 @@ public class SecureSessionTests
     }
 
     [Fact]
-    public void Should_refuse_identities_it_does_not_trust()
+    public void should_refuse_identities_it_does_not_trust()
     {
         var untrusted = new NoiseSecurity(SecurityRole.Initiator, CreateIdentity(3));
         var anonymous = new NoiseSecurity(SecurityRole.Initiator);
 
-        Assert.False(ProviderAccepts(untrusted, CreateProvider()));
-        Assert.False(ProviderAccepts(anonymous, CreateProvider()));
-        Assert.True(ProviderAccepts(anonymous, new NoiseSecurity(SecurityRole.Responder)));
+        Assert.False(CanAcceptClient(untrusted, CreateProvider()));
+        Assert.False(CanAcceptClient(anonymous, CreateProvider()));
+        Assert.True(CanAcceptClient(anonymous, new NoiseSecurity(SecurityRole.Responder)));
     }
 
     [Fact]
-    public void Should_refuse_a_peer_that_disagrees_about_signing()
+    public void should_refuse_a_peer_that_disagrees_about_signing()
     {
         var provider = CreateProvider(true).CreateSession(Core);
         var client = CreateClient().CreateSession(Core);
@@ -146,7 +145,7 @@ public class SecureSessionTests
     }
 
     [Fact]
-    public void Should_validate_its_options()
+    public void should_validate_its_options()
     {
         Assert.Throws<ArgumentException>(() =>
             new NoiseSecurity(SecurityRole.Responder, signsBatches: true)
@@ -154,29 +153,5 @@ public class SecureSessionTests
         Assert.Throws<ArgumentException>(() =>
             new NoiseSecurity(SecurityRole.Responder, new byte[31])
         );
-    }
-
-    /// <summary>A session does not parse the bytes after the header.</summary>
-    private static byte[] CreateBatch(int length) =>
-        [Core, 1, .. Enumerable.Range(0, length).Select(index => (byte)index)];
-
-    private static bool ProviderAccepts(NoiseSecurity clientSecurity, NoiseSecurity security)
-    {
-        var client = clientSecurity.CreateSession(Core);
-        var provider = security.CreateSession(Core);
-        var third = Receive(client, Receive(provider, client.StartHandshake()!));
-        return provider.TryReceive(third, out _, out _) && provider.IsReady;
-    }
-
-    private static bool CompletesHandshake(string name, byte[] message)
-    {
-        var client = UseZeroFixtureKeys(CreateClient(true)).CreateSession(Core);
-        var provider = UseZeroFixtureKeys(CreateProvider(true)).CreateSession(Core);
-        var first = client.StartHandshake()!;
-        return provider.TryReceive(name == "secureFirst" ? message : first, out _, out var second)
-            && client.TryReceive(name == "secureSecond" ? message : second!, out _, out var third)
-            && provider.TryReceive(name == "secureThird" ? message : third!, out _, out _)
-            && client.IsReady
-            && provider.IsReady;
     }
 }

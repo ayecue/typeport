@@ -1,4 +1,4 @@
-use super::Ts;
+use super::{Import, Ts};
 
 /// Generators record each emitted symbol so module imports contain only used names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,19 +28,38 @@ impl RuntimeSymbol {
     }
 }
 
-impl Ts<'_> {
-    pub fn import_runtime(&self, symbol: RuntimeSymbol) -> &'static str {
+impl<'a> Ts<'a> {
+    pub fn import_runtime(&self, symbol: RuntimeSymbol) -> &'a str {
         let mut symbols = self.runtime_symbols.borrow_mut();
 
-        if !symbols.contains(&symbol) {
-            symbols.push(symbol);
+        if let Some((existing, local)) = symbols.iter_mut().find(|(existing, _)| {
+            existing.package == symbol.package && existing.name == symbol.name
+        }) {
+            existing.type_only &= symbol.type_only;
+            return local;
         }
 
-        symbol.name
+        let local = self.allocate_text(&self.allocate_name(symbol.name));
+        symbols.push((symbol, local));
+        local
+    }
+
+    pub fn create_runtime_import(&self, symbol: RuntimeSymbol) -> Import {
+        let local = self.import_runtime(symbol);
+
+        Import {
+            name: symbol.name.to_owned(),
+            alias: (local != symbol.name).then(|| local.to_owned()),
+            type_only: symbol.type_only,
+        }
     }
 
     /// The runtime symbols the module uses, in the order of their first use.
     pub fn list_runtime_symbols(&self) -> Vec<RuntimeSymbol> {
-        self.runtime_symbols.borrow().clone()
+        self.runtime_symbols
+            .borrow()
+            .iter()
+            .map(|(symbol, _)| *symbol)
+            .collect()
     }
 }

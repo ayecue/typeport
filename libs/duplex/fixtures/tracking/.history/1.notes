@@ -1,0 +1,25 @@
+# 1.0
+
++ core core
++ protocol protocol
++ protocol settings protocol
++ peer provider
++ peer client
+
+# 1.1 (open)
+
++ message provider.Position
++ message settings provider.Position
++ field provider.Position.entity_id
++ field provider.Position.text
++ message client.Status
++ message settings client.Status
++ field client.Status.text
++ field client.Status.entity_id
++ message client.Location
++ message settings client.Location
++ field client.Location.at
++ field client.Location.entity_id
++ struct Point
++ field Point.x
++ field Point.y

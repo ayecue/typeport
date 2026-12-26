@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Net;
-using Typeport.Duplex.Driver.Stream;
-using Typeport.Duplex.TestSupport.Calculator;
+using Typeport.Duplex.Provider.Driver.Stream;
+using Typeport.Duplex.TestSupport.Calculator.Provider;
 
 namespace Typeport.Duplex.Bench.Clients;
 
@@ -24,12 +24,7 @@ internal static class ClientServer
         var hub = new Hub();
         hub.Start();
         var endpoint = new IPEndPoint(IPAddress.Loopback, 0);
-        using var provider = new TcpProvider(
-            hub,
-            endpoint,
-            OpenChannel,
-            ClientNoise.CreateServer()
-        );
+        using var provider = new TcpServer(hub, endpoint, OpenChannel, ClientNoise.CreateServer());
         if (ClientTls.IsEnabled)
         {
             Console.WriteLine(ClientTls.Listen(hub, OpenChannel));
@@ -51,11 +46,11 @@ internal static class ClientServer
         }
     }
 
-    private static void OpenChannel(StreamDriver driver)
+    private static void OpenChannel(Transport transport)
     {
         var responder = new Responder();
         responder.Channel = new CalculatorChannel(
-            driver.Transport,
+            transport,
             responder,
             new ChannelOptions { WithoutHealthCheck = true }
         );

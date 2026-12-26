@@ -55,6 +55,18 @@ fn should_read_back_the_records_of_one_read() {
 }
 
 #[test]
+fn should_count_only_the_bytes_of_an_incomplete_record_as_unread() {
+    let bytes = enclose_all(&[&[1, 2, 3], &[4, 5]]);
+    let mut stream = BinaryStream::default();
+
+    stream.process(&bytes[..6], |_| {}).unwrap();
+    assert_eq!(stream.unread_bytes(), 2);
+
+    stream.process(&bytes[6..], |_| {}).unwrap();
+    assert_eq!(stream.unread_bytes(), 0);
+}
+
+#[test]
 fn should_wait_for_the_remainder_of_a_record_split_across_reads() {
     let bytes = enclose_all(&[&[1, 2, 3], &[4; 130]]);
     let mut stream = BinaryStream::default();

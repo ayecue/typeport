@@ -1,0 +1,47 @@
+import type { Driver, Transport } from '@typeport/duplex-transport';
+import * as client from '../calculator.client.generated.js';
+import * as provider from '../calculator.provider.generated.js';
+import * as member from '../login.client.generated.js';
+import * as service from '../login.provider.generated.js';
+import { Adder, InvalidAdder } from './channel.js';
+
+// Checked by `pnpm typecheck`; never run.
+export function checkChannelTypes(
+  driver: Driver,
+  transport: Transport,
+  user: client.UserChannel,
+  calculator: provider.CalculatorChannel
+) {
+  // @ts-expect-error: generated channels require an explicit Transport, not a Driver
+  new client.UserChannel(driver);
+  // @ts-expect-error: generated channels require an explicit Transport, not a Driver
+  new provider.CalculatorChannel(driver);
+  // @ts-expect-error: a protocol with a declared Open payload requires `open`
+  new member.MemberChannel(transport);
+  // @ts-expect-error: a protocol without a handshake forbids `openHandlers`
+  new provider.CalculatorChannel(transport, { openHandlers: [] });
+
+  const providerOnlyVariable = { openHandlers: [] };
+  const clientOnlyVariable = { open: new member.Credentials({ user: 'a', token: 'b' }) };
+
+  // @ts-expect-error: forbidden provider options are rejected even on assigned variables
+  new client.UserChannel(transport, providerOnlyVariable);
+  // @ts-expect-error: forbidden client options are rejected even on assigned variables
+  new service.ServiceChannel(transport, clientOnlyVariable);
+
+  // @ts-expect-error: the provider sends `Confirm`, not the client
+  void user.send(new client.Confirm({ question: '?' }));
+  // @ts-expect-error: `Add` takes numbers
+  void user.send(new client.Add({ a: '1n', b: 2n }));
+
+  // @ts-expect-error: a notification has no response
+  const notification: Promise<unknown> = user.send(new client.Log({ text: '' }));
+
+  void notification;
+  // @ts-expect-error: the provider's router routes what the provider handles
+  user.use(new Adder());
+  calculator.use(new InvalidAdder());
+
+  // @ts-expect-error: opening handlers cannot be passed to `use`
+  calculator.use(Object.assign(new Adder(), { routeOpen: () => undefined }));
+}
