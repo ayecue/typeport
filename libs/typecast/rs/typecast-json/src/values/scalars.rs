@@ -75,6 +75,11 @@ macro_rules! number {
 
             impl Decode<Json> for $ty {
                 fn decode(reader: &mut JsonReader<'_>) -> Result<Self, Error> {
+                    if let Some(value) = reader.read_small_integer()? {
+                        return Self::try_from(value)
+                            .map_err(|_| reader.fail(DecodeFailure::NumberRange));
+                    }
+
                     let text = reader.read_number()?;
 
                     reader.parse_integral_number(text)
@@ -92,7 +97,7 @@ macro_rules! wide_number {
         $(
             impl Encode<Json> for $ty {
                 fn encode(&self, writer: &mut JsonWriter) -> Result<(), Error> {
-                    writer.write_string(itoa::Buffer::new().format(*self));
+                    writer.write_quoted_ascii(itoa::Buffer::new().format(*self).as_bytes());
 
                     Ok(())
                 }
@@ -232,7 +237,7 @@ impl Decode<Json> for String {
 
 impl Encode<Json> for Bytes {
     fn encode(&self, writer: &mut JsonWriter) -> Result<(), Error> {
-        writer.write_string(&STANDARD.encode(&self.0));
+        writer.write_base64(&self.0);
 
         Ok(())
     }

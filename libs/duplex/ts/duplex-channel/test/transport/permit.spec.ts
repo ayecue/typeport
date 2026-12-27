@@ -4,11 +4,18 @@ import { FrameKind } from '@typeport/duplex-core/wire';
 import { NO_LIMIT, type Control } from '@typeport/duplex-transport/endpoint';
 import { Bundle, ChannelErrorKind } from '@typeport/duplex-transport';
 import { CORE, ErrorCode, Role } from '@typeport/duplex-core';
-import { Calculation } from '../calculator.client.generated.js';
-import { ack, CHANNEL, CONNECTION, createBatch, NO_CONNECTION, open } from '../support/channel.js';
+import { Calculation } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import {
+  ack,
+  CHANNEL,
+  CONNECTION,
+  createBatch,
+  NO_CONNECTION,
+  open
+} from '@typeport/duplex-test-support/harness/channel';
 import { createEndpointTransport } from '../support/endpoint.js';
-import { encodeFrame } from '../support/frames.js';
-import { TurnScheduler } from '../../../duplex-transport/test/support/scheduler.js';
+import { encodeFrame } from '@typeport/duplex-test-support/harness/frames';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 import { ping, pong } from '../support/transport/batches.js';
 
 describe('endpoint write permits', () => {

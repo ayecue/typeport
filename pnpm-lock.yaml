@@ -71,6 +71,9 @@ importers:
       '@typeport/duplex-security':
         specifier: workspace:*
         version: link:libs/duplex/ts/duplex-security
+      '@typeport/duplex-test-support':
+        specifier: workspace:*
+        version: link:libs/duplex/ts/duplex-test-support
       '@typeport/duplex-transport':
         specifier: workspace:*
         version: link:libs/duplex/ts/duplex-transport
@@ -92,9 +95,15 @@ importers:
       '@typeport/typecast-stream':
         specifier: workspace:*
         version: link:libs/typecast/ts/typecast-stream
+      '@typeport/typecast-test-support':
+        specifier: workspace:*
+        version: link:libs/typecast/ts/typecast-test-support
       '@typeport/typedef-core':
         specifier: workspace:*
         version: link:libs/typedef/ts/typedef-core
+      '@typeport/typedef-test-support':
+        specifier: workspace:*
+        version: link:libs/typedef/ts/typedef-test-support
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -757,6 +766,78 @@ importers:
         specifier: workspace:*
         version: link:../duplex-strategy
 
+  libs/duplex/ts/duplex-test-support:
+    dependencies:
+      '@typeport/duplex-channel':
+        specifier: workspace:*
+        version: link:../duplex-channel
+      '@typeport/duplex-client':
+        specifier: workspace:*
+        version: link:../duplex-client
+      '@typeport/duplex-client-driver-http':
+        specifier: workspace:*
+        version: link:../duplex-client-driver-http
+      '@typeport/duplex-client-driver-stream':
+        specifier: workspace:*
+        version: link:../duplex-client-driver-stream
+      '@typeport/duplex-client-driver-websocket':
+        specifier: workspace:*
+        version: link:../duplex-client-driver-websocket
+      '@typeport/duplex-client-driver-worker':
+        specifier: workspace:*
+        version: link:../duplex-client-driver-worker
+      '@typeport/duplex-core':
+        specifier: workspace:*
+        version: link:../duplex-core
+      '@typeport/duplex-provider':
+        specifier: workspace:*
+        version: link:../duplex-provider
+      '@typeport/duplex-provider-driver-http':
+        specifier: workspace:*
+        version: link:../duplex-provider-driver-http
+      '@typeport/duplex-provider-driver-stream':
+        specifier: workspace:*
+        version: link:../duplex-provider-driver-stream
+      '@typeport/duplex-provider-driver-websocket':
+        specifier: workspace:*
+        version: link:../duplex-provider-driver-websocket
+      '@typeport/duplex-provider-driver-worker':
+        specifier: workspace:*
+        version: link:../duplex-provider-driver-worker
+      '@typeport/duplex-relay':
+        specifier: workspace:*
+        version: link:../duplex-relay
+      '@typeport/duplex-security':
+        specifier: workspace:*
+        version: link:../duplex-security
+      '@typeport/duplex-strategy':
+        specifier: workspace:*
+        version: link:../duplex-strategy
+      '@typeport/duplex-transport':
+        specifier: workspace:*
+        version: link:../duplex-transport
+      '@typeport/duplex-transport-http':
+        specifier: workspace:*
+        version: link:../duplex-transport-http
+      '@typeport/typecast-binary':
+        specifier: workspace:*
+        version: link:../../../typecast/ts/typecast-binary
+      '@typeport/typecast-core':
+        specifier: workspace:*
+        version: link:../../../typecast/ts/typecast-core
+      '@typeport/typedef-core':
+        specifier: workspace:*
+        version: link:../../../typedef/ts/typedef-core
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      esbuild:
+        specifier: 0.21.0
+        version: 0.21.0
+      playwright:
+        specifier: 1.64.1
+        version: 1.64.1
+
   libs/duplex/ts/duplex-transport:
     dependencies:
       '@typeport/duplex-strategy':
@@ -904,7 +985,28 @@ importers:
         specifier: workspace:*
         version: link:../typecast-json
 
+  libs/typecast/ts/typecast-test-support:
+    dependencies:
+      '@typeport/typecast-binary':
+        specifier: workspace:*
+        version: link:../typecast-binary
+      '@typeport/typecast-core':
+        specifier: workspace:*
+        version: link:../typecast-core
+      '@typeport/typecast-json':
+        specifier: workspace:*
+        version: link:../typecast-json
+      '@typeport/typedef-core':
+        specifier: workspace:*
+        version: link:../../../typedef/ts/typedef-core
+
   libs/typedef/ts/typedef-core: {}
+
+  libs/typedef/ts/typedef-test-support:
+    dependencies:
+      '@typeport/typedef-core':
+        specifier: workspace:*
+        version: link:../typedef-core
 
   presets:
     dependencies:

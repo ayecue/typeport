@@ -4,10 +4,10 @@ import { describe, afterEach, expect, it, vi } from 'vitest';
 import { Bundle, ChannelError } from '../../src/index.js';
 import { Outbox } from '../../src/output/batch/outbox.js';
 import { DeliveryRegistry } from '../../src/output/delivery/registry.js';
-import { AdvanceQueue } from '../support/deadlines.js';
-import { FirstValue } from '../support/first-value.js';
-import { ReleaseHook } from '../support/release-hook.js';
-import { captureReportedErrors } from '../support/reported-errors.js';
+import { AdvanceQueue } from '@typeport/duplex-test-support/harness/deadlines';
+import { FirstValue } from '@typeport/duplex-test-support/harness/first-value';
+import { ReleaseHook } from '@typeport/duplex-test-support/harness/release-hook';
+import { captureReportedErrors } from '@typeport/duplex-test-support/harness/reported-errors';
 import { PROVIDER_ROUTE as route } from '../support/egress.js';
 
 describe('transport delivery', () => {

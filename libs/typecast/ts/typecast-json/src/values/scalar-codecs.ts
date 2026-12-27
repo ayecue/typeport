@@ -1,10 +1,12 @@
 import { decodeBase64, encodeBase64 } from '../encoding/base64.js';
 import { JsonEncodeError, JsonEncodeFailure } from '../errors.js';
+import { CURSOR_SAFE } from '../read/internal.js';
 import type { JsonReader } from '../read/reader.js';
 import type { JsonWriter } from '../write/writer.js';
 import type { JsonValueCodec } from './codec.js';
 
 export class JsonBoolCodec implements JsonValueCodec<boolean> {
+  readonly [CURSOR_SAFE] = true;
   write(writer: JsonWriter, value: boolean): void {
     writer.writeBool(value);
   }
@@ -15,6 +17,7 @@ export class JsonBoolCodec implements JsonValueCodec<boolean> {
 }
 
 export class JsonStringCodec implements JsonValueCodec<string> {
+  readonly [CURSOR_SAFE] = true;
   write(writer: JsonWriter, value: string): void {
     writer.writeString(value);
   }
@@ -25,6 +28,7 @@ export class JsonStringCodec implements JsonValueCodec<string> {
 }
 
 export class JsonCharCodec implements JsonValueCodec<string> {
+  readonly [CURSOR_SAFE] = true;
   write(writer: JsonWriter, value: string): void {
     if ([...value].length !== 1) throw new JsonEncodeError(JsonEncodeFailure.OutOfRange);
 
@@ -42,6 +46,7 @@ export class JsonCharCodec implements JsonValueCodec<string> {
 
 /** Written as a base64 string. */
 export class JsonBytesCodec implements JsonValueCodec<Uint8Array> {
+  readonly [CURSOR_SAFE] = true;
   write(writer: JsonWriter, value: Uint8Array): void {
     writer.writeString(encodeBase64(value));
   }

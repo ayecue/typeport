@@ -12,12 +12,14 @@ macro_rules! impl_decode_with_validation {
         $(
             impl ValidatedDecode<Json> for $ty {
                 fn decode_with_validation(reader: &mut JsonReader<'_>, validation: &Validation) -> Result<Self, Error> {
+                    if !reader.validates() {
+                        return Self::decode(reader);
+                    }
+
                     let start = reader.begin_value()?;
                     let value = Self::decode(reader)?;
 
-                    if reader.validates() {
-                        value.validate(validation).map_err(|error| reader.fail_validation(start, error, validation))?;
-                    }
+                    value.validate(validation).map_err(|error| reader.fail_validation(start, error, validation))?;
 
                     Ok(value)
                 }

@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../src/Typeport.Typedef.Core.csproj" />
+    <ProjectReference Include="../../typedef-test-support/src/Typeport.Typedef.TestSupport.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -16,7 +16,7 @@ import {
   SecurityLevel,
   type TransportFlavour
 } from '../src/index.js';
-import { Tracking } from '../../duplex-channel/test/tracking.client.generated.js';
+import { Tracking } from '@typeport/duplex-test-support/fixtures/tracking.client';
 import { ClientCommand, DemoHandshake, DemoProtocol, ProviderNotice } from './support/descriptor.js';
 
 describe('Protocol descriptor contracts', () => {

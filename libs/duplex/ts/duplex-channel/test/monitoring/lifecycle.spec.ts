@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LogEventKind, takeLogReader } from '@typeport/duplex-event-log';
 import { getChannelMetrics } from '@typeport/duplex-metrics-channel';
 import { getTransportMetrics } from '@typeport/duplex-metrics-transport';
-import { TurnScheduler } from '../../../duplex-transport/test/support/scheduler.js';
-import { Add, UserChannel } from '../calculator.client.generated.js';
-import { CalculatorChannel } from '../calculator.provider.generated.js';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
+import { Add, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { CalculatorChannel } from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   ack,
   CONNECTION,
@@ -18,10 +18,10 @@ import {
   open,
   restoreMocksAndTimers,
   zeroRandomValues
-} from '../support/channel.js';
-import { Collector } from '../../../test/support/collector.mjs';
+} from '@typeport/duplex-test-support/harness/channel';
+import { Collector } from '@typeport/duplex-test-support/collector';
 import { CONFIGURATIONS, monitoring } from '../support/monitoring.js';
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 
 describe('monitoring lifecycle', () => {
   beforeEach(zeroRandomValues);

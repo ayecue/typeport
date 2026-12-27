@@ -30,6 +30,7 @@ internal abstract class Inbound : ExchangeEntry, IInboundRequest
 
     /// <summary>Still true after an overrun ended the request, until its reader has the items accepted before.</summary>
     protected bool CanReceive => overrun != null || CanRespond;
+    protected virtual bool NeedsCompletionError => true;
     protected abstract ReceiveWindow? Window { get; }
     protected abstract void Read(Frame frame);
     protected abstract void StopOutput(Exception error);
@@ -128,7 +129,7 @@ internal abstract class Inbound : ExchangeEntry, IInboundRequest
         terminal.Send(result);
     }
 
-    public void Receive(EndpointDispatch dispatch, Frame frame)
+    public void Receive(EndpointDispatch dispatch, Frame frame, PooledBuffer? lease = null)
     {
         if (IsEnded || returned || streamEnd || overrun != null || Window == null)
             return;
@@ -143,7 +144,7 @@ internal abstract class Inbound : ExchangeEntry, IInboundRequest
             RejectOverrun(dispatch);
             return;
         }
-        dispatch.Enqueue(() => Deliver(frame), frame);
+        dispatch.Enqueue(() => Deliver(frame), frame, lease);
         RecordActivity();
     }
 
@@ -242,9 +243,12 @@ internal abstract class Inbound : ExchangeEntry, IInboundRequest
     {
         End();
         Store.Deadlines.Remove(this);
-        var error = ChannelException.CreateRejection(ErrorCode.Cancellation);
-        StopOutput(error);
-        FailInput(error);
+        if (NeedsCompletionError)
+        {
+            var error = ChannelException.CreateRejection(ErrorCode.Cancellation);
+            StopOutput(error);
+            FailInput(error);
+        }
         cancellation.Dispose();
     }
 

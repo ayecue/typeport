@@ -1,11 +1,11 @@
-import { startTransport } from '../../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { ChannelError, Submission } from '@typeport/duplex-transport';
 import { ErrorCode, Role } from '@typeport/duplex-core';
-import { Add } from '../../calculator.client.generated.js';
-import { CalculatorRouter } from '../../calculator.provider.generated.js';
+import { Add } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { CalculatorRouter } from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   addFrame,
   CONNECTION,
@@ -23,7 +23,7 @@ import {
   settle,
   waitForSettlement,
   zeroRandomValues
-} from '../../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { takeKinds } from '../../support/channel/frames.js';
 import {
   countMessages,
@@ -33,8 +33,8 @@ import {
   recordEvents
 } from '../../support/connection/lifecycle.js';
 import { Echo, EchoChannel } from '../../support/echo.js';
-import { encodeBody } from '../../support/frames.js';
-import { CallbackCodec } from '../../support/callback-codec.js';
+import { encodeBody } from '@typeport/duplex-test-support/harness/frames';
+import { CallbackCodec } from '@typeport/duplex-test-support/harness/callback-codec';
 
 beforeEach(zeroRandomValues);
 

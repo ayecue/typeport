@@ -1,6 +1,6 @@
 import { SampleState } from '@typeport/duplex-transport/observation';
 import { HandshakeState } from '@typeport/duplex-transport';
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { collectChannelMetrics, getChannelMetrics } from '@typeport/duplex-metrics-channel';
 import { DeliveryStatus, MAX_BUFFERED_BYTES } from '@typeport/duplex-strategy';
@@ -11,13 +11,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { BinaryPayloadCodec, Health, type PayloadCodec } from '../../src/index.js';
 import { CORE, ErrorCode, Role } from '@typeport/duplex-core';
-import { Collector } from '../../../test/support/collector.mjs';
-import { TurnScheduler } from '../../../duplex-transport/test/support/scheduler.js';
-import { Add, Calculation, Log, Sum, UserChannel, UserRouter } from '../calculator.client.generated.js';
-import { CalculatorChannel, CalculatorRouter, Confirm } from '../calculator.provider.generated.js';
-import { Credentials, MemberChannel } from '../login.client.generated.js';
-import { ServiceChannel, Session } from '../login.provider.generated.js';
-import { Status, TrackerChannel } from '../tracking.provider.generated.js';
+import { Collector } from '@typeport/duplex-test-support/collector';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
+import {
+  Add,
+  Calculation,
+  Log,
+  Sum,
+  UserChannel,
+  UserRouter
+} from '@typeport/duplex-test-support/fixtures/calculator.client';
+import {
+  CalculatorChannel,
+  CalculatorRouter,
+  Confirm
+} from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { Credentials, MemberChannel } from '@typeport/duplex-test-support/fixtures/login.client';
+import { ServiceChannel, Session } from '@typeport/duplex-test-support/fixtures/login.provider';
+import { Status, TrackerChannel } from '@typeport/duplex-test-support/fixtures/tracking.provider';
 import {
   ack,
   Adder,
@@ -33,11 +44,11 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
-import { encode, encodeBody } from '../support/frames.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { encode, encodeBody } from '@typeport/duplex-test-support/harness/frames';
 import { deliverAll } from '../support/monitoring.js';
 import { createSchedule } from '../support/scheduling.js';
-import { deliverTracking } from '../support/tracking.js';
+import { deliverTracking } from '@typeport/duplex-test-support/harness/tracking';
 import { CapacityDriver } from '../support/transport/drivers.js';
 import { attachWaitingEndpoint } from '../support/transport/output.js';
 

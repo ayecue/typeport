@@ -18,10 +18,11 @@ internal sealed class RequestDispatch
         EndpointDispatch dispatch,
         ActiveSession session,
         MessageType type,
-        Frame frame
+        Frame frame,
+        PooledBuffer? lease = null
     )
     {
         var job = new QueuedRequest(session.Exchanges, type, reader, frame, router);
-        job.Enqueue(dispatch);
+        job.Enqueue(dispatch, lease);
     }
 }

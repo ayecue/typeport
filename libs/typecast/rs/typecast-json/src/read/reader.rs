@@ -168,6 +168,59 @@ impl<'de> JsonReader<'de> {
         Ok(&self.cursor.text[start..self.cursor.index])
     }
 
+    pub(crate) fn read_small_integer(&mut self) -> Result<Option<i64>, Error> {
+        self.begin_value()?;
+
+        let bytes = self.cursor.text.as_bytes();
+        let start = self.cursor.index;
+        let first = bytes.get(start).copied();
+
+        if !matches!(first, Some(b'-' | b'0'..=b'9')) {
+            return Err(self.fail_type("a number"));
+        }
+
+        let (negative, mut index) = if first == Some(b'-') {
+            (true, start + 1)
+        } else {
+            (false, start)
+        };
+
+        let value = match bytes.get(index).copied() {
+            Some(b'0') => {
+                index += 1;
+                0_i64
+            }
+            Some(digit @ b'1'..=b'9') => {
+                let mut acc = i64::from(digit - b'0');
+                let mut digits = 1_usize;
+
+                index += 1;
+                while let Some(&byte) = bytes.get(index) {
+                    if !byte.is_ascii_digit() {
+                        break;
+                    }
+                    digits += 1;
+                    if digits > 18 {
+                        return Ok(None);
+                    }
+                    acc = acc * 10 + i64::from(byte - b'0');
+                    index += 1;
+                }
+
+                if negative { -acc } else { acc }
+            }
+            _ => return Ok(None),
+        };
+
+        if matches!(bytes.get(index), Some(b'.' | b'e' | b'E')) {
+            return Ok(None);
+        }
+
+        self.cursor.index = index;
+
+        Ok(Some(value))
+    }
+
     pub fn read_array(
         &mut self,
         mut read_item: impl FnMut(&mut Self) -> Result<(), Error>,

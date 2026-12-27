@@ -4,7 +4,7 @@ import { WorkerAttachment } from '@typeport/duplex-transport-worker';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 import { ClientWorkerDriver, clientWorkerAttachment, LocalWorker } from '../src/index.js';
-import { createPort } from '../../duplex-transport-worker/test/support/ports.js';
+import { createPort } from '@typeport/duplex-test-support/harness/ports';
 
 describe('ClientWorkerDriver options', () => {
   it('should snapshot additional attachments when preparing a port', () => {

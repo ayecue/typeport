@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Buffers;
 using Typeport.Duplex.Integration;
 using Typeport.Duplex.Internal.Protocol;
 using Typeport.Typecast.Stream.Read;
@@ -11,7 +12,7 @@ internal sealed class FragmentReceiver
 {
     private readonly EndpointDispatch dispatch;
     private readonly FrameLimits limits;
-    private readonly ChunkAssembler fragments = new();
+    private readonly ChunkAssembler fragments = new(ArrayPool<byte>.Shared);
     private ChunkAssembler? handshakeFragments;
     private FragmentMark? mark;
 
@@ -24,6 +25,7 @@ internal sealed class FragmentReceiver
     public void Clear()
     {
         fragments.Clear();
+        handshakeFragments?.Clear();
         handshakeFragments = null;
         ReleaseMark();
     }
@@ -60,7 +62,7 @@ internal sealed class FragmentReceiver
             return;
         var isNotification = false;
         FrameHead? refusedHead = null;
-        var outcome = fragments.Add(
+        var kind = fragments.AddRented(
             content.Buffer.AsSpan(content.Offset, content.UnreadLength),
             ends,
             () =>
@@ -73,9 +75,10 @@ internal sealed class FragmentReceiver
                 }
                 refusedHead = head;
                 return null;
-            }
+            },
+            out var record
         );
-        switch (outcome.Kind)
+        switch (kind)
         {
             case ChunkOutcomeKind.Incomplete:
                 if (isNotification)
@@ -91,20 +94,25 @@ internal sealed class FragmentReceiver
                 }
                 return;
         }
-        var frames = outcome.Bytes!;
         var position = mark;
         mark = null;
+        var lease =
+            record.Count > 0
+                ? new PooledBuffer(ArrayPool<byte>.Shared, record.Array!, record.Count)
+                : null;
         try
         {
             receiver.ReadFrames(
-                new FrameReader(frames, 0, frames.Length),
+                new FrameReader(record.Array ?? Array.Empty<byte>(), 0, record.Count),
                 connection,
                 core,
-                position
+                position,
+                lease
             );
         }
         finally
         {
+            lease?.Release();
             if (position != null)
                 dispatch.Release(position);
         }
@@ -117,8 +125,8 @@ internal sealed class FragmentReceiver
         bool ends
     )
     {
-        handshakeFragments ??= new();
-        var handshake = handshakeFragments.Add(
+        handshakeFragments ??= new(ArrayPool<byte>.Shared);
+        var kind = handshakeFragments.AddRented(
             content.Buffer.AsSpan(content.Offset, content.UnreadLength),
             ends,
             () =>
@@ -127,12 +135,28 @@ internal sealed class FragmentReceiver
                 return header is FrameHead control && FrameLayout.IsControl(control.Kind)
                     ? control.GetBufferLimit()
                     : null;
-            }
+            },
+            out var record
         );
-        if (handshake.Kind == ChunkOutcomeKind.Complete)
+        if (kind == ChunkOutcomeKind.Complete)
         {
-            var bytes = handshake.Bytes!;
-            receiver.ReadFrames(new FrameReader(bytes, 0, bytes.Length), 0, core);
+            var lease =
+                record.Count > 0
+                    ? new PooledBuffer(ArrayPool<byte>.Shared, record.Array!, record.Count)
+                    : null;
+            try
+            {
+                receiver.ReadFrames(
+                    new FrameReader(record.Array ?? Array.Empty<byte>(), 0, record.Count),
+                    0,
+                    core,
+                    lease: lease
+                );
+            }
+            finally
+            {
+                lease?.Release();
+            }
         }
     }
 }

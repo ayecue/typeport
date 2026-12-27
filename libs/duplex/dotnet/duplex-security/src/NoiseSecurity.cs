@@ -82,4 +82,24 @@ public sealed class NoiseSecurity : ITransportSecurity, IBatchOverhead
         Ed25519.Sign(identity, 0, publicKey, 0, message, 0, message.Length, signature, 0);
         return signature;
     }
+
+    internal void SignInto(
+        byte[] message,
+        int messageLength,
+        byte[] destination,
+        int destinationOffset
+    )
+    {
+        Ed25519.Sign(
+            identity,
+            0,
+            publicKey,
+            0,
+            message,
+            0,
+            messageLength,
+            destination,
+            destinationOffset
+        );
+    }
 }

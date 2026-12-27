@@ -1,8 +1,14 @@
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import * as client from '../calculator.client.generated.js';
-import { MemoryDriver, NO_CHECKS, restoreMocksAndTimers, settle, zeroRandomValues } from '../support/channel.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import {
+  MemoryDriver,
+  NO_CHECKS,
+  restoreMocksAndTimers,
+  settle,
+  zeroRandomValues
+} from '@typeport/duplex-test-support/harness/channel';
 
 beforeEach(zeroRandomValues);
 

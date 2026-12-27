@@ -10,7 +10,7 @@ import { vi } from 'vitest';
 import { Bundle } from '../../src/index.js';
 import { FrameEncoder } from '../../src/frame/encoder.js';
 import { PROVIDER_ROUTE } from './egress.js';
-import { FirstValue } from './first-value.js';
+import { FirstValue } from '@typeport/duplex-test-support/harness/first-value';
 import { createWriter } from './record-capacity.js';
 
 /** Selects its frames in submission order, then runs user code before the selection ends. */

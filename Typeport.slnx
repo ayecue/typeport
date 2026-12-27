@@ -6,7 +6,7 @@
     <Project Path="bench/typecast/dotnet/Typeport.Typecast.Bench.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/duplex/dotnet/Typeport.Tests.Duplex.csproj" />
+    <Project Path="tests/duplex/dotnet/provider/Typeport.Tests.Duplex.Provider.csproj" />
     <Project Path="tests/generator/dotnet/Typeport.Tests.Generator.csproj" />
     <Project Path="tests/typedef/dotnet/Typeport.Tests.Typedef.csproj" />
     <Project Path="tests/typecast/dotnet/Typeport.Tests.Typecast.csproj" />
@@ -18,6 +18,7 @@
     <Project Path="libs/typedef/dotnet/typedef-core/src/Typeport.Typedef.Core.csproj" />
     <Project Path="libs/typedef/dotnet/typedef-core/sources/Typeport.Typedef.Core.Sources.csproj" />
     <Project Path="libs/typedef/dotnet/typedef-core/tests/Typeport.Typedef.Core.Tests.csproj" />
+    <Project Path="libs/typedef/dotnet/typedef-test-support/src/Typeport.Typedef.TestSupport.csproj" />
   </Folder>
   <Folder Name="/typecast/">
     <Project Path="libs/typecast/dotnet/typecast-binary/src/Typeport.Typecast.Binary.csproj" />
@@ -35,6 +36,7 @@
     <Project Path="libs/typecast/dotnet/typecast-termbase/src/Typeport.Typecast.Termbase.csproj" />
     <Project Path="libs/typecast/dotnet/typecast-termbase/sources/Typeport.Typecast.Termbase.Sources.csproj" />
     <Project Path="libs/typecast/dotnet/typecast-termbase/tests/Typeport.Typecast.Termbase.Tests.csproj" />
+    <Project Path="libs/typecast/dotnet/typecast-test-support/src/Typeport.Typecast.TestSupport.csproj" />
   </Folder>
   <Folder Name="/duplex/">
     <Project Path="libs/duplex/dotnet/duplex-channel/sources/Typeport.Duplex.Channel.Sources.csproj" />

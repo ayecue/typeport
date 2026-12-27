@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BinaryReader, BinaryWriter } from '../src/index.js';
-import { BODY, PATTERN_0, Tag, TYPECAST_BINARY_0_1 } from './aliases.generated.js';
+import { BODY, PATTERN_0, Tag, TYPECAST_BINARY_0_1 } from '@typeport/typecast-test-support/binary/aliases';
 
 describe('binary codec aliases', () => {
   it('should decode records inside a variant named after the binary reader', () => {

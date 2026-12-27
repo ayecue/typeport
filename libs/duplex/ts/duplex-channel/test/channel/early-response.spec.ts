@@ -1,10 +1,10 @@
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { ChannelError } from '@typeport/duplex-transport';
 import { ErrorCode, Role } from '@typeport/duplex-core';
-import * as client from '../calculator.client.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
 import {
   ack,
   CONNECTION,
@@ -16,12 +16,12 @@ import {
   settle,
   waitForSettlement,
   zeroRandomValues
-} from '../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { MAX_BUFFERED_BYTES } from '../support/channel/capacity.js';
 import { createAdd, earlyFrames, OPTIONS, OVERSIZED_BODY } from '../support/channel/early-response.js';
-import { encodeFrame, encodeHex, writeToHex } from '../support/frames.js';
+import { encodeFrame, encodeHex, writeToHex } from '@typeport/duplex-test-support/harness/frames';
 import { FullBatch } from '../support/full-batch.js';
-import { CallbackCodec } from '../support/callback-codec.js';
+import { CallbackCodec } from '@typeport/duplex-test-support/harness/callback-codec';
 import { addResponse, createNotificationSequence } from '../support/order.js';
 
 beforeEach(zeroRandomValues);

@@ -1,3 +1,4 @@
+import { Downstream } from '@typeport/duplex-client-driver-http';
 import { test } from 'vitest';
 
 import { client } from '../support/calculator.mjs';
@@ -12,7 +13,9 @@ test.for([1, 128])('should respond to %i concurrent requests over each driver', 
   const { user: port } = await connectPort();
   const { user: tcp } = await connectTcp();
   const webSocket = await connectWebSocket();
-  const http = await connectHttp();
+  const httpStream = await connectHttp(Downstream.Stream);
+  const httpEvents = await connectHttp(Downstream.Events);
+  const httpLongPoll = await connectHttp(Downstream.LongPoll);
   const send = async (user: client.UserChannel) => {
     const sums = await Promise.all(Array.from({ length: count }, () => user.send(ADD)));
 
@@ -24,6 +27,8 @@ test.for([1, 128])('should respond to %i concurrent requests over each driver', 
     bench('message port', async () => send(port)),
     bench('TCP', async () => send(tcp)),
     bench('WebSocket', async () => send(webSocket)),
-    bench('HTTP stream', async () => send(http))
+    bench('HTTP stream', async () => send(httpStream)),
+    bench('HTTP events', async () => send(httpEvents)),
+    bench('HTTP long poll', async () => send(httpLongPoll))
   );
 });

@@ -5,8 +5,8 @@ import { Transport } from '@typeport/duplex-transport';
 import { RelayRegistration, type RelayListener } from '@typeport/duplex-transport/relay';
 import { vi } from 'vitest';
 
-import { CHANNEL, CONNECTION, createBatch, MemoryDriver } from '../../../duplex-channel/test/support/channel.js';
-import { encode } from '../../../duplex-channel/test/support/frames.js';
+import { CHANNEL, CONNECTION, createBatch, MemoryDriver } from '@typeport/duplex-test-support/harness/channel';
+import { encode } from '@typeport/duplex-test-support/harness/frames';
 
 export function createListener(): RelayListener {
   return {

@@ -1,7 +1,4 @@
-mod codec;
 mod fixture;
-mod hex;
 
-pub use codec::BinaryCodec;
 pub use fixture::FixtureFile;
-pub use hex::Hex;
+pub use typecast_test_support::{BinaryCodec, Hex};

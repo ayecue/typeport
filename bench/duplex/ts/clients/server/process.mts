@@ -86,6 +86,6 @@ export class ServerProcess {
 
     if (!existsSync(path)) throw new Error(`build the ${RUNTIME_NAMES[runtime]} server first: ${build}`);
 
-    return runtime === Runtime.Rust ? [path, [MODES[mode]]] : ['dotnet', [path, 'serve']];
+    return runtime === Runtime.Rust ? [path, [MODES[mode]]] : ['dotnet', [path, 'serve', MODES[mode]]];
   }
 }

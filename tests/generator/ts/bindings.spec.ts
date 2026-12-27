@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { BinaryReader, BinaryWriter } from '@typeport/typecast-binary';
-import { Unit } from '../../../libs/typecast/ts/typecast-binary/test/ruler.generated.js';
+import { Unit } from '@typeport/typecast-test-support/binary/ruler';
 
 describe('generated unit bindings', () => {
   it('should encode the declared units in order', () => {

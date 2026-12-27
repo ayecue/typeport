@@ -9,12 +9,11 @@ import { connect, createServer as createTlsServer } from 'node:tls';
 import { clientStreamAttachment } from '@typeport/duplex-client-driver-stream';
 import { Role } from '@typeport/duplex-core';
 import { providerStreamAttachment } from '@typeport/duplex-provider-driver-stream';
-import { Security, SecurityRole } from '@typeport/duplex-security';
+import { SecurityRole } from '@typeport/duplex-security';
+import { createClientNoise, createProviderNoise } from '@typeport/duplex-test-support/drivers';
 import type { PreparedTransport } from '@typeport/duplex-transport';
 import { StreamDriver } from '@typeport/duplex-transport-stream';
 
-const CLIENT_IDENTITY = new Uint8Array(32).fill(1);
-const SERVER_IDENTITY = new Uint8Array(32).fill(2);
 const TLS_CIPHER = process.env.TLS_CIPHER ?? 'TLS_AES_256_GCM_SHA384';
 
 export enum EncryptionName {
@@ -125,11 +124,9 @@ export class Encryption {
   #prepare(driver: StreamDriver, role: SecurityRole): PreparedTransport {
     if (this.name !== EncryptionName.Noise) return driver.prepare();
 
-    const [identity, peer] =
-      role === SecurityRole.Initiator ? [CLIENT_IDENTITY, SERVER_IDENTITY] : [SERVER_IDENTITY, CLIENT_IDENTITY];
-    const verify = Security.createPinnedKeyVerifier([Security.derivePublicKey(peer)]);
+    const security = role === SecurityRole.Initiator ? createClientNoise(false) : createProviderNoise(false);
 
-    return driver.prepare({ security: new Security({ role, identity, verify }) });
+    return driver.prepare({ security });
   }
 
   #readCredential(name: string): Buffer {

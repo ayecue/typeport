@@ -13,7 +13,8 @@ internal readonly struct DispatchEntry
         Frame? frame = null,
         IDispatchWork? work = null,
         EndpointDispatch? owner = null,
-        bool hasExclusiveBody = false
+        bool hasExclusiveBody = false,
+        PooledBuffer? lease = null
     )
     {
         Task = task;
@@ -21,6 +22,8 @@ internal readonly struct DispatchEntry
         Work = work;
         Owner = owner;
         HasExclusiveBody = hasExclusiveBody;
+        Lease = lease;
+        Lease?.Retain();
         var body = frame?.Body;
         Body =
             body == null
@@ -39,16 +42,23 @@ internal readonly struct DispatchEntry
     /// <summary>The task reads its body from here, which can move to a smaller buffer in the meantime.</summary>
     public Frame? Frame { get; }
 
+    public PooledBuffer? Lease { get; }
+
     // Accounting must survive a caller replacing or advancing the public frame's reader.
     public ArraySegment<byte> Body { get; }
     private ushort Minor { get; }
     public bool HasExclusiveBody { get; }
 
+    public int BufferLength => Body.Array?.Length ?? Lease?.Length ?? 0;
+
     public DispatchEntry MoveBody(byte[] buffer, int start, int end, bool isPrivate)
     {
         Frame!.Body = new BinaryReader(buffer, start, end) { Minor = Minor };
+        Lease?.Release();
         return new DispatchEntry(Task, Frame, Work, Owner, isPrivate);
     }
+
+    public void ReleaseLease() => Lease?.Release();
 
     public ICapacityWork? CapacityWork => IsRevoked ? null : Work as ICapacityWork;
 

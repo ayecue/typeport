@@ -17,7 +17,7 @@ fn should_generate_the_json_codec_of_the_fixture() {
         "tests/typedef/fixtures/declarations.schema",
     )
     .with_codecs(CodecSet::new(["json"]));
-    let options = CsOptions::default().with_namespace("Typeport.Typecast.Json.Tests.{Name}");
+    let options = CsOptions::default().with_namespace("Typeport.Typecast.TestSupport.Json.{Name}");
     let files = CsGenerator.generate_schema(&module, &options).unwrap();
 
     fixture.assert_up_to_date(&files[0].text);
@@ -27,7 +27,8 @@ fn should_generate_the_json_codec_of_the_fixture() {
 fn should_generate_the_json_codec_of_the_schemas_that_import_another() {
     let fixtures = Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures");
     let mut library = SchemaLibrary::new([fixtures.clone()]);
-    let options = CsOptions::default().with_namespace("Typeport.Typecast.Json.Tests.{Name}Schema");
+    let options =
+        CsOptions::default().with_namespace("Typeport.Typecast.TestSupport.Json.{Name}Schema");
 
     for name in ["limits", "screen", "panel", "ruler", "gauge", "fill"] {
         let history = library

@@ -13,7 +13,7 @@ import {
   Sum,
   UserChannel,
   UserRouter
-} from '../calculator.client.generated.js';
+} from '@typeport/duplex-test-support/fixtures/calculator.client';
 
 export interface CalculationReport {
   readonly sum?: number;

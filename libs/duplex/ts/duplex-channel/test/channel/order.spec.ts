@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { Role } from '@typeport/duplex-core';
-import * as client from '../calculator.client.generated.js';
-import { Phase } from '../calculator.provider.generated.js';
-import * as provider from '../calculator.provider.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { Phase } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   CONNECTION,
   createConnectedClient,
@@ -15,8 +15,8 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
-import { writeToHex, type TestFrame } from '../support/frames.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { writeToHex, type TestFrame } from '@typeport/duplex-test-support/harness/frames';
 import { addResponse, createNotificationSequence } from '../support/order.js';
 
 beforeEach(zeroRandomValues);

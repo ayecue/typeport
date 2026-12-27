@@ -3,9 +3,9 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { LocalWorker, WorkerBootstrap, WorkerHost } from '../src/index.js';
 import { BOTH, claimAll, CLIENT, createHost, dispatchBootstrap, PROVIDER } from './support/attach.js';
-import { Shout } from './support/echo.client.generated.js';
+import { Shout } from '@typeport/duplex-test-support/fixtures/echo.client';
 import { createFakeWorker, createPageChannel, Echoer, NO_CHECKS } from './support/echo.js';
-import { WorkerChannel } from './support/echo.provider.generated.js';
+import { WorkerChannel } from '@typeport/duplex-test-support/fixtures/echo.provider';
 import { FakeThread } from './support/thread.js';
 
 describe('worker startup', () => {

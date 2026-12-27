@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { Scenario, scenarios } from '../../duplex-channel/test/support/scenario.js';
+import { Scenario, scenarios } from '@typeport/duplex-test-support/harness/scenario';
 import { buildScenarioSecurity } from './support/scenario-security.js';
 
 describe('the shared security scenarios', () => {

@@ -3,9 +3,15 @@ import { FrameKind } from '@typeport/duplex-core/wire';
 import { vi } from 'vitest';
 
 import { ConnectionStateKind } from '../../../src/connection/state.js';
-import type { CalculatorChannel, Progress } from '../../calculator.provider.generated.js';
-import { CONNECTION, logFrame, type MemoryDriver, NO_CONNECTION, open } from '../channel.js';
-import { encodeBody } from '../frames.js';
+import type { CalculatorChannel, Progress } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import {
+  CONNECTION,
+  logFrame,
+  type MemoryDriver,
+  NO_CONNECTION,
+  open
+} from '@typeport/duplex-test-support/harness/channel';
+import { encodeBody } from '@typeport/duplex-test-support/harness/frames';
 
 export const PEER_CLOSE = Object.freeze({ kind: FrameKind.Close, reason: ErrorCode.Denial });
 export const FAILURE = Object.freeze({ kind: ConnectionStateKind.Failure, reason: ErrorCode.MalformedMessage });

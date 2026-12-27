@@ -52,7 +52,7 @@ impl<S: Scheduler, R: DriverCapabilities<TransportKind = WorkerFamily>> Driver
     }
 
     fn submit(&self, batch: OutboundRecord, sequence: u64) -> Submission {
-        self.end.submit(batch.into_vec(), sequence)
+        self.end.submit(batch, sequence)
     }
 
     fn scheduler(&self) -> &S {

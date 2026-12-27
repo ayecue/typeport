@@ -193,7 +193,15 @@ impl<S: Envelope> RecordStream<S> {
     }
 
     fn resolve_incomplete_size(&self) -> usize {
-        S::resolve_record_size(&self.buffer[self.start..self.end]).unwrap_or(0)
+        let unread = self.unread_bytes();
+        let size = S::resolve_record_size(&self.buffer[self.start..self.end]).unwrap_or(0);
+
+        // Continue growing with received input until at least half of a large record has arrived.
+        if size > MAX_READ_BYTES.max(unread.saturating_mul(2)) {
+            return 0;
+        }
+
+        size
     }
 
     fn relocate(&mut self, size: usize) {

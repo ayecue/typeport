@@ -31,10 +31,10 @@ internal sealed class QueuedRequest : IExchangeFactory, ICapacityWork
     public object Create<I, E, S, O, R>() =>
         new Inbound<I, E, S, O, R>(store, type, frame.Id!.Value);
 
-    public void Enqueue(EndpointDispatch dispatch)
+    public void Enqueue(EndpointDispatch dispatch, PooledBuffer? lease = null)
     {
         store.Add(request);
-        dispatch.Enqueue(this, frame);
+        dispatch.Enqueue(this, frame, lease: lease);
         request.RecordActivity();
     }
 

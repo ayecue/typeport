@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
 
 use typedef_core::{FieldAccess, Requirement, Validatable, Validation, ValidationError};
-
-use crate::support::declarations::{
+use typedef_test_support::fixtures::declarations::{
     Feature, Level, LineLimitsOverlay, ScheduledProgram, Settings, SettingsOverlay, Signal,
 };
 

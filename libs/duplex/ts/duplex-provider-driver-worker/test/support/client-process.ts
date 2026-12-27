@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ClientProcess } from '@typeport/duplex-client-driver-worker/process';
 import { Capabilities } from '@typeport/duplex-core';
 
-import { PageChannel, Shout } from '../../../duplex-transport-worker/test/support/echo.client.generated.js';
+import { PageChannel, Shout } from '@typeport/duplex-test-support/fixtures/echo.client';
 import { NO_CHECKS } from './service.js';
 
 if (process.argv.includes('--fail-setup')) {

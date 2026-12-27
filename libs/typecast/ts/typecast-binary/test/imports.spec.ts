@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { BinaryReader, BinaryWriter } from '../src/index.js';
-import { Gauge, Reading } from './gauge.generated.js';
-import { Ruler, Unit } from './ruler.generated.js';
+import { Gauge, Reading } from '@typeport/typecast-test-support/binary/gauge';
+import { Ruler, Unit } from '@typeport/typecast-test-support/binary/ruler';
 
 describe('a schema importing another at other minors', () => {
   it('should write and read the imported types at the minor of their schema that the minor imports', () => {

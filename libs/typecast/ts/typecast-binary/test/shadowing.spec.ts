@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { BinaryReader, BinaryWriter } from '../src/index.js';
-import { Level } from './fill.generated.js';
-import { Reading } from './gauge.generated.js';
-import { Ruler, Unit } from './ruler.generated.js';
-import * as schema from './shadowing.generated.js';
+import { Level } from '@typeport/typecast-test-support/binary/fill';
+import { Reading } from '@typeport/typecast-test-support/binary/gauge';
+import { Ruler, Unit } from '@typeport/typecast-test-support/binary/ruler';
+import * as schema from '@typeport/typecast-test-support/binary/shadowing';
 import { convert, ruler, task } from './support/shadowing.js';
 
 describe('a schema whose import aliases and types have the names of locals and globals', () => {

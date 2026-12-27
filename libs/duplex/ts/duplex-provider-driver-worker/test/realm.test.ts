@@ -1,7 +1,7 @@
 import { Capabilities, ErrorCode } from '@typeport/duplex-core';
 import { describe, expect, onTestFinished } from 'vitest';
 
-import { createPort } from '../../duplex-transport-worker/test/support/ports.js';
+import { createPort } from '@typeport/duplex-test-support/harness/ports';
 import { realmTest as it } from './support/fixtures.js';
 
 describe('worker ownership across bundles', () => {

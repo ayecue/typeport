@@ -1,11 +1,11 @@
 import { Role } from '@typeport/duplex-core';
 import type { Transport } from '@typeport/duplex-transport';
 
-import { FailingScheduler } from '../../../../duplex-transport/test/support/scheduler.js';
-import * as client from '../../calculator.client.generated.js';
-import * as member from '../../login.client.generated.js';
-import { ack, MemoryDriver, NO_CHECKS, NO_CONNECTION } from '../channel.js';
-import { startTransport } from '../transport.js';
+import { FailingScheduler } from '@typeport/duplex-test-support/harness/scheduler';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import * as member from '@typeport/duplex-test-support/fixtures/login.client';
+import { ack, MemoryDriver, NO_CHECKS, NO_CONNECTION } from '@typeport/duplex-test-support/harness/channel';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 
 export const MEMBER_CHANNEL = 3380555570;
 

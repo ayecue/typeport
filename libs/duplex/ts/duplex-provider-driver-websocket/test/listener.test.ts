@@ -10,9 +10,9 @@ import { WriteCompletion, type Transport } from '@typeport/duplex-transport';
 import { Security, SecurityRole } from '@typeport/duplex-security';
 import { WebSocketDriver } from '@typeport/duplex-transport-websocket';
 
-import { BrowserSession } from '../../duplex-client-driver-websocket/test/support/browser.js';
-import { Add, UserChannel } from '../../duplex-channel/test/calculator.client.generated.js';
-import { CalculatorChannel } from '../../duplex-channel/test/calculator.provider.generated.js';
+import { BrowserHost } from '@typeport/duplex-test-support/harness/browser';
+import { Add, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { CalculatorChannel } from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   WebSocketListener,
   WebSocketProvider,
@@ -32,7 +32,7 @@ import {
 
 describe('WebSocketListener', () => {
   it('should serve a browser client from an allowed origin', async () => {
-    const session = new BrowserSession();
+    const session = new BrowserHost();
 
     try {
       await session.start();

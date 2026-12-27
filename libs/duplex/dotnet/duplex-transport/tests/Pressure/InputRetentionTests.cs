@@ -1,3 +1,9 @@
+using System.Buffers;
+using Typeport.Duplex.Integration;
+using Typeport.Duplex.Internal.Network;
+using Typeport.Duplex.TestSupport;
+using BinaryReader = Typeport.Typecast.Binary.Read.BinaryReader;
+
 namespace Typeport.Duplex.Tests.Pressure;
 
 public class InputRetentionTests
@@ -68,5 +74,34 @@ public class InputRetentionTests
         fixture.Enqueue(record, 1, 2);
         fixture.Dequeue();
         Assert.Equal(RetentionSetup.MaxSharedBytes, fixture.retention.Bytes);
+    }
+
+    [Fact]
+    public void should_charge_the_backing_array_length_of_a_pooled_buffer()
+    {
+        var retention = new InputRetention();
+        var driver = new ControlledDriver();
+        var pressure = new ReadPressure(driver);
+        var rented = ArrayPool<byte>.Shared.Rent(1_114_112);
+        var lease = new PooledBuffer(ArrayPool<byte>.Shared, rented, 578_136);
+        try
+        {
+            var frame = new Frame(FrameKind.Message)
+            {
+                Body = new BinaryReader(rented, 0, 578_136),
+            };
+            retention.Enqueue(new DispatchEntry(() => { }, frame, lease: lease));
+            Assert.Equal(rented.Length, retention.Bytes);
+            pressure.HandleBytes(retention.Bytes);
+            Assert.True(pressure.IsPaused);
+            Assert.Equal(["pause"], driver.Events);
+            var dequeued = retention.Dequeue();
+            dequeued.ReleaseLease();
+            Assert.Equal(0, retention.Bytes);
+        }
+        finally
+        {
+            lease.Release();
+        }
     }
 }

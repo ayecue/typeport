@@ -1,4 +1,4 @@
-import { SchedulerOperation } from '../support/scheduler.js';
+import { SchedulerOperation } from '@typeport/duplex-test-support/harness/scheduler';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ErrorCode } from '@typeport/duplex-core';
@@ -8,9 +8,9 @@ import { Bundle, Submission, Transport, type RecordCapacity } from '../../src/in
 import { Egress } from '../../src/output/batch/egress.js';
 import { MemoryDriver } from '../support/drivers.js';
 import { BATCH_BYTES, collectPayloads, OTHER, PROVIDER_ROUTE, ROUTE, write } from '../support/egress.js';
-import { FirstValue } from '../support/first-value.js';
+import { FirstValue } from '@typeport/duplex-test-support/harness/first-value';
 import { CONNECTED, createSealer, createWriter, FREE, FULL, LIMIT } from '../support/record-capacity.js';
-import { captureReportedErrors } from '../support/reported-errors.js';
+import { captureReportedErrors } from '@typeport/duplex-test-support/harness/reported-errors';
 
 describe('egress with a record capacity', () => {
   function createOutput() {

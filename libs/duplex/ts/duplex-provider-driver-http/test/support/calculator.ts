@@ -14,7 +14,7 @@ import {
   Progress,
   Quotient,
   type Sum
-} from '../calculator.provider.generated.js';
+} from '@typeport/duplex-test-support/fixtures/calculator.provider';
 
 /** Behaves like the calculator of the Rust example. */
 class CalculatorService extends CalculatorRouter {

@@ -5,7 +5,7 @@ import { FailureCategory, Submission, Transport, WriteCompletion } from '@typepo
 import { EndpointRegistration } from '@typeport/duplex-transport/endpoint';
 
 import { WebSocketAttachment, WebSocketDriver } from '../src/index.js';
-import { encode } from '../../duplex-transport/test/support/frames.js';
+import { encode } from '@typeport/duplex-test-support/harness/transport-frames';
 import { BrowserSocket, client, createReceiver, prepareDriver, provider, Socket } from './support/driver.js';
 
 describe('WebSocketDriver', () => {

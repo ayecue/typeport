@@ -1,10 +1,10 @@
-import { startTransport } from './transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import type { BinaryReader, BinaryWriter } from '@typeport/typecast-binary';
 import { BinaryPayloadCodec, type ChannelOptions, type PayloadCodec } from '../../src/index.js';
 import type { HandshakeValue, IHandshake, IMessage, MessageSegment } from '@typeport/duplex-core';
-import * as client from '../calculator.client.generated.js';
-import * as provider from '../calculator.provider.generated.js';
-import { NO_CHECKS, UntrackedPortDriver } from './channel.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { NO_CHECKS, UntrackedPortDriver } from '@typeport/duplex-test-support/harness/channel';
 
 export const MARKER = 0xa5;
 

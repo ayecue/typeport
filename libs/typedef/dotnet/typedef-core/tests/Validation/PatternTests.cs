@@ -1,6 +1,6 @@
 using System.Text;
-using Typeport.Typedef.Core.Tests.Support;
 using Typeport.Typedef.Core.Validation;
+using Typeport.Typedef.TestSupport.Support;
 
 namespace Typeport.Typedef.Core.Tests.Validation;
 

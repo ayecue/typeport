@@ -2,7 +2,7 @@ import { ValueKind } from '../../src/tags/metadata.js';
 import { describe, expect, it } from 'vitest';
 
 import { FieldMetadata, Tag } from '../../src/index.js';
-import { tags } from '../support/tags.js';
+import { tags } from '@typeport/typedef-test-support';
 
 describe('tags', () => {
   it('should find the first tag of a name', () => {

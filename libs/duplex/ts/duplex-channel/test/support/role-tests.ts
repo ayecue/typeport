@@ -5,11 +5,11 @@ import { FrameKind } from '@typeport/duplex-core/wire';
 import { Role } from '@typeport/duplex-core';
 import type { IncomingStream } from '../../src/index.js';
 import type { ConnectionListener, ControlHost } from '../../src/connection/state.js';
-import * as client from '../calculator.client.generated.js';
-import * as provider from '../calculator.provider.generated.js';
-import * as vault from '../vault.provider.generated.js';
-import { NO_CONNECTION, open } from './channel.js';
-import { encode } from './frames.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as vault from '@typeport/duplex-test-support/fixtures/vault.provider';
+import { NO_CONNECTION, open } from '@typeport/duplex-test-support/harness/channel';
+import { encode } from '@typeport/duplex-test-support/harness/frames';
 
 export class ConfirmingUserRouter extends client.UserRouter {
   readonly questions: string[] = [];

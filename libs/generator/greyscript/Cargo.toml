@@ -21,7 +21,7 @@ typedef-schema.workspace = true
 typeport-generator-core.workspace = true
 
 [dev-dependencies]
-duplex-test-support.workspace = true
+typedef-test-support.workspace = true
 
 [lints]
 workspace = true

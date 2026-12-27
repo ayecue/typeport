@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { JsonReader, JsonValidationError } from '../src/index.js';
-import { Level, Limits } from './limits.generated.js';
-import { Panel } from './panel.generated.js';
-import { Screen, Terminal } from './screen.generated.js';
-import { readValidatedValue, writeText } from './support/values.js';
+import { Level, Limits } from '@typeport/typecast-test-support/json/limits';
+import { Panel } from '@typeport/typecast-test-support/json/panel';
+import { Screen, Terminal } from '@typeport/typecast-test-support/json/screen';
+import { readValidatedValue, writeText } from '@typeport/typecast-test-support';
 
 describe('schemas that import another', () => {
   it('should use the classes of the imported schema', () => {

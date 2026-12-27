@@ -12,7 +12,7 @@ import { vi } from 'vitest';
 import { ContextRegistry, type TransportContext } from '../../src/context.js';
 import type { Endpoint } from '../../src/endpoint/table.js';
 import { collectPayloads, ROUTE } from './egress.js';
-import { FailingScheduler } from './scheduler.js';
+import { FailingScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 import { MemoryDriver } from './drivers.js';
 
 export const LIMIT = 1024 * 1024;

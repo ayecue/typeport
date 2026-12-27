@@ -267,15 +267,51 @@ impl<'a> BinaryReader<'a> {
     }
 
     pub fn read_utf16_le(&mut self) -> Result<String, Error> {
+        const NON_ASCII_MASK: u64 = 0xFF80_FF80_FF80_FF80;
+
         let bytes = self.read_bytes()?;
         let (units, remainder) = bytes.as_chunks::<2>();
         if !remainder.is_empty() {
             return Err(Error::Decode(DecodeFailure::InvalidUtf16Le));
         }
-        let mut text = String::with_capacity(bytes.len());
-        for scalar in char::decode_utf16(units.iter().copied().map(u16::from_le_bytes)) {
-            text.push(scalar.map_err(|_| Error::Decode(DecodeFailure::InvalidUtf16Le))?);
+
+        let mut ascii = Vec::with_capacity(units.len());
+        let mut consumed = 0;
+
+        for chunk in bytes.as_chunks::<16>().0 {
+            let first = u64::from_le_bytes(chunk[0..8].try_into().expect("8 bytes"));
+            let second = u64::from_le_bytes(chunk[8..16].try_into().expect("8 bytes"));
+
+            if (first | second) & NON_ASCII_MASK != 0 {
+                break;
+            }
+
+            ascii.extend_from_slice(&[
+                chunk[0], chunk[2], chunk[4], chunk[6], chunk[8], chunk[10], chunk[12], chunk[14],
+            ]);
+            consumed += 8;
         }
+
+        while let Some(&[lo, hi]) = units.get(consumed) {
+            if hi != 0 || lo >= 0x80 {
+                break;
+            }
+
+            ascii.push(lo);
+            consumed += 1;
+        }
+
+        let mut text = String::from_utf8(ascii).expect("ASCII bytes are valid UTF-8");
+
+        if consumed < units.len() {
+            text.reserve((units.len() - consumed) * 2);
+            for scalar in
+                char::decode_utf16(units[consumed..].iter().copied().map(u16::from_le_bytes))
+            {
+                text.push(scalar.map_err(|_| Error::Decode(DecodeFailure::InvalidUtf16Le))?);
+            }
+        }
+
         Ok(text)
     }
 

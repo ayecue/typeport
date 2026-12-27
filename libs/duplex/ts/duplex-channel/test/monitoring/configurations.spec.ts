@@ -1,7 +1,7 @@
 import { SampleState } from '@typeport/duplex-transport/observation';
 import { HandshakeState } from '@typeport/duplex-transport';
-import { startTransport } from '../support/transport.js';
-import { encodeHex } from '../support/frames.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
+import { encodeHex } from '@typeport/duplex-test-support/harness/frames';
 import { CONFIGURATIONS, monitoring } from '../support/monitoring.js';
 import { runDeterministicWorkload } from '../support/monitoring/workload.js';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
@@ -14,8 +14,8 @@ import { ErrorCode, Role } from '@typeport/duplex-core';
 import { Health, type ChannelOptions } from '../../src/index.js';
 import type { TransportOptions } from '@typeport/duplex-transport';
 import { FrameKind } from '@typeport/duplex-core/wire';
-import { Log, UserChannel } from '../calculator.client.generated.js';
-import { CalculatorChannel } from '../calculator.provider.generated.js';
+import { Log, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { CalculatorChannel } from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   ack,
   CONNECTION,
@@ -26,7 +26,7 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 
 describe('monitoring configurations', () => {
   beforeEach(() => {

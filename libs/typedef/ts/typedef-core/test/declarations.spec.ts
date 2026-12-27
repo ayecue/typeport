@@ -12,7 +12,7 @@ import {
   SettingsOverlay,
   Signal,
   Tool
-} from './declarations.generated.js';
+} from '@typeport/typedef-test-support/declarations';
 
 describe('generated declarations', () => {
   it('should describe types and fields with their doc comments and value types', () => {

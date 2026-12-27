@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { ChannelError } from '@typeport/duplex-transport';
 import { ErrorCode } from '@typeport/duplex-core';
-import * as client from '../calculator.client.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
 import {
   Adder,
   createConnectedClient,
@@ -12,7 +12,7 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { MARKER_OPTIONS, MARKER, createMarkerPair } from '../support/marker-codec.js';
 
 describe('PayloadCodec', () => {

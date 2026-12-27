@@ -8,11 +8,22 @@ import { ClientStreamDriver } from '@typeport/duplex-client-driver-stream';
 import { LogLevel, createEventLog } from '@typeport/duplex-event-log';
 import { collectTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { providerStreamAttachment } from '@typeport/duplex-provider-driver-stream';
-import { TurnScheduler } from '../../../../duplex-transport/test/support/scheduler.js';
-import { Sum, UserChannel } from '../../calculator.client.generated.js';
-import { CalculatorChannel, CalculatorRouter, type Log } from '../../calculator.provider.generated.js';
-import { ack, CONNECTION, createBatch, NO_CHECKS, NO_CONNECTION, open } from '../channel.js';
-import { encode, type TestFrame } from '../frames.js';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
+import { Sum, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import {
+  CalculatorChannel,
+  CalculatorRouter,
+  type Log
+} from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import {
+  ack,
+  CONNECTION,
+  createBatch,
+  NO_CHECKS,
+  NO_CONNECTION,
+  open
+} from '@typeport/duplex-test-support/harness/channel';
+import { encode, type TestFrame } from '@typeport/duplex-test-support/harness/frames';
 import { createNotificationSequence } from '../order.js';
 import { PEER_CLOSE } from './lifecycle.js';
 

@@ -11,7 +11,7 @@ impl GeneratorFixture {
     pub fn create_fixture(name: &str) -> GeneratedFixture {
         GeneratedFixture::new(
             name,
-            &format!("rs/typedef-core/tests/support/{name}.generated.rs"),
+            &format!("rs/typedef-test-support/src/fixtures/{name}.generated.rs"),
             "UPDATE_RS",
             "typedef-rs",
         )

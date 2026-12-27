@@ -1,7 +1,7 @@
 import { FrameKind } from '@typeport/duplex-core/wire';
-import * as client from '../calculator.client.generated.js';
-import { createProgress } from './channel.js';
-import { encodeBody, writeToHex, type TestFrame } from './frames.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { createProgress } from '@typeport/duplex-test-support/harness/channel';
+import { encodeBody, writeToHex, type TestFrame } from '@typeport/duplex-test-support/harness/frames';
 
 export function progressFrame(): TestFrame {
   const notification = createProgress();

@@ -2,7 +2,7 @@ import { ClientWorkerDriver } from '@typeport/duplex-client-driver-worker';
 import { ErrorCode } from '@typeport/duplex-core';
 import { describe, expect } from 'vitest';
 
-import { PageChannel, Shout } from '../../duplex-transport-worker/test/support/echo.client.generated.js';
+import { PageChannel, Shout } from '@typeport/duplex-test-support/fixtures/echo.client';
 import { threadTest as it } from './support/fixtures.js';
 import { startThread } from './support/hosts.js';
 import { EXPECTED_REPORT, exerciseWorker } from './support/scenario.js';

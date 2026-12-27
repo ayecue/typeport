@@ -1,7 +1,7 @@
 using Typeport.Typecast.Binary.Read;
-using Typeport.Typecast.Binary.Tests.GaugeSchema;
-using Typeport.Typecast.Binary.Tests.RulerSchema;
 using Typeport.Typecast.Binary.Write;
+using Typeport.Typecast.TestSupport.Binary.GaugeSchema;
+using Typeport.Typecast.TestSupport.Binary.RulerSchema;
 
 namespace Typeport.Typecast.Binary.Tests;
 

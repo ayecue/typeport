@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Typeport.Typecast.TestSupport</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/typedef/dotnet/typedef-core/src/Typeport.Typedef.Core.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-core/src/Typeport.Typecast.Core.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-binary/src/Typeport.Typecast.Binary.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-json/src/Typeport.Typecast.Json.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-termbase/src/Typeport.Typecast.Termbase.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Remove="System.IO" />
+  </ItemGroup>
+</Project>

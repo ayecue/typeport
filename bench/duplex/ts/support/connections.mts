@@ -93,8 +93,7 @@ export async function connectWebSocket(): Promise<client.UserChannel> {
   return connectUser(WebSocketConnector.connect({ ...WEBSOCKET_LIMITS, url: `ws://127.0.0.1:${port}/duplex` }));
 }
 
-export async function connectHttp(): Promise<client.UserChannel> {
-  const downstream = Downstream.Stream;
+export async function connectHttp(downstream: Downstream = Downstream.Stream): Promise<client.UserChannel> {
   const server = await HttpServer.listen({
     downstream,
     configure(transport) {

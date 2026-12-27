@@ -1,15 +1,21 @@
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { MAX_BUFFERED_BYTES } from '@typeport/duplex-strategy';
 import { Deadline } from '@typeport/duplex-transport/endpoint';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DeadlineTimer } from '../../src/dispatch/deadlines.js';
 import { IncomingFlowTable } from '../../src/flows/inbound/table.js';
-import * as client from '../calculator.client.generated.js';
-import { CHANNEL, MemoryDriver, NO_CHECKS, restoreMocksAndTimers, zeroRandomValues } from '../support/channel.js';
-import { encodeBody } from '../support/frames.js';
-import { captureReportedErrors } from '../../../duplex-transport/test/support/reported-errors.js';
-import { SchedulerOperation, FailingScheduler } from '../../../duplex-transport/test/support/scheduler.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import {
+  CHANNEL,
+  MemoryDriver,
+  NO_CHECKS,
+  restoreMocksAndTimers,
+  zeroRandomValues
+} from '@typeport/duplex-test-support/harness/channel';
+import { encodeBody } from '@typeport/duplex-test-support/harness/frames';
+import { captureReportedErrors } from '@typeport/duplex-test-support/harness/reported-errors';
+import { SchedulerOperation, FailingScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 import { createClient, createMember, MEMBER_CHANNEL } from '../support/transport/scheduling-failure.js';
 
 beforeEach(zeroRandomValues);

@@ -1,12 +1,12 @@
 import { clientWorkerAttachment } from '@typeport/duplex-client-driver-worker';
 import type { Transport } from '@typeport/duplex-transport';
 
-import { PageChannel, Shout } from '../../../duplex-transport-worker/test/support/echo.client.generated.js';
+import { PageChannel, Shout } from '@typeport/duplex-test-support/fixtures/echo.client';
 import {
   WorkerChannel,
   WorkerRouter,
   type Shout as Request
-} from '../../../duplex-transport-worker/test/support/echo.provider.generated.js';
+} from '@typeport/duplex-test-support/fixtures/echo.provider';
 import { providerWorkerAttachment, WorkerBootstrap, type MessageTarget } from '../../src/index.js';
 
 export const NO_CHECKS = { healthCheck: false } as const;

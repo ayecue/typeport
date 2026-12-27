@@ -4,10 +4,10 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { EndpointRegistration } from '../../src/endpoint/index.js';
 import { Transport, type Receiver } from '../../src/index.js';
 import { MemoryDriver } from '../support/drivers.js';
-import { encodeSlices } from '../support/frames.js';
+import { encodeSlices } from '@typeport/duplex-test-support/harness/transport-frames';
 import { authenticated, route } from '../support/protocol.js';
-import { SchedulerOperation, FailingScheduler, TurnScheduler } from '../support/scheduler.js';
-import { captureReportedErrors } from '../support/reported-errors.js';
+import { SchedulerOperation, FailingScheduler, TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
+import { captureReportedErrors } from '@typeport/duplex-test-support/harness/reported-errors';
 
 describe('endpoint registration', () => {
   it.each(['open', 'setIdle', 'activate', 'reject'])(

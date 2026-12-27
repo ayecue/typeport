@@ -1,0 +1,31 @@
+{
+  "name": "@typeport/typecast-test-support",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Internal test support and generated codec fixtures for typecast",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./binary/*": {
+      "source": "./src/binary/*.generated.ts",
+      "default": "./src/binary/*.generated.ts"
+    },
+    "./json/*": {
+      "source": "./src/json/*.generated.ts",
+      "default": "./src/json/*.generated.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@typeport/typecast-binary": "workspace:*",
+    "@typeport/typecast-core": "workspace:*",
+    "@typeport/typecast-json": "workspace:*",
+    "@typeport/typedef-core": "workspace:*"
+  }
+}

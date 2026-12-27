@@ -16,6 +16,18 @@ impl Encode<Binary> for Fixed32 {
 
         Ok(())
     }
+
+    fn encode_items(items: &[Self], writer: &mut BinaryWriter) -> Result<(), Error> {
+        writer.output().write_fixed32_slice(items);
+
+        Ok(())
+    }
+
+    fn encode_append_items(items: &[Self], output: Append<'_>) -> Result<(), Error> {
+        BinaryWriter::start_append(output).write_fixed32_slice(items);
+
+        Ok(())
+    }
 }
 
 impl Decode<Binary> for Fixed32 {
@@ -41,6 +53,18 @@ impl Encode<Binary> for Fixed64 {
 
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), Error> {
         writer.write_fixed64(self.0);
+
+        Ok(())
+    }
+
+    fn encode_items(items: &[Self], writer: &mut BinaryWriter) -> Result<(), Error> {
+        writer.output().write_fixed64_slice(items);
+
+        Ok(())
+    }
+
+    fn encode_append_items(items: &[Self], output: Append<'_>) -> Result<(), Error> {
+        BinaryWriter::start_append(output).write_fixed64_slice(items);
 
         Ok(())
     }

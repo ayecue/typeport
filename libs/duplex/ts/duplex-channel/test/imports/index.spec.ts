@@ -1,10 +1,10 @@
 import { BinaryReader, BinaryWriter } from '@typeport/typecast-binary';
 import { describe, expect, it } from 'vitest';
 
-import { HookChange, Installation, InstallationStatus } from '../hooks.client.generated.js';
-import { Normalize } from '../measure.provider.generated.js';
-import { Channel, Release, ReleaseTag } from '../releases.generated.js';
-import { Length, Unit } from '../units.generated.js';
+import { HookChange, Installation, InstallationStatus } from '@typeport/duplex-test-support/fixtures/hooks.client';
+import { Normalize } from '@typeport/duplex-test-support/fixtures/measure.provider';
+import { Channel, Release, ReleaseTag } from '@typeport/duplex-test-support/fixtures/releases';
+import { Length, Unit } from '@typeport/duplex-test-support/fixtures/units';
 
 describe('a protocol importing a schema', () => {
   it('should encode imported types at the schema minor selected by the protocol', () => {

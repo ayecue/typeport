@@ -10,7 +10,7 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { AttemptFixture } from '../../support/connection/attempt.js';
 import { RoleFixture } from '../../support/recording-role.js';
 

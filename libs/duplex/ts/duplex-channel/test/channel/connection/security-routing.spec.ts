@@ -1,4 +1,4 @@
-import { startTransport } from '../../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { SecurityRole } from '@typeport/duplex-security';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -11,7 +11,7 @@ import {
   CLIENT_IDENTITY,
   createIdentifiedSecurity,
   PROVIDER_IDENTITY
-} from '../../../../duplex-security/test/support/security.js';
+} from '@typeport/duplex-test-support/harness/security';
 import {
   MemoryDriver,
   MemoryLink,
@@ -19,17 +19,13 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { createCalculatorOpenBatch, createVaultOpenBatch, RecordingKeeperRouter } from '../../support/role-tests.js';
-import {
-  SchedulerOperation,
-  FailingScheduler,
-  TurnScheduler
-} from '../../../../duplex-transport/test/support/scheduler.js';
+import { SchedulerOperation, FailingScheduler, TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 import { ReentrantDriver } from '../../support/startup.js';
-import * as provider from '../../calculator.provider.generated.js';
-import * as asker from '../../vault.client.generated.js';
-import * as vault from '../../vault.provider.generated.js';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as asker from '@typeport/duplex-test-support/fixtures/vault.client';
+import * as vault from '@typeport/duplex-test-support/fixtures/vault.provider';
 
 beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);

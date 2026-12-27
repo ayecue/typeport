@@ -2,7 +2,7 @@ import { ErrorCode } from '@typeport/duplex-core';
 import { ChannelError } from '@typeport/duplex-transport';
 
 import { HandshakeDenial, type HandshakeHandler } from '@typeport/duplex-provider';
-import * as service from '../../login.provider.generated.js';
+import * as service from '@typeport/duplex-test-support/fixtures/login.provider';
 
 type Handler = HandshakeHandler<service.Credentials, service.Session>;
 

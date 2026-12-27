@@ -4,7 +4,7 @@ import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-m
 import { createEventLog, takeLogReader } from '@typeport/duplex-event-log';
 import { describe, expect, it } from 'vitest';
 
-import { Collector } from '../../../../test/support/collector.mjs';
+import { Collector } from '@typeport/duplex-test-support/collector';
 import { ExportSetup } from '../../support/export.js';
 
 describe('retiring transports that ended without an observed end', () => {

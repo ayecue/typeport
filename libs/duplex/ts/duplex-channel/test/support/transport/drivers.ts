@@ -1,8 +1,8 @@
 import type { ErrorCode } from '@typeport/duplex-core';
 import { Driver, Submission, type Receiver } from '@typeport/duplex-transport';
 
-import { MemoryDriver } from '../channel.js';
-import { startTransport } from '../transport.js';
+import { MemoryDriver } from '@typeport/duplex-test-support/harness/channel';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 
 export class CapacityDriver extends MemoryDriver {
   onProbe: (() => void) | undefined;

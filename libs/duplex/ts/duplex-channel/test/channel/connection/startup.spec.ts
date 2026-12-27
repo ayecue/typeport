@@ -1,5 +1,5 @@
 import { Relay } from '@typeport/duplex-relay';
-import { startTransport } from '../../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { SampleState, collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,9 +7,9 @@ import { FrameKind } from '@typeport/duplex-core/wire';
 import { ErrorCode, Role } from '@typeport/duplex-core';
 import { MAX_BUFFERED_BYTES } from '@typeport/duplex-strategy';
 import { RuntimeScheduler } from '@typeport/duplex-transport';
-import * as client from '../../calculator.client.generated.js';
-import * as provider from '../../calculator.provider.generated.js';
-import * as login from '../../login.provider.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as login from '@typeport/duplex-test-support/fixtures/login.provider';
 import {
   ack,
   CHANNEL,
@@ -25,13 +25,13 @@ import {
   settle,
   waitForSettlement,
   zeroRandomValues
-} from '../../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { takeFrameKinds } from '../../support/channel/frames.js';
 import { SynchronousIntervalScheduler } from '../../support/connection/scheduler.js';
-import { encode } from '../../support/frames.js';
+import { encode } from '@typeport/duplex-test-support/harness/frames';
 import { createCalculatorOpenBatch } from '../../support/role-tests.js';
 import { IdleDriver, ReentrantDriver } from '../../support/startup.js';
-import { captureReportedErrors } from '../../../../duplex-transport/test/support/reported-errors.js';
+import { captureReportedErrors } from '@typeport/duplex-test-support/harness/reported-errors';
 
 beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);

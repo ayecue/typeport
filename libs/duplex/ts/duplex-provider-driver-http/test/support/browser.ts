@@ -3,7 +3,7 @@ import { createServer, type RequestListener, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
-import { build } from 'esbuild';
+import { bundleBrowserScript, PageServer } from '@typeport/duplex-test-support/harness/browser';
 import { chromium, type Browser } from 'playwright';
 import { test } from 'vitest';
 
@@ -12,6 +12,7 @@ import { serveCalculator } from './calculator.js';
 
 class BrowserSession {
   readonly #servers: Server[] = [];
+  #pageServer: PageServer | undefined;
   #browser!: Browser;
   pageUrl!: string;
 
@@ -25,29 +26,16 @@ class BrowserSession {
   }
 
   async start(): Promise<void> {
-    const { outputFiles } = await build({
-      entryPoints: [fileURLToPath(new URL('./page.ts', import.meta.url))],
-      bundle: true,
-      format: 'iife',
-      globalName: 'calculatorPage',
-      platform: 'browser',
-      target: 'es2022',
-      conditions: ['source'],
-      write: false,
-      logLevel: 'warning'
-    });
+    const script = await bundleBrowserScript(fileURLToPath(new URL('./page.ts', import.meta.url)), 'calculatorPage');
 
-    this.pageUrl = await this.#listen((request, response) => {
-      const isScript = request.url === '/page.js';
-
-      response.writeHead(200, { 'content-type': isScript ? 'text/javascript' : 'text/html' });
-      response.end(isScript ? outputFiles[0]!.text : '<!doctype html><script src="/page.js"></script>');
-    });
+    this.#pageServer = await PageServer.start(script);
+    this.pageUrl = this.#pageServer.origin;
     this.#browser = await chromium.launch();
   }
 
   async close(): Promise<void> {
     await this.#browser?.close();
+    await this.#pageServer?.close();
     for (const server of this.#servers) {
       server.close();
       server.closeAllConnections();

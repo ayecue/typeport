@@ -1,15 +1,20 @@
 mod adder;
 mod directory;
+pub mod inquiry;
+mod jobs;
 pub mod migration;
 #[cfg(feature = "tokio")]
 mod service;
 mod streams;
+mod work;
 
 pub use adder::Adder;
 pub use directory::Directory;
+pub use jobs::{jobs_client, jobs_provider};
 #[cfg(feature = "tokio")]
 pub use service::CalculatorService;
 pub use streams::CalculatorStreamFixture;
+pub use work::{work_client, work_provider};
 
 #[rustfmt::skip]
 #[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]

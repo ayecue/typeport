@@ -61,3 +61,49 @@ fn should_define_the_runtime_module() {
         );
     }
 }
+
+#[test]
+fn should_reject_unsupported_types_duplicate_variants_and_empty_unions() {
+    use typecast_termbase_layout::TermbaseLayout;
+    use typedef_schema::{AdditionTable, Schema};
+
+    let empty = AdditionTable::EMPTY;
+    let bytes_schema = Schema::parse("union U { A { data: bytes } }").unwrap();
+    assert!(TermbaseLayout::new(&bytes_schema, &empty).is_err());
+
+    let record_schema = Schema::parse("union U { A { items: record<string, u32> } }").unwrap();
+    assert!(TermbaseLayout::new(&record_schema, &empty).is_err());
+
+    let nested_union =
+        Schema::parse("union Inner { X }\nunion Outer { A { inner: Inner } }").unwrap();
+    let nested_layout = TermbaseLayout::new(&nested_union, &empty).unwrap();
+    assert!(
+        GreyScriptCodec::new(&nested_layout, 0)
+            .generate(&["Outer"], &[])
+            .is_err()
+    );
+
+    let dup_variants = Schema::parse("union First { Ping }\nunion Second { Ping }").unwrap();
+    let dup_layout = TermbaseLayout::new(&dup_variants, &empty).unwrap();
+    let disambiguated = GreyScriptCodec::new(&dup_layout, 0)
+        .generate(&["First", "Second"], &[])
+        .expect("shared variant names across unions are prefixed with union names");
+    assert!(
+        disambiguated.contains("encode_first_ping"),
+        "{disambiguated}"
+    );
+    assert!(
+        disambiguated.contains("encode_second_ping"),
+        "{disambiguated}"
+    );
+
+    let reserved_field =
+        Schema::parse("struct S { end: u32, for: string }\nunion U { A { s: S } }").unwrap();
+    let reserved_layout = TermbaseLayout::new(&reserved_field, &empty).unwrap();
+    assert_eq!(
+        GreyScriptCodec::new(&reserved_layout, 0).generate(&["U"], &["U"]),
+        Err(UnsupportedItem(
+            "the name `end`, which GreyScript reserves".to_owned()
+        ))
+    );
+}

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import * as layouts from './layouts.generated.js';
-import * as releases from './releases.generated.js';
-import * as codec from './shadowing.codec.provider.generated.js';
-import * as handshake from './shadowing.handshake.client.generated.js';
-import * as units from './units.generated.js';
+import * as layouts from '@typeport/duplex-test-support/fixtures/layouts';
+import * as releases from '@typeport/duplex-test-support/fixtures/releases';
+import * as codec from '@typeport/duplex-test-support/fixtures/shadowing.codec.provider';
+import * as handshake from '@typeport/duplex-test-support/fixtures/shadowing.handshake.client';
+import * as units from '@typeport/duplex-test-support/fixtures/units';
 import { convert, createValues } from './support/shadowing.js';
 
 describe('generated channel bindings', () => {

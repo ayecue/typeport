@@ -5,7 +5,7 @@ import { FailureCategory } from '@typeport/duplex-transport';
 import { ObservationFactory } from '@typeport/duplex-transport/observation';
 import { describe, expect, it } from 'vitest';
 
-import { Collector } from '../../test/support/collector.mjs';
+import { Collector } from '@typeport/duplex-test-support/collector';
 import { createEventLog, takeLogReader, type LogReader } from '../src/index.js';
 import { attachLog, createLogWithWeakTarget } from './support/log.js';
 

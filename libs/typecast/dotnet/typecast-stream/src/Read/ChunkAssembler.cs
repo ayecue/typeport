@@ -1,17 +1,28 @@
 #nullable enable
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 
 namespace Typeport.Typecast.Stream.Read;
 
 public sealed class ChunkAssembler
 {
-    private List<byte[]>? filledBlocks;
+    private readonly ArrayPool<byte>? pool;
+    private List<(byte[] Array, int Length)>? filledBlocks;
     private byte[] block = Array.Empty<byte>();
+    private int blockCapacity;
     private int blockStart;
     private int length;
     private int? limit;
     private bool hasRefusal;
+
+    public ChunkAssembler()
+        : this(null) { }
+
+    public ChunkAssembler(ArrayPool<byte>? pool)
+    {
+        this.pool = pool;
+    }
 
     /// <summary>
     /// Copies <paramref name="chunk"/> so the caller can reuse its memory. On the first chunk of each record,
@@ -40,6 +51,45 @@ public sealed class ChunkAssembler
             limit = readLimit();
         }
         return limit == null ? Refuse(isFinal) : AddChunk(chunk, limit.Value, isFinal);
+    }
+
+    /// <summary>
+    /// Like <see cref="Add(ReadOnlySpan{byte}, bool, Func{int?})"/>, but when constructed with an
+    /// <see cref="ArrayPool{T}"/>, returns a rented array segment when <see cref="ChunkOutcomeKind.Complete"/>
+    /// (unless empty). The caller owns <paramref name="record"/> and must return <c>record.Array</c> to the pool
+    /// when <c>record.Count &gt; 0</c>.
+    /// </summary>
+    public ChunkOutcomeKind AddRented(
+        ReadOnlySpan<byte> chunk,
+        bool isFinal,
+        Func<int?> readLimit,
+        out ArraySegment<byte> record
+    )
+    {
+        record = default;
+        if (limit == null && !hasRefusal)
+        {
+            limit = readLimit();
+        }
+        if (limit == null)
+        {
+            Refuse(isFinal);
+            return ChunkOutcomeKind.Refusal;
+        }
+        var recordLimit = limit.Value;
+        if (chunk.Length > recordLimit - length)
+        {
+            Refuse(isFinal);
+            return ChunkOutcomeKind.Refusal;
+        }
+        if (!isFinal)
+        {
+            Append(chunk, recordLimit);
+            return ChunkOutcomeKind.Incomplete;
+        }
+        record = CreateRentedRecord(chunk);
+        Clear();
+        return ChunkOutcomeKind.Complete;
     }
 
     private ChunkOutcome AddChunk(ReadOnlySpan<byte> chunk, int recordLimit, bool isFinal)
@@ -74,26 +124,29 @@ public sealed class ChunkAssembler
     private void Append(ReadOnlySpan<byte> chunk, int recordLimit)
     {
         var requiredLength = length + chunk.Length;
-        var capacity = blockStart + block.Length;
+        var capacity = blockStart + blockCapacity;
         if (requiredLength > capacity)
         {
             if (recordLimit - requiredLength <= requiredLength)
             {
-                block = JoinBlocks(recordLimit);
-                filledBlocks = null;
+                block = JoinBlocks(recordLimit, rentResult: pool != null);
+                blockCapacity = pool != null ? block.Length : recordLimit;
                 blockStart = 0;
             }
             else
             {
-                var nextBlock = new byte[Math.Max(requiredLength - capacity, capacity)];
+                var nextSize = Math.Max(requiredLength - capacity, capacity);
+                var nextBlock = pool != null ? pool.Rent(nextSize) : new byte[nextSize];
+                var nextCapacity = pool != null ? nextBlock.Length : nextSize;
                 var unusedLength = capacity - length;
                 if (capacity > 0)
                 {
                     chunk[..unusedLength].CopyTo(block.AsSpan(length - blockStart));
-                    filledBlocks ??= new List<byte[]>();
-                    filledBlocks.Add(block);
+                    filledBlocks ??= new List<(byte[] Array, int Length)>();
+                    filledBlocks.Add((block, blockCapacity));
                 }
                 block = nextBlock;
+                blockCapacity = nextCapacity;
                 blockStart = capacity;
                 length = capacity;
                 chunk = chunk[unusedLength..];
@@ -110,32 +163,100 @@ public sealed class ChunkAssembler
             return lastChunk.ToArray();
         }
         var recordLength = length + lastChunk.Length;
-        var record =
-            blockStart == 0 && block.Length == recordLength ? block : JoinBlocks(recordLength);
+        byte[] record;
+        if (pool == null && blockStart == 0 && block.Length == recordLength)
+        {
+            record = block;
+            block = Array.Empty<byte>();
+            blockCapacity = 0;
+        }
+        else
+        {
+            record = JoinBlocks(recordLength, rentResult: false);
+        }
         lastChunk.CopyTo(record.AsSpan(length));
         return record;
     }
 
-    private byte[] JoinBlocks(int capacity)
+    private ArraySegment<byte> CreateRentedRecord(ReadOnlySpan<byte> lastChunk)
     {
-        var record = new byte[capacity];
+        if (pool == null)
+        {
+            var exact = CreateRecord(lastChunk);
+            return new ArraySegment<byte>(exact, 0, exact.Length);
+        }
+        if (length == 0)
+        {
+            if (lastChunk.Length == 0)
+            {
+                return new ArraySegment<byte>(Array.Empty<byte>(), 0, 0);
+            }
+            var single = pool.Rent(lastChunk.Length);
+            lastChunk.CopyTo(single);
+            return new ArraySegment<byte>(single, 0, lastChunk.Length);
+        }
+        var recordLength = length + lastChunk.Length;
+        byte[] record;
+        if (blockStart == 0 && block.Length >= recordLength)
+        {
+            record = block;
+            block = Array.Empty<byte>();
+            blockCapacity = 0;
+        }
+        else
+        {
+            record = JoinBlocks(recordLength, rentResult: true);
+        }
+        lastChunk.CopyTo(record.AsSpan(length));
+        return new ArraySegment<byte>(record, 0, recordLength);
+    }
+
+    private byte[] JoinBlocks(int capacity, bool rentResult)
+    {
+        var record = rentResult && pool != null ? pool.Rent(capacity) : new byte[capacity];
         if (filledBlocks != null)
         {
             var start = 0;
-            foreach (var filledBlock in filledBlocks)
+            foreach (var (filledBlock, filledLength) in filledBlocks)
             {
-                filledBlock.CopyTo(record, start);
-                start += filledBlock.Length;
+                Buffer.BlockCopy(filledBlock, 0, record, start, filledLength);
+                start += filledLength;
+                pool?.Return(filledBlock);
             }
+            filledBlocks = null;
         }
-        Array.Copy(block, 0, record, blockStart, length - blockStart);
+        if (length > blockStart)
+        {
+            Buffer.BlockCopy(block, 0, record, blockStart, length - blockStart);
+        }
+        if (pool != null && block.Length > 0)
+        {
+            pool.Return(block);
+        }
+        block = Array.Empty<byte>();
+        blockCapacity = 0;
         return record;
     }
 
     public void Clear()
     {
+        if (pool != null)
+        {
+            if (filledBlocks != null)
+            {
+                foreach (var (filledBlock, _) in filledBlocks)
+                {
+                    pool.Return(filledBlock);
+                }
+            }
+            if (block.Length > 0)
+            {
+                pool.Return(block);
+            }
+        }
         filledBlocks = null;
         block = Array.Empty<byte>();
+        blockCapacity = 0;
         blockStart = 0;
         length = 0;
         limit = null;

@@ -1,4 +1,4 @@
-import { startTransport } from './transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import type { BinaryWriter } from '@typeport/typecast-binary';
 import { vi } from 'vitest';
 
@@ -7,10 +7,21 @@ import { NO_CONNECTION, type OpenControl } from '@typeport/duplex-transport/endp
 import { BinaryPayloadCodec } from '../../src/index.js';
 import { HandshakeValue, Role, type IHandshake } from '@typeport/duplex-core';
 import { Transport } from '@typeport/duplex-transport';
-import * as member from '../login.client.generated.js';
-import { Denial, ServiceChannel, type Credentials, type Session } from '../login.provider.generated.js';
-import { MemoryDriver, NO_CHECKS, open, settle, waitForSettlement } from './channel.js';
-import { decodeHex, encode, writeToHex, type TestFrame } from './frames.js';
+import * as member from '@typeport/duplex-test-support/fixtures/login.client';
+import {
+  Denial,
+  ServiceChannel,
+  type Credentials,
+  type Session
+} from '@typeport/duplex-test-support/fixtures/login.provider';
+import {
+  MemoryDriver,
+  NO_CHECKS,
+  open,
+  settle,
+  waitForSettlement
+} from '@typeport/duplex-test-support/harness/channel';
+import { decodeHex, encode, writeToHex, type TestFrame } from '@typeport/duplex-test-support/harness/frames';
 import { Directory, Doorman } from './login.js';
 
 /** Denies the first connections, and accepts the later ones. */

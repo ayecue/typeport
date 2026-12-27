@@ -11,7 +11,7 @@ import { StreamAttachment, StreamDriver } from '@typeport/duplex-transport-strea
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { LogLevel, createEventLog, takeLogReader } from '@typeport/duplex-event-log';
 import { ClientStreamDriver, clientStreamAttachment } from '../src/index.js';
-import { Calculation, UserChannel } from './calculator.client.generated.js';
+import { Calculation, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
 
 describe('Client stream submissions', () => {
   it('should wait for capacity before submitting open and drain only after completion', async () => {

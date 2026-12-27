@@ -4,11 +4,11 @@ import { vi } from 'vitest';
 import { ProviderBatchPolicy } from '@typeport/duplex-provider-strategy-batch';
 import { ChannelSettings, type AttemptScope, type FrameKind } from '../../../src/endpoint/index.js';
 import { Channel } from '../../../src/index.js';
-import { Calculation, CalculationPeer } from '../../calculator.provider.generated.js';
-import { CONNECTION, MemoryDriver, NO_CHECKS, settle } from '../channel.js';
+import { Calculation, CalculationPeer } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { CONNECTION, MemoryDriver, NO_CHECKS, settle } from '@typeport/duplex-test-support/harness/channel';
 import { takeFrameKinds } from '../channel/frames.js';
 import { RecordingRole, RoleFixture } from '../recording-role.js';
-import { startTransport } from '../transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 
 class RecordingChannel extends Channel<typeof Calculation, CalculationPeer.Calculator> {
   constructor(driver: MemoryDriver, role: RecordingRole) {

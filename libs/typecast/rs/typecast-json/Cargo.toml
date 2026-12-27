@@ -17,12 +17,14 @@ base64.workspace = true
 itoa.workspace = true
 memchr.workspace = true
 ryu.workspace = true
+simdutf8.workspace = true
 thiserror.workspace = true
 typecast-core.workspace = true
 typedef-core.workspace = true
 
 [dev-dependencies]
 typecast-binary.workspace = true
+typecast-test-support.workspace = true
 
 [lints]
 workspace = true

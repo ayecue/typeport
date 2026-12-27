@@ -37,7 +37,7 @@ public sealed class StreamDriver
         this.streams = streams;
         Name = name;
         Roles = roles;
-        reader = new BatchReader(streams.Input, EndInput);
+        reader = new BatchReader(streams.Input, streams.Socket, EndInput);
         writer = new BatchWriter(
             streams.Output,
             streams.Socket,
@@ -103,6 +103,7 @@ public sealed class StreamDriver
         {
             client.NoDelay = true;
             var stream = client.GetStream();
+            client.Client.Blocking = false;
             return new StreamDriver(new StreamPair(stream, stream, client.Client), "tcp", roles);
         }
         catch

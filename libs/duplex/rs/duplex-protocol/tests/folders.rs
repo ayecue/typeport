@@ -1,7 +1,7 @@
 use duplex_protocol::Definition;
 use typedef_schema::VersionedDefinition;
 
-use crate::support::folders::{DefinitionFolders, EXTERNAL_FOLDERS};
+use crate::support::folders::DefinitionFolders;
 
 #[test]
 fn should_load_every_folder_of_versions() {
@@ -43,7 +43,7 @@ fn should_load_every_folder_of_versions() {
         .collect();
 
     assert!(
-        definition_folders.len() > EXTERNAL_FOLDERS.len(),
+        !definition_folders.is_empty(),
         "no folders under tests/duplex/fixtures/"
     );
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));

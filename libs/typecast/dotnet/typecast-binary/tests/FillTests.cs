@@ -1,7 +1,7 @@
 using Typeport.Typecast.Binary.Read;
-using Typeport.Typecast.Binary.Tests.FillSchema;
 using Typeport.Typecast.Binary.Write;
-using FillTask = Typeport.Typecast.Binary.Tests.FillSchema.Task;
+using Typeport.Typecast.TestSupport.Binary.FillSchema;
+using FillTask = Typeport.Typecast.TestSupport.Binary.FillSchema.Task;
 
 namespace Typeport.Typecast.Binary.Tests;
 

@@ -1,6 +1,6 @@
 import { SampleState } from '@typeport/duplex-transport/observation';
 import { HandshakeState } from '@typeport/duplex-transport';
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import type { MetricsReader } from '@typeport/duplex-metrics-transport';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { collectChannelMetrics, getChannelMetrics } from '@typeport/duplex-metrics-channel';
@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { ErrorCode, Role } from '@typeport/duplex-core';
-import { Collector } from '../../../test/support/collector.mjs';
+import { Collector } from '@typeport/duplex-test-support/collector';
 import {
   FailureCategory,
   RuntimeScheduler,
@@ -24,8 +24,12 @@ import {
   type Receiver,
   type TransportOptions
 } from '@typeport/duplex-transport';
-import { Add, Calculation, Log, UserChannel } from '../calculator.client.generated.js';
-import { CalculatorChannel, CalculatorRouter, Confirm } from '../calculator.provider.generated.js';
+import { Add, Calculation, Log, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import {
+  CalculatorChannel,
+  CalculatorRouter,
+  Confirm
+} from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   ack,
   CONNECTION,
@@ -39,22 +43,18 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
-import { encode, encodeFrame, encodeSlices } from '../support/frames.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { encode, encodeFrame, encodeSlices } from '@typeport/duplex-test-support/harness/frames';
 import { createSingleSliceBatch } from '../support/transport/batches.js';
 import { CountedTransport } from '../support/monitoring/counted-transport.js';
 import { ReportingDriver, UntrackedDriver } from '../support/monitoring/drivers.js';
-import { captureReportedErrors } from '../../../duplex-transport/test/support/reported-errors.js';
-import {
-  SchedulerOperation,
-  FailingScheduler,
-  TurnScheduler
-} from '../../../duplex-transport/test/support/scheduler.js';
+import { captureReportedErrors } from '@typeport/duplex-test-support/harness/reported-errors';
+import { SchedulerOperation, FailingScheduler, TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 import {
   CLIENT_IDENTITY,
   createIdentifiedSecurity,
   PROVIDER_IDENTITY
-} from '../../../duplex-security/test/support/security.js';
+} from '@typeport/duplex-test-support/harness/security';
 
 describe('transport metrics and late guards', () => {
   beforeEach(() => {

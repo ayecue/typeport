@@ -3,7 +3,7 @@ import { Transport, type TransportOptions } from '@typeport/duplex-transport';
 import { HttpDriver } from '@typeport/duplex-client-driver-http';
 
 import type { Downstream, HttpOptions } from '../../src/index.js';
-import { type Progress, UserChannel, UserRouter } from '../calculator.client.generated.js';
+import { type Progress, UserChannel, UserRouter } from '@typeport/duplex-test-support/fixtures/calculator.client';
 import { startServer } from './server.js';
 
 class NoteCollector extends UserRouter {

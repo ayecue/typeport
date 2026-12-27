@@ -1,7 +1,7 @@
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { BinaryWriter } from '@typeport/typecast-binary';
 
-import { encodeHex, type TestFrame } from '../frames.js';
+import { encodeHex, type TestFrame } from '@typeport/duplex-test-support/harness/frames';
 
 export const U32_MAX = 0xffff_ffff;
 export const HEADER_LENGTH = 6;

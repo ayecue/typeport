@@ -4,7 +4,7 @@ import type { ProviderSender } from '@typeport/duplex-provider-strategy';
 import { SnapshotStrategy } from '@typeport/duplex-strategy-snapshot';
 import { describe, expect, it, vi } from 'vitest';
 
-import { Location, Status } from '../../duplex-channel/test/tracking.provider.generated.js';
+import { Location, Status } from '@typeport/duplex-test-support/fixtures/tracking.provider';
 import { ProviderSnapshotBinding, ProviderSnapshotBinder } from '../src/index.js';
 import { createSessionWithProbe, snapshotOptions } from './support/binding.js';
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { JsonReader } from '../src/index.js';
-import { Derived, Empty } from './empty.generated.js';
-import { writeText } from './support/values.js';
+import { Derived, Empty } from '@typeport/typecast-test-support/json/empty';
+import { writeText } from '@typeport/typecast-test-support';
 
 describe('empty structs', () => {
   it('should write and read a struct with no body fields', () => {

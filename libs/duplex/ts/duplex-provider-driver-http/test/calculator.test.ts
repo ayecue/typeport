@@ -4,8 +4,20 @@ import { ChannelError, type Transport } from '@typeport/duplex-transport';
 import { ErrorCode } from '@typeport/duplex-core';
 import { Security, SecurityRole } from '@typeport/duplex-security';
 
-import { Add, Count, Divide, DivisionFailure, Log, Sum, UserChannel } from './calculator.client.generated.js';
-import { CalculatorChannel, Phase, Progress as ProviderProgress } from './calculator.provider.generated.js';
+import {
+  Add,
+  Count,
+  Divide,
+  DivisionFailure,
+  Log,
+  Sum,
+  UserChannel
+} from '@typeport/duplex-test-support/fixtures/calculator.client';
+import {
+  CalculatorChannel,
+  Phase,
+  Progress as ProviderProgress
+} from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import { serveCalculator } from './support/calculator.js';
 import { calculate } from './support/client.js';
 import { DOWNSTREAMS } from './support/server.js';

@@ -4,11 +4,6 @@ use typedef_schema::SchemaLibrary;
 
 const EXTENSION: &str = "protocol";
 
-pub const EXTERNAL_FOLDERS: [&str; 2] = [
-    "duplex-transport-worker/test/support/echo",
-    "duplex-transport-worker/test/support/offered-echo",
-];
-
 pub struct DefinitionFolders;
 
 impl DefinitionFolders {
@@ -19,7 +14,6 @@ impl DefinitionFolders {
             &Path::new(env!("TYPEPORT_TESTS")).join("duplex/fixtures"),
             &mut folders,
         );
-        folders.extend(EXTERNAL_FOLDERS.map(|folder| Path::new(env!("DUPLEX_TS")).join(folder)));
         folders.sort();
 
         folders

@@ -63,13 +63,6 @@ impl MajorFooter {
             ordinary_tags,
         });
     }
-
-    pub(crate) fn find_item_order(&self, path: &str) -> usize {
-        self.items
-            .iter()
-            .position(|item| item.path == path)
-            .unwrap_or(usize::MAX)
-    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

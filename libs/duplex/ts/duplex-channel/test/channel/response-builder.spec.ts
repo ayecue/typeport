@@ -9,7 +9,7 @@ import {
   createConnectedProvider,
   restoreMocksAndTimers,
   zeroRandomValues
-} from '../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { MAX_BUFFERED_BYTES } from '../support/channel/capacity.js';
 import { FullBatch } from '../support/full-batch.js';
 

@@ -3,8 +3,8 @@ import { onTestFinished } from 'vitest';
 import { Transport } from '@typeport/duplex-transport';
 import type { Role } from '@typeport/duplex-core';
 import { EndpointRegistration, type InboundSlice } from '@typeport/duplex-transport/endpoint';
-import { CHANNEL, MemoryDriver } from './channel.js';
-import { TurnScheduler } from '../../../duplex-transport/test/support/scheduler.js';
+import { CHANNEL, MemoryDriver } from '@typeport/duplex-test-support/harness/channel';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 
 export function createEndpointTransport(driver = new MemoryDriver(), scheduler = new TurnScheduler()) {
   const owner = Transport.prepare(driver, { scheduler });

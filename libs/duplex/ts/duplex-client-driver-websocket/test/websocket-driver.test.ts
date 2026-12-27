@@ -6,7 +6,7 @@ import { Submission, Transport, WriteCompletion } from '@typeport/duplex-transpo
 import { ErrorCode } from '@typeport/duplex-core';
 
 import { WebSocketConnector } from '../src/index.js';
-import { Log, UserChannel } from './calculator.client.generated.js';
+import { Log, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
 import { createDriver, FakeSocket, ResponderDriver, createDriverFixture } from './support/driver.js';
 
 describe('WebSocketDriver', () => {

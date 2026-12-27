@@ -1,4 +1,4 @@
-import { startTransport } from './support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -10,11 +10,18 @@ import { BinaryReader, BinaryWriter } from '@typeport/typecast-binary';
 
 import { ChannelError } from '@typeport/duplex-transport';
 import { ErrorCode, Role } from '@typeport/duplex-core';
-import * as client from './calculator.client.generated.js';
-import { DivisionFailure, Phase } from './calculator.provider.generated.js';
-import * as provider from './calculator.provider.generated.js';
-import { DefaultLayout, Example, GREETING, PRECISION, Shape, Signal } from './layouts.generated.js';
-import * as member from './login.client.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { DivisionFailure, Phase } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import {
+  DefaultLayout,
+  Example,
+  GREETING,
+  PRECISION,
+  Shape,
+  Signal
+} from '@typeport/duplex-test-support/fixtures/layouts';
+import * as member from '@typeport/duplex-test-support/fixtures/login.client';
 import {
   addFrame,
   createConnectedClient,
@@ -26,7 +33,7 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from './support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import {
   ALIASED_BATCH,
   BATCH,
@@ -41,7 +48,15 @@ import {
   read,
   SECURE_FIXTURES
 } from './support/fixtures.js';
-import { decode, encode, encodeHex, decodeHex, encodeSlices, TestAliasTable, writeToHex } from './support/frames.js';
+import {
+  decode,
+  encode,
+  encodeHex,
+  decodeHex,
+  encodeSlices,
+  TestAliasTable,
+  writeToHex
+} from '@typeport/duplex-test-support/harness/frames';
 
 describe('defaults', () => {
   it('should apply struct field defaults', () => {

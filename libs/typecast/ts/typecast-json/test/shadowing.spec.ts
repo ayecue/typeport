@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { JsonReader, JsonValidationError } from '../src/index.js';
-import { Level } from './fill.generated.js';
-import { Reading } from './gauge.generated.js';
-import { Ruler, Unit } from './ruler.generated.js';
-import * as schema from './shadowing.generated.js';
+import { Level } from '@typeport/typecast-test-support/json/fill';
+import { Reading } from '@typeport/typecast-test-support/json/gauge';
+import { Ruler, Unit } from '@typeport/typecast-test-support/json/ruler';
+import * as schema from '@typeport/typecast-test-support/json/shadowing';
 import { convert, ruler, task } from './support/shadowing.js';
-import { readValidatedValue } from './support/values.js';
+import { readValidatedValue } from '@typeport/typecast-test-support';
 
 describe('a schema whose import aliases and types have the names of locals and globals', () => {
   it.each([

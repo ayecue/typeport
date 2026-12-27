@@ -1,9 +1,9 @@
 import { ErrorCode } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-core/wire';
 
-import { Add } from '../../calculator.client.generated.js';
-import { NO_CHECKS } from '../channel.js';
-import type { TestFrame } from '../frames.js';
+import { Add } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { NO_CHECKS } from '@typeport/duplex-test-support/harness/channel';
+import type { TestFrame } from '@typeport/duplex-test-support/harness/frames';
 import { addResponse } from '../order.js';
 
 const MAX_MESSAGE = 64;

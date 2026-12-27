@@ -34,7 +34,8 @@ internal sealed class SliceReceiver
         FrameReader reader,
         uint connection,
         byte core,
-        FragmentMark? mark = null
+        FragmentMark? mark = null,
+        PooledBuffer? lease = null
     )
     {
         var generation = sessions.Generation;
@@ -76,7 +77,7 @@ internal sealed class SliceReceiver
                 }
                 else if (core == SupportedCore.Version.Major || FrameLayout.IsStable(frame.Kind))
                 {
-                    dispatcher.Dispatch(connection, frame, mark);
+                    dispatcher.Dispatch(connection, frame, mark, lease);
                 }
                 reader.SkipFrame();
             }

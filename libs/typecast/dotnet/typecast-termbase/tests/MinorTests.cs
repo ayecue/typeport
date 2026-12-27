@@ -1,7 +1,7 @@
 using Typeport.Typecast.Binary.Errors;
-using Typeport.Typecast.Termbase.Tests.MinorsSchema;
-using static Typeport.Typecast.Termbase.Tests.Support.MinorFixture;
-using static Typeport.Typecast.Termbase.Tests.Support.TermbaseCodecFixture;
+using Typeport.Typecast.TestSupport.Termbase.MinorsSchema;
+using static Typeport.Typecast.TestSupport.Support.MinorFixture;
+using static Typeport.Typecast.TestSupport.Support.TermbaseCodecFixture;
 
 namespace Typeport.Typecast.Termbase.Tests;
 

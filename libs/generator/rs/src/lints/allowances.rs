@@ -61,28 +61,37 @@ impl AllowanceSet {
     /// Clippy's `is_approx_const`, as releases before and since 1.93 have it: the literal's digits are a constant,
     /// cut short or rounded. An allowance Clippy doesn't need costs nothing, so a literal either takes counts.
     fn is_approximate_constant(literal: &LitFloat) -> bool {
+        let Ok(value) = literal.base10_parse::<f64>() else {
+            return false;
+        };
+        let abs = value.abs();
+
+        // Every constant in `KNOWN_CONSTANTS` lies in [0.318, 6.284].
+        if !(0.3..=6.3).contains(&abs) {
+            return false;
+        }
+
         let text = literal.to_string().replace('_', "");
         let digits = text
             .strip_suffix(literal.suffix())
             .unwrap_or(&text)
             .trim_start_matches('-');
-        let Ok(value) = digits.parse::<f64>() else {
-            return false;
-        };
-        let value_text = value.to_string();
+        let value_text = abs.to_string();
         let fraction_digits = digits
             .split_once('.')
             .map_or(0, |(_, fraction)| fraction.len());
 
         Self::KNOWN_CONSTANTS.iter().any(|&(constant, min_digits)| {
+            if digits.len() <= min_digits || (abs - constant).abs() > 0.01 {
+                return false;
+            }
+
             let constant_text = constant.to_string();
 
-            digits.len() > min_digits
-                && (constant_text.starts_with(digits)
-                    || (value_text.len() > min_digits && constant_text.starts_with(&value_text))
-                    || format!("{constant:0width$.fraction_digits$}", width = digits.len())
-                        == digits
-                    || format!("{constant:.*}", digits.len().saturating_sub(2)) == digits)
+            constant_text.starts_with(digits)
+                || (value_text.len() > min_digits && constant_text.starts_with(&value_text))
+                || format!("{constant:0width$.fraction_digits$}", width = digits.len()) == digits
+                || format!("{constant:.*}", digits.len().saturating_sub(2)) == digits
         })
     }
 
@@ -107,12 +116,75 @@ impl AllowanceSet {
         *self = outer;
     }
 
+    fn may_exceed_line_limit(sig: &syn::Signature, block: &mut syn::Block) -> bool {
+        struct LineBound {
+            bound: usize,
+        }
+
+        impl VisitMut for LineBound {
+            fn visit_stmt_mut(&mut self, stmt: &mut syn::Stmt) {
+                self.bound += 3;
+                if self.bound <= AllowanceSet::MAX_LINES {
+                    visit_mut::visit_stmt_mut(self, stmt);
+                }
+            }
+
+            fn visit_arm_mut(&mut self, arm: &mut syn::Arm) {
+                self.bound += 3;
+                if self.bound <= AllowanceSet::MAX_LINES {
+                    visit_mut::visit_arm_mut(self, arm);
+                }
+            }
+
+            fn visit_field_value_mut(&mut self, field: &mut syn::FieldValue) {
+                self.bound += 2;
+                if self.bound <= AllowanceSet::MAX_LINES {
+                    visit_mut::visit_field_value_mut(self, field);
+                }
+            }
+
+            fn visit_expr_mut(&mut self, expr: &mut syn::Expr) {
+                self.bound += match expr {
+                    syn::Expr::If(_)
+                    | syn::Expr::Match(_)
+                    | syn::Expr::ForLoop(_)
+                    | syn::Expr::While(_)
+                    | syn::Expr::Loop(_)
+                    | syn::Expr::Block(_)
+                    | syn::Expr::Closure(_) => 3,
+                    syn::Expr::Call(call) => 1 + call.args.len(),
+                    syn::Expr::MethodCall(call) => 1 + call.args.len(),
+                    syn::Expr::Array(array) => 1 + array.elems.len(),
+                    syn::Expr::Tuple(tuple) => 1 + tuple.elems.len(),
+                    syn::Expr::Struct(struct_expr) => 2 + struct_expr.fields.len(),
+                    syn::Expr::Macro(_) => 4,
+                    _ => 0,
+                };
+                if self.bound <= AllowanceSet::MAX_LINES {
+                    visit_mut::visit_expr_mut(self, expr);
+                }
+            }
+        }
+
+        let mut estimator = LineBound {
+            bound: 4 + sig.inputs.len() * 2 + sig.generics.params.len() * 2,
+        };
+
+        estimator.visit_block_mut(block);
+
+        estimator.bound > Self::MAX_LINES
+    }
+
     fn allow_long_function(
         attrs: &mut Vec<Attribute>,
         vis: &syn::Visibility,
         sig: &syn::Signature,
         block: &mut syn::Block,
     ) {
+        if !Self::may_exceed_line_limit(sig, block) {
+            return;
+        }
+
         // prettyplease takes a complete file. Move the statements into it
         // temporarily so counting lines does not clone the function body.
         let mut file = syn::File {

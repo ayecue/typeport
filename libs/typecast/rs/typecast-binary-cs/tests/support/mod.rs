@@ -9,7 +9,7 @@ impl BinaryFixture {
         GeneratedFixture::with_path(
             name,
             Path::new(env!("TYPECAST")).join(format!(
-                "dotnet/typecast-binary/tests/Generated/{file}.g.cs"
+                "dotnet/typecast-test-support/src/Generated/Binary/{file}.g.cs"
             )),
             "UPDATE_CS",
             "typecast-binary-cs",

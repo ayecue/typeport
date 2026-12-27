@@ -4,10 +4,10 @@ import { collectTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SlotPool } from '../../../examples/monitoring/sinks/slots/pool.js';
-import { UserChannel } from '../../calculator.client.generated.js';
-import { NO_CHECKS, MemoryDriver } from '../../support/channel.js';
+import { UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { NO_CHECKS, MemoryDriver } from '@typeport/duplex-test-support/harness/channel';
 import { ExportSetup } from '../../support/export.js';
-import { startTransport } from '../../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 
 describe('export slots shared by several owners', () => {
   it('should export every sampler that shares a sink with default options', () => {

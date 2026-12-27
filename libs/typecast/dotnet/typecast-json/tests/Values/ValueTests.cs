@@ -3,9 +3,9 @@ using Typeport.Typecast.Core.Envelope;
 using Typeport.Typecast.Json.Envelope;
 using Typeport.Typecast.Json.Errors;
 using Typeport.Typecast.Json.Read;
-using Typeport.Typecast.Json.Tests.Support;
 using Typeport.Typecast.Json.Values;
 using Typeport.Typecast.Json.Write;
+using Typeport.Typecast.TestSupport.Support;
 
 namespace Typeport.Typecast.Json.Tests.Values;
 

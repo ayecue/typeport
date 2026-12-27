@@ -3,8 +3,8 @@ import { createEventLog } from '@typeport/duplex-event-log';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CooperativeExportSink } from '../../../examples/monitoring/sinks/cooperative/sink.js';
-import { UserChannel } from '../../calculator.client.generated.js';
-import { NO_CHECKS, restoreMocksAndTimers } from '../../support/channel.js';
+import { UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { NO_CHECKS, restoreMocksAndTimers } from '@typeport/duplex-test-support/harness/channel';
 import { ExportSetup } from '../../support/export.js';
 
 describe('stopping a sampler and its sink', () => {

@@ -1,16 +1,16 @@
-import { startTransport } from '../../../duplex-channel/test/support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { ErrorCode } from '@typeport/duplex-core';
 import { ReceiveOutcomeKind, type Submission, type RecordSecurity } from '@typeport/duplex-transport';
 import { clientWorkerAttachment } from '@typeport/duplex-client-driver-worker';
 import { providerWorkerAttachment } from '@typeport/duplex-provider-driver-worker';
 import { PortDriver } from '@typeport/duplex-transport-worker';
 
-import { Add, UserChannel } from '../../../duplex-channel/test/calculator.client.generated.js';
+import { Add, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
 import {
   CalculatorChannel,
   CalculatorRouter,
   type Add as IncomingAdd
-} from '../../../duplex-channel/test/calculator.provider.generated.js';
+} from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import { Security, SecurityRole } from '../../src/index.js';
 import type { BrowserFixtureReport, BrowserPortReport } from './reports.js';
 

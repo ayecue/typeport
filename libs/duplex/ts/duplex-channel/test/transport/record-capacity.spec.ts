@@ -12,9 +12,9 @@ import {
   settle,
   waitForSettlement,
   zeroRandomValues
-} from '../support/channel.js';
-import { encode } from '../support/frames.js';
-import { startTransport } from '../support/transport.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { encode } from '@typeport/duplex-test-support/harness/frames';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { createGaugeReader } from '../support/transport/output.js';
 import { BoundedDriver } from '../support/transport/record-capacity.js';
 

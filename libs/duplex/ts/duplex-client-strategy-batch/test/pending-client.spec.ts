@@ -1,7 +1,7 @@
 import { PendingEncoding, Bundle } from '@typeport/duplex-strategy';
 import { describe, expect, it } from 'vitest';
 
-import { Event, Notice, Position, Tracking } from '../../duplex-channel/test/tracking.client.generated.js';
+import { Event, Notice, Position, Tracking } from '@typeport/duplex-test-support/fixtures/tracking.client';
 import { ClientBatchPolicy } from '../src/index.js';
 
 describe('ClientBatchPolicy boundaries', () => {

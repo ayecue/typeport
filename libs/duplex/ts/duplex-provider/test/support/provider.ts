@@ -1,7 +1,7 @@
 import { Driver, Submission, type Receiver } from '@typeport/duplex-transport';
 
-import { ServiceRouter } from '../login.provider.generated.js';
-import { type Ask, ProviderRouter } from '../peers.provider.generated.js';
+import { ServiceRouter } from '@typeport/duplex-test-support/fixtures/login.provider';
+import { type Ask, ProviderRouter } from '@typeport/duplex-test-support/fixtures/peers.provider';
 
 export { encodeOpen, encodeClose, encodeWhoamiRequest } from './frames.js';
 

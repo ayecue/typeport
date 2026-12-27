@@ -11,8 +11,8 @@ import {
   type EndpointRegistration,
   type WritePermit
 } from '@typeport/duplex-transport/endpoint';
-import { Count } from '../calculator.provider.generated.js';
-import { CONNECTION, createBatch } from '../support/channel.js';
+import { Count } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { CONNECTION, createBatch } from '@typeport/duplex-test-support/harness/channel';
 import { createItemFrame } from '../support/channel/calculator.js';
 import { createEndpointTransport } from '../support/endpoint.js';
 import { CapacityDriver } from '../support/transport/drivers.js';

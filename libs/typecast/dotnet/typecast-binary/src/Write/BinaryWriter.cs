@@ -1,6 +1,8 @@
 #nullable enable
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Typeport.Typecast.Binary.Values;
 using Typeport.Typecast.Core.Imports;
@@ -65,13 +67,19 @@ public sealed class BinaryWriter
 
     public byte[] Buffer => buffer;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void Reserve(int length)
     {
-        var end = checked(offset + length);
-        if (end <= buffer.Length)
+        if ((uint)(buffer.Length - offset) < (uint)length)
         {
-            return;
+            Grow(length);
         }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void Grow(int length)
+    {
+        var end = checked(offset + length);
         if (end > maxCapacity)
             throw new CapacityExceededException();
         var capacity = buffer.Length;
@@ -271,16 +279,15 @@ public sealed class BinaryWriter
     public void WriteFixed32(uint value)
     {
         Reserve(4);
-        for (var index = 0; index < 4; index++)
-        {
-            buffer[offset++] = (byte)(value >> (index * 8));
-        }
+        BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(offset, 4), value);
+        offset += 4;
     }
 
     public void WriteFixed64(ulong value)
     {
-        WriteFixed32((uint)value);
-        WriteFixed32((uint)(value >> 32));
+        Reserve(8);
+        BinaryPrimitives.WriteUInt64LittleEndian(buffer.AsSpan(offset, 8), value);
+        offset += 8;
     }
 
     public void FinishLength(int position)

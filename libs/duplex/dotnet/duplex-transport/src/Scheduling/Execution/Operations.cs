@@ -18,6 +18,9 @@ public static class HubScheduler
     /// <summary>Throws if the calling thread does not own the hub.</summary>
     public static void VerifyOwner(this Hub hub) => hub.VerifyOwner();
 
+    /// <summary>True once <see cref="Hub.Start"/> has transferred ownership to a dedicated thread.</summary>
+    public static bool IsDedicated(this Hub hub) => hub.Owner.IsDedicated;
+
     /// <summary>Identifies a refused startup by the <see cref="Hub.StopToken"/> on the inner exception.</summary>
     public static InvalidOperationException CreateRefusal(this Hub hub) => hub.CreateRefusal();
 }

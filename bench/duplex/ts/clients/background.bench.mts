@@ -8,7 +8,7 @@ import { LoadProcess, Workload, WORKLOAD_NAMES } from './load/process.mjs';
 import { ServerProcess, Runtime, RUNTIME_NAMES, ServerMode } from './server/process.mjs';
 
 const CLIENT_COUNT = 10;
-const RUNTIMES = [Runtime.Node, Runtime.Rust] as const;
+const RUNTIMES = [Runtime.Node, Runtime.Rust, Runtime.Dotnet] as const;
 const encryption = new Encryption(EncryptionName.None);
 
 const connectSmall: CreateClient = (port) => ConfirmClient.connect(port, encryption, createConfirm(32));
@@ -68,11 +68,13 @@ test(`should respond to ${CLIENT_COUNT} clients beside large requests`, async ({
   const large = await ServerProcess.start(Runtime.Node, ServerMode.Owned, encryption);
   const rust = await ServerProcess.start(Runtime.Rust, ServerMode.Owned, encryption);
   const rustBorrowServer = await ServerProcess.start(Runtime.Rust, ServerMode.Borrowed, encryption);
+  const dotnet = await ServerProcess.start(Runtime.Dotnet, ServerMode.Owned, encryption);
   const nodePool = await connect(node);
   const clusterPool = await connect(cluster);
   const isolatedPool = await connect(smallRequestServer);
   const rustPool = await connect(rust);
   const borrowedPool = await connect(rustBorrowServer);
+  const dotnetPool = await connect(dotnet);
 
   await bench.compare(
     nodePool.register(bench, 'node', createLoadHooks(node, Workload.Large)),
@@ -80,6 +82,7 @@ test(`should respond to ${CLIENT_COUNT} clients beside large requests`, async ({
     isolatedPool.register(bench, 'node with a process for large requests', createLoadHooks(large, Workload.Large)),
     rustPool.register(bench, 'rust', createLoadHooks(rust, Workload.Large)),
     borrowedPool.register(bench, 'rust with borrowed requests', createLoadHooks(rustBorrowServer, Workload.Large)),
+    dotnetPool.register(bench, 'dotnet', createLoadHooks(dotnet, Workload.Large)),
     ClientPool.createOptions(CLIENT_COUNT)
   );
 });

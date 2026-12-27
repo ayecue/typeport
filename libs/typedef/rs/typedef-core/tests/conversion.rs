@@ -1,6 +1,6 @@
-use crate::support::RuleConversion;
-use crate::support::conversion::{Migration, newer, older};
-use crate::support::task::TaskFixture;
+use typedef_test_support::fixtures::RuleConversion;
+use typedef_test_support::fixtures::conversion::{Migration, newer, older};
+use typedef_test_support::fixtures::task::TaskFixture;
 
 #[test]
 fn should_fill_copy_and_map_fields_going_up() {

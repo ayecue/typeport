@@ -1,7 +1,7 @@
 using System.Net;
-using Typeport.Duplex.Bench.Clients;
 using static Typeport.Duplex.Provider.Driver.Stream.Tests.Support.Lifetime.TlsSetup;
 using static Typeport.Duplex.Provider.Driver.Stream.Tests.Support.TcpSetup;
+using ClientTls = Typeport.Duplex.TestSupport.Drivers.TestTls;
 
 namespace Typeport.Duplex.Provider.Driver.Stream.Tests.Lifetime;
 

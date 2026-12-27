@@ -1,6 +1,8 @@
 mod fields;
 mod types;
 
+use std::collections::HashMap;
+
 pub use fields::{Bit, BlockPlan, FieldPlan, FieldValue, FieldsPlan, FlagWidth, Presence};
 use typedef_schema::{AdditionTable, Field, RequirementTable, Schema, TypeRef};
 pub use types::{MemberPlan, PayloadPlan, TypeContent, TypePlan, VariantPlan};
@@ -28,6 +30,7 @@ pub struct BinaryLayout<'s> {
     additions: &'s AdditionTable,
     flag_width: FlagWidth,
     types: Vec<TypePlan<'s>>,
+    type_index: HashMap<&'s str, usize>,
     requirements: RequirementTable<'s>,
     uses_utf16_le: bool,
 }
@@ -56,15 +59,23 @@ impl<'s> BinaryLayout<'s> {
             return Err(EncodingRevisionError { revision });
         }
 
+        let types: Vec<_> = schema
+            .types()
+            .iter()
+            .map(|declaration| TypePlan::new(schema, additions, flag_width, declaration))
+            .collect();
+        let type_index = types
+            .iter()
+            .enumerate()
+            .map(|(index, plan)| (plan.name(), index))
+            .collect();
+
         Ok(Self {
             schema,
             additions,
             flag_width,
-            types: schema
-                .types()
-                .iter()
-                .map(|declaration| TypePlan::new(schema, additions, flag_width, declaration))
-                .collect(),
+            types,
+            type_index,
             requirements: RequirementTable::new(schema),
             uses_utf16_le: schema.uses_utf16_le(),
         })
@@ -92,7 +103,7 @@ impl<'s> BinaryLayout<'s> {
 
     #[must_use]
     pub fn find_type(&self, name: &str) -> Option<&TypePlan<'s>> {
-        self.types.iter().find(|plan| plan.name() == name)
+        self.type_index.get(name).map(|&index| &self.types[index])
     }
 
     #[must_use]

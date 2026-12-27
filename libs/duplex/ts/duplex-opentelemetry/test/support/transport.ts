@@ -1,7 +1,7 @@
 import { getTransportMetrics } from '@typeport/duplex-metrics-transport';
-import { CalculatorChannel } from '../../../duplex-channel/test/calculator.provider.generated.js';
-import { MemoryDriver } from '../../../duplex-channel/test/support/channel.js';
-import { startTransport } from '../../../duplex-channel/test/support/transport.js';
+import { CalculatorChannel } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { MemoryDriver } from '@typeport/duplex-test-support/harness/channel';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { CHANNEL_OPTIONS, TRANSPORT_OPTIONS } from './peers.js';
 
 export class TrackedTransport {

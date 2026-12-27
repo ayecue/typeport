@@ -1,8 +1,8 @@
 import { JsonReader, JsonValue, JsonWriter, type JsonValueCodec } from '@typeport/typecast-json';
 import { expect, test } from 'vitest';
 
-import { Settings } from '../../../libs/typecast/ts/typecast-json/test/declarations.generated.js';
-import { createSettings } from '../../../libs/typecast/ts/typecast-json/test/support/values.js';
+import { Settings } from '@typeport/typecast-test-support/json/declarations';
+import { createSettings } from '@typeport/typecast-test-support';
 import { SIZES, TEXTS, countRounds, createBytes, createText, repeat } from './support/values.mjs';
 
 const ITEM_COUNT = 4096;
@@ -29,17 +29,23 @@ function addSample<T>(name: string, codec: JsonValueCodec<T>, value: T, rounds =
 addSample('settings', settingsCodec, settings, 100);
 addSample('1000 settings', JsonValue.createList(settingsCodec), Array.from({ length: 1000 }, createSettings));
 
-for (const [name, pattern] of Object.entries({ ...TEXTS, escaped: 'a line\n"quoted"\t' }))
+for (const [name, pattern] of Object.entries({
+  ...TEXTS,
+  source: '    let value = compute(input, 42);\n',
+  escaped: 'a line\n"quoted"\t'
+}))
   for (const size of SIZES)
     addSample(`${name} text of ${size} bytes`, JsonValue.string, createText(pattern, size), countRounds(size));
 
 const f32Values = indices.map((item) => Math.fround(item + 1 / 3));
 const f64Values = indices.map((item) => item * 1.1);
 const u32Values = indices.map((item) => item * 7919);
+const u64Values = indices.map((item) => BigInt(item) * 1_000_000_007n);
 
 addSample(`${ITEM_COUNT} f32 values`, JsonValue.createList(JsonValue.f32), f32Values);
 addSample(`${ITEM_COUNT} f64 values`, JsonValue.createList(JsonValue.f64), f64Values);
 addSample(`${ITEM_COUNT} u32 values`, JsonValue.createList(JsonValue.u32), u32Values);
+addSample(`${ITEM_COUNT} u64 values`, JsonValue.createList(JsonValue.u64), u64Values);
 
 for (const size of SIZES) addSample(`${size} bytes`, JsonValue.bytes, createBytes(size), countRounds(size));
 

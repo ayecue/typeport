@@ -1,7 +1,7 @@
 import { FrameKind } from '@typeport/duplex-core/wire';
 
-import type { MemoryDriver } from '../channel.js';
-import type { TestFrame } from '../frames.js';
+import type { MemoryDriver } from '@typeport/duplex-test-support/harness/channel';
+import type { TestFrame } from '@typeport/duplex-test-support/harness/frames';
 
 export function takeFrames(driver: MemoryDriver): TestFrame[] {
   return driver.take().flatMap((batch) => batch.frames);

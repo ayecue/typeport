@@ -8,8 +8,8 @@ import {
 } from '@typeport/duplex-transport';
 
 import { ClientChannel } from '@typeport/duplex-client';
-import * as vaultClient from '../../vault.client.generated.js';
-import { NO_CHECKS } from '../channel.js';
+import * as vaultClient from '@typeport/duplex-test-support/fixtures/vault.client';
+import { NO_CHECKS } from '@typeport/duplex-test-support/harness/channel';
 import { REPLY, START } from './handshake.js';
 
 export const SEAL_MARKER = 0x5a;

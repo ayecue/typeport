@@ -30,7 +30,12 @@ internal sealed class FrameDispatcher
         this.sender = sender;
     }
 
-    public void Dispatch(uint connection, Frame frame, FragmentMark? mark)
+    public void Dispatch(
+        uint connection,
+        Frame frame,
+        FragmentMark? mark,
+        PooledBuffer? lease = null
+    )
     {
         if (frame.Control != null)
         {
@@ -55,7 +60,7 @@ internal sealed class FrameDispatcher
         var store = current.Exchanges;
         if (frame.Kind != FrameKind.Message)
         {
-            DispatchExchange(store, frame);
+            DispatchExchange(store, frame, lease);
             return;
         }
         var type = catalog.FindInbound(frame.TypeId);
@@ -64,7 +69,7 @@ internal sealed class FrameDispatcher
             if (type != null && !type.HasResponse)
             {
                 if (store.TryReserveInput())
-                    notifications.Enqueue(dispatch, current, type, frame, mark);
+                    notifications.Enqueue(dispatch, current, type, frame, mark, lease);
                 else
                     lifecycle.Close(ErrorCode.Overload, true);
             }
@@ -85,10 +90,10 @@ internal sealed class FrameDispatcher
             sender.Reject(lifecycle, current, exchangeId, ErrorCode.Overload);
             return;
         }
-        requests.Enqueue(dispatch, current, type, frame);
+        requests.Enqueue(dispatch, current, type, frame, lease);
     }
 
-    private void DispatchExchange(ExchangeStore store, Frame frame)
+    private void DispatchExchange(ExchangeStore store, Frame frame, PooledBuffer? lease)
     {
         var id = frame.Id!.Value;
         switch (frame.Kind)
@@ -104,10 +109,10 @@ internal sealed class FrameDispatcher
                 break;
             case FrameKind.MessageItem:
             case FrameKind.MessageEnd:
-                store.FindRequest(id)?.Receive(dispatch, frame);
+                store.FindRequest(id)?.Receive(dispatch, frame, lease);
                 break;
             default:
-                store.FindCall(id)?.Receive(dispatch, frame);
+                store.FindCall(id)?.Receive(dispatch, frame, lease);
                 break;
         }
     }

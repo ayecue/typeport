@@ -55,9 +55,9 @@ public static partial class JsonValue
             {
                 writer.BeginArray();
 
-                foreach (var entry in value)
+                for (var index = 0; index < value.Count; index++)
                 {
-                    item.Write(writer, entry);
+                    item.Write(writer, value[index]);
                 }
 
                 writer.EndArray();
@@ -86,14 +86,30 @@ public static partial class JsonValue
             {
                 writer.BeginObject();
 
-                foreach (var entry in entries)
+                var versioned = key as IVersionedJsonKeyCodec<K>;
+                if (entries is Dictionary<K, V> dictionary)
                 {
-                    writer.WriteKey(
-                        key is IVersionedJsonKeyCodec<K> versionedCodec
-                            ? versionedCodec.GetText(entry.Key, writer.Minor)
-                            : key.GetText(entry.Key)
-                    );
-                    value.Write(writer, entry.Value);
+                    foreach (var entry in dictionary)
+                    {
+                        writer.WriteKey(
+                            versioned != null
+                                ? versioned.GetText(entry.Key, writer.Minor)
+                                : key.GetText(entry.Key)
+                        );
+                        value.Write(writer, entry.Value);
+                    }
+                }
+                else
+                {
+                    foreach (var entry in entries)
+                    {
+                        writer.WriteKey(
+                            versioned != null
+                                ? versioned.GetText(entry.Key, writer.Minor)
+                                : key.GetText(entry.Key)
+                        );
+                        value.Write(writer, entry.Value);
+                    }
                 }
 
                 writer.EndObject();

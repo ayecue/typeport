@@ -1,7 +1,16 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ChannelError } from '@typeport/duplex-transport';
 
-import { Add, Count, Divide, DivisionFailure, Log, Phase, Quotient, Sum } from './calculator.client.generated.js';
+import {
+  Add,
+  Count,
+  Divide,
+  DivisionFailure,
+  Log,
+  Phase,
+  Quotient,
+  Sum
+} from '@typeport/duplex-test-support/fixtures/calculator.client';
 import { BUILD_TIMEOUT, CalculatorExample } from './support/example.js';
 import { calculate, calculators } from './support/calculator.js';
 

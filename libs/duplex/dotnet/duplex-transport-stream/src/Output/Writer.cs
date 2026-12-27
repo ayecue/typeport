@@ -2,13 +2,14 @@
 using System;
 using System.Net.Sockets;
 using System.Threading;
+using System.Threading.Tasks;
 using Typeport.Typecast.Stream.Read;
 
 namespace Typeport.Duplex.Internal.IO.Stream;
 
 /// <summary>
-/// Owns one record at a time. Writes a small one directly while the socket is writable, and the others on a writer
-/// thread, which posts their completion.
+/// Owns one record at a time. Writes a small one directly while the socket is writable, larger socket writes
+/// asynchronously on the thread pool, and non-socket writes on a writer thread.
 /// </summary>
 internal sealed class BatchWriter
 {
@@ -29,11 +30,13 @@ internal sealed class BatchWriter
     private readonly OutputRecord output = new();
     private IDriverReceiver? receiver;
     private byte[]? pendingRecord;
+    private byte[]? pendingRemainder;
     private ulong pendingSequence;
     private long queuedBytes;
     private bool isOutstanding;
     private bool isNotificationRequested;
     private bool isClosing;
+    private bool isWritingAsync;
     private Thread? thread;
 
     /// <param name="end">Runs without a lock after the last write.</param>
@@ -82,9 +85,9 @@ internal sealed class BatchWriter
                 return Submission.Fail(ErrorCode.Overload);
             try
             {
-                if (TryWriteDirectly(record))
+                if (TryWriteDirectly(record, out var remainder))
                     return Submission.Complete;
-                QueueRecord(record, sequence);
+                QueueRecord(record, remainder, sequence);
                 return Submission.Pending;
             }
             catch (Exception)
@@ -111,14 +114,14 @@ internal sealed class BatchWriter
         }
     }
 
-    /// <summary>Refuses further records. Returns true if a thread still writes the last one and then ends.</summary>
+    /// <summary>Refuses further records. Returns true if a writer still writes the last one and then ends.</summary>
     public bool Close()
     {
         lock (syncRoot)
         {
             isClosing = true;
             Monitor.Pulse(syncRoot);
-            return thread != null;
+            return thread != null || isWritingAsync;
         }
     }
 
@@ -128,35 +131,64 @@ internal sealed class BatchWriter
         lock (syncRoot)
         {
             isClosing = true;
-            if (pendingRecord != null)
+            if (pendingRecord != null || pendingRemainder != null)
             {
                 pendingRecord = null;
+                pendingRemainder = null;
                 Interlocked.Exchange(ref queuedBytes, 0);
             }
             Monitor.Pulse(syncRoot);
         }
     }
 
-    /// <summary>Waking the writer thread costs more than a small write. The caller must own the lock.</summary>
-    private bool TryWriteDirectly(byte[] record)
+    /// <summary>Waking the writer costs more than a small write. The caller must own the lock.</summary>
+    private bool TryWriteDirectly(byte[] record, out byte[]? remainder)
     {
+        remainder = null;
         if (socket == null || record.Length >= MinWritableBytes)
             return false;
-        if (record.Length + output.Begin(record.Length) > MinWritableBytes)
+        var total = output.PrepareJoined(record);
+        if (total > MinWritableBytes)
             return false;
-        if (!socket.Poll(0, SelectMode.SelectWrite))
+        var byteCount = socket.Send(output.Buffer, 0, total, SocketFlags.None, out var error);
+        if (error == SocketError.Success && byteCount == total)
+            return true;
+        if (error == SocketError.WouldBlock || (error == SocketError.Success && byteCount == 0))
             return false;
-        output.Write(stream, record);
-        return true;
+        if (error == SocketError.Success && byteCount > 0)
+        {
+            var tailLength = total - byteCount;
+            remainder = new byte[tailLength];
+            Buffer.BlockCopy(output.Buffer, byteCount, remainder, 0, tailLength);
+            return false;
+        }
+        throw new SocketException((int)error);
     }
 
     /// <summary>The caller must own the lock.</summary>
-    private void QueueRecord(byte[] record, ulong sequence)
+    private void QueueRecord(byte[] record, byte[]? remainder, ulong sequence)
     {
-        pendingRecord = record;
+        if (remainder != null)
+        {
+            pendingRemainder = remainder;
+            Interlocked.Exchange(ref queuedBytes, remainder.Length);
+        }
+        else
+        {
+            pendingRecord = record;
+            Interlocked.Exchange(ref queuedBytes, record.Length);
+        }
         pendingSequence = sequence;
         isOutstanding = true;
-        Interlocked.Exchange(ref queuedBytes, record.Length);
+        if (socket != null)
+        {
+            if (!isWritingAsync)
+            {
+                isWritingAsync = true;
+                _ = Task.Run(WriteSocketAsync);
+            }
+            return;
+        }
         if (thread != null)
         {
             Monitor.Pulse(syncRoot);
@@ -165,6 +197,85 @@ internal sealed class BatchWriter
         var writer = new Thread(Write) { IsBackground = true, Name = threadName };
         writer.Start();
         thread = writer;
+    }
+
+    private async Task WriteSocketAsync()
+    {
+        FailureCategory? failure = null;
+        var shouldEnd = false;
+        while (true)
+        {
+            byte[]? record;
+            byte[]? remainder;
+            ulong sequence;
+            lock (syncRoot)
+            {
+                record = pendingRecord;
+                pendingRecord = null;
+                remainder = pendingRemainder;
+                pendingRemainder = null;
+                sequence = pendingSequence;
+                if (record == null && remainder == null)
+                {
+                    isWritingAsync = false;
+                    shouldEnd = isClosing;
+                    break;
+                }
+            }
+            failure =
+                remainder != null
+                    ? await WriteRawAsync(remainder).ConfigureAwait(false)
+                    : await WriteRecordAsync(record!).ConfigureAwait(false);
+            HandleWrite(sequence, failure);
+            if (failure != null)
+            {
+                lock (syncRoot)
+                {
+                    isWritingAsync = false;
+                }
+                shouldEnd = true;
+                break;
+            }
+        }
+        if (shouldEnd)
+            end(failure);
+    }
+
+    private async ValueTask<FailureCategory?> WriteRawAsync(byte[] bytes)
+    {
+        var stage = FailureCategory.Write;
+        try
+        {
+#if NET8_0_OR_GREATER
+            await stream.WriteAsync(bytes.AsMemory()).ConfigureAwait(false);
+#else
+            await stream.WriteAsync(bytes, 0, bytes.Length).ConfigureAwait(false);
+#endif
+            stage = FailureCategory.Flush;
+            await stream.FlushAsync().ConfigureAwait(false);
+            return null;
+        }
+        catch (Exception)
+        {
+            return stage;
+        }
+    }
+
+    private async ValueTask<FailureCategory?> WriteRecordAsync(byte[] record)
+    {
+        var stage = FailureCategory.Write;
+        try
+        {
+            output.Begin(record.Length);
+            await output.WriteAsync(stream, record).ConfigureAwait(false);
+            stage = FailureCategory.Flush;
+            await stream.FlushAsync().ConfigureAwait(false);
+            return null;
+        }
+        catch (Exception)
+        {
+            return stage;
+        }
     }
 
     /// <summary>

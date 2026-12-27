@@ -1,12 +1,12 @@
 import { Role } from '@typeport/duplex-core';
 import { SnapshotStrategy } from '@typeport/duplex-strategy-snapshot';
 
-import { TurnScheduler } from '../../../../duplex-transport/test/support/scheduler.js';
-import { ObserverChannel, Position } from '../../tracking.client.generated.js';
-import { ack, MemoryDriver, NO_CHECKS, NO_CONNECTION } from '../channel.js';
-import { encodeFrame } from '../frames.js';
-import { deliverTracking } from '../tracking.js';
-import { startTransport } from '../transport.js';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
+import { ObserverChannel, Position } from '@typeport/duplex-test-support/fixtures/tracking.client';
+import { ack, MemoryDriver, NO_CHECKS, NO_CONNECTION } from '@typeport/duplex-test-support/harness/channel';
+import { encodeFrame } from '@typeport/duplex-test-support/harness/frames';
+import { deliverTracking } from '@typeport/duplex-test-support/harness/tracking';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { createGaugeReader } from '../transport/output.js';
 import { deliveryLimits, frame, manual } from './tracking.js';
 

@@ -32,14 +32,17 @@ public sealed class EndpointDispatch
     }
 
     /// <summary>Read the frame body only during dispatch. Transport can compact it while queued.</summary>
-    public void Enqueue(Action task, Frame? frame = null)
+    public void Enqueue(Action task, Frame? frame = null, PooledBuffer? lease = null)
     {
         hub.VerifyOwner();
-        order?.Add(
+        if (order == null)
+            return;
+        order.Add(
             new DispatchEntry(
                 task ?? throw new ArgumentNullException(nameof(task)),
                 frame,
-                owner: this
+                owner: this,
+                lease: lease
             )
         );
     }
@@ -48,15 +51,23 @@ public sealed class EndpointDispatch
     /// An incomplete notification may fill its reserved position once. A foreign, filled or expired
     /// mark places the work at the end of the queue. Transport owns the frame body until dispatch.
     /// </summary>
-    public void Enqueue(IDispatchWork work, Frame frame, FragmentMark? mark = null)
+    public void Enqueue(
+        IDispatchWork work,
+        Frame frame,
+        FragmentMark? mark = null,
+        PooledBuffer? lease = null
+    )
     {
         hub.VerifyOwner();
-        order?.Add(
+        if (order == null)
+            return;
+        order.Add(
             new DispatchEntry(
                 null,
                 frame,
                 work ?? throw new ArgumentNullException(nameof(work)),
-                this
+                this,
+                lease: lease
             ),
             mark
         );

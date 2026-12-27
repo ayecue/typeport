@@ -14,8 +14,8 @@ import {
   Settings,
   SettingsOverlay,
   Tool
-} from './declarations.generated.js';
-import { createSettings, readValidatedValue, writeText } from './support/values.js';
+} from '@typeport/typecast-test-support/json/declarations';
+import { createSettings, readValidatedValue, writeText } from '@typeport/typecast-test-support';
 
 describe('declarations', () => {
   it('should read a struct back as it was written', () => {

@@ -40,4 +40,18 @@ public class PolicyTests
             policy.SelectPending(Position.MessageType, current)
         );
     }
+
+    [Fact]
+    public void should_describe_valid_provider_requests_and_report_snapshot_support()
+    {
+        var tracking = new ProviderBatchPolicy(TestSupport.Tracking.Provider.Tracking.Definition);
+        Assert.True(tracking.SupportsSnapshot(Status.MessageType, new SendSession(1, 1)));
+        Assert.False(tracking.SupportsSnapshot(Notice.MessageType, new SendSession(1, 1)));
+
+        var calc = new ProviderBatchPolicy(TestSupport.Calculator.Provider.Calculation.Definition);
+        var confirm = calc.DescribeRequest(TestSupport.Calculator.Provider.Confirm.MessageType);
+        Assert.Equal(TestSupport.Calculator.Provider.Confirm.MessageType.Id, confirm.MessageId);
+        Assert.False(confirm.IsPrompt);
+        Assert.Equal(long.MaxValue, confirm.BodyLimit);
+    }
 }

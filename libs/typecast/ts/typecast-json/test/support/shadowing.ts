@@ -1,7 +1,7 @@
 import { type JsonReader } from '../../src/index.js';
-import { Level, Task } from '../fill.generated.js';
-import { Ruler } from '../ruler.generated.js';
-import { readValidatedValue, writeText } from './values.js';
+import { Level, Task } from '@typeport/typecast-test-support/json/fill';
+import { Ruler } from '@typeport/typecast-test-support/json/ruler';
+import { readValidatedValue, writeText } from '@typeport/typecast-test-support';
 
 export function convert<T>(value: Parameters<typeof writeText>[0], read: (reader: JsonReader) => T): T {
   return readValidatedValue(read, writeText(value));

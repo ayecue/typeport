@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import * as newer from './conversion.newer.generated.js';
-import * as older from './conversion.older.generated.js';
-import { createTask, RuleConversion } from './support/conversion.js';
+import { createTask, RuleConversion } from '@typeport/typedef-test-support';
+import * as newer from '@typeport/typedef-test-support/conversion/newer';
+import * as older from '@typeport/typedef-test-support/conversion/older';
 
 describe('rule conversion', () => {
   it('should fill, copy and map fields going up', () => {

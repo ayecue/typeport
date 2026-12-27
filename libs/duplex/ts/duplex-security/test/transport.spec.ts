@@ -1,5 +1,5 @@
 import { Relay } from '@typeport/duplex-relay';
-import { startTransport } from '../../duplex-channel/test/support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { Bundle, ChannelError, Submission, Transport } from '@typeport/duplex-transport';
 import { EndpointRegistration, FrameReader, NO_LIMIT, type InboundSlice } from '@typeport/duplex-transport/endpoint';
 import { SecurityLevel, ErrorCode, Role } from '@typeport/duplex-core';
@@ -10,8 +10,8 @@ import { PortDriver } from '@typeport/duplex-transport-worker';
 import { SnapshotStrategy } from '@typeport/duplex-strategy-snapshot';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import * as client from '../../duplex-channel/test/calculator.client.generated.js';
-import * as provider from '../../duplex-channel/test/calculator.provider.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   Adder,
   Logger,
@@ -19,11 +19,11 @@ import {
   NO_CHECKS,
   restoreMocksAndTimers,
   zeroRandomValues
-} from '../../duplex-channel/test/support/channel.js';
-import { encodeHex } from '../../duplex-channel/test/support/frames.js';
-import { Tracker } from '../../duplex-channel/test/support/tracking.js';
-import * as tracking from '../../duplex-channel/test/tracking.client.generated.js';
-import { TrackerChannel } from '../../duplex-channel/test/tracking.provider.generated.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { encodeHex } from '@typeport/duplex-test-support/harness/frames';
+import { Tracker } from '@typeport/duplex-test-support/harness/tracking';
+import * as tracking from '@typeport/duplex-test-support/fixtures/tracking.client';
+import { TrackerChannel } from '@typeport/duplex-test-support/fixtures/tracking.provider';
 import { EntropyUnavailable, Security, SecurityRole } from '../src/index.js';
 import {
   CLIENT_IDENTITY,
@@ -34,7 +34,7 @@ import {
   createTransports,
   fixtures,
   tamperByte
-} from './support/security.js';
+} from '@typeport/duplex-test-support/harness/security';
 
 beforeEach(zeroRandomValues);
 

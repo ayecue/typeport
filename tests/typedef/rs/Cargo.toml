@@ -5,10 +5,14 @@ edition.workspace = true
 publish = false
 
 [dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true
 typecast-binary.workspace = true
 typecast-core.workspace = true
 typecast-json.workspace = true
+typecast-test-support.workspace = true
 typedef-core.workspace = true
+typedef-test-support.workspace = true
 
 [lints]
 workspace = true

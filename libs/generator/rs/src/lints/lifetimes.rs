@@ -1,15 +1,33 @@
 use proc_macro2::{Ident, TokenStream, TokenTree};
-use quote::ToTokens;
-use syn::visit_mut::VisitMut;
+use syn::visit_mut::{self, VisitMut};
 use syn::{GenericParam, ItemImpl, Lifetime};
 
 /// Writes `'_` for an impl's lifetime that its header names once and nothing else names, as
 /// `clippy::elidable_lifetime_names` requires: `impl<'a> Metadata for Log<'a>` becomes `impl Metadata for Log<'_>`.
 pub(crate) struct LifetimeElision;
 
-impl LifetimeElision {
-    fn count_uses(tokens: TokenStream, name: &Ident) -> usize {
-        let mut count = 0;
+struct LifetimeCounter<'a> {
+    candidates: &'a [Ident],
+    counts: Vec<usize>,
+}
+
+impl<'a> LifetimeCounter<'a> {
+    fn new(candidates: &'a [Ident]) -> Self {
+        Self {
+            candidates,
+            counts: vec![0; candidates.len()],
+        }
+    }
+
+    fn record_ident(&mut self, ident: &Ident) {
+        for (index, candidate) in self.candidates.iter().enumerate() {
+            if ident == candidate {
+                self.counts[index] += 1;
+            }
+        }
+    }
+
+    fn scan_tokens(&mut self, tokens: TokenStream) {
         let mut after_apostrophe = false;
 
         for token in tokens {
@@ -19,40 +37,64 @@ impl LifetimeElision {
 
                     continue;
                 }
-                TokenTree::Ident(ident) if after_apostrophe && ident == *name => count += 1,
-                TokenTree::Group(group) => count += Self::count_uses(group.stream(), name),
+                TokenTree::Ident(ident) if after_apostrophe => self.record_ident(&ident),
+                TokenTree::Group(group) => self.scan_tokens(group.stream()),
                 _ => {}
             }
 
             after_apostrophe = false;
         }
+    }
+}
 
-        count
+impl VisitMut for LifetimeCounter<'_> {
+    fn visit_lifetime_mut(&mut self, lifetime: &mut Lifetime) {
+        self.record_ident(&lifetime.ident);
     }
 
-    fn is_elidable(item: &ItemImpl, name: &Ident) -> bool {
-        let header_uses = Self::count_uses(item.self_ty.to_token_stream(), name)
-            + item.trait_.as_ref().map_or(0, |(_, path, _)| {
-                Self::count_uses(path.to_token_stream(), name)
-            });
-
-        header_uses == 1 && Self::count_uses(item.to_token_stream(), name) == 2
+    fn visit_macro_mut(&mut self, mac: &mut syn::Macro) {
+        self.scan_tokens(mac.tokens.clone());
     }
+}
 
+impl LifetimeElision {
     fn elide(item: &mut ItemImpl) {
-        let elidable: Vec<Ident> = item
+        let candidates: Vec<Ident> = item
             .generics
             .params
             .iter()
             .filter_map(|param| match param {
                 GenericParam::Lifetime(param)
-                    if param.bounds.is_empty()
-                        && param.attrs.is_empty()
-                        && Self::is_elidable(item, &param.lifetime.ident) =>
+                    if param.bounds.is_empty() && param.attrs.is_empty() =>
                 {
                     Some(param.lifetime.ident.clone())
                 }
                 _ => None,
+            })
+            .collect();
+
+        if candidates.is_empty() {
+            return;
+        }
+
+        let mut header_counter = LifetimeCounter::new(&candidates);
+
+        header_counter.visit_type_mut(&mut item.self_ty);
+        if let Some((_, path, _)) = &mut item.trait_ {
+            header_counter.visit_path_mut(path);
+        }
+        let header_counts = header_counter.counts;
+
+        let mut total_counter = LifetimeCounter::new(&candidates);
+
+        visit_mut::visit_item_impl_mut(&mut total_counter, item);
+        let total_counts = total_counter.counts;
+
+        let elidable: Vec<Ident> = candidates
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, ident)| {
+                (header_counts[index] == 1 && total_counts[index] == 2).then_some(ident)
             })
             .collect();
 

@@ -2,8 +2,8 @@ import { DeliveryStatus } from '@typeport/duplex-strategy';
 import { describe, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ErrorCode, Role } from '@typeport/duplex-core';
 import { ChannelError } from '@typeport/duplex-transport';
-import { Echo, Event, ObserverChannel, Position } from '../../duplex-channel/test/tracking.client.generated.js';
-import { Position as ForeignPosition } from '../../duplex-channel/test/tracking.provider.generated.js';
+import { Echo, Event, ObserverChannel, Position } from '@typeport/duplex-test-support/fixtures/tracking.client';
+import { Position as ForeignPosition } from '@typeport/duplex-test-support/fixtures/tracking.provider';
 import {
   ack,
   MemoryDriver,
@@ -12,11 +12,11 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../../duplex-channel/test/support/channel.js';
-import { deliverTracking } from '../../duplex-channel/test/support/tracking.js';
-import { startTransport } from '../../duplex-channel/test/support/transport.js';
-import { CallbackCodec } from '../../duplex-channel/test/support/callback-codec.js';
-import { limits, options } from '../../duplex-strategy-snapshot/test/support/options.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { deliverTracking } from '@typeport/duplex-test-support/harness/tracking';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
+import { CallbackCodec } from '@typeport/duplex-test-support/harness/callback-codec';
+import { limits, options } from '@typeport/duplex-test-support/harness/snapshot-options';
 import { ClientSnapshotBinder, SnapshotStrategy } from '../src/index.js';
 
 describe('client snapshot submissions', () => {

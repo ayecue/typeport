@@ -4,7 +4,7 @@ import { Hub } from '../../src/hub/runtime.js';
 import type { EndpointDispatch } from '../../src/dispatch/endpoint.js';
 import { WorkQueue, type Work } from '../../src/dispatch/queue.js';
 import { TransportDispatch } from '../../src/dispatch/transport.js';
-import { TurnScheduler } from './scheduler.js';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 import { CycleReads } from './work-queue.js';
 
 export function createDispatch() {

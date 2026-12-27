@@ -21,6 +21,7 @@ internal sealed class InputRetention
         public int Count;
         public long Length;
         public long Last;
+        public int BufferLength;
     }
 
     /// <summary>
@@ -49,7 +50,7 @@ internal sealed class InputRetention
         var isCovered =
             Position + Count > chargedEnd && Count > 0 && entries[^1].Body.Array == buffer;
         if (buffer != null && !isCovered)
-            unchargedBytes += buffer.Length;
+            unchargedBytes += entry.BufferLength;
         entries.Add(entry);
     }
 
@@ -84,7 +85,7 @@ internal sealed class InputRetention
                 continue;
             if (entry.HasExclusiveBody)
             {
-                chargedBytes += source.Length;
+                chargedBytes += entry.BufferLength;
                 continue;
             }
             if (source != buffer)
@@ -93,7 +94,10 @@ internal sealed class InputRetention
                     UpdateBufferRecord(buffer, record);
                 buffer = source;
                 if (!records.TryGetValue(buffer, out record))
-                    chargedBytes += buffer.Length;
+                {
+                    record.BufferLength = entry.BufferLength;
+                    chargedBytes += record.BufferLength;
+                }
             }
             record.Count++;
             record.Last = position;
@@ -110,13 +114,13 @@ internal sealed class InputRetention
             return;
         if (entry.HasExclusiveBody)
         {
-            chargedBytes -= buffer.Length;
+            chargedBytes -= entry.BufferLength;
             return;
         }
         var record = records[buffer];
         if (--record.Count == 0)
         {
-            chargedBytes -= buffer.Length;
+            chargedBytes -= record.BufferLength;
             records.Remove(buffer);
             sparse.Remove(buffer);
         }
@@ -130,7 +134,7 @@ internal sealed class InputRetention
     private void UpdateBufferRecord(byte[] buffer, Record record)
     {
         records[buffer] = record;
-        if (record.Length <= buffer.Length / 2 && buffer.Length > 0)
+        if (record.Length <= record.BufferLength / 2 && record.BufferLength > 0)
             sparse.Add(buffer);
         else
             sparse.Remove(buffer);
@@ -138,6 +142,8 @@ internal sealed class InputRetention
 
     public void Clear()
     {
+        for (var index = head; index < entries.Count; index++)
+            entries[index].ReleaseLease();
         Position += Count;
         head = 0;
         chargedEnd = Position;
@@ -174,11 +180,14 @@ internal sealed class InputRetention
                 end = start;
                 remainingCount--;
             }
-            chargedBytes -= buffer.Length - copy.Length;
+            chargedBytes -= record.BufferLength - copy.Length;
             records.Remove(buffer);
             // A single copied body has no other owners, even after it moves to the ready queue.
             if (record.Count != 1)
+            {
+                record.BufferLength = copy.Length;
                 records.Add(copy, record);
+            }
         }
         sparse.Clear();
     }

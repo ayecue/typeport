@@ -1,5 +1,5 @@
 import { Driver, type Receiver, Submission } from '@typeport/duplex-transport';
-import { MemoryDriver } from '../channel.js';
+import { MemoryDriver } from '@typeport/duplex-test-support/harness/channel';
 
 export class ReportingDriver extends MemoryDriver {
   override get reportsSubmissionFailures(): boolean {

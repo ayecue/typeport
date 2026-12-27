@@ -1,7 +1,7 @@
 import { ErrorCode } from '@typeport/duplex-core';
 import { Submission, type RecordCapacity } from '@typeport/duplex-transport';
 
-import { MemoryDriver } from '../channel.js';
+import { MemoryDriver } from '@typeport/duplex-test-support/harness/channel';
 
 export class BoundedDriver extends MemoryDriver {
   readonly capacity = { available: 0, limit: 1 << 20 };

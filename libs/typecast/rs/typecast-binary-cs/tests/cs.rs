@@ -21,7 +21,8 @@ fn should_generate_the_binary_codec_of_the_fixture() {
             format!("tests/typedef/fixtures/{name}.schema"),
         )
         .with_codecs(CodecSet::new(["binary"]));
-        let options = CsOptions::default().with_namespace("Typeport.Typecast.Binary.Tests.{Name}");
+        let options =
+            CsOptions::default().with_namespace("Typeport.Typecast.TestSupport.Binary.{Name}");
         let files = CsGenerator.generate_schema(&module, &options).unwrap();
 
         fixture.assert_up_to_date(&files[0].text);
@@ -33,7 +34,7 @@ fn should_generate_the_binary_codec_of_a_schema_with_cross_minor_imports() {
     let fixtures = Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures");
     let mut library = SchemaLibrary::new([fixtures.clone()]);
     let options =
-        CsOptions::default().with_namespace("Typeport.Typecast.Binary.Tests.{Name}Schema");
+        CsOptions::default().with_namespace("Typeport.Typecast.TestSupport.Binary.{Name}Schema");
 
     for name in ["ruler", "gauge", "fill"] {
         let history = library

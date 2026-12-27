@@ -11,11 +11,29 @@ criterion.workspace = true
 typecast-binary.workspace = true
 typecast-core.workspace = true
 typecast-json.workspace = true
+typecast-stream.workspace = true
+typecast-termbase.workspace = true
+typecast-test-support.workspace = true
 typedef-core.workspace = true
 
 [[bench]]
-name = "codecs"
-path = "main.rs"
+name = "binary"
+path = "binary.rs"
+harness = false
+
+[[bench]]
+name = "json"
+path = "json.rs"
+harness = false
+
+[[bench]]
+name = "termbase"
+path = "termbase.rs"
+harness = false
+
+[[bench]]
+name = "stream"
+path = "stream.rs"
 harness = false
 
 [lints]

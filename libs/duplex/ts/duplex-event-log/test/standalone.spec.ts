@@ -2,7 +2,7 @@ import { LogEventKind } from '../src/event.js';
 import { ErrorCode, Role } from '@typeport/duplex-core';
 import { describe, expect, it } from 'vitest';
 
-import { Collector } from '../../test/support/collector.mjs';
+import { Collector } from '@typeport/duplex-test-support/collector';
 import { createStandaloneLog } from './support/standalone.js';
 
 describe('standalone event log', () => {

@@ -1,5 +1,4 @@
 using Typeport.Duplex.IO.Stream;
-using Typeport.Duplex.IO.Stream.Tests.Support.Streams;
 using Typeport.Duplex.TestSupport;
 using static Typeport.Duplex.Provider.Driver.Stream.Tests.Support.Lifetime.ServerSetup;
 using static Typeport.Duplex.Provider.Driver.Stream.Tests.Support.TcpSetup;

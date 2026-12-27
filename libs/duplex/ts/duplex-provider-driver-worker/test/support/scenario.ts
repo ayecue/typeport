@@ -1,7 +1,7 @@
 import { ClientWorkerDriver, type NodeWorkerLike, type WorkerLike } from '@typeport/duplex-client-driver-worker';
 import { ErrorCode } from '@typeport/duplex-core';
 
-import { Echo, PageChannel, Shout } from '../../../duplex-transport-worker/test/support/echo.client.generated.js';
+import { Echo, PageChannel, Shout } from '@typeport/duplex-test-support/fixtures/echo.client';
 import { ProviderWorkerDriver } from '../../src/index.js';
 import { CRASH, NO_CHECKS, serveEcho } from './service.js';
 

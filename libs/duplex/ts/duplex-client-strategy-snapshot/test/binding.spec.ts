@@ -4,7 +4,7 @@ import type { ClientSender } from '@typeport/duplex-client-strategy';
 import { SnapshotStrategy } from '@typeport/duplex-strategy-snapshot';
 import { describe, expect, it, vi } from 'vitest';
 
-import { Position } from '../../duplex-channel/test/tracking.client.generated.js';
+import { Position } from '@typeport/duplex-test-support/fixtures/tracking.client';
 import { ClientSnapshotBinding, ClientSnapshotBinder } from '../src/index.js';
 import { createSessionWithProbe, snapshotOptions } from './support/binding.js';
 

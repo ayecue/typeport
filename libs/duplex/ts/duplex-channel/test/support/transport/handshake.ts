@@ -2,8 +2,8 @@ import { SecurityLevel } from '@typeport/duplex-core';
 import { ReceiveOutcomeKind, Transport, type RecordSecurity } from '@typeport/duplex-transport';
 import { vi } from 'vitest';
 
-import { TurnScheduler } from '../../../../duplex-transport/test/support/scheduler.js';
-import { MemoryDriver } from '../channel.js';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
+import { MemoryDriver } from '@typeport/duplex-test-support/harness/channel';
 
 export const START = Uint8Array.of(1, 0, 1);
 export const REPLY = Uint8Array.of(1, 0, 2);

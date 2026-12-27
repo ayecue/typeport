@@ -14,8 +14,12 @@ test.for([
   { mode: ServerMode.SendAll, streamWindow: 16, name: 'as a batch with a window of 16' },
   { mode: ServerMode.SendAll, streamWindow: undefined, name: 'as a batch with the default window' }
 ] as const)(`should stream to ${CLIENT_COUNT} clients $name`, async ({ mode, streamWindow }, { bench }) => {
+  const runtimes =
+    mode === ServerMode.Streams
+      ? ([Runtime.Node, Runtime.Rust, Runtime.Dotnet] as const)
+      : ([Runtime.Node, Runtime.Rust] as const);
   const benchmarks = await Promise.all(
-    ([Runtime.Node, Runtime.Rust] as const).map(async (runtime) => {
+    runtimes.map(async (runtime) => {
       const { port } = await ServerProcess.start(runtime, mode, encryption);
       const pool = await ClientPool.connect(port, encryption, CLIENT_COUNT, () =>
         StreamClient.connect(port, encryption, { streamWindow })

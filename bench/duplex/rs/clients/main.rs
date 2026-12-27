@@ -7,7 +7,6 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::Arc;
 use std::time::Duration;
 
 use duplex_channel::{Channel, ChannelOptions, Responder};
@@ -15,24 +14,18 @@ use duplex_client::Client;
 use duplex_client_driver_stream::ClientStream;
 use duplex_provider::Provider;
 use duplex_provider_driver_stream::{ProviderStream, StreamDriver, StreamOptions};
+use duplex_test_support::drivers::{TestSecurity, TestTls};
 use duplex_test_support::fixtures::CalculatorStreamFixture;
 use duplex_test_support::fixtures::calculator_client::{Confirm, Log, User};
 use duplex_test_support::fixtures::calculator_provider::{
     Calculator, Count, Log as IncomingLog, Phase, Progress,
 };
 use duplex_test_support::local::LocalRuntime;
-use duplex_transport::{DriverCapabilities, Error, PreparedTransport, Security, SecurityRole};
+use duplex_transport::{DriverCapabilities, Error, PreparedTransport};
 use duplex_transport_stream::StreamFamily;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task;
 use tokio_rustls::TlsAcceptor;
-use tokio_rustls::rustls::ServerConfig;
-use tokio_rustls::rustls::crypto::ring;
-use tokio_rustls::rustls::pki_types::pem::PemObject;
-use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer};
-
-const CLIENT_IDENTITY: [u8; 32] = [1; 32];
-const SERVER_IDENTITY: [u8; 32] = [2; 32];
 
 enum Encryption {
     Off,
@@ -47,29 +40,12 @@ impl Encryption {
                 sign_batches: false,
             },
             Ok("noise-signed") => Self::Noise { sign_batches: true },
-            Ok("tls") => Self::Tls(Self::create_acceptor()),
+            Ok("tls") => {
+                let folder = std::env::var("TLS_CREDENTIALS").unwrap();
+                Self::Tls(TestTls::server_acceptor(Path::new(&folder)).unwrap())
+            }
             _ => Self::Off,
         }
-    }
-
-    #[expect(
-        deprecated,
-        reason = "the benchmark needs no post-quantum key exchange"
-    )]
-    fn create_acceptor() -> TlsAcceptor {
-        let folder = std::env::var("TLS_CREDENTIALS").unwrap();
-        let certificate =
-            CertificateDer::from_pem_file(Path::new(&folder).join("cert.pem")).unwrap();
-        let key = PrivateKeyDer::from_pem_file(Path::new(&folder).join("key.pem")).unwrap();
-        let provider = Arc::new(ring::default_provider());
-        let config = ServerConfig::builder_with_provider(provider)
-            .with_safe_default_protocol_versions()
-            .unwrap()
-            .with_no_client_auth()
-            .with_single_cert(vec![certificate], key)
-            .unwrap();
-
-        TlsAcceptor::from(Arc::new(config))
     }
 
     async fn prepare<R: DriverCapabilities<TransportKind = StreamFamily>>(
@@ -81,17 +57,11 @@ impl Encryption {
 
         match self {
             Self::Off => StreamDriver::prepare_tcp(role, socket, options),
-            Self::Noise { sign_batches } => {
-                let mut security = Security::new(SecurityRole::Responder)
-                    .with_identity(SERVER_IDENTITY)
-                    .with_pinned_keys(vec![Security::derive_public_key(CLIENT_IDENTITY)]);
-
-                if *sign_batches {
-                    security = security.with_batch_signatures();
-                }
-
-                StreamDriver::prepare_tcp(role, socket, options.with_security(security))
-            }
+            Self::Noise { sign_batches } => StreamDriver::prepare_tcp(
+                role,
+                socket,
+                options.with_security(TestSecurity::provider_noise(*sign_batches)),
+            ),
             Self::Tls(acceptor) => {
                 socket.set_nodelay(true)?;
 

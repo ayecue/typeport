@@ -1,6 +1,6 @@
 import { RegistrationStatus } from '../../examples/monitoring/sampler/registration.js';
 import { SampleState } from '@typeport/duplex-transport/observation';
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { collectChannelMetrics } from '@typeport/duplex-metrics-channel';
 import { LogEventKind, LogLevel, createEventLog, takeLogReader } from '@typeport/duplex-event-log';
@@ -12,8 +12,8 @@ import type { ProcessedBatch } from '../../examples/monitoring/processing/result
 import { Sampler } from '../../examples/monitoring/sampler/index.js';
 import { CooperativeExportSink } from '../../examples/monitoring/sinks/cooperative/sink.js';
 import { NodeWorkerExportSink } from '../../examples/monitoring/sinks/worker/sink.js';
-import { Add, UserChannel } from '../calculator.client.generated.js';
-import { CalculatorChannel } from '../calculator.provider.generated.js';
+import { Add, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { CalculatorChannel } from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   ack,
   Adder,
@@ -25,7 +25,7 @@ import {
   open,
   restoreMocksAndTimers,
   settle
-} from '../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 
 describe('detached bounded delayed sampler and Node worker export', () => {
   afterEach(restoreMocksAndTimers);

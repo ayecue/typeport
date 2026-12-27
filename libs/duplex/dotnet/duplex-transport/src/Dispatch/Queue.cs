@@ -110,10 +110,17 @@ internal sealed class TransportWork
                 hub.Budget.Spend();
                 handledCount++;
                 var entry = work.Dequeue();
-                if (reject)
-                    candidate!.Reject(ErrorCode.Overload);
-                else
-                    entry.Dispatch();
+                try
+                {
+                    if (reject)
+                        candidate!.Reject(ErrorCode.Overload);
+                    else
+                        entry.Dispatch();
+                }
+                finally
+                {
+                    entry.ReleaseLease();
+                }
                 pressure.HandleDispatch(work.Count);
             }
         }
@@ -149,7 +156,7 @@ internal sealed class TransportWork
             {
                 CancelWait();
                 hub.Budget.Spend();
-                work.Dequeue();
+                work.Dequeue().ReleaseLease();
             }
             throw;
         }

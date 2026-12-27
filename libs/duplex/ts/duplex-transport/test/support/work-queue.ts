@@ -1,6 +1,6 @@
 import type { ReadControl } from '../../src/dispatch/pressure.js';
 import { WorkQueue } from '../../src/dispatch/queue.js';
-import { TurnScheduler } from './scheduler.js';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 
 export class CycleReads implements ReadControl {
   pauseState = false;

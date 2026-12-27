@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { HandshakeRequest } from '../src/handshake/request.js';
 import { HandshakeRetry } from '../src/handshake/retry.js';
-import { Access } from './open.client.generated.js';
+import { Access } from '@typeport/duplex-test-support/fixtures/open.client';
 
 describe('HandshakeRetry', () => {
   it('should never time out when disabled', () => {

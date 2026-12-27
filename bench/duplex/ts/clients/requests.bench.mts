@@ -6,7 +6,7 @@ import { ConfirmClient, type CreateClient } from './load/clients.mjs';
 import { ClientPool } from './load/pool.mjs';
 import { ServerProcess, Runtime, RUNTIME_NAMES, ServerMode } from './server/process.mjs';
 
-const RUNTIMES = [Runtime.Node, Runtime.Rust] as const;
+const RUNTIMES = [Runtime.Node, Runtime.Rust, Runtime.Dotnet] as const;
 
 const connectSmall: CreateClient = (port, encryption) => ConfirmClient.connect(port, encryption, createConfirm(32));
 const connectLarge: CreateClient = (port, encryption) =>
@@ -47,8 +47,11 @@ test.for([EncryptionName.Noise, EncryptionName.Tls].map((name) => ({ name, label
   'should respond to 10 clients over $label',
   async ({ name }, { bench }) => {
     const encryption = createEncryption(name);
+    // .NET SslStream uses Apple SecureTransport on macOS, which does not support TLS 1.3.
+    const runtimes =
+      name === EncryptionName.Tls && process.platform === 'darwin' ? ([Runtime.Node, Runtime.Rust] as const) : RUNTIMES;
     const benchmarks = await Promise.all(
-      RUNTIMES.map(async (runtime) => {
+      runtimes.map(async (runtime) => {
         const { port } = await ServerProcess.start(runtime, ServerMode.Owned, encryption);
         const pool = await ClientPool.connect(port, encryption, 10, connectSmall);
 
@@ -65,7 +68,8 @@ test('should respond to a request of 4 MiB', async ({ bench }) => {
   const servers: [name: string, runtime: Runtime, mode: ServerMode][] = [
     ['node', Runtime.Node, ServerMode.Owned],
     ['rust', Runtime.Rust, ServerMode.Owned],
-    ['rust with a borrowed request', Runtime.Rust, ServerMode.Borrowed]
+    ['rust with a borrowed request', Runtime.Rust, ServerMode.Borrowed],
+    ['dotnet', Runtime.Dotnet, ServerMode.Owned]
   ];
   const benchmarks = await Promise.all(
     servers.map(async ([name, runtime, mode]) => {

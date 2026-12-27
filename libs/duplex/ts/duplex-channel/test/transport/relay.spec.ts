@@ -1,13 +1,18 @@
 import { Relay } from '@typeport/duplex-relay';
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { describe, afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { ErrorCode, Role } from '@typeport/duplex-core';
-import { CONNECTION, MemoryDriver, restoreMocksAndTimers, zeroRandomValues } from '../support/channel.js';
-import { encodeFrame, encodeSlices } from '../support/frames.js';
-import { createObserver } from '../support/tracking.js';
-import { Event } from '../tracking.client.generated.js';
+import {
+  CONNECTION,
+  MemoryDriver,
+  restoreMocksAndTimers,
+  zeroRandomValues
+} from '@typeport/duplex-test-support/harness/channel';
+import { encodeFrame, encodeSlices } from '@typeport/duplex-test-support/harness/frames';
+import { createObserver } from '@typeport/duplex-test-support/harness/tracking';
+import { Event } from '@typeport/duplex-test-support/fixtures/tracking.client';
 import {
   BATCH_SIZE,
   createRelay,

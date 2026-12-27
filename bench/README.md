@@ -15,9 +15,14 @@ pnpm install --frozen-lockfile
 
 ```sh
 cargo bench -p typeport-bench-duplex --bench channel
+cargo bench -p typeport-bench-duplex --bench drivers
+cargo bench -p typeport-bench-duplex --bench security
 cargo bench -p typeport-bench-generator --bench generation
 cargo bench -p typeport-bench-typedef --bench schema
-cargo bench -p typeport-bench-typecast --bench codecs
+cargo bench -p typeport-bench-typecast --bench binary
+cargo bench -p typeport-bench-typecast --bench json
+cargo bench -p typeport-bench-typecast --bench termbase
+cargo bench -p typeport-bench-typecast --bench stream
 ```
 
 [Criterion](https://bheisler.github.io/criterion.rs/book/) writes measurements under `target/criterion`. For sampling, run `cargo bench -p typeport-bench-generator --bench generation -- rs/declarations --profile-time 10`. This runs the selected case for ten seconds without statistical analysis. Attach a CPU profiler to the benchmark executable printed by Cargo. The workspace includes line tables for source locations.

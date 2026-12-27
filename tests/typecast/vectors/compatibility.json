@@ -1,0 +1,38 @@
+{
+  "integers": {
+    "value": "-9007199254740993",
+    "binaryBytes": [129, 128, 128, 128, 128, 128, 128, 32],
+    "truncatedVarint": [129, 128],
+    "overflowJson": "9223372036854775808"
+  },
+  "strings": [
+    { "name": "limit", "body": "東🙂a", "failure": null },
+    { "name": "bom", "body": "\ufeff🙂", "failure": null },
+    { "name": "empty", "body": "", "failure": "minLength" },
+    { "name": "long", "body": "東東東", "failure": "maxLength" },
+    { "name": "newline", "body": "\n", "failure": "pattern" }
+  ],
+  "complex": {
+    "schema": "https://example.com/tool.json",
+    "dialect": "MiniScript",
+    "name": "cli",
+    "maxChars": 4096,
+    "greeting": "hi 🌍",
+    "level": "Warning",
+    "signal": "Hang",
+    "extensions": ["rs", "cs", "ts"],
+    "variableKey": "env",
+    "variableValue": "test",
+    "aliasKey": "build",
+    "aliasValues": ["cargo", "dotnet"],
+    "textPerLine": 120,
+    "tagsPerLine": 8,
+    "ratio": 0.25
+  },
+  "streams": {
+    "chunkSize": 7,
+    "text": "hello 🌍",
+    "filePath": "/tmp/out.bin",
+    "fileAppend": true
+  }
+}

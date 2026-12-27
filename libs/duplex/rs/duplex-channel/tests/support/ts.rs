@@ -12,7 +12,7 @@ pub struct TsFixture;
 
 impl TsFixture {
     pub fn create_folder(folder: &str) -> OutputFolder {
-        Self::create_package_folder("duplex-channel", folder)
+        Self::create_package_folder("duplex-test-support", folder)
     }
 
     pub fn create_package_folder(package: &str, folder: &str) -> OutputFolder {
@@ -51,7 +51,7 @@ impl TsFixture {
     pub fn assert_protocol_modules(name: &str, major: MinorVersionTable<'_, Definition>) {
         for role in [Role::Client, Role::Provider] {
             Self::assert_files(
-                "test",
+                "src/fixtures",
                 &Self::generate_protocol(
                     ModuleName::new(name),
                     major,

@@ -1,6 +1,6 @@
 using Typeport.Typecast.Json.Read;
-using Typeport.Typecast.Json.Tests.FillSchema;
-using FillTask = Typeport.Typecast.Json.Tests.FillSchema.Task;
+using Typeport.Typecast.TestSupport.Json.FillSchema;
+using FillTask = Typeport.Typecast.TestSupport.Json.FillSchema.Task;
 
 namespace Typeport.Typecast.Json.Tests;
 

@@ -9,13 +9,13 @@ pub struct GeneratorFixture;
 
 impl GeneratorFixture {
     pub fn create_options() -> TsOptions {
-        TsOptions::default().with_package("@typeport/typedef-core", "../src/index.js")
+        TsOptions::default()
     }
 
     pub fn create_fixture(folder: &str, file: &str) -> GeneratedFixture {
         GeneratedFixture::new(
             folder,
-            &format!("ts/typedef-core/test/{file}.generated.ts"),
+            &format!("ts/typedef-test-support/src/{file}.generated.ts"),
             "UPDATE_TS",
             "typedef-ts",
         )

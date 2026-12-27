@@ -133,4 +133,62 @@ describe('BinaryWriter', () => {
     expect(() => new BinaryWriter().writeVaruint64(-1n)).toThrow(RangeError);
     expect(() => LengthEnvelope.instance.createHeader(2 ** 28)).toThrow(RangeError);
   });
+
+  it('should finish single-byte and multi-byte length prefixes cleanly', () => {
+    for (const payloadLength of [0, 1, 127, 128, 300, 16_384]) {
+      const writer = new BinaryWriter(4);
+
+      writer.writeByte(0);
+
+      const payload = new Uint8Array(payloadLength).map((_, index) => index & 0xff);
+
+      writer.writeRaw(payload);
+      writer.finishLength(0);
+
+      const reader = new BinaryReader(writer.getBytes());
+
+      expect(reader.readLength()).toBe(payloadLength);
+      expect(reader.unreadLength).toBe(payloadLength);
+      for (let i = 0; i < Math.min(payloadLength, 8); i++) expect(reader.readByte()).toBe(i & 0xff);
+    }
+  });
+
+  it('should reject invalid chars, integer bounds and bigint bounds on write', () => {
+    const writer = new BinaryWriter();
+
+    expect(() => writer.writeChar('')).toThrow(RangeError);
+    expect(() => writer.writeChar('ab')).toThrow(RangeError);
+    expect(() => writer.writeChar('\ud800')).toThrow(RangeError);
+    expect(() => writer.writeU8(-1)).toThrow(RangeError);
+    expect(() => writer.writeU8(256)).toThrow(RangeError);
+    expect(() => writer.writeI8(-129)).toThrow(RangeError);
+    expect(() => writer.writeI8(128)).toThrow(RangeError);
+    expect(() => writer.writeU16(65_536)).toThrow(RangeError);
+    expect(() => writer.writeI16(-32_769)).toThrow(RangeError);
+    expect(() => writer.writeI32(2_147_483_648)).toThrow(RangeError);
+    expect(() => writer.writeU64(1n << 64n)).toThrow(RangeError);
+    expect(() => writer.writeI64(-(1n << 63n) - 1n)).toThrow(RangeError);
+    expect(() => writer.writeI64(1n << 63n)).toThrow(RangeError);
+    expect(() => writer.writeFixed32(-1)).toThrow(RangeError);
+    expect(() => writer.writeFixed64(-1n)).toThrow(RangeError);
+    expect(() => BinaryWriter.encodeBounded(-1, () => {})).toThrow(RangeError);
+  });
+
+  it('should reset validation path on validate() toggle and return detached bytes from copyBytes()', () => {
+    const writer = new BinaryWriter();
+
+    writer.validate(true);
+    writer.enter(2);
+    writer.validate(false);
+    writer.validate(true);
+    expect(() => writer.writeValidatedBytes(Uint8Array.of(1), 2, 4)).toThrow(
+      new ValidationError(Requirement.MinLength)
+    );
+
+    const copy = writer.copyBytes();
+
+    writer.reset();
+    writer.writeByte(0xff);
+    expect(copy.length).toBe(0);
+  });
 });

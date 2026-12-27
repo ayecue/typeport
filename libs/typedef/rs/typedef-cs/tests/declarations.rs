@@ -84,3 +84,23 @@ fn should_write_the_enum_type_of_an_enumeration_in_its_static_class() {
     assert!(level.contains("new global::Typeport.Typedef.Core.Tags.MemberType(\"Error\", 1u, "));
     assert!(find_position(level, "EnumType") < find_position(level, "// codec of Level"));
 }
+
+#[test]
+fn should_not_hoist_collection_defaults_with_mutable_nested_values() {
+    let text = declare(
+        r#"
+struct Defaults {
+    labels: list<string> = ["a", "b"],
+    matrix: list<list<u32>> = [[1]],
+    groups: record<string, list<u32>> = { "k": [1] },
+    empty_groups: record<string, list<u32>> = {},
+}
+"#,
+    );
+
+    assert!(text.contains("private static readonly"));
+    assert!(text.contains("defaultLabels"));
+    assert!(text.contains("defaultEmptyGroups"));
+    assert!(!text.contains("defaultMatrix"));
+    assert!(!text.contains("defaultGroups"));
+}

@@ -6,9 +6,9 @@ import { inject } from 'vitest';
 import { BinaryReader, BinaryWriter } from '@typeport/typecast-binary';
 
 import { ChannelError } from '@typeport/duplex-transport';
-import * as client from '../calculator.client.generated.js';
-import { DivisionFailure, Phase, Quotient, Step } from '../calculator.provider.generated.js';
-import * as provider from '../calculator.provider.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { DivisionFailure, Phase, Quotient, Step } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   CharacterLayout,
   DefaultLayout,
@@ -24,8 +24,8 @@ import {
   Shape,
   Signal,
   SignalLayout
-} from '../layouts.generated.js';
-import { decodeHex, writeToHex } from './frames.js';
+} from '@typeport/duplex-test-support/fixtures/layouts';
+import { decodeHex, writeToHex } from '@typeport/duplex-test-support/harness/frames';
 
 export const fixtures = JSON.parse(readFileSync(join(inject('tests'), 'fixtures/binary.json'), 'utf8')) as Record<
   string,

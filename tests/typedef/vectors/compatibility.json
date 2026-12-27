@@ -1,0 +1,22 @@
+{
+  "metadata": {
+    "tag": "setting",
+    "wrongCaseTag": "Setting",
+    "expectedField": "name",
+    "expectedValue": "tool.name",
+    "expectedDefault": "tool"
+  },
+  "overlay": {
+    "initialTextPerLine": 80,
+    "initialTagsPerLine": 4,
+    "expectedTagsPerLine": [4, null, 0, 4294967295]
+  },
+  "versions": {
+    "length": 300,
+    "marks": 9,
+    "minor0Bytes": [172, 2],
+    "minor0RestoredMarks": 5,
+    "minor1Bytes": [172, 2, 9],
+    "minor1Marks": 9
+  }
+}

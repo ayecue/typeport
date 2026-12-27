@@ -3,8 +3,8 @@ import type { BinaryWriter } from '@typeport/typecast-binary';
 import { Message, type StreamExchange, type StreamResponse } from '@typeport/duplex-core';
 import { ProviderChannel } from '@typeport/duplex-provider';
 import type { Transport } from '@typeport/duplex-transport';
-import { Calculation, CalculationPeer } from '../calculator.provider.generated.js';
-import { NO_CHECKS } from './channel.js';
+import { Calculation, CalculationPeer } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { NO_CHECKS } from '@typeport/duplex-test-support/harness/channel';
 
 /** The calculator fixture has no request with streams in both directions. */
 export class Echo extends Message<

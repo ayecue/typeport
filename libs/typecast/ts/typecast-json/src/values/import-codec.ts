@@ -1,3 +1,4 @@
+import { CURSOR_SAFE, isCursorSafe } from '../read/internal.js';
 import type { JsonReader } from '../read/reader.js';
 import type { JsonWriter } from '../write/writer.js';
 import type { JsonValueCodec } from './codec.js';
@@ -5,6 +6,10 @@ import type { JsonValueCodec } from './codec.js';
 export class JsonImportCodec<T> implements JsonValueCodec<T> {
   readonly #inner: JsonValueCodec<T>;
   readonly #minors: readonly number[];
+
+  get [CURSOR_SAFE](): boolean {
+    return isCursorSafe(this.#inner);
+  }
 
   constructor(inner: JsonValueCodec<T>, minors: readonly number[]) {
     this.#inner = inner;

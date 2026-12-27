@@ -3,9 +3,9 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { WorkerBootstrap, type WorkerScope } from '../src/index.js';
 import { claimAll, CLIENT } from './support/attach.js';
-import { PageChannel } from './support/echo.client.generated.js';
+import { PageChannel } from '@typeport/duplex-test-support/fixtures/echo.client';
 import { NO_CHECKS } from './support/echo.js';
-import { createPort } from './support/ports.js';
+import { createPort } from '@typeport/duplex-test-support/harness/ports';
 import { TestTarget } from './support/target.js';
 
 describe('worker bootstrap', () => {

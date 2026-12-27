@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Buffers;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -70,25 +71,33 @@ public sealed partial class HttpDriver
             events == null
                 ? new SequenceReader(options.MaxRecordBytes, mode == HttpMode.Stream)
                 : null;
-        var buffer = new byte[16384];
-        while (true)
+        var buffer = ArrayPool<byte>.Shared.Rent(16384);
+        try
         {
-            if (!empty)
-                await AwaitReadingAsync().ConfigureAwait(false);
-            var count = await stream
-                .ReadAsync(buffer, 0, buffer.Length, stop.Token)
-                .ConfigureAwait(false);
-            if (count == 0)
-                break;
-            if (empty)
-                throw new InvalidDataException("Unexpected streaming POST response");
-            foreach (
-                var (sequence, batch) in events?.Read(buffer, count) ?? records!.Read(buffer, count)
-            )
-                await DeliverAsync(sequence, batch).ConfigureAwait(false);
+            while (true)
+            {
+                if (!empty)
+                    await AwaitReadingAsync().ConfigureAwait(false);
+                var count = await stream
+                    .ReadAsync(buffer, 0, buffer.Length, stop.Token)
+                    .ConfigureAwait(false);
+                if (count == 0)
+                    break;
+                if (empty)
+                    throw new InvalidDataException("Unexpected streaming POST response");
+                foreach (
+                    var (sequence, batch) in events?.Read(buffer, count)
+                        ?? records!.Read(buffer, count)
+                )
+                    await DeliverAsync(sequence, batch).ConfigureAwait(false);
+            }
+            events?.Finish();
+            records?.Finish();
         }
-        events?.Finish();
-        records?.Finish();
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     private Task AwaitReadingAsync()

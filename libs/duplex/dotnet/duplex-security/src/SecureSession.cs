@@ -1,9 +1,8 @@
 #nullable enable
 using System;
+using System.Buffers;
 using System.Text;
 using Org.BouncyCastle.Math.EC.Rfc8032;
-using Typeport.Typecast.Binary.Errors;
-using BinaryReader = Typeport.Typecast.Binary.Read.BinaryReader;
 
 namespace Typeport.Duplex.Security;
 
@@ -51,19 +50,27 @@ internal sealed class SecureSession : ISecureSession
         var sealedBatch = new byte[
             signedLength + (security.SignsBatches ? Ed25519.SignatureSize : 0)
         ];
-        var header = batch[..headerLength];
-        header.CopyTo(sealedBatch, 0);
+        var header = batch.AsSpan(0, headerLength);
+        header.CopyTo(sealedBatch);
         outcome.SendCipher.Encrypt(
             header,
-            new ArraySegment<byte>(batch, headerLength, batch.Length - headerLength),
-            sealedBatch,
-            headerLength
+            batch.AsSpan(headerLength),
+            sealedBatch.AsSpan(headerLength, batch.Length - headerLength + Noise.TagLength)
         );
         if (security.SignsBatches)
         {
-            security
-                .Sign(Bytes.Concat(BatchContext, sealedBatch.AsSpan(0, signedLength)))
-                .CopyTo(sealedBatch, signedLength);
+            var totalSigned = BatchContext.Length + signedLength;
+            var rented = ArrayPool<byte>.Shared.Rent(totalSigned);
+            try
+            {
+                Buffer.BlockCopy(BatchContext, 0, rented, 0, BatchContext.Length);
+                Buffer.BlockCopy(sealedBatch, 0, rented, BatchContext.Length, signedLength);
+                security.SignInto(rented, totalSigned, sealedBatch, signedLength);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
         }
         return sealedBatch;
     }
@@ -127,35 +134,44 @@ internal sealed class SecureSession : ISecureSession
             {
                 return false;
             }
-            var signedBytes = Bytes.Concat(BatchContext, sealedBatch.AsSpan(0, end));
-            if (
-                !Ed25519.Verify(
-                    sealedBatch,
-                    end,
-                    outcome.RemoteIdentity,
-                    0,
-                    signedBytes,
-                    0,
-                    signedBytes.Length
-                )
-            )
+            var totalSigned = BatchContext.Length + end;
+            var rented = ArrayPool<byte>.Shared.Rent(totalSigned);
+            try
             {
-                return false;
+                Buffer.BlockCopy(BatchContext, 0, rented, 0, BatchContext.Length);
+                Buffer.BlockCopy(sealedBatch, 0, rented, BatchContext.Length, end);
+                if (
+                    !Ed25519.Verify(
+                        sealedBatch,
+                        end,
+                        outcome.RemoteIdentity,
+                        0,
+                        rented,
+                        0,
+                        totalSigned
+                    )
+                )
+                {
+                    return false;
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rented);
             }
         }
         if (end - headerLength < Noise.TagLength)
         {
             return false;
         }
-        var header = sealedBatch[..headerLength];
+        var header = sealedBatch.AsSpan(0, headerLength);
         var plaintext = new byte[end - Noise.TagLength];
-        header.CopyTo(plaintext, 0);
+        header.CopyTo(plaintext);
         if (
             !outcome.ReceiveCipher.TryDecrypt(
                 header,
-                new ArraySegment<byte>(sealedBatch, headerLength, end - headerLength),
-                plaintext,
-                headerLength
+                sealedBatch.AsSpan(headerLength, end - headerLength),
+                plaintext.AsSpan(headerLength)
             )
         )
         {
@@ -178,16 +194,27 @@ internal sealed class SecureSession : ISecureSession
     /// <summary>The core major and slice count, which are not encrypted.</summary>
     private static int? MeasureHeader(byte[] batch)
     {
-        var reader = new BinaryReader(batch);
-        try
-        {
-            reader.ReadU8();
-            reader.ReadU32();
-        }
-        catch (DecodeException)
+        if (batch.Length < 2)
         {
             return null;
         }
-        return reader.Offset;
+        var offset = 1;
+        for (var index = 0; index < 5; index++)
+        {
+            if (offset >= batch.Length)
+            {
+                return null;
+            }
+            var current = batch[offset++];
+            if (index == 4 && current > 0x0f)
+            {
+                return null;
+            }
+            if ((current & 0x80) == 0)
+            {
+                return offset;
+            }
+        }
+        return null;
     }
 }

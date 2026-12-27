@@ -2,17 +2,17 @@ import { describe, afterEach, beforeEach, expect, it } from 'vitest';
 
 import { ConnectionStateKind } from '../../../src/index.js';
 import { ErrorCode } from '@typeport/duplex-core';
-import { Credentials, Denial, MemberChannel } from '../../login.client.generated.js';
-import * as service from '../../login.provider.generated.js';
+import { Credentials, Denial, MemberChannel } from '@typeport/duplex-test-support/fixtures/login.client';
+import * as service from '@typeport/duplex-test-support/fixtures/login.provider';
 import {
   NO_CHECKS,
   restoreMocksAndTimers,
   UntrackedPortDriver,
   waitForSettlement,
   zeroRandomValues
-} from '../../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { denialCases } from '../../support/connection/denial.js';
-import { startTransport } from '../../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 
 describe('connection denial', () => {
   beforeEach(zeroRandomValues);

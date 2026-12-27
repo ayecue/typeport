@@ -82,7 +82,7 @@ for (const [role, peer] of [
     run(project, 'dotnet', 'build', `-p:Role=${role}`);
     const { targets, libraries } = JSON.parse(readFileSync(join(project, 'obj/project.assets.json')));
     const desktop = targets['net10.0'];
-    const portable = targets['.NETStandard,Version=v2.1'];
+    const portable = targets['netstandard2.1'] ?? targets['.NETStandard,Version=v2.1'];
     assert(`Typeport.Duplex.${role}/${version}` in desktop);
     assert(`Typeport.Duplex.${role}.Sources/${version}` in portable);
     assert(`Typeport.Duplex.OpenTelemetry/${version}` in desktop);

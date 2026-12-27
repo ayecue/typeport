@@ -3,9 +3,6 @@
 
   <ItemGroup>
     <ProjectReference Include="$(Typeport)libs/typedef/dotnet/typedef-core/src/Typeport.Typedef.Core.csproj" />
-    <Compile
-      Include="$(Typeport)libs/typedef/dotnet/typedef-core/tests/Generated/Declarations.g.cs"
-      LinkBase="Generated"
-    />
+    <ProjectReference Include="$(Typeport)libs/typedef/dotnet/typedef-test-support/src/Typeport.Typedef.TestSupport.csproj" />
   </ItemGroup>
 </Project>

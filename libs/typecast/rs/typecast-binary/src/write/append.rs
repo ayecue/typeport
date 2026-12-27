@@ -1,4 +1,5 @@
 use typecast_core::{Append, Encode, StringLayout};
+use typedef_core::{Fixed32, Fixed64};
 
 use crate::encoding::varint::{CONTINUATION, SHIFT, Varuint, ZigZag};
 use crate::{Binary, BinaryWriter, EncodeFailure, Error};
@@ -73,6 +74,14 @@ impl BinaryOutput<'_> {
 
     pub(crate) fn write_f64_slice(&mut self, items: &[f64]) {
         self.write_fixed_items(items, f64::to_le_bytes);
+    }
+
+    pub(crate) fn write_fixed32_slice(&mut self, items: &[Fixed32]) {
+        self.write_fixed_items(items, |value| value.0.to_le_bytes());
+    }
+
+    pub(crate) fn write_fixed64_slice(&mut self, items: &[Fixed64]) {
+        self.write_fixed_items(items, |value| value.0.to_le_bytes());
     }
 
     fn write_fixed_items<T: Copy, const N: usize>(

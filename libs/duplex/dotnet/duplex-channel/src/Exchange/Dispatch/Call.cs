@@ -31,6 +31,7 @@ internal sealed class Outbound<I, E, S, O, R>
     }
 
     public override bool IsWaitingForCredit => writer?.IsWaitingForCredit == true;
+    protected override bool HasOpenWriter => writer != null;
     protected override ReceiveWindow? Window => reader?.Window;
     public Task<R> Result => result.Task;
     public Task<S> Start => start!.Task;

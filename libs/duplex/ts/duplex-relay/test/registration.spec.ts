@@ -5,8 +5,8 @@ import { RelayRegistration, type RelayTarget } from '@typeport/duplex-transport/
 import { describe, afterEach, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
-import { ack, CHANNEL, CONNECTION, createBatch, logFrame } from '../../duplex-channel/test/support/channel.js';
-import { encode } from '../../duplex-channel/test/support/frames.js';
+import { ack, CHANNEL, CONNECTION, createBatch, logFrame } from '@typeport/duplex-test-support/harness/channel';
+import { encode } from '@typeport/duplex-test-support/harness/frames';
 import { Relay } from '../src/index.js';
 import { createListener, createRegistration } from './support/registration.js';
 

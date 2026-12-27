@@ -6,7 +6,7 @@ pub(crate) mod property;
 mod structure;
 mod union;
 
-use typedef_schema::{Field, Schema, TypeDeclaration, TypeKind, TypeShape};
+use typedef_schema::{Field, Schema, TypeDeclaration, TypeKind, TypeShape, Value};
 
 use crate::codec::CsCodec;
 use crate::declarations::metadata::CsMetadata;
@@ -216,6 +216,31 @@ impl<'r, 's> CsDeclarationBuilder<'r, 's> {
             })
             .collect();
         let (base_properties, own_properties) = properties.split_at(base_property_count);
+        let default_fields: Vec<Option<String>> = own_properties
+            .iter()
+            .map(|property| Self::default_field_name(property, properties))
+            .collect();
+        let mut wrote_default = false;
+
+        for (property, field_name) in own_properties.iter().zip(&default_fields) {
+            let Some(field_name) = field_name else {
+                continue;
+            };
+            let Some(default) = &property.default else {
+                continue;
+            };
+            let initializer = Self::format_readonly_default(property, default);
+
+            code.write_line(format!(
+                "private static readonly {} {field_name} = {initializer};",
+                property.inner().to_cs_type()
+            ));
+            wrote_default = true;
+        }
+        if wrote_default {
+            code.write_line("");
+        }
+
         let mut head = format!("public {owner}({})", parameters.join(", "));
 
         if base_property_count > 0 {
@@ -228,13 +253,9 @@ impl<'r, 's> CsDeclarationBuilder<'r, 's> {
         }
 
         code.write_block(head, |code| {
-            for property in own_properties {
-                let value = Self::format_assigned_value(property);
-                let value = if copy_lists {
-                    Self::format_list_copy(property, value)
-                } else {
-                    value
-                };
+            for (property, default_field) in own_properties.iter().zip(&default_fields) {
+                let value =
+                    Self::format_assigned_value(property, default_field.as_deref(), copy_lists);
 
                 code.write_line(format!("{} = {value};", property.name));
             }
@@ -296,20 +317,124 @@ impl<'r, 's> CsDeclarationBuilder<'r, 's> {
         }
     }
 
-    fn format_assigned_value(property: &CsProperty<'_>) -> String {
+    fn is_deeply_immutable_shape(shape: &TypeShape<'_>) -> bool {
+        match shape {
+            TypeShape::Bool
+            | TypeShape::Char
+            | TypeShape::String(..)
+            | TypeShape::Number(..)
+            | TypeShape::Enumeration(..) => true,
+            TypeShape::Nullable(inner) => Self::is_deeply_immutable_shape(inner),
+            TypeShape::Bytes(_)
+            | TypeShape::List(..)
+            | TypeShape::Record { .. }
+            | TypeShape::Struct(_)
+            | TypeShape::Union(_) => false,
+        }
+    }
+
+    fn default_field_name(
+        property: &CsProperty<'_>,
+        all_properties: &[CsProperty<'_>],
+    ) -> Option<String> {
+        let should_hoist = match (&property.default, property.inner()) {
+            (Some(Value::List(items)), TypeShape::List(item, _)) => {
+                !items.is_empty() && Self::is_deeply_immutable_shape(item)
+            }
+            (Some(Value::Record(entries)), TypeShape::Record { key, value, .. }) => {
+                entries.is_empty()
+                    || (Self::is_deeply_immutable_shape(key)
+                        && Self::is_deeply_immutable_shape(value))
+            }
+            _ => false,
+        };
+
+        if !should_hoist {
+            return None;
+        }
+
+        let mut candidate = format!("default{}", property.name);
+
+        while all_properties
+            .iter()
+            .any(|other| other.parameter == candidate || other.name == candidate)
+        {
+            candidate.push('_');
+        }
+
+        Some(candidate)
+    }
+
+    fn format_readonly_default(property: &CsProperty<'_>, default: &Value) -> String {
+        let literal = property.format_value(default);
+
+        match (default, property.inner()) {
+            (Value::List(_), _) => format!("global::System.Array.AsReadOnly({literal})"),
+            (Value::Record(_), TypeShape::Record { key, value, .. }) => format!(
+                "new global::System.Collections.ObjectModel.ReadOnlyDictionary<{}, {}>({literal})",
+                key.to_cs_type(),
+                value.to_cs_type()
+            ),
+            _ => literal,
+        }
+    }
+
+    fn format_assigned_value(
+        property: &CsProperty<'_>,
+        default_field: Option<&str>,
+        copy_lists: bool,
+    ) -> String {
         let parameter = &property.parameter;
-        let Some(default) = property
+
+        if copy_lists
+            && let Some(field) = default_field
+            && matches!(property.inner(), TypeShape::List(..))
+        {
+            let TypeShape::List(item, _) = property.inner() else {
+                unreachable!()
+            };
+            let list = format!(
+                "global::System.Collections.Generic.List<{}>",
+                item.to_cs_type()
+            );
+
+            return match property.form() {
+                PropertyForm::Mandatory => {
+                    format!("{parameter} == null ? {field} : new {list}({parameter}).AsReadOnly()")
+                }
+                PropertyForm::Optional | PropertyForm::Nullable => format!(
+                    "{parameter}.HasValue ? ({parameter}.Value == null ? null : new {list}({parameter}.Value).AsReadOnly()) : {field}"
+                ),
+                PropertyForm::OptionalNullable => format!(
+                    "{parameter}.HasValue ? ({parameter}.Value == null ? new {}(null) : new {}(new {list}({parameter}.Value).AsReadOnly())) : new {}({field})",
+                    property.format_type(),
+                    property.format_type(),
+                    property.format_type()
+                ),
+            };
+        }
+
+        let value = match property
             .default
             .as_ref()
             .filter(|_| property.has_non_constant_default())
-        else {
-            return parameter.clone();
-        };
-        let default = property.format_value(default);
+        {
+            None => parameter.clone(),
+            Some(default) => {
+                let default_expr =
+                    default_field.map_or_else(|| property.format_value(default), str::to_owned);
 
-        match property.form() {
-            PropertyForm::Mandatory => format!("{parameter} ?? {default}"),
-            _ => format!("{parameter}.HasValue ? {parameter}.Value : {default}"),
+                match property.form() {
+                    PropertyForm::Mandatory => format!("{parameter} ?? {default_expr}"),
+                    _ => format!("{parameter}.HasValue ? {parameter}.Value : {default_expr}"),
+                }
+            }
+        };
+
+        if copy_lists {
+            Self::format_list_copy(property, value)
+        } else {
+            value
         }
     }
 

@@ -4,10 +4,10 @@ import { collectChannelMetrics, getChannelMetrics } from '@typeport/duplex-metri
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import type { TransportOptions } from '@typeport/duplex-transport';
 import { onTestFinished } from 'vitest';
-import { UserChannel } from '../../../duplex-channel/test/calculator.client.generated.js';
-import { CalculatorChannel } from '../../../duplex-channel/test/calculator.provider.generated.js';
-import { NO_CHECKS, UntrackedPortDriver } from '../../../duplex-channel/test/support/channel.js';
-import { startTransport } from '../../../duplex-channel/test/support/transport.js';
+import { UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { CalculatorChannel } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { NO_CHECKS, UntrackedPortDriver } from '@typeport/duplex-test-support/harness/channel';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { Calculator } from './calculator.js';
 
 export const CHANNEL_OPTIONS: ChannelOptions = { ...NO_CHECKS, metrics: collectChannelMetrics };

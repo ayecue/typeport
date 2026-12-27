@@ -1,9 +1,9 @@
 import { ErrorCode } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-core/wire';
 
-import { Event, Position } from '../../tracking.client.generated.js';
-import { Location } from '../../tracking.provider.generated.js';
-import { encodeBody, type TestFrame } from '../frames.js';
+import { Event, Position } from '@typeport/duplex-test-support/fixtures/tracking.client';
+import { Location } from '@typeport/duplex-test-support/fixtures/tracking.provider';
+import { encodeBody, type TestFrame } from '@typeport/duplex-test-support/harness/frames';
 
 export const deliveryLimits = Object.freeze({ keys: 3, bytes: 160, updateBytes: 80 });
 export const manual = Object.freeze({ limits: deliveryLimits, maxAge: 100 });

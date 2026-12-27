@@ -3,10 +3,12 @@ using System;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using Org.BouncyCastle.Math.EC.Rfc7748;
+#if !NET8_0_OR_GREATER
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Crypto.Parameters;
-using Org.BouncyCastle.Math.EC.Rfc7748;
-using ChaCha20Poly1305 = Org.BouncyCastle.Crypto.Modes.ChaCha20Poly1305;
+using BouncyChaCha20Poly1305 = Org.BouncyCastle.Crypto.Modes.ChaCha20Poly1305;
+#endif
 
 namespace Typeport.Duplex.Security;
 
@@ -42,64 +44,113 @@ internal sealed class CipherState
     private const int NonceLength = 12;
     private const int CounterOffset = 4;
 
-    private readonly ChaCha20Poly1305 cipher = new ChaCha20Poly1305();
+#if NET8_0_OR_GREATER
+    private readonly System.Security.Cryptography.ChaCha20Poly1305 cipher;
+#else
+    private readonly BouncyChaCha20Poly1305 cipher = new BouncyChaCha20Poly1305();
     private readonly KeyParameter key;
+    private readonly byte[] nonce = new byte[NonceLength];
+#endif
     private ulong counter;
 
     public CipherState(byte[] key)
     {
+#if NET8_0_OR_GREATER
+        cipher = new System.Security.Cryptography.ChaCha20Poly1305(key);
+#else
         this.key = new KeyParameter(key);
+#endif
     }
 
     /// <summary><paramref name="output"/> receives the ciphertext followed by its tag.</summary>
     public void Encrypt(
-        byte[] associatedData,
-        ArraySegment<byte> plaintext,
-        byte[] output,
-        int offset
+        ReadOnlySpan<byte> associatedData,
+        ReadOnlySpan<byte> plaintext,
+        Span<byte> output
     )
     {
-        InitializeCipher(true, associatedData);
-        var length = Process(plaintext, output, offset);
-        cipher.DoFinal(output, offset + length);
+#if NET8_0_OR_GREATER
+        Span<byte> nonce = stackalloc byte[NonceLength];
+        nonce.Slice(0, CounterOffset).Clear();
+        BinaryPrimitives.WriteUInt64LittleEndian(nonce.Slice(CounterOffset), counter);
+        cipher.Encrypt(
+            nonce,
+            plaintext,
+            output.Slice(0, plaintext.Length),
+            output.Slice(plaintext.Length, Noise.TagLength),
+            associatedData
+        );
         counter++;
+#else
+        InitializeCipher(true, associatedData.ToArray());
+        var plainArray = plaintext.ToArray();
+        var outArray = new byte[plaintext.Length + Noise.TagLength];
+        var length = cipher.ProcessBytes(plainArray, 0, plainArray.Length, outArray, 0);
+        cipher.DoFinal(outArray, length);
+        outArray.CopyTo(output);
+        counter++;
+#endif
     }
 
     /// <summary>Returns false on failed authentication, after which <paramref name="output"/> must not be used.</summary>
     public bool TryDecrypt(
-        byte[] associatedData,
-        ArraySegment<byte> ciphertext,
-        byte[] output,
-        int offset
+        ReadOnlySpan<byte> associatedData,
+        ReadOnlySpan<byte> ciphertext,
+        Span<byte> output
     )
     {
-        if (ciphertext.Count < Noise.TagLength)
+        if (ciphertext.Length < Noise.TagLength)
         {
             return false;
         }
-        InitializeCipher(false, associatedData);
-        var length = Process(ciphertext, output, offset);
+        var payloadLength = ciphertext.Length - Noise.TagLength;
+#if NET8_0_OR_GREATER
+        Span<byte> nonce = stackalloc byte[NonceLength];
+        nonce.Slice(0, CounterOffset).Clear();
+        BinaryPrimitives.WriteUInt64LittleEndian(nonce.Slice(CounterOffset), counter);
         try
         {
-            cipher.DoFinal(output, offset + length);
+            cipher.Decrypt(
+                nonce,
+                ciphertext.Slice(0, payloadLength),
+                ciphertext.Slice(payloadLength, Noise.TagLength),
+                output.Slice(0, payloadLength),
+                associatedData
+            );
         }
-        catch (InvalidCipherTextException)
+        catch (CryptographicException)
         {
             return false;
         }
         counter++;
         return true;
+#else
+        InitializeCipher(false, associatedData.ToArray());
+        var cipherArray = ciphertext.ToArray();
+        var outArray = new byte[payloadLength];
+        var length = cipher.ProcessBytes(cipherArray, 0, cipherArray.Length, outArray, 0);
+        try
+        {
+            cipher.DoFinal(outArray, length);
+        }
+        catch (InvalidCipherTextException)
+        {
+            return false;
+        }
+        outArray.CopyTo(output);
+        counter++;
+        return true;
+#endif
     }
 
-    private int Process(ArraySegment<byte> input, byte[] output, int offset) =>
-        cipher.ProcessBytes(input.Array, input.Offset, input.Count, output, offset);
-
+#if !NET8_0_OR_GREATER
     private void InitializeCipher(bool encrypts, byte[] associatedData)
     {
-        var nonce = new byte[NonceLength];
+        Array.Clear(nonce, 0, CounterOffset);
         BinaryPrimitives.WriteUInt64LittleEndian(nonce.AsSpan(CounterOffset), counter);
         cipher.Init(encrypts, new AeadParameters(key, Noise.TagLength * 8, nonce, associatedData));
     }
+#endif
 }
 
 internal sealed class SymmetricState
@@ -138,7 +189,7 @@ internal sealed class SymmetricState
         if (cipher != null)
         {
             ciphertext = new byte[plaintext.Length + Noise.TagLength];
-            cipher.Encrypt(Hash, plaintext, ciphertext, 0);
+            cipher.Encrypt(Hash, plaintext, ciphertext);
         }
         MixHash(ciphertext);
         return ciphertext;
@@ -151,7 +202,7 @@ internal sealed class SymmetricState
         if (cipher != null)
         {
             plaintext = new byte[Math.Max(ciphertext.Length - Noise.TagLength, 0)];
-            if (!cipher.TryDecrypt(Hash, ciphertext, plaintext, 0))
+            if (!cipher.TryDecrypt(Hash, ciphertext, plaintext))
             {
                 return null;
             }

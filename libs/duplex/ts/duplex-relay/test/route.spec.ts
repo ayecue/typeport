@@ -4,8 +4,14 @@ import { BATCH_RECEIVE_TAG, PORT_DISCONNECT_TAG } from '@typeport/duplex-local-m
 import { describe, afterEach, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
-import { CHANNEL, CONNECTION, createBatch, logFrame, MemoryDriver } from '../../duplex-channel/test/support/channel.js';
-import { encode } from '../../duplex-channel/test/support/frames.js';
+import {
+  CHANNEL,
+  CONNECTION,
+  createBatch,
+  logFrame,
+  MemoryDriver
+} from '@typeport/duplex-test-support/harness/channel';
+import { encode } from '@typeport/duplex-test-support/harness/frames';
 import { Relay } from '../src/index.js';
 import { attachSiblings } from './support/siblings.js';
 

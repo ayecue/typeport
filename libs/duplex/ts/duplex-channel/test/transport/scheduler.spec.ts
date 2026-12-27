@@ -1,9 +1,9 @@
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Role } from '@typeport/duplex-core';
 import { RuntimeScheduler } from '@typeport/duplex-transport';
-import * as client from '../calculator.client.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
 import {
   ack,
   CONNECTION,
@@ -13,9 +13,9 @@ import {
   NO_CONNECTION,
   restoreMocksAndTimers,
   zeroRandomValues
-} from '../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { createNotificationSequence } from '../support/order.js';
-import { DeferredScheduler, TaskScheduler, TurnScheduler } from '../../../duplex-transport/test/support/scheduler.js';
+import { DeferredScheduler, TaskScheduler, TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 
 beforeEach(zeroRandomValues);
 

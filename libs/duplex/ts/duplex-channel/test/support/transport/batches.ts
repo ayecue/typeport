@@ -1,8 +1,8 @@
 import { Role } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-core/wire';
 
-import { Calculation } from '../../calculator.client.generated.js';
-import { encodeFrame, encodeSlices } from '../frames.js';
+import { Calculation } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { encodeFrame, encodeSlices } from '@typeport/duplex-test-support/harness/frames';
 
 export const ping = { kind: FrameKind.Ping } as const;
 export const pong = { kind: FrameKind.Pong } as const;

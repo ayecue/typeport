@@ -54,8 +54,15 @@ const ED25519 = {
 
 type Algorithm = typeof X25519;
 
+interface CachedKey {
+  readonly bytes: Uint8Array;
+  readonly key: Key;
+}
+
 export class NodeCrypto implements Crypto {
   readonly #module: NodeCryptoModule;
+  readonly #ed25519Secrets = new WeakMap<Uint8Array, CachedKey>();
+  readonly #ed25519Publics = new WeakMap<Uint8Array, CachedKey>();
 
   private constructor(module: NodeCryptoModule) {
     this.#module = module;
@@ -129,11 +136,45 @@ export class NodeCrypto implements Crypto {
   }
 
   sign(message: Uint8Array, secret: Uint8Array): Uint8Array {
-    return new Uint8Array(this.#module.sign(null, message, this.#importSecret(ED25519, secret)));
+    return new Uint8Array(this.#module.sign(null, message, this.#getEd25519Secret(secret)));
   }
 
   verify(signature: Uint8Array, message: Uint8Array, publicKey: Uint8Array): boolean {
-    return this.#module.verify(null, message, this.#importPublicKey(ED25519, publicKey), signature);
+    return this.#module.verify(null, message, this.#getEd25519Public(publicKey), signature);
+  }
+
+  #getEd25519Secret(secret: Uint8Array): Key {
+    const cached = this.#ed25519Secrets.get(secret);
+
+    if (cached !== undefined && NodeCrypto.#sameBytes(cached.bytes, secret)) return cached.key;
+
+    const key = this.#importSecret(ED25519, secret);
+
+    // `new Uint8Array(secret)` always allocates an independent copy even when `secret` is a Node.js `Buffer`
+    // (whose `.slice()` returns a shared-memory view).
+    this.#ed25519Secrets.set(secret, { bytes: new Uint8Array(secret), key });
+
+    return key;
+  }
+
+  #getEd25519Public(publicKey: Uint8Array): Key {
+    const cached = this.#ed25519Publics.get(publicKey);
+
+    if (cached !== undefined && NodeCrypto.#sameBytes(cached.bytes, publicKey)) return cached.key;
+
+    const key = this.#importPublicKey(ED25519, publicKey);
+
+    this.#ed25519Publics.set(publicKey, { bytes: new Uint8Array(publicKey), key });
+
+    return key;
+  }
+
+  static #sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+    if (left.length !== right.length) return false;
+
+    for (let index = 0; index < left.length; index++) if (left[index] !== right[index]) return false;
+
+    return true;
   }
 
   #derivePublicKey(algorithm: Algorithm, secret: Uint8Array): Uint8Array {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { JsonReader } from '../src/index.js';
-import { Level, Task } from './fill.generated.js';
+import { Level, Task } from '@typeport/typecast-test-support/json/fill';
 
 describe('minor fills', () => {
   it('should fill mandatory fields absent from JSON', () => {

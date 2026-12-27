@@ -15,7 +15,7 @@ impl BinaryFixture {
         GeneratedFixture::with_path(
             name,
             Path::new(env!("TYPECAST"))
-                .join("rs/typecast-binary/tests/support")
+                .join("rs/typecast-test-support/src/binary")
                 .join(folder)
                 .join(format!("{name}.generated.rs")),
             "UPDATE_RS",

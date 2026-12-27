@@ -1,12 +1,12 @@
-import { startTransport } from '../../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { ErrorCode } from '@typeport/duplex-core';
 import { Transport, type Receiver } from '@typeport/duplex-transport';
-import * as client from '../../calculator.client.generated.js';
-import * as provider from '../../calculator.provider.generated.js';
-import * as login from '../../login.provider.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as login from '@typeport/duplex-test-support/fixtures/login.provider';
 import {
   Adder,
   createMemoryTransport,
@@ -16,7 +16,7 @@ import {
   settle,
   waitForSettlement,
   zeroRandomValues
-} from '../../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 
 beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);

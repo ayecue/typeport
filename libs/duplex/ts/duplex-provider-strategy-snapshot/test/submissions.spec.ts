@@ -2,7 +2,7 @@ import { DeliveryStatus } from '@typeport/duplex-strategy';
 import { describe, afterEach, beforeEach, expect, it } from 'vitest';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { ErrorCode, Role } from '@typeport/duplex-core';
-import { Location, Status, TrackerChannel } from '../../duplex-channel/test/tracking.provider.generated.js';
+import { Location, Status, TrackerChannel } from '@typeport/duplex-test-support/fixtures/tracking.provider';
 import {
   CONNECTION,
   MemoryDriver,
@@ -12,10 +12,10 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../../duplex-channel/test/support/channel.js';
-import { createTracker, deliverTracking } from '../../duplex-channel/test/support/tracking.js';
-import { startTransport } from '../../duplex-channel/test/support/transport.js';
-import { limits, options } from '../../duplex-strategy-snapshot/test/support/options.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { createTracker, deliverTracking } from '@typeport/duplex-test-support/harness/tracking';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
+import { limits, options } from '@typeport/duplex-test-support/harness/snapshot-options';
 import { ProviderSnapshotBinder, SnapshotStrategy } from '../src/index.js';
 
 describe('provider snapshot submissions', () => {

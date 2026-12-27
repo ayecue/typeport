@@ -1,4 +1,4 @@
-import { startTransport } from '../../duplex-channel/test/support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { ConnectionStateKind } from '@typeport/duplex-channel';
@@ -6,13 +6,13 @@ import type { AckOf, OpenOf, RefusalOf } from '@typeport/duplex-core';
 import { BinaryReader, BinaryWriter } from '@typeport/typecast-binary';
 
 import { ClientChannel } from '../src/index.js';
-import * as ack from './ack.client.generated.js';
-import * as ackRefusal from './ack-refusal.client.generated.js';
-import { Credentials, MemberChannel, Session } from './login.client.generated.js';
-import * as requestOnly from './open.client.generated.js';
-import * as openAck from './open-ack.client.generated.js';
-import * as openRefusal from './open-refusal.client.generated.js';
-import * as refusal from './refusal.client.generated.js';
+import * as ack from '@typeport/duplex-test-support/fixtures/ack.client';
+import * as ackRefusal from '@typeport/duplex-test-support/fixtures/ack-refusal.client';
+import { Credentials, MemberChannel, Session } from '@typeport/duplex-test-support/fixtures/login.client';
+import * as requestOnly from '@typeport/duplex-test-support/fixtures/open.client';
+import * as openAck from '@typeport/duplex-test-support/fixtures/open-ack.client';
+import * as openRefusal from '@typeport/duplex-test-support/fixtures/open-refusal.client';
+import * as refusal from '@typeport/duplex-test-support/fixtures/refusal.client';
 import { encodeAck, LoopbackDriver } from './support/client.js';
 
 describe('client handshake options', () => {

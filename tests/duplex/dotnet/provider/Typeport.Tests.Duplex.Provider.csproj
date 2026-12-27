@@ -9,7 +9,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-provider-driver-worker/src/Typeport.Duplex.Provider.Driver.Worker.csproj" />
     <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-test-support/src/Typeport.Duplex.TestSupport.csproj" />
   </ItemGroup>
 </Project>

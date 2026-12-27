@@ -1,4 +1,5 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::OnceLock;
 
 use super::{
     Constant, Field, Import, Payload, Tag, TagDeclaration, TypeDeclaration, TypeKind, TypeOrigin,
@@ -10,13 +11,37 @@ use crate::imports::{ImportResolver, NoImportResolver};
 use crate::syntax::SchemaParser;
 use crate::version::Version;
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Default)]
 pub struct Schema {
     pub(crate) types: Vec<TypeDeclaration>,
     pub(crate) constants: Vec<Constant>,
     pub(crate) tags: Vec<TagDeclaration>,
     pub(crate) imports: Vec<Import>,
     pub(crate) uses_typedef: bool,
+    type_index: OnceLock<HashMap<String, usize>>,
+}
+
+impl Clone for Schema {
+    fn clone(&self) -> Self {
+        Self {
+            types: self.types.clone(),
+            constants: self.constants.clone(),
+            tags: self.tags.clone(),
+            imports: self.imports.clone(),
+            uses_typedef: self.uses_typedef,
+            type_index: OnceLock::new(),
+        }
+    }
+}
+
+impl PartialEq for Schema {
+    fn eq(&self, other: &Self) -> bool {
+        self.types == other.types
+            && self.constants == other.constants
+            && self.tags == other.tags
+            && self.imports == other.imports
+            && self.uses_typedef == other.uses_typedef
+    }
 }
 
 impl Schema {
@@ -124,20 +149,35 @@ impl Schema {
         }
     }
 
+    fn type_index(&self) -> &HashMap<String, usize> {
+        self.type_index.get_or_init(|| {
+            let mut index = HashMap::with_capacity(self.types.len());
+
+            for (position, declaration) in self.types.iter().enumerate() {
+                index.entry(declaration.name.clone()).or_insert(position);
+            }
+
+            index
+        })
+    }
+
     #[must_use]
     pub fn find_declaration(&self, name: &str) -> Option<&TypeDeclaration> {
-        self.types
-            .iter()
-            .find(|declaration| declaration.name == name)
+        self.type_index()
+            .get(name)
+            .map(|&position| &self.types[position])
     }
 
     pub fn find_declaration_mut(&mut self, name: &str) -> Option<&mut TypeDeclaration> {
-        self.types
-            .iter_mut()
-            .find(|declaration| declaration.name == name)
+        let position = *self.type_index().get(name)?;
+        let _ = self.type_index.take();
+
+        self.types.get_mut(position)
     }
 
     pub fn types_mut(&mut self) -> &mut [TypeDeclaration] {
+        let _ = self.type_index.take();
+
         &mut self.types
     }
 
@@ -279,6 +319,12 @@ impl Schema {
     }
 
     pub(crate) fn push_type(&mut self, declaration: TypeDeclaration) {
+        let position = self.types.len();
+
+        if let Some(index) = self.type_index.get_mut() {
+            index.entry(declaration.name.clone()).or_insert(position);
+        }
+
         self.types.push(declaration);
     }
 

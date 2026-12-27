@@ -4,8 +4,8 @@ import { StreamDriver } from '@typeport/duplex-transport-stream';
 
 import { clientStreamAttachment } from '@typeport/duplex-client-driver-stream';
 import { providerStreamAttachment } from '@typeport/duplex-provider-driver-stream';
-import { UserChannel } from '../../calculator.client.generated.js';
-import { CalculatorChannel } from '../../calculator.provider.generated.js';
+import { UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { CalculatorChannel } from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import { type BatchCounter, type Counter, STREAM_OPTIONS, WINDOW } from '../streams.js';
 
 export function connect(counter: Counter | BatchCounter, streamWindow = WINDOW) {

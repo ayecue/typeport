@@ -6,9 +6,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { RegistrationStatus, type RegistrationHandle } from '../../../examples/monitoring/sampler/registration.js';
 import { NodeWorkerExportSink } from '../../../examples/monitoring/sinks/worker/sink.js';
 import type { LogReader } from '@typeport/duplex-event-log';
-import { UserChannel } from '../../calculator.client.generated.js';
-import { NO_CHECKS } from '../../support/channel.js';
-import { Collector } from '../../../../test/support/collector.mjs';
+import { UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { NO_CHECKS } from '@typeport/duplex-test-support/harness/channel';
+import { Collector } from '@typeport/duplex-test-support/collector';
 import { ExportSetup } from '../../support/export.js';
 
 describe('releasing readers once their sink is unavailable', () => {

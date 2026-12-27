@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { Capabilities, ErrorCode, Role } from '@typeport/duplex-core';
 import { Submission, Transport } from '@typeport/duplex-transport';
-import { UserChannel } from '../calculator.client.generated.js';
-import { CalculatorChannel } from '../calculator.provider.generated.js';
+import { UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { CalculatorChannel } from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   CHANNEL,
   CONNECTION,
@@ -16,12 +16,12 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
-import { Login, ServiceChannel } from '../login.provider.generated.js';
-import { encode } from '../support/frames.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { Login, ServiceChannel } from '@typeport/duplex-test-support/fixtures/login.provider';
+import { encode } from '@typeport/duplex-test-support/harness/frames';
 import { LoginProvider } from '../support/login-provider.js';
 import { createCalculatorOpenBatch } from '../support/role-tests.js';
-import { TurnScheduler } from '../../../duplex-transport/test/support/scheduler.js';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 import { IdleDriver, ReentrantDriver } from '../support/startup.js';
 
 beforeEach(zeroRandomValues);

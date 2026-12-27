@@ -11,6 +11,8 @@ internal sealed class TimerSchedule
     private readonly List<TimerRegistration> timers = new();
     private long nextDue = long.MaxValue;
 
+    public int Count => timers.Count;
+
     public void Add(TimerRegistration timer)
     {
         timers.Add(timer);

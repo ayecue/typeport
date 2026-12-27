@@ -1,7 +1,6 @@
 use typedef_core::MigrationError;
-
-use crate::support::migration::{Migration, newer, older};
-use crate::support::upgrade::{Upgrade, create_world};
+use typedef_test_support::fixtures::migration::{Migration, newer, older};
+use typedef_test_support::fixtures::upgrade::{Upgrade, create_world};
 
 #[test]
 fn should_convert_renamed_types_fields_variants_and_members_up() {

@@ -4,7 +4,7 @@ import type { NodeWorkerLike } from '@typeport/duplex-client-driver-worker';
 import { ClientProcess, type ProcessHost } from '@typeport/duplex-client-driver-worker/process';
 import { onTestFinished } from 'vitest';
 
-import { PageChannel } from '../../../duplex-transport-worker/test/support/echo.client.generated.js';
+import { PageChannel } from '@typeport/duplex-test-support/fixtures/echo.client';
 import type { NodeBundle } from './bundle.js';
 import { NO_CHECKS } from './service.js';
 

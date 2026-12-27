@@ -29,11 +29,12 @@ internal sealed class NotificationDispatch
         ActiveSession session,
         MessageType type,
         Frame frame,
-        FragmentMark? mark
+        FragmentMark? mark,
+        PooledBuffer? lease = null
     )
     {
         session.PendingDeliveries++;
-        dispatch.Enqueue(new QueuedNotification(this, session, type, frame), frame, mark);
+        dispatch.Enqueue(new QueuedNotification(this, session, type, frame), frame, mark, lease);
     }
 
     private sealed class QueuedNotification : IDispatchWork

@@ -4,7 +4,7 @@ DOTNET ?= dotnet
 OP_LINT_ROOT ?= ../op-lint
 REMAN_WORKER = --manifest-path apps/reman-worker/Cargo.toml
 
-HISTORIES = libs/duplex/core tests/duplex/fixtures/*/ libs/duplex/ts/duplex-transport-worker/test/support/*/ \
+HISTORIES = libs/duplex/core tests/duplex/fixtures/*/ \
 	tests/typedef/fixtures/*/ tests/typecast/fixtures/*/
 
 .PHONY: all

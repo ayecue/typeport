@@ -1,7 +1,7 @@
 import { BinaryReader, BinaryWriter } from '@typeport/typecast-binary';
 import { expect } from 'vitest';
 
-import { decodeHex, encodeHex } from './frames.js';
+import { decodeHex, encodeHex } from '@typeport/duplex-test-support/harness/transport-frames';
 
 export { decodeHex };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Location, Notice, Position, Status, Tracking } from '../../duplex-channel/test/tracking.provider.generated.js';
-import { Status as ForeignStatus } from '../../duplex-channel/test/tracking.client.generated.js';
+import { Location, Notice, Position, Status, Tracking } from '@typeport/duplex-test-support/fixtures/tracking.provider';
+import { Status as ForeignStatus } from '@typeport/duplex-test-support/fixtures/tracking.client';
 import { ProviderCatalog } from '../src/index.js';
 
 describe('provider message catalog', () => {

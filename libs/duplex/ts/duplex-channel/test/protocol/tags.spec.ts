@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import { ValueKind, FieldMetadata, Tag } from '@typeport/typedef-core';
-import { Calibrate, Kind, Position, Reading, Sensor, Shape, Silence, Unit } from '../sensor.provider.generated.js';
+import {
+  Calibrate,
+  Kind,
+  Position,
+  Reading,
+  Sensor,
+  Shape,
+  Silence,
+  Unit
+} from '@typeport/duplex-test-support/fixtures/sensor.provider';
 
 describe('tags', () => {
   it('should retain protocol and message tags', () => {

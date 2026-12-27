@@ -4,10 +4,10 @@ import { ProviderChannel } from '@typeport/duplex-provider';
 import { ChannelError, type Transport } from '@typeport/duplex-transport';
 import { vi } from 'vitest';
 
-import { ReleaseHook } from '../../../../duplex-transport/test/support/release-hook.js';
+import { ReleaseHook } from '@typeport/duplex-test-support/harness/release-hook';
 import type { ChannelOptions } from '../../../src/index.js';
-import { Calculation, CalculationPeer, Sum } from '../../calculator.provider.generated.js';
-import { Location } from '../../tracking.provider.generated.js';
+import { Calculation, CalculationPeer, Sum } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { Location } from '@typeport/duplex-test-support/fixtures/tracking.provider';
 import {
   createMemoryTransport,
   type Delayer,
@@ -16,8 +16,8 @@ import {
   NO_CONNECTION,
   open,
   settle
-} from '../channel.js';
-import type { TestFrame } from '../frames.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import type { TestFrame } from '@typeport/duplex-test-support/harness/frames';
 import { FullBatch } from '../full-batch.js';
 
 // Calculation has no keyed provider notification. Location occupies the next provider message ID.

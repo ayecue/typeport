@@ -1,22 +1,7 @@
-#[rustfmt::skip]
-#[path = "inquiry/inquiry_v1_client.generated.rs"]
-pub mod inquiry_v1_client;
-#[rustfmt::skip]
-#[path = "inquiry/inquiry_v1_provider.generated.rs"]
-pub mod inquiry_v1_provider;
-#[rustfmt::skip]
-#[path = "inquiry/inquiry_v1_provider_migration.generated.rs"]
-pub mod inquiry_v1_provider_migration;
-#[rustfmt::skip]
-#[path = "inquiry/inquiry_v2_provider.generated.rs"]
-pub mod inquiry_v2_provider;
-#[rustfmt::skip]
-#[path = "inquiry/inquiry_v2_provider_migration.generated.rs"]
-pub mod inquiry_v2_provider_migration;
-#[rustfmt::skip]
-#[path = "inquiry/inquiry_v3_provider.generated.rs"]
-pub mod inquiry_v3_provider;
-
+pub use duplex_test_support::fixtures::inquiry::{
+    inquiry_v1_client, inquiry_v1_provider_migration, inquiry_v2_provider,
+    inquiry_v2_provider_migration, inquiry_v3_provider,
+};
 use inquiry_v1_provider_migration::InquiryMigration1;
 use inquiry_v2_provider_migration::InquiryMigration2;
 

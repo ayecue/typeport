@@ -6,7 +6,7 @@ import { Bundle, Transport } from '../../src/index.js';
 import { defineObservation } from '../../src/monitoring/observation.js';
 import { MemoryDriver } from '../support/drivers.js';
 import { ROUTE } from '../support/egress.js';
-import { TurnScheduler } from '../support/scheduler.js';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 
 describe('submission tracking', () => {
   afterEach(() => vi.restoreAllMocks());

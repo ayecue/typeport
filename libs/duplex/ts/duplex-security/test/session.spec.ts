@@ -10,7 +10,7 @@ import {
   decodeHex,
   fixtures,
   tamperByte
-} from './support/security.js';
+} from '@typeport/duplex-test-support/harness/security';
 import {
   completeFixtureHandshake,
   completeHandshake,

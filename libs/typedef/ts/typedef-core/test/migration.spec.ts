@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import * as newer from './migration.newer.generated.js';
-import * as older from './migration.older.generated.js';
-import { Upgrade, createWorld } from './support/upgrade.js';
+import { Upgrade, createWorld } from '@typeport/typedef-test-support';
+import * as newer from '@typeport/typedef-test-support/migration/newer';
+import * as older from '@typeport/typedef-test-support/migration/older';
 
 describe('migration', () => {
   it('should convert renamed types, fields, variants and members up', () => {

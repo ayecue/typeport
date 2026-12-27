@@ -2,7 +2,7 @@ import { CORE, ErrorCode } from '@typeport/duplex-core';
 import { ReceiveOutcomeKind } from '@typeport/duplex-transport';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { encodeHex } from '../../duplex-channel/test/support/frames.js';
+import { encodeHex } from '@typeport/duplex-test-support/harness/frames';
 import { SecurityRole } from '../src/index.js';
 import { session } from './support/browser.js';
 import {
@@ -11,7 +11,7 @@ import {
   createIdentifiedSecurity,
   decodeHex,
   fixtures
-} from './support/security.js';
+} from '@typeport/duplex-test-support/harness/security';
 
 beforeAll(() => session.start(), 60_000);
 

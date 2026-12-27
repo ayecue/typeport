@@ -14,8 +14,8 @@ import {
   declareRelay,
   startTransport
 } from './support/attach.js';
-import { Echo, PageChannel, Shout } from './support/echo.client.generated.js';
-import { WorkerChannel } from './support/echo.provider.generated.js';
+import { Echo, PageChannel, Shout } from '@typeport/duplex-test-support/fixtures/echo.client';
+import { WorkerChannel } from '@typeport/duplex-test-support/fixtures/echo.provider';
 import {
   CLOSE,
   createEchoHost,
@@ -34,8 +34,8 @@ import {
   getTransportMetrics,
   takeLogReader
 } from './support/monitoring.js';
-import * as offeredPage from './support/offered-echo.provider.generated.js';
-import * as offeredWorker from './support/offered-echo.client.generated.js';
+import * as offeredPage from '@typeport/duplex-test-support/fixtures/offered-echo.provider';
+import * as offeredWorker from '@typeport/duplex-test-support/fixtures/offered-echo.client';
 
 describe('WorkerHost', () => {
   it('should acknowledge each batch once after port reuse', async () => {

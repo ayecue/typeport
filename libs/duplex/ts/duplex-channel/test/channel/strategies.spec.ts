@@ -9,11 +9,18 @@ import {
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { ChannelError } from '@typeport/duplex-transport';
 import { ErrorCode, Role } from '@typeport/duplex-core';
-import { Add, Calculation, Count, Log, Reset, UserChannel } from '../calculator.client.generated.js';
-import { CalculationMigration1 } from '../calculator.provider.migration.generated.js';
-import * as older from '../calculator.provider.generated.js';
-import * as newer from '../calculator.v2.provider.generated.js';
-import { CallbackCodec } from '../support/callback-codec.js';
+import {
+  Add,
+  Calculation,
+  Count,
+  Log,
+  Reset,
+  UserChannel
+} from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { CalculationMigration1 } from '@typeport/duplex-test-support/fixtures/calculator.provider.migration';
+import * as older from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as newer from '@typeport/duplex-test-support/fixtures/calculator.v2.provider';
+import { CallbackCodec } from '@typeport/duplex-test-support/harness/callback-codec';
 import {
   ack,
   CONNECTION,
@@ -24,14 +31,14 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { close, strategyLimits as limits, strategyOptions as options } from '../support/channel/tracking.js';
-import { FirstValue } from '../../../duplex-transport/test/support/first-value.js';
-import { encodeBody } from '../support/frames.js';
-import { startTransport } from '../support/transport.js';
-import { createObserver, createTracker, deliverTracking } from '../support/tracking.js';
-import * as client from '../tracking.client.generated.js';
-import * as provider from '../tracking.provider.generated.js';
+import { FirstValue } from '@typeport/duplex-test-support/harness/first-value';
+import { encodeBody } from '@typeport/duplex-test-support/harness/frames';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
+import { createObserver, createTracker, deliverTracking } from '@typeport/duplex-test-support/harness/tracking';
+import * as client from '@typeport/duplex-test-support/fixtures/tracking.client';
+import * as provider from '@typeport/duplex-test-support/fixtures/tracking.provider';
 
 describe('delivery strategies', () => {
   beforeEach(zeroRandomValues);

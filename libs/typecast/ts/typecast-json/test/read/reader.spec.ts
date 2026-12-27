@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { JsonDecodeError, JsonLocation, JsonReader, JsonStruct, JsonValue } from '../../src/index.js';
-import { writeValue } from '../support/values.js';
+import { JsonDecodeError, JsonLocation, JsonReader, JsonStruct, JsonUnion, JsonValue } from '../../src/index.js';
+import { writeValue } from '@typeport/typecast-test-support';
 
 describe('JsonReader', () => {
   it('distinguishes missing fields from inherited Object properties', () => {
@@ -94,5 +94,101 @@ describe('JsonReader', () => {
 
     expect(Object.keys(record)).toEqual(['__proto__']);
     expect(Object.getPrototypeOf(record)).toBe(Object.prototype);
+  });
+
+  it('should preserve original error locations on objects returned by custom codecs', () => {
+    const rawObjectCodec = {
+      write: () => {},
+      read: (reader: JsonReader) => reader.readObject()
+    };
+    const items = JsonValue.createList(rawObjectCodec).read(JsonReader.parse('[{"a": 1}, {"b": 2}]'));
+
+    expect(items[0]!.fail('first bad')).toEqual(new JsonDecodeError('first bad', new JsonLocation('[0]', 1, 2)));
+    expect(items[1]!.fail('second bad')).toEqual(new JsonDecodeError('second bad', new JsonLocation('[1]', 1, 12)));
+
+    const entries = JsonValue.createRecord(JsonValue.string, rawObjectCodec).read(
+      JsonReader.parse('{"first": {"x": 1}, "second": {"y": 2}}')
+    );
+
+    expect(entries['first']!.fail('entry bad')).toEqual(
+      new JsonDecodeError('entry bad', new JsonLocation('first', 1, 11))
+    );
+    expect(entries['second']!.fail('entry bad')).toEqual(
+      new JsonDecodeError('entry bad', new JsonLocation('second', 1, 31))
+    );
+  });
+
+  it('should isolate nested and retained readers across lists, records, maps, keys, structs and unions', () => {
+    const customCodec = <T>(read: (reader: JsonReader) => T) => ({
+      write: () => {},
+      read
+    });
+
+    // Nested list codec synchronously accessing its enclosing row reader.
+    const rows = JsonValue.createList(
+      customCodec((row) =>
+        JsonValue.createList(customCodec((cell) => [cell.readNumber(), row.readArray().length])).read(row)
+      )
+    );
+
+    expect(rows.read(JsonReader.parse('[[21,42],[63]]'))).toEqual([
+      [
+        [21, 2],
+        [42, 2]
+      ],
+      [[63, 1]]
+    ]);
+
+    // Retained readers from a record (custom key + custom value codecs).
+    const keyReaders: JsonReader[] = [];
+    const customKey = customCodec((keyReader) => {
+      keyReaders.push(keyReader);
+
+      return keyReader.readString();
+    });
+    const delayedNumber = customCodec((reader) => () => reader.readNumber());
+    const recordValues = JsonValue.createRecord(customKey, delayedNumber).read(JsonReader.parse('{"a":21,"b":42}'));
+
+    expect(recordValues['a']!()).toBe(21);
+    expect(recordValues['b']!()).toBe(42);
+    expect(keyReaders.map((reader) => reader.readString())).toEqual(['a', 'b']);
+    expect(keyReaders[0]!.fail('bad key')).toEqual(new JsonDecodeError('bad key', new JsonLocation('a', 1, 2)));
+    expect(keyReaders[1]!.fail('bad key')).toEqual(new JsonDecodeError('bad key', new JsonLocation('b', 1, 9)));
+
+    // Retained readers from a map with enumeration keys and custom value codec.
+    const enumCodec = JsonValue.createEnumeration<number>('Side', () => ({
+      members: [
+        { name: 'Left', value: 0, tags: [] },
+        { name: 'Right', value: 1, tags: [] }
+      ]
+    }));
+    const mapValues = JsonValue.createMap(enumCodec, delayedNumber).read(JsonReader.parse('{"Left":10,"Right":20}'));
+
+    expect(mapValues.get(0)!()).toBe(10);
+    expect(mapValues.get(1)!()).toBe(20);
+
+    // Retained readers from struct fields.
+    class DeferredPair {
+      static readonly jsonFields = [
+        { property: 'first', mandatory: true, codec: delayedNumber },
+        { property: 'second', mandatory: true, codec: delayedNumber }
+      ];
+
+      static readonly jsonStruct: JsonStruct<DeferredPair> = new JsonStruct(DeferredPair, 'DeferredPair');
+      constructor(readonly body: { first: () => number; second: () => number }) {}
+    }
+
+    const pair = DeferredPair.jsonStruct.read(JsonReader.parse('{"first":7,"second":9}'));
+
+    expect(pair.body.first()).toBe(7);
+    expect(pair.body.second()).toBe(9);
+
+    // Retained payload reader from a union variant.
+    const union = new JsonUnion<() => number>('Choice', () => ({
+      Number: (payload) => () => payload.readNumber()
+    }));
+    const readVariant = union.read(JsonReader.parse('{"Number":99}'));
+
+    expect(readVariant()).toBe(99);
   });
 });

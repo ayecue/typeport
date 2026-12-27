@@ -1,6 +1,5 @@
 use std::panic;
 
-use crate::TempFolder;
 use crate::binary::{BinaryCodec, Hex};
 
 #[test]
@@ -39,34 +38,4 @@ fn should_decode_binary_values_only_without_trailing_or_missing_bytes() {
     assert!(BinaryCodec::decode::<u32>(&with_trailing).is_err());
     assert!(BinaryCodec::decode::<u32>(&encoded[..encoded.len() - 1]).is_err());
     assert!(BinaryCodec::decode::<u32>(&[]).is_err());
-}
-
-#[test]
-fn should_create_nested_temp_files_uniquely_and_remove_them_on_drop() {
-    let first = TempFolder::new(
-        "duplex-ts-test",
-        [
-            ("nested/inner/a.bin", &[0_u8, 255][..]),
-            ("plain.txt", b"hello"),
-        ],
-    );
-    let second = TempFolder::new("duplex-ts-test", Vec::<(&str, &[u8])>::new());
-
-    assert_ne!(first.path(), second.path());
-    assert!(first.path().is_dir());
-    assert!(first.path().starts_with(std::env::temp_dir()));
-    assert_eq!(
-        std::fs::read(first.path().join("nested/inner/a.bin")).expect("binary file reads"),
-        vec![0, 255]
-    );
-    assert_eq!(
-        std::fs::read(first.path().join("plain.txt")).expect("text file reads"),
-        b"hello"
-    );
-
-    let path = first.path().to_path_buf();
-
-    assert!(path.exists());
-    drop(first);
-    assert!(!path.exists());
 }

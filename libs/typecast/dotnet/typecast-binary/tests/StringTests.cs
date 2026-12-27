@@ -1,9 +1,9 @@
 using System.Text;
 using Typeport.Typecast.Binary.Errors;
 using Typeport.Typecast.Binary.Read;
-using Typeport.Typecast.Binary.Tests.Strings;
+using Typeport.Typecast.TestSupport.Binary.Strings;
 using Typeport.Typedef.Core.Validation;
-using static Typeport.Typecast.Binary.Tests.Support.BinaryCodecFixture;
+using static Typeport.Typecast.TestSupport.Support.BinaryCodecFixture;
 using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 
 namespace Typeport.Typecast.Binary.Tests;

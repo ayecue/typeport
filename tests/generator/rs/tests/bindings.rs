@@ -3,15 +3,12 @@ use std::{env, fs};
 
 use typecast_binary::{Binary, DecodeFailure, Error};
 use typecast_core::Codec;
+use typecast_test_support::json::ruler;
 use typedef_schema::{Schema, VersionHistory};
 use typeport_generator_core::{CodecSet, DefinitionGenerator, ModuleName, SchemaModule};
 use typeport_generator_cs::{CsGenerator, CsOptions};
 use typeport_generator_rs::{RsGenerator, RsOptions};
 use typeport_generator_ts::{TsGenerator, TsOptions};
-
-#[rustfmt::skip]
-#[path = "../../../../libs/typecast/rs/typecast-json/tests/support/ruler.generated.rs"]
-mod ruler;
 
 #[test]
 fn should_generate_the_compiled_bindings_from_the_same_history() {
@@ -26,18 +23,21 @@ fn should_generate_the_compiled_bindings_from_the_same_history() {
     )
     .with_codecs(CodecSet::new(["binary"]))
     .with_encoding_revision(version.encoding_revision);
-    let cs = CsOptions::default().with_namespace("Typeport.Typecast.Binary.Tests.{Name}Schema");
-    let ts = TsOptions::default()
-        .with_package("@typeport/typecast-binary", "../src/index.js")
-        .with_suffix(".generated");
+    let cs =
+        CsOptions::default().with_namespace("Typeport.Typecast.TestSupport.Binary.{Name}Schema");
+    let ts = TsOptions::default().with_suffix(".generated");
 
     assert_eq!(
         CsGenerator.generate_schema(&module, &cs).unwrap()[0].text,
-        include_str!("../../../../libs/typecast/dotnet/typecast-binary/tests/Generated/Ruler.g.cs")
+        include_str!(
+            "../../../../libs/typecast/dotnet/typecast-test-support/src/Generated/Binary/Ruler.g.cs"
+        )
     );
     assert_eq!(
         TsGenerator.generate_schema(&module, &ts).unwrap()[0].text,
-        include_str!("../../../../libs/typecast/ts/typecast-binary/test/ruler.generated.ts")
+        include_str!(
+            "../../../../libs/typecast/ts/typecast-test-support/src/binary/ruler.generated.ts"
+        )
     );
 
     let module = module.with_codecs(CodecSet::new(["binary", "json"]));
@@ -47,7 +47,9 @@ fn should_generate_the_compiled_bindings_from_the_same_history() {
             .generate_schema(&module, &RsOptions::default())
             .unwrap()[0]
             .text,
-        include_str!("../../../../libs/typecast/rs/typecast-json/tests/support/ruler.generated.rs")
+        include_str!(
+            "../../../../libs/typecast/rs/typecast-test-support/src/json/ruler.generated.rs"
+        )
     );
 }
 
@@ -65,6 +67,19 @@ fn should_encode_the_declared_units_in_order() {
         Binary::from_bytes::<Vec<ruler::Unit>>(&[2, 0, 1]).unwrap(),
         units
     );
+
+    if env::var_os("TYPEPORT_EXCHANGE_VERIFY").is_some()
+        && let Some(folder) = env::var_os("TYPEPORT_EXCHANGE")
+    {
+        let root = Path::new(&folder);
+        for relative in ["units.dotnet.bin", "typescript/units.bin"] {
+            let received = fs::read(root.join(relative)).unwrap();
+            assert_eq!(
+                Binary::from_bytes::<Vec<ruler::Unit>>(&received).unwrap(),
+                units
+            );
+        }
+    }
 }
 
 #[test]

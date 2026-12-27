@@ -4,8 +4,8 @@ import { WorkQueue } from '../../src/dispatch/queue.js';
 import { Hub } from '../../src/hub/runtime.js';
 import { FlushSchedule } from '../../src/output/flush.js';
 import { MemoryDriver } from '../support/drivers.js';
-import { captureReportedErrors } from '../support/reported-errors.js';
-import { SchedulerOperation, FailingScheduler, TurnScheduler } from '../support/scheduler.js';
+import { captureReportedErrors } from '@typeport/duplex-test-support/harness/reported-errors';
+import { SchedulerOperation, FailingScheduler, TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 import { CycleReads, enqueue, runAll } from '../support/work-queue.js';
 
 describe('a flush whose scheduling fails', () => {

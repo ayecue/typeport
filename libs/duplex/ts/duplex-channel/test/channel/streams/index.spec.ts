@@ -5,9 +5,9 @@ import { BinaryPayloadCodec, type ResponseWriter, type RouteContext } from '../.
 import { ChannelError } from '@typeport/duplex-transport';
 import { ErrorCode, Role } from '@typeport/duplex-core';
 import { IncomingFlow } from '../../../src/flows/inbound/flow.js';
-import * as client from '../../calculator.client.generated.js';
-import { Phase } from '../../calculator.provider.generated.js';
-import * as provider from '../../calculator.provider.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { Phase } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   addFrame,
   CONNECTION,
@@ -21,8 +21,8 @@ import {
   settle,
   waitForSettlement,
   zeroRandomValues
-} from '../../support/channel.js';
-import { encodeBody } from '../../support/frames.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { encodeBody } from '@typeport/duplex-test-support/harness/frames';
 import { interruptFrameCopy } from '../../support/transport/encoding.js';
 import { addResponse, progressFrame } from '../../support/order.js';
 import {

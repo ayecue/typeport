@@ -5,7 +5,7 @@ import { EndpointRegistration, NO_LIMIT } from '@typeport/duplex-transport/endpo
 import { Bundle, ChannelErrorKind, Transport } from '@typeport/duplex-transport';
 import { MAX_BUFFERED_BYTES } from '@typeport/duplex-strategy';
 import { ErrorCode, Role } from '@typeport/duplex-core';
-import { Log, UserChannel } from '../calculator.client.generated.js';
+import { Log, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
 import {
   ack,
   CHANNEL,
@@ -16,7 +16,7 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { createEndpointTransport } from '../support/endpoint.js';
 import { CapacityDriver } from '../support/transport/drivers.js';
 import { attachWaitingEndpoint } from '../support/transport/output.js';

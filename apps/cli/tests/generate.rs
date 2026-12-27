@@ -101,6 +101,83 @@ fn should_generate_the_targets_of_typeport_toml_and_check_them() {
     );
 }
 
+#[test]
+fn should_support_help_version_and_report_missing_config() {
+    let empty = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("typeport-cli/empty");
+    let _ = std::fs::remove_dir_all(&empty);
+    std::fs::create_dir_all(&empty).unwrap();
+
+    let help = Typeport::run_in(&empty, &["--help"]);
+    assert!(help.status.success());
+    assert!(String::from_utf8_lossy(&help.stdout).contains("Usage:"));
+
+    let version = Typeport::run_in(&empty, &["--version"]);
+    assert!(version.status.success());
+    assert!(String::from_utf8_lossy(&version.stdout).contains("typeport"));
+
+    let missing = Typeport::run_in(&empty, &["generate"]);
+    assert!(!missing.status.success());
+    assert!(
+        !Typeport::read_errors(&missing).is_empty(),
+        "missing config should explain the error"
+    );
+}
+
+#[cfg(feature = "cs")]
+#[test]
+fn should_generate_both_roles_together_and_check_before_writing() {
+    let project = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("typeport-cli/cs-roles");
+    let protocol = Fixture::find("tests/duplex/fixtures/calculator");
+    let config = project.join("typeport.toml");
+    let target = |role: &str| {
+        format!(
+            "[[target]]\nlanguage = \"cs\"\nfolders = [{protocol:?}]\noutput = \"generated\"\nmajor = 1\nrole = \"{role}\"\n[target.options]\nnamespace = \"Game.{{Name}}\"\n"
+        )
+    };
+
+    let _ = std::fs::remove_dir_all(&project);
+
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(&config, target("client") + &target("provider")).unwrap();
+
+    let output = Typeport::run_in(&project, &["generate"]);
+
+    assert!(
+        output.status.success(),
+        "{}",
+        Typeport::read_errors(&output)
+    );
+    for role in ["Client", "Provider"] {
+        let file = project.join(format!("generated/Calculator.{role}.g.cs"));
+        let text = std::fs::read_to_string(file).unwrap();
+
+        assert!(text.contains(&format!("namespace Game.Calculator.{role};")));
+        assert!(text.contains(&format!("Generated{role}Code_1_0")));
+        assert!(text.contains("GeneratedCode_1_0"));
+        assert!(text.contains("public Add(long a, long b)"));
+    }
+
+    assert!(
+        Typeport::run_in(&project, &["generate", "--check"])
+            .status
+            .success()
+    );
+
+    let migration = Typeport::run_in(&project, &["generate", "--migrations"]);
+
+    assert!(!migration.status.success());
+    assert!(Typeport::read_errors(&migration).contains("has no migrations"));
+
+    let conflict = Typeport::run_in(
+        &project,
+        &["generate", "--option", "protocol_file=both.g.cs"],
+    );
+
+    assert!(!conflict.status.success());
+    assert!(Typeport::read_errors(&conflict).contains("conflicting output"));
+    assert!(!project.join("generated/both.g.cs").exists());
+}
+
 #[cfg(feature = "cs")]
 #[test]
 fn should_set_language_options_from_flags() {

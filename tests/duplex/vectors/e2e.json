@@ -1,0 +1,35 @@
+{
+  "add": { "a": 40, "b": 2, "expected": 42 },
+  "postCancelAdd": { "a": 10, "b": 20, "expected": 30 },
+  "approvedPrefix": "divide 301 ",
+  "divide": {
+    "success": { "dividend": 301, "divisor": 3, "precision": 12, "value": 100, "remainder": 1 },
+    "byZero": { "dividend": 301, "divisor": 0 },
+    "refused": { "dividend": 302, "divisor": 3 },
+    "expectedQuestions": ["divide 301 by 3?", "divide 302 by 3?"]
+  },
+  "largeNotificationBytes": 16384,
+  "count": { "to": 64, "expectedEnd": 2080 },
+  "cancelCount": { "to": 500, "readBeforeCancel": 3 },
+  "sum": { "count": 40, "expected": 820 },
+  "login": {
+    "validUser": "ada",
+    "validToken": "t0k",
+    "expectedGreeting": "hello, ada",
+    "wrongToken": "bad",
+    "unknownUser": "eve"
+  },
+  "vault": {
+    "secretName": "key",
+    "expectedSecret": "the key"
+  },
+  "tracking": {
+    "echoValue": 77,
+    "positions": [
+      { "entityId": 1, "text": "p1" },
+      { "entityId": 1, "text": "p2" },
+      { "entityId": 2, "text": "p3" }
+    ],
+    "eventText": "tick"
+  }
+}

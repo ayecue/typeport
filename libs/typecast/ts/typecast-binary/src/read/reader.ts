@@ -48,18 +48,20 @@ import { ImportMinorMapping } from '@typeport/typecast-core';
 
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const utf16LeDecoder = new TextDecoder('utf-16le', { fatal: true, ignoreBOM: true });
-const TEMP_BUFFER_VIEW = new DataView(new ArrayBuffer(F64_BYTES));
-const TEMP_BUFFER = new Uint8Array(TEMP_BUFFER_VIEW.buffer);
 
-const NodeBuffer = (globalThis as { Buffer?: { prototype: { latin1Slice?: unknown } } }).Buffer;
+const NodeBuffer = (globalThis as { Buffer?: { prototype: { latin1Slice?: unknown; ucs2Slice?: unknown } } }).Buffer;
 const latin1Slice = NodeBuffer?.prototype.latin1Slice as
   ((this: Uint8Array, start: number, end: number) => string) | undefined;
+const ucs2Slice = NodeBuffer?.prototype.ucs2Slice as
+  ((this: Uint8Array, start: number, end: number) => string) | undefined;
+const isWellFormed = (String.prototype as { isWellFormed?: (this: string) => boolean }).isWellFormed;
 
 export class BinaryReader {
   static readonly NEWEST_MINOR = NEWEST_MINOR;
   minor = NEWEST_MINOR;
   validates = false;
   private path: number[] | undefined;
+  private dataView: DataView | undefined;
   offset: number;
   end: number;
 
@@ -140,33 +142,78 @@ export class BinaryReader {
   }
 
   readVaruint(): number {
-    let value = 0;
+    const buffer = this.buffer;
+    const end = this.end;
+    let offset = this.offset;
 
-    for (let shift = 0; shift < SHIFT_VARUINT_BYTES * SHIFT; shift += SHIFT) {
-      const byte = this.readByte();
+    if (offset >= end) throw new RangeError(ERR_UNEXPECTED_END);
 
-      value |= (byte & PAYLOAD) << shift;
-      if ((byte & CONTINUATION) === 0) return value >>> 0;
+    const first = buffer[offset++]!;
+
+    if ((first & CONTINUATION) === 0) {
+      this.offset = offset;
+
+      return first;
     }
 
-    const lastByte = this.readByte();
+    let value = first & PAYLOAD;
+
+    for (let shift = SHIFT; shift < SHIFT_VARUINT_BYTES * SHIFT; shift += SHIFT) {
+      if (offset >= end) throw new RangeError(ERR_UNEXPECTED_END);
+
+      const byte = buffer[offset++]!;
+
+      value |= (byte & PAYLOAD) << shift;
+      if ((byte & CONTINUATION) !== 0) continue;
+      this.offset = offset;
+
+      return value >>> 0;
+    }
+
+    if (offset >= end) throw new RangeError(ERR_UNEXPECTED_END);
+
+    const lastByte = buffer[offset++]!;
 
     if (lastByte > U32_MAX >>> (SHIFT_VARUINT_BYTES * SHIFT)) throw new RangeError(ERR_TOO_LARGE);
+    this.offset = offset;
 
     return (value >>> 0) + lastByte * 2 ** (SHIFT_VARUINT_BYTES * SHIFT);
   }
 
   readVaruint64(): bigint {
-    let value = 0;
-    let scale = 1;
+    const buffer = this.buffer;
+    const end = this.end;
+    let offset = this.offset;
 
-    for (let index = 0; index < SAFE_VARUINT_BYTES; index++) {
-      const byte = this.readByte();
+    if (offset >= end) throw new RangeError(ERR_UNEXPECTED_END);
+
+    const first = buffer[offset++]!;
+
+    if ((first & CONTINUATION) === 0) {
+      this.offset = offset;
+
+      return BigInt(first);
+    }
+
+    let value = first & PAYLOAD;
+    let scale = CONTINUATION;
+
+    for (let index = 1; index < SAFE_VARUINT_BYTES; index++) {
+      if (offset >= end) throw new RangeError(ERR_UNEXPECTED_END);
+
+      const byte = buffer[offset++]!;
 
       value += (byte & PAYLOAD) * scale;
-      if ((byte & CONTINUATION) === 0) return BigInt(value);
+      if ((byte & CONTINUATION) === 0) {
+        this.offset = offset;
+
+        return BigInt(value);
+      }
+
       scale *= CONTINUATION;
     }
+
+    this.offset = offset;
 
     const value64 = this.continueVaruint64(BigInt(value), BigInt(SAFE_VARUINT_BYTES) * BIGINT_SHIFT);
 
@@ -202,6 +249,16 @@ export class BinaryReader {
     const start = this.offset;
 
     this.skip(length);
+
+    if (ucs2Slice !== undefined && isWellFormed !== undefined) {
+      if ((length & 1) !== 0) throw new TypeError('invalid UTF-16LE byte length');
+
+      const text = ucs2Slice.call(this.buffer, start, this.offset);
+
+      if (!isWellFormed.call(text)) throw new TypeError('invalid UTF-16LE surrogate');
+
+      return text;
+    }
 
     return utf16LeDecoder.decode(this.buffer.subarray(start, this.offset));
   }
@@ -350,28 +407,36 @@ export class BinaryReader {
     return (zigzag & BIGINT_ONE) === 0n ? zigzag >> BIGINT_ONE : -((zigzag + BIGINT_ONE) >> BIGINT_ONE);
   }
 
+  private getDataView(): DataView {
+    return (this.dataView ??= new DataView(this.buffer.buffer, this.buffer.byteOffset, this.buffer.byteLength));
+  }
+
   readF32(): number {
     const start = this.offset;
+    const end = start + F32_BYTES;
 
-    this.skip(F32_BYTES);
-    BinaryReader.copyToTemp(this.buffer, start, F32_BYTES);
+    if (end > this.end) throw new RangeError(ERR_UNEXPECTED_END);
+    this.offset = end;
 
-    return TEMP_BUFFER_VIEW.getFloat32(0, LITTLE_ENDIAN);
+    return this.getDataView().getFloat32(start, LITTLE_ENDIAN);
   }
 
   readF64(): number {
     const start = this.offset;
+    const end = start + F64_BYTES;
 
-    this.skip(F64_BYTES);
-    BinaryReader.copyToTemp(this.buffer, start, F64_BYTES);
+    if (end > this.end) throw new RangeError(ERR_UNEXPECTED_END);
+    this.offset = end;
 
-    return TEMP_BUFFER_VIEW.getFloat64(0, LITTLE_ENDIAN);
+    return this.getDataView().getFloat64(start, LITTLE_ENDIAN);
   }
 
   readFixed32(): number {
     const start = this.offset;
+    const end = start + U32_BYTES;
 
-    this.skip(U32_BYTES);
+    if (end > this.end) throw new RangeError(ERR_UNEXPECTED_END);
+    this.offset = end;
 
     const bytes = this.buffer;
 
@@ -389,10 +454,6 @@ export class BinaryReader {
     const high = this.readFixed32();
 
     return (BigInt(high) << BIGINT_WORD_BITS) | BigInt(low);
-  }
-
-  private static copyToTemp(bytes: Uint8Array, start: number, count: number): void {
-    for (let index = 0; index < count; index++) TEMP_BUFFER[index] = bytes[start + index]!;
   }
 
   static setObjectProperty<V>(obj: Record<string, V>, key: string, value: V): void {

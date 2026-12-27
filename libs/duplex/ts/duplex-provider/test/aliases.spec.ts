@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Capabilities, Message } from '@typeport/duplex-core';
 import { BinaryReader, BinaryWriter, EncodeError, EncodeFailure } from '@typeport/typecast-binary';
 
-import * as schema from './aliases.provider.generated.js';
+import * as schema from '@typeport/duplex-test-support/fixtures/aliases.provider';
 
 describe('provider schema aliases', () => {
   it('should preserve schema exports and use runtime bindings in the generated protocol', () => {

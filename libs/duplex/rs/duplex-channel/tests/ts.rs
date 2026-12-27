@@ -5,7 +5,7 @@ use duplex_test_support::generation::DefinitionFixture;
 use typeport_generator_core::{
     DefinitionGenerator, ModuleName, ProtocolMigrationModule, ProtocolModule,
 };
-use typeport_generator_ts::{TsGenerator, TsOptions};
+use typeport_generator_ts::TsGenerator;
 
 use crate::support::ts::TsFixture;
 
@@ -21,28 +21,6 @@ fn should_generate_the_calculator_modules_for_the_ts_tests() {
     let major = DefinitionFixture::load_major("calculator", 1);
 
     TsFixture::assert_protocol_modules("calculator", major);
-}
-
-#[test]
-fn should_generate_the_calculator_modules_for_driver_tests() {
-    let major = DefinitionFixture::load_major("calculator", 1);
-    let options = TsOptions::default().with_suffix(".generated");
-
-    for (package, role) in [
-        ("duplex-client-driver-http", Role::Client),
-        ("duplex-provider-driver-http", Role::Client),
-        ("duplex-provider-driver-http", Role::Provider),
-        ("duplex-client-driver-stream", Role::Client),
-        ("duplex-client-driver-websocket", Role::Client),
-    ] {
-        let folder = TsFixture::create_package_folder(package, "test");
-
-        for file in
-            TsFixture::generate_protocol(ModuleName::new("calculator"), major, role, &options)
-        {
-            folder.assert_up_to_date(&file.path, &file.text);
-        }
-    }
 }
 
 #[test]
@@ -74,7 +52,7 @@ fn should_generate_the_calculator_2_and_its_migration_for_the_ts_tests() {
     };
 
     TsFixture::assert_files(
-        "test",
+        "src/fixtures",
         &TsFixture::generate_protocol(newer_module, newer, Role::Provider, &options),
     );
 
@@ -87,7 +65,7 @@ fn should_generate_the_calculator_2_and_its_migration_for_the_ts_tests() {
         .collect::<Vec<_>>();
 
     assert_eq!(migration_files.len(), 1, "the migration module");
-    TsFixture::assert_files("test", &migration_files);
+    TsFixture::assert_files("src/fixtures", &migration_files);
 }
 
 #[test]
@@ -109,7 +87,7 @@ fn should_generate_the_legacy_server_for_the_ts_tests() {
     let major = DefinitionFixture::load_major("legacy", 1);
 
     TsFixture::assert_files(
-        "test",
+        "src/fixtures",
         &TsFixture::generate_protocol(
             ModuleName::new("legacy"),
             major,
@@ -121,16 +99,16 @@ fn should_generate_the_legacy_server_for_the_ts_tests() {
 
 #[test]
 fn should_generate_the_layout_types_for_the_ts_tests() {
-    TsFixture::assert_files("test", &[TsFixture::generate_layouts()]);
+    TsFixture::assert_files("src/fixtures", &[TsFixture::generate_layouts()]);
 }
 
 #[test]
 fn should_generate_the_measure_protocol_and_the_schema_it_imports_for_the_ts_tests() {
     let major = DefinitionFixture::load_major("measure", 1);
 
-    TsFixture::assert_files("test", &[TsFixture::generate_units()]);
+    TsFixture::assert_files("src/fixtures", &[TsFixture::generate_units()]);
     TsFixture::assert_files(
-        "test",
+        "src/fixtures",
         &TsFixture::generate_protocol(
             ModuleName::new("measure"),
             major,
@@ -144,7 +122,7 @@ fn should_generate_the_measure_protocol_and_the_schema_it_imports_for_the_ts_tes
 fn should_generate_the_hooks_protocol_and_the_schema_it_aliases_for_the_ts_tests() {
     let major = DefinitionFixture::load_major("hooks", 1);
 
-    TsFixture::assert_files("test", &[TsFixture::generate_releases()]);
+    TsFixture::assert_files("src/fixtures", &[TsFixture::generate_releases()]);
     TsFixture::assert_protocol_modules("hooks", major);
 }
 
@@ -166,7 +144,7 @@ fn should_generate_the_protocols_whose_names_shadow_locals_and_globals_for_the_t
         let major = history.find_major(1).expect("major 1 exists");
 
         TsFixture::assert_files(
-            "test",
+            "src/fixtures",
             &TsFixture::generate_protocol(
                 ModuleName::new(name),
                 major,
@@ -182,7 +160,7 @@ fn should_generate_the_sensor_for_the_ts_tests() {
     let major = DefinitionFixture::load_major("tags", 1);
 
     TsFixture::assert_files(
-        "test",
+        "src/fixtures",
         &TsFixture::generate_protocol(
             ModuleName::new("sensor"),
             major,

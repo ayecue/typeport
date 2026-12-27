@@ -1,12 +1,19 @@
-import { startTransport } from '../../duplex-channel/test/support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { describe, expect, it } from 'vitest';
 import { ConnectionStateKind } from '@typeport/duplex-channel';
 import { ErrorCode } from '@typeport/duplex-core';
 import { BinaryWriter } from '@typeport/typecast-binary';
 
 import { GENERATED_CODE_1_0, HandshakeDenial, type HandshakeHandler, type ProviderOptions } from '../src/index.js';
-import { Credentials, Denial, Login, LoginPeer, ServiceChannel, Session } from './login.provider.generated.js';
-import { PeerCheck, PeerCheckPeer, ProviderChannel } from './peers.provider.generated.js';
+import {
+  Credentials,
+  Denial,
+  Login,
+  LoginPeer,
+  ServiceChannel,
+  Session
+} from '@typeport/duplex-test-support/fixtures/login.provider';
+import { PeerCheck, PeerCheckPeer, ProviderChannel } from '@typeport/duplex-test-support/fixtures/peers.provider';
 import {
   EchoProviderRouter,
   encodeClose,

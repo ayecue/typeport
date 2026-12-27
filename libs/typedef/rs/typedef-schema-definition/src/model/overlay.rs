@@ -112,7 +112,9 @@ impl Schema {
             }
         }
 
-        self.types.extend(overlays);
+        for overlay in overlays {
+            self.push_type(overlay);
+        }
     }
 
     fn add_overlay_target<'s>(

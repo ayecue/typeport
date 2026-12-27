@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Typeport.Duplex.Integration;
 
@@ -9,7 +10,7 @@ internal sealed class Inbound<I, E, S, O, R> : Inbound, IRequestContext<R>
 {
     private readonly ItemReader<I, E>? reader;
     private readonly ItemWriter<O, S>? writer;
-    private readonly ResponseBuilder<R> builder;
+    private ResponseBuilder<R>? builder;
     private ulong count;
 
     public Inbound(ExchangeStore store, MessageType type, uint id)
@@ -19,10 +20,11 @@ internal sealed class Inbound<I, E, S, O, R> : Inbound, IRequestContext<R>
             reader = new ItemReader<I, E>(this, request);
         if (Descriptor.ResponseStream is StreamType response)
             writer = new ItemWriter<O, S>(this, response, true);
-        builder = new ResponseBuilder<R>(this);
     }
 
     public override bool IsWaitingForCredit => writer?.IsWaitingForCredit == true;
+    protected override bool NeedsCompletionError =>
+        Volatile.Read(ref builder) != null || writer != null || reader != null;
     protected override ReceiveWindow? Window => reader?.Window;
 
     public override IRequestContext<T> GetContext<T>() => (IRequestContext<T>)(object)this;
@@ -32,7 +34,16 @@ internal sealed class Inbound<I, E, S, O, R> : Inbound, IRequestContext<R>
     public override IResponseWriter<T, U> GetWriter<T, U>() =>
         (IResponseWriter<T, U>)(object)writer!;
 
-    public ValueTask<R> RespondWith(Func<R> build) => builder.Build(build);
+    public ValueTask<R> RespondWith(Func<R> build)
+    {
+        var current = Volatile.Read(ref builder);
+        if (current == null)
+        {
+            var created = new ResponseBuilder<R>(this);
+            current = Interlocked.CompareExchange(ref builder, created, null) ?? created;
+        }
+        return current.Build(build);
+    }
 
     public override void Grant(uint amount) => writer?.Grant(amount);
 
@@ -63,7 +74,7 @@ internal sealed class Inbound<I, E, S, O, R> : Inbound, IRequestContext<R>
 
     protected override void StopOutput(Exception error)
     {
-        builder.Close(error);
+        Volatile.Read(ref builder)?.Close(error);
         writer?.Close(error);
     }
 

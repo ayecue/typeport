@@ -3,7 +3,11 @@ import { ReceiveOutcomeKind, type RecordSecurity } from '@typeport/duplex-transp
 import { expect } from 'vitest';
 
 import { SecurityRole, type Security } from '../../src/index.js';
-import { CLIENT_IDENTITY, PROVIDER_IDENTITY, createIdentifiedSecurity } from './security.js';
+import {
+  CLIENT_IDENTITY,
+  PROVIDER_IDENTITY,
+  createIdentifiedSecurity
+} from '@typeport/duplex-test-support/harness/security';
 
 export function createBatch(length: number): Uint8Array {
   return Uint8Array.from([CORE.major, 2, ...Array.from({ length }, (_, index) => index & 0xff)]);

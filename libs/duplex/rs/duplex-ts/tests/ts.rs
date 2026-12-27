@@ -31,25 +31,22 @@ fn should_preserve_schema_names_that_collide_with_imports_and_pattern_constants(
         Role::Provider,
         "aliases 1.1".to_owned(),
     );
-    let options = TsOptions::default()
-        .with_package(DUPLEX_PROVIDER, "../src/index.js")
-        .with_suffix(".generated");
+    let options = TsOptions::default().with_suffix(".generated");
     let files = TsGenerator
         .generate_protocol(&module, &options)
         .expect("the provider module generates");
 
-    OutputFolder::create_typescript_package("duplex-provider", "test")
+    OutputFolder::create_typescript_package("duplex-test-support", "src/fixtures")
         .assert_up_to_date(&files[0].path, &files[0].text);
 }
 
 #[test]
 fn should_generate_the_echo_protocols_for_both_peers() {
-    let folder = Path::new(env!("DUPLEX_TS")).join("duplex-transport-worker/test/support");
-    let files = OutputFolder::create_typescript(folder.clone(), "duplex-ts");
+    let files = OutputFolder::create_typescript_package("duplex-test-support", "src/fixtures");
     let options = TsOptions::default().with_suffix(".generated");
 
     for name in ["echo", "offered-echo"] {
-        let major = DefinitionFixture::load_major_from(folder.join(name), 1);
+        let major = DefinitionFixture::load_major(name, 1);
 
         for role in [Role::Client, Role::Provider] {
             let module = ProtocolModule::new(
@@ -78,9 +75,7 @@ fn should_alias_colliding_role_base_imports_when_peers_are_named_client_and_prov
     .expect("the peers protocol parses");
     let major = history.find_major(1).expect("major 1 exists");
 
-    let client_options = TsOptions::default()
-        .with_package(DUPLEX_CLIENT, "../src/index.js")
-        .with_suffix(".generated");
+    let client_options = TsOptions::default().with_suffix(".generated");
     let client_module = ProtocolModule::new(
         ModuleName::new("peers"),
         major,
@@ -111,12 +106,10 @@ fn should_alias_colliding_role_base_imports_when_peers_are_named_client_and_prov
         "generated client must import GENERATED_CODE_1_0:\n{}",
         client_files[0].text
     );
-    OutputFolder::create_typescript_package("duplex-client", "test")
+    OutputFolder::create_typescript_package("duplex-test-support", "src/fixtures")
         .assert_up_to_date(&client_files[0].path, &client_files[0].text);
 
-    let provider_options = TsOptions::default()
-        .with_package(DUPLEX_PROVIDER, "../src/index.js")
-        .with_suffix(".generated");
+    let provider_options = TsOptions::default().with_suffix(".generated");
     let provider_module = ProtocolModule::new(
         ModuleName::new("peers"),
         major,
@@ -147,7 +140,7 @@ fn should_alias_colliding_role_base_imports_when_peers_are_named_client_and_prov
         "generated provider must import GENERATED_CODE_1_0:\n{}",
         provider_files[0].text
     );
-    OutputFolder::create_typescript_package("duplex-provider", "test")
+    OutputFolder::create_typescript_package("duplex-test-support", "src/fixtures")
         .assert_up_to_date(&provider_files[0].path, &provider_files[0].text);
 }
 
@@ -195,10 +188,8 @@ fn should_resolve_the_shared_packages_and_only_the_selected_role() {
 fn should_generate_open_metadata_for_partial_handshakes() {
     const DENIAL: &str = "enum Denial { Expired }";
 
-    let options = TsOptions::default()
-        .with_package(DUPLEX_CLIENT, "../src/index.js")
-        .with_suffix(".generated");
-    let fixtures = OutputFolder::create_typescript_package("duplex-client", "test");
+    let options = TsOptions::default().with_suffix(".generated");
+    let fixtures = OutputFolder::create_typescript_package("duplex-test-support", "src/fixtures");
 
     for (name, declarations, has_open, types) in [
         ("open", "open bool?;", true, ""),
@@ -265,43 +256,6 @@ protocol Access = "{name}" {{
             }
         }
     }
-}
-
-#[test]
-fn should_generate_single_role_login_fixtures_for_client_and_provider_packages() {
-    let major = DefinitionFixture::load_major("login", 1);
-
-    let client_options = TsOptions::default()
-        .with_package(DUPLEX_CLIENT, "../src/index.js")
-        .with_suffix(".generated");
-    let client_module = ProtocolModule::new(
-        ModuleName::new("login"),
-        major,
-        Role::Client,
-        format!("login {}", major.latest().version),
-    );
-    let client_files = TsGenerator
-        .generate_protocol(&client_module, &client_options)
-        .expect("login client generates");
-
-    OutputFolder::create_typescript_package("duplex-client", "test")
-        .assert_up_to_date(&client_files[0].path, &client_files[0].text);
-
-    let provider_options = TsOptions::default()
-        .with_package(DUPLEX_PROVIDER, "../src/index.js")
-        .with_suffix(".generated");
-    let provider_module = ProtocolModule::new(
-        ModuleName::new("login"),
-        major,
-        Role::Provider,
-        format!("login {}", major.latest().version),
-    );
-    let provider_files = TsGenerator
-        .generate_protocol(&provider_module, &provider_options)
-        .expect("login provider generates");
-
-    OutputFolder::create_typescript_package("duplex-provider", "test")
-        .assert_up_to_date(&provider_files[0].path, &provider_files[0].text);
 }
 
 #[test]

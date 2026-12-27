@@ -4,9 +4,9 @@ import type { Transport } from '@typeport/duplex-transport';
 
 import type { WorkerEventType, WorkerLike } from '../../src/index.js';
 import { createHost } from './attach.js';
-import { PageChannel, Shout } from './echo.client.generated.js';
-import { WorkerRouter } from './echo.provider.generated.js';
-import * as offered from './offered-echo.client.generated.js';
+import { PageChannel, Shout } from '@typeport/duplex-test-support/fixtures/echo.client';
+import { WorkerRouter } from '@typeport/duplex-test-support/fixtures/echo.provider';
+import * as offered from '@typeport/duplex-test-support/fixtures/offered-echo.client';
 
 export const NO_CHECKS: ChannelOptions = { healthCheck: false };
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Hub } from '../../src/hub/runtime.js';
 import { WorkQueue } from '../../src/dispatch/queue.js';
-import { TurnScheduler } from '../support/scheduler.js';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 import { CycleReads, enqueue, runAll } from '../support/work-queue.js';
 
 describe('processing', () => {

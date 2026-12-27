@@ -2,6 +2,7 @@ import { Requirement, ValidationError } from '@typeport/typedef-core';
 
 import { hasLoneSurrogate } from '../encoding/surrogates.js';
 import { JsonDecodeError, JsonLocation, JsonValidationError } from '../errors.js';
+import { isCursorSafe, KEY_SNAPSHOT_READER, READ_OBJECT_CURSOR, SNAPSHOT_READER } from './internal.js';
 import { JsonDocument } from './document.js';
 import { JsonPath } from './path.js';
 
@@ -21,20 +22,25 @@ export class JsonReader {
   readonly validates: boolean;
   readonly rejectsUnknownFields: boolean;
   readonly #document: JsonDocument;
-  readonly #value: unknown;
-  readonly #path: JsonPath;
-  readonly #key: boolean;
+  readonly #segments: (string | number)[];
+  readonly #mayHaveLoneSurrogate: boolean;
+  readonly #isCursor: boolean;
+  #value: unknown;
+  #key: boolean;
 
   private constructor(
     document: JsonDocument,
     value: unknown,
-    path: JsonPath,
+    segments: (string | number)[],
     key: boolean,
-    options: Required<JsonReaderOptions>
+    options: Required<JsonReaderOptions>,
+    isCursor = false
   ) {
     this.#document = document;
     this.#value = value;
-    this.#path = path;
+    this.#segments = segments;
+    this.#mayHaveLoneSurrogate = document.mayHaveLoneSurrogate;
+    this.#isCursor = isCursor;
     this.#key = key;
     this.minor = options.minor;
     this.validates = options.validates;
@@ -52,7 +58,7 @@ export class JsonReader {
   }
 
   static #create(document: JsonDocument, options: JsonReaderOptions): JsonReader {
-    return new JsonReader(document, document.value, JsonPath.DOCUMENT, false, {
+    return new JsonReader(document, document.value, [], false, {
       minor: options.minor ?? NEWEST_MINOR,
       validates: options.validates ?? false,
       rejectsUnknownFields: options.rejectsUnknownFields ?? false
@@ -82,7 +88,8 @@ export class JsonReader {
 
     if (typeof value !== 'string') throw this.#failType('a string');
 
-    if (hasLoneSurrogate(value)) throw this.#document.createStringError(this.#path);
+    if (this.#mayHaveLoneSurrogate && hasLoneSurrogate(value))
+      throw this.#document.createStringError(JsonPath.fromSegments(this.#segments));
 
     return value;
   }
@@ -103,21 +110,214 @@ export class JsonReader {
     return value.map((item: unknown, index) => this.#createChild(item, index, false));
   }
 
+  mapArray<T>(readItem: (reader: JsonReader) => T): T[] {
+    const value = this.#getValue();
+
+    if (!Array.isArray(value)) throw this.#failType('an array');
+
+    const length = value.length;
+    const result = new Array<T>(length);
+
+    for (let index = 0; index < length; index++)
+      result[index] = readItem(this.#createChild(value[index], index, false));
+
+    return result;
+  }
+
   readObject(): JsonObject {
     const value = this.#getValue();
 
     if (!JsonReader.#isObject(value)) throw this.#failType('an object');
 
     return new JsonObject(
-      this,
+      this.#isCursor ? this.#snapshot() : this,
       Object.keys(value)
         .filter((key) => value[key] !== undefined)
         .map((key) => [this.#createChild(key, key, true), this.#createChild(value[key], key, false)])
     );
   }
 
+  visitObject(visit: (key: string, valueReader: JsonReader) => void): void {
+    const value = this.#getValue();
+
+    if (!JsonReader.#isObject(value)) throw this.#failType('an object');
+
+    const checkSurrogates = this.#mayHaveLoneSurrogate;
+
+    for (const key in value) {
+      if (!Object.hasOwn(value, key)) continue;
+
+      const entryValue = value[key];
+
+      if (entryValue === undefined) continue;
+      if (checkSurrogates && hasLoneSurrogate(key))
+        throw this.#document.createStringError(JsonPath.fromSegments([...this.#segments, key]));
+
+      visit(key, this.#createChild(entryValue, key, false));
+    }
+  }
+
+  /** Direct entry loop for struct/map/record codecs; external callers receive independent child readers. */
+  readObjectFor<T>(state: T, onEntry: (state: T, key: string, valueReader: JsonReader) => void): void {
+    const value = this.#getValue();
+
+    if (!JsonReader.#isObject(value)) throw this.#failType('an object');
+
+    const checkSurrogates = this.#mayHaveLoneSurrogate;
+
+    for (const key in value) {
+      if (!Object.hasOwn(value, key)) continue;
+
+      const entryValue = value[key];
+
+      if (entryValue === undefined) continue;
+      if (checkSurrogates && hasLoneSurrogate(key))
+        throw this.#document.createStringError(JsonPath.fromSegments([...this.#segments, key]));
+
+      onEntry(state, key, this.#createChild(entryValue, key, false));
+    }
+  }
+
+  /** Internal cursor-reusing entry loop for built-in codecs; never mutates an external reader. */
+  [READ_OBJECT_CURSOR]<T>(state: T, onEntry: (state: T, key: string, valueReader: JsonReader) => void): void {
+    const value = this.#getValue();
+
+    if (!JsonReader.#isObject(value)) throw this.#failType('an object');
+
+    const cursor = this.#isCursor ? this : this.#createCursor();
+    const savedValue = cursor.#value;
+    const savedKey = cursor.#key;
+    const segments = cursor.#segments;
+    const depth = segments.length;
+    const checkSurrogates = cursor.#mayHaveLoneSurrogate;
+
+    segments.push('');
+    try {
+      for (const key in value) {
+        if (!Object.hasOwn(value, key)) continue;
+
+        const entryValue = value[key];
+
+        if (entryValue === undefined) continue;
+        segments[depth] = key;
+        if (checkSurrogates && hasLoneSurrogate(key)) {
+          cursor.#key = true;
+          throw cursor.#document.createStringError(JsonPath.fromSegments(segments));
+        }
+
+        cursor.#value = entryValue;
+        cursor.#key = false;
+        onEntry(state, key, cursor);
+      }
+    } finally {
+      segments.length = depth;
+      cursor.#value = savedValue;
+      cursor.#key = savedKey;
+    }
+  }
+
+  [SNAPSHOT_READER](): JsonReader {
+    return this.#isCursor ? this.#snapshot() : this;
+  }
+
+  [KEY_SNAPSHOT_READER](key: string): JsonReader {
+    return new JsonReader(this.#document, key, [...this.#segments], true, this, false);
+  }
+
+  readKeyCodec<T>(key: string, codec: { read(reader: JsonReader): T }): T {
+    if (!isCursorSafe(codec)) return codec.read(this[KEY_SNAPSHOT_READER](key));
+
+    const cursor = this.#isCursor ? this : this.#createCursor();
+    const savedValue = cursor.#value;
+    const savedKey = cursor.#key;
+
+    cursor.#value = key;
+    cursor.#key = true;
+    try {
+      return codec.read(cursor);
+    } finally {
+      cursor.#value = savedValue;
+      cursor.#key = savedKey;
+    }
+  }
+
+  mapArrayCodec<T>(codec: { read(reader: JsonReader): T }): T[] {
+    const value = this.#getValue();
+
+    if (!Array.isArray(value)) throw this.#failType('an array');
+
+    const length = value.length;
+    const result = new Array<T>(length);
+
+    if (!isCursorSafe(codec)) {
+      for (let index = 0; index < length; index++)
+        result[index] = codec.read(this.#createChild(value[index], index, false));
+
+      return result;
+    }
+
+    const cursor = this.#isCursor ? this : this.#createCursor();
+    const savedValue = cursor.#value;
+    const savedKey = cursor.#key;
+    const segments = cursor.#segments;
+    const depth = segments.length;
+
+    segments.push(0);
+    cursor.#key = false;
+    try {
+      for (let index = 0; index < length; index++) {
+        segments[depth] = index;
+        cursor.#value = value[index];
+        result[index] = codec.read(cursor);
+      }
+    } finally {
+      segments.length = depth;
+      cursor.#value = savedValue;
+      cursor.#key = savedKey;
+    }
+
+    return result;
+  }
+
+  readSingleEntry<T>(read: (key: string, valueReader: JsonReader) => T, onWrongCount: () => JsonDecodeError): T {
+    const value = this.#getValue();
+
+    if (!JsonReader.#isObject(value)) throw this.#failType('an object');
+
+    let found = false;
+    let entryKey = '';
+    let entryValue: unknown;
+
+    for (const key in value) {
+      if (!Object.hasOwn(value, key)) continue;
+
+      const candidate = value[key];
+
+      if (candidate === undefined) continue;
+      if (found) throw onWrongCount();
+      found = true;
+      entryKey = key;
+      entryValue = candidate;
+    }
+
+    if (!found) throw onWrongCount();
+
+    if (this.#mayHaveLoneSurrogate && hasLoneSurrogate(entryKey))
+      throw this.#document.createStringError(JsonPath.fromSegments([...this.#segments, entryKey]));
+
+    return read(entryKey, this.#createChild(entryValue, entryKey, false));
+  }
+
+  readKeyWith<T>(key: string, read: (reader: JsonReader) => T): T {
+    return read(this[KEY_SNAPSHOT_READER](key));
+  }
+
   fail(failure: string): JsonDecodeError {
     return new JsonDecodeError(failure, this.getLocation());
+  }
+
+  failKey(failure: string): JsonDecodeError {
+    return new JsonDecodeError(failure, this.#document.locate(JsonPath.fromSegments(this.#segments), true));
   }
 
   failValidation(requirement: Requirement, bound?: number | bigint): JsonValidationError {
@@ -131,11 +331,19 @@ export class JsonReader {
   }
 
   getLocation(): JsonLocation {
-    return this.#document.locate(this.#path, this.#key);
+    return this.#document.locate(JsonPath.fromSegments(this.#segments), this.#key);
+  }
+
+  #snapshot(): JsonReader {
+    return new JsonReader(this.#document, this.#value, [...this.#segments], this.#key, this, false);
+  }
+
+  #createCursor(): JsonReader {
+    return new JsonReader(this.#document, this.#value, [...this.#segments], this.#key, this, true);
   }
 
   #createChild(value: unknown, segment: string | number, key: boolean): JsonReader {
-    return new JsonReader(this.#document, value, new JsonPath(this.#path, segment), key, this);
+    return new JsonReader(this.#document, value, [...this.#segments, segment], key, this, false);
   }
 
   #getValue(): unknown {
@@ -192,7 +400,7 @@ export class JsonReader {
       return JsonDocument.createFromError(new JsonDecodeError("the input isn't UTF-8", JsonLocation.DOCUMENT_START));
     }
 
-    return JsonDocument.parse(text);
+    return JsonDocument.parse(text, true);
   }
 }
 

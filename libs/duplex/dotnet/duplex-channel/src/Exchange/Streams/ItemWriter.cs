@@ -10,6 +10,7 @@ internal sealed class ItemWriter<I, E> : WriteWork, IStreamWriter<I, E>, IRespon
     private readonly StreamType stream;
     private readonly Credit credit;
     private readonly Operation<Unit> operation = new();
+    private readonly Action runPending;
     private readonly bool response;
     private bool waiting;
     private Exception? failure;
@@ -17,6 +18,9 @@ internal sealed class ItemWriter<I, E> : WriteWork, IStreamWriter<I, E>, IRespon
     private FrameKind kind;
     private I item = default!;
     private E boundary = default!;
+    private FrameKind pendingKind;
+    private I pendingItem = default!;
+    private E pendingBoundary = default!;
 
     public ItemWriter(ExchangeEntry entry, StreamType stream, bool response)
         : base(entry)
@@ -24,6 +28,7 @@ internal sealed class ItemWriter<I, E> : WriteWork, IStreamWriter<I, E>, IRespon
         this.stream = stream;
         this.response = response;
         credit = new Credit(stream, entry.Store.Settings.Validates);
+        runPending = RunPending;
     }
 
     public bool HasStarted { get; private set; }
@@ -47,12 +52,37 @@ internal sealed class ItemWriter<I, E> : WriteWork, IStreamWriter<I, E>, IRespon
         if (!operation.TryStart())
             return new ValueTask(Task.FromException(Operation<Unit>.CreateOverlap()));
         Begin(segment, value, edge);
-        var result = operation.GetResult();
-        return result.IsCompletedSuccessfully ? default : new ValueTask(result.AsTask());
+        return operation.GetVoidResult(hub);
     }
 
-    private ValueTask Post(FrameKind segment, I value, E edge) =>
-        new ValueTask(operation.Post(Entry.Store.Hub, () => Begin(segment, value, edge)).AsTask());
+    private ValueTask Post(FrameKind segment, I value, E edge)
+    {
+        var hub = Entry.Store.Hub;
+        object? source;
+        ValueTask task;
+        lock (operation.PostSync)
+        {
+            if (operation.IsPending)
+                return new ValueTask(Task.FromException(Operation<Unit>.CreateOverlap()));
+            pendingKind = segment;
+            pendingItem = value;
+            pendingBoundary = edge;
+            source = operation.TryBeginPostVoid(hub, runPending, out task);
+        }
+        if (source != null)
+            operation.SubmitPosted(hub, source);
+        return task;
+    }
+
+    private void RunPending()
+    {
+        var segment = pendingKind;
+        var value = pendingItem;
+        var edge = pendingBoundary;
+        pendingItem = default!;
+        pendingBoundary = default!;
+        Begin(segment, value, edge);
+    }
 
     private void Begin(FrameKind segment, I value, E edge)
     {

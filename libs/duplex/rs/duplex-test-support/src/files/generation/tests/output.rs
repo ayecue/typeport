@@ -1,14 +1,16 @@
 use std::panic::catch_unwind;
 
+use typedef_test_support::TempRoot;
+
 use super::OutputFolder;
-use crate::TempFolder;
 
 #[test]
 fn should_distinguish_empty_missing_and_unreadable_output() {
-    let root = TempFolder::new(
-        "duplex-output",
-        [("empty", &[][..]), ("invalid", &[0xff][..])],
-    );
+    let root = TempRoot::new(std::env::temp_dir());
+
+    std::fs::write(root.path().join("empty"), b"").unwrap();
+    std::fs::write(root.path().join("invalid"), [0xff_u8]).unwrap();
+
     let output = OutputFolder::create_typescript(root.path(), "duplex-ts");
 
     output.verify(&root.path().join("empty"), "");

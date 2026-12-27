@@ -1,9 +1,9 @@
 using Typeport.Typecast.Json.Errors;
 using Typeport.Typecast.Json.Read;
-using Typeport.Typecast.Json.Tests.LimitsSchema;
-using Typeport.Typecast.Json.Tests.PanelSchema;
-using Typeport.Typecast.Json.Tests.ScreenSchema;
-using Typeport.Typecast.Json.Tests.Support;
+using Typeport.Typecast.TestSupport.Json.LimitsSchema;
+using Typeport.Typecast.TestSupport.Json.PanelSchema;
+using Typeport.Typecast.TestSupport.Json.ScreenSchema;
+using Typeport.Typecast.TestSupport.Support;
 
 namespace Typeport.Typecast.Json.Tests;
 

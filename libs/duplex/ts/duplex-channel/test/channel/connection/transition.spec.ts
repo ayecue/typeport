@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionStateKind } from '../../../src/connection/state.js';
 import { ErrorCode, Role } from '@typeport/duplex-core';
 import { FrameKind, type AckScope } from '../../../src/endpoint/index.js';
-import { captureReportedErrors } from '../../../../duplex-transport/test/support/reported-errors.js';
+import { captureReportedErrors } from '@typeport/duplex-test-support/harness/reported-errors';
 import { FAILURE } from '../../support/connection/lifecycle.js';
 import { RoleFixture } from '../../support/recording-role.js';
 

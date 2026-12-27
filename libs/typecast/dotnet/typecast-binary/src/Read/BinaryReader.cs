@@ -1,6 +1,8 @@
 #nullable enable
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Typeport.Typecast.Binary.Errors;
 using Typeport.Typecast.Binary.Values;
 using Typeport.Typecast.Core.Imports;
@@ -96,7 +98,33 @@ public sealed class BinaryReader
         return value == 1;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong ReadVaruint()
+    {
+        var position = Offset;
+        if (position < End)
+        {
+            var first = buffer[position];
+            if ((first & Continuation) == 0)
+            {
+                Offset = position + 1;
+                return first;
+            }
+            if (position + 1 < End)
+            {
+                var second = buffer[position + 1];
+                if ((second & Continuation) == 0)
+                {
+                    Offset = position + 2;
+                    return (uint)(first & Payload) | ((ulong)second << Shift);
+                }
+            }
+        }
+        return ReadLongVaruint();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private ulong ReadLongVaruint()
     {
         ulong value = 0;
         for (var index = 0; index < MaxVaruintBytes; index++)
@@ -296,19 +324,14 @@ public sealed class BinaryReader
     {
         var start = Offset;
         Skip(4);
-        return (uint)(
-            buffer[start]
-            | (buffer[start + 1] << 8)
-            | (buffer[start + 2] << 16)
-            | (buffer[start + 3] << 24)
-        );
+        return BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(start, 4));
     }
 
     public ulong ReadFixed64()
     {
-        var low = ReadFixed32();
-        var high = ReadFixed32();
-        return ((ulong)high << 32) | low;
+        var start = Offset;
+        Skip(8);
+        return BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(start, 8));
     }
 
     public byte[] TakeAll()

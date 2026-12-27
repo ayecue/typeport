@@ -68,4 +68,21 @@ describe('native and JavaScript crypto', () => {
     vi.stubGlobal(name, value);
     expect(NodeCrypto.load()).toBeUndefined();
   });
+
+  it('should not reuse cached identity keys when a Node Buffer is mutated in place', () => {
+    const secret = Buffer.alloc(32, 1);
+    const publicKey = Buffer.from(node.deriveIdentityKey(secret));
+    const firstSignature = node.sign(ad, secret);
+
+    expect(node.verify(firstSignature, ad, publicKey)).toBe(true);
+
+    secret.fill(2);
+    Buffer.from(node.deriveIdentityKey(secret)).copy(publicKey);
+
+    const secondSignature = node.sign(ad, secret);
+
+    expect(secondSignature).not.toEqual(firstSignature);
+    expect(node.verify(secondSignature, ad, publicKey)).toBe(true);
+    expect(node.verify(firstSignature, ad, publicKey)).toBe(false);
+  });
 });

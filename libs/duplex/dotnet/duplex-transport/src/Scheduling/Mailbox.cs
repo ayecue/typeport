@@ -8,9 +8,12 @@ namespace Typeport.Duplex.Internal.Scheduler;
 internal sealed class HubMailbox
 {
     private readonly object gate = new();
-    private readonly Queue<(Action Run, bool IsRequired)> tasks = new();
+    private Queue<(Action Run, bool IsRequired)> tasks = new();
+    private Queue<(Action Run, bool IsRequired)> localTasks = new();
     private readonly TimerSchedule timers = new();
     private readonly Func<long> clock;
+    private int timerCount;
+    private bool isWaiting;
     private bool isTimerNext;
     private bool isStopping;
     private bool isClosed;
@@ -68,7 +71,11 @@ internal sealed class HubMailbox
     private void Enqueue(Action task, bool isRequired = false)
     {
         tasks.Enqueue((task, isRequired));
-        Monitor.Pulse(gate);
+        if (isWaiting)
+        {
+            isWaiting = false;
+            Monitor.Pulse(gate);
+        }
     }
 
     public IDisposable AddTimer(long delay, long? period, Action task)
@@ -79,7 +86,12 @@ internal sealed class HubMailbox
             if (!isClosed)
             {
                 timers.Add(timer);
-                Monitor.Pulse(gate);
+                Volatile.Write(ref timerCount, timers.Count);
+                if (isWaiting)
+                {
+                    isWaiting = false;
+                    Monitor.Pulse(gate);
+                }
             }
         }
         return timer;
@@ -90,22 +102,46 @@ internal sealed class HubMailbox
         lock (gate)
         {
             timers.Remove(timer);
+            Volatile.Write(ref timerCount, timers.Count);
         }
     }
 
     /// <summary>Alternates between tasks and due timers, so neither can delay the other indefinitely.</summary>
     public Action? TakeNextTask(TurnBudget budget)
     {
+        if (budget.IsExhausted())
+            return null;
+        // Drain hub-local swapped tasks without locking when no timers need to be polled.
+        if (
+            localTasks.Count > 0
+            && (isClosed || Volatile.Read(ref timerCount) == 0 || !isTimerNext)
+        )
+        {
+            isTimerNext = true;
+            return localTasks.Dequeue().Run;
+        }
         lock (gate)
         {
-            var checkTimers = !isClosed && (isTimerNext || tasks.Count == 0);
+            var checkTimers =
+                !isClosed && (isTimerNext || (localTasks.Count == 0 && tasks.Count == 0));
             var now = checkTimers ? clock() : 0;
             if (budget.IsExhausted())
                 return null;
-            var task = checkTimers ? timers.TakeDueTask(now) : null;
-            isTimerNext = task == null;
-            return task ?? (tasks.Count > 0 ? tasks.Dequeue().Run : null);
+            if (checkTimers && timers.Count > 0)
+            {
+                var due = timers.TakeDueTask(now);
+                Volatile.Write(ref timerCount, timers.Count);
+                if (due != null)
+                {
+                    isTimerNext = false;
+                    return due;
+                }
+            }
+            isTimerNext = true;
+            if (localTasks.Count == 0 && tasks.Count > 0)
+                (localTasks, tasks) = (tasks, localTasks);
         }
+        return localTasks.Count > 0 ? localTasks.Dequeue().Run : null;
     }
 
     /// <summary>
@@ -126,6 +162,7 @@ internal sealed class HubMailbox
         {
             isClosed = true;
             timers.Clear();
+            Volatile.Write(ref timerCount, 0);
         }
     }
 
@@ -133,7 +170,7 @@ internal sealed class HubMailbox
     public bool IsDrained()
     {
         // Only the owner closes the mailbox and checks for completion.
-        if (!isClosed)
+        if (!isClosed || localTasks.Count != 0)
             return false;
         lock (gate)
         {
@@ -149,6 +186,10 @@ internal sealed class HubMailbox
             // Once we take the final set, a successful post would promise work that cannot run.
             isClosed = true;
             var requiredTasks = new List<Action>();
+            foreach (var task in localTasks)
+                if (task.IsRequired)
+                    requiredTasks.Add(task.Run);
+            localTasks.Clear();
             foreach (var task in tasks)
                 if (task.IsRequired)
                     requiredTasks.Add(task.Run);
@@ -160,9 +201,11 @@ internal sealed class HubMailbox
     /// <summary>Stops once every accepted post has run.</summary>
     public bool TryCompleteStop()
     {
+        if (!isClosed || localTasks.Count != 0)
+            return false;
         lock (gate)
         {
-            if (!isClosed || tasks.Count != 0)
+            if (!isClosed || localTasks.Count != 0 || tasks.Count != 0)
                 return false;
             CompleteStop();
             return true;
@@ -174,8 +217,10 @@ internal sealed class HubMailbox
         lock (gate)
         {
             isStopping = isClosed = isStopped = true;
+            localTasks.Clear();
             tasks.Clear();
             timers.Clear();
+            Volatile.Write(ref timerCount, 0);
         }
     }
 
@@ -190,12 +235,22 @@ internal sealed class HubMailbox
                 var wait = timers.GetWait(clock());
                 // A custom clock can queue work and pulse this monitor before we start waiting.
                 if (wait != 0 && CanWait(flushes))
-                    Monitor.Wait(gate, wait);
+                {
+                    isWaiting = true;
+                    try
+                    {
+                        Monitor.Wait(gate, wait);
+                    }
+                    finally
+                    {
+                        isWaiting = false;
+                    }
+                }
             }
             return true;
         }
     }
 
     private bool CanWait(FlushSet flushes) =>
-        tasks.Count == 0 && !isClosed && !flushes.HasPending();
+        localTasks.Count == 0 && tasks.Count == 0 && !isClosed && !flushes.HasPending();
 }

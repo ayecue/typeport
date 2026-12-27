@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { ErrorCode, Role } from '@typeport/duplex-core';
-import { captureReportedErrors } from '../../../../duplex-transport/test/support/reported-errors.js';
-import { Confirm, Sum } from '../../calculator.provider.generated.js';
+import { captureReportedErrors } from '@typeport/duplex-test-support/harness/reported-errors';
+import { Confirm, Sum } from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   addFrame,
   CONNECTION,
@@ -17,7 +17,7 @@ import {
   open,
   restoreMocksAndTimers,
   zeroRandomValues
-} from '../../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { PEER_CLOSE, recordEvents } from '../../support/connection/lifecycle.js';
 import {
   createTeardownProvider,
@@ -27,7 +27,7 @@ import {
   sumFrame,
   takeFrames
 } from '../../support/connection/teardown.js';
-import { encodeBody, encodeFrame, encodeHex } from '../../support/frames.js';
+import { encodeBody, encodeFrame, encodeHex } from '@typeport/duplex-test-support/harness/frames';
 import { FullBatch } from '../../support/full-batch.js';
 import { Counter } from '../../support/streams.js';
 

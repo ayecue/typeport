@@ -6,7 +6,7 @@ import { Submission, Transport, WriteCompletion } from '@typeport/duplex-transpo
 import { LogLevel, createEventLog, takeLogReader } from '@typeport/duplex-event-log';
 import { SampleState, collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { HttpDriver } from '../src/index.js';
-import { UserChannel } from './calculator.client.generated.js';
+import { UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
 import { acknowledge, setupPosts as setup } from './support/requests.js';
 
 describe('HttpDriver', () => {

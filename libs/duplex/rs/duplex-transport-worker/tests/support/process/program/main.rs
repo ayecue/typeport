@@ -11,11 +11,8 @@ mod settings;
 mod sleeper;
 #[cfg(not(target_arch = "wasm32"))]
 mod thread_state;
-#[rustfmt::skip]
-#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
-#[path = "../protocol/work_provider.generated.rs"]
 #[cfg(not(target_arch = "wasm32"))]
-mod work_provider;
+use duplex_test_support::fixtures::work_provider;
 
 #[cfg(target_arch = "wasm32")]
 fn main() {}

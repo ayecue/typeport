@@ -1,5 +1,5 @@
 using Typeport.Typedef.Core.Tags;
-using static Typeport.Typedef.Core.Tests.Support.TagSetup;
+using static Typeport.Typedef.TestSupport.Support.TagSetup;
 
 namespace Typeport.Typedef.Core.Tests.Tags;
 

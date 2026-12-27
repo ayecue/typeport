@@ -1,9 +1,9 @@
 import type { Driver, Transport } from '@typeport/duplex-transport';
-import * as client from '../calculator.client.generated.js';
-import * as provider from '../calculator.provider.generated.js';
-import * as member from '../login.client.generated.js';
-import * as service from '../login.provider.generated.js';
-import { Adder, InvalidAdder } from './channel.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as member from '@typeport/duplex-test-support/fixtures/login.client';
+import * as service from '@typeport/duplex-test-support/fixtures/login.provider';
+import { Adder, InvalidAdder } from '@typeport/duplex-test-support/harness/channel';
 
 // Checked by `pnpm typecheck`; never run.
 export function checkChannelTypes(

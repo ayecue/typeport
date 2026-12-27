@@ -1,6 +1,6 @@
 import { FailureCategory } from '@typeport/duplex-transport';
 import { Relay } from '@typeport/duplex-relay';
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import type { LogReader } from '@typeport/duplex-event-log';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { LogLevel, LogEventKind, createEventLog, takeLogReader } from '@typeport/duplex-event-log';
@@ -13,10 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { CORE, ErrorCode, Role } from '@typeport/duplex-core';
-import { Calculation, Log, UserChannel } from '../calculator.client.generated.js';
-import { CalculatorChannel } from '../calculator.provider.generated.js';
-import { Credentials, MemberChannel } from '../login.client.generated.js';
-import { Denial, ServiceChannel, Session } from '../login.provider.generated.js';
+import { Calculation, Log, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { CalculatorChannel } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { Credentials, MemberChannel } from '@typeport/duplex-test-support/fixtures/login.client';
+import { Denial, ServiceChannel, Session } from '@typeport/duplex-test-support/fixtures/login.provider';
 import {
   ack,
   CONNECTION,
@@ -30,14 +30,14 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
-import { Collector } from '../../../test/support/collector.mjs';
-import { encode, encodeBody } from '../support/frames.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { Collector } from '@typeport/duplex-test-support/collector';
+import { encode, encodeBody } from '@typeport/duplex-test-support/harness/frames';
 import {
   CLIENT_IDENTITY,
   createIdentifiedSecurity,
   PROVIDER_IDENTITY
-} from '../../../duplex-security/test/support/security.js';
+} from '@typeport/duplex-test-support/harness/security';
 
 describe('monitoring logger contract', () => {
   beforeEach(() => {

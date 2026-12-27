@@ -4,9 +4,16 @@ import { EndpointRegistration } from '@typeport/duplex-transport/endpoint';
 import { defineObservation, type TransportGaugeSource } from '@typeport/duplex-transport/observation';
 import { vi, type Mock } from 'vitest';
 
-import * as client from '../../calculator.client.generated.js';
-import { ack, CHANNEL, MemoryDriver, NO_CHECKS, NO_CONNECTION, settle } from '../channel.js';
-import { startTransport } from '../transport.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import {
+  ack,
+  CHANNEL,
+  MemoryDriver,
+  NO_CHECKS,
+  NO_CONNECTION,
+  settle
+} from '@typeport/duplex-test-support/harness/channel';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 
 const PROBE = { channel: 'probe', channelId: CHANNEL + 2 };
 

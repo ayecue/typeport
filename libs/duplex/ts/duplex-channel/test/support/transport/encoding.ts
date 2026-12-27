@@ -3,8 +3,8 @@ import type { BinaryWriter } from '@typeport/typecast-binary';
 
 import { FrameEncoder, NO_LIMIT, type WritePermit } from '@typeport/duplex-transport/endpoint';
 import { BinaryPayloadCodec } from '../../../src/index.js';
-import { Log } from '../../calculator.client.generated.js';
-import { Count } from '../../calculator.provider.generated.js';
+import { Log } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { Count } from '@typeport/duplex-test-support/fixtures/calculator.provider';
 
 export class RetainingCodec extends BinaryPayloadCodec {
   writer?: BinaryWriter;

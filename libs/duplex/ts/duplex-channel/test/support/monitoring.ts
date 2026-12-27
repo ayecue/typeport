@@ -1,7 +1,7 @@
 import { LogLevel, createEventLog } from '@typeport/duplex-event-log';
 import { collectChannelMetrics } from '@typeport/duplex-metrics-channel';
 import { collectTransportMetrics } from '@typeport/duplex-metrics-transport';
-import { type MemoryLink, NO_CHECKS, settle } from './channel.js';
+import { type MemoryLink, NO_CHECKS, settle } from '@typeport/duplex-test-support/harness/channel';
 
 export const CONFIGURATIONS = Array.from({ length: 8 }, (_, mask) => ({
   transport: (mask & 1) !== 0,

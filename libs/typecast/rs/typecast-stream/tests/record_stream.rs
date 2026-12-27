@@ -265,3 +265,57 @@ fn should_keep_reading_little_while_its_reads_leave_room() {
 
     assert!(sizes.iter().all(|&size| size <= 4096), "{sizes:?}");
 }
+
+#[test]
+fn should_not_preallocate_a_large_buffer_from_a_header_alone() {
+    let mut stream = BinaryStream::default();
+    let target = stream.prepare_read_target();
+
+    assert_eq!(target.len(), 4096);
+    target[..4].copy_from_slice(&[0x80, 0x80, 0x80, 2]);
+    stream
+        .read(4, |_| panic!("incomplete"))
+        .expect("a partial large record is accepted");
+
+    let unread = stream.unread_bytes();
+    let next_target = stream.prepare_read_target().len();
+
+    assert_eq!(unread, 4);
+    assert!(
+        unread + next_target <= 65_536,
+        "expected <= 65536 bytes after 4-byte header, got {}",
+        unread + next_target
+    );
+}
+
+#[test]
+fn should_keep_split_large_header_bounded_and_deliver_full_record() {
+    const PAYLOAD_BYTES: usize = 4 * 1024 * 1024;
+    let mut stream = BinaryStream::default();
+    let framed = enclose_all(&[&vec![0x5a; PAYLOAD_BYTES]]);
+
+    stream
+        .process(&framed[..2], |_| panic!("incomplete"))
+        .expect("first header half");
+    stream
+        .process(&framed[2..4], |_| panic!("incomplete"))
+        .expect("second header half");
+
+    let after_header = stream.unread_bytes() + stream.prepare_read_target().len();
+
+    assert!(
+        after_header <= 65_536,
+        "expected <= 65536 bytes after split header, got {after_header}"
+    );
+
+    let mut received = Vec::new();
+
+    for chunk in framed[4..].chunks(64 * 1024) {
+        stream
+            .process(chunk, |record| received.push(record.as_slice().len()))
+            .expect("chunk delivery");
+    }
+
+    assert_eq!(received, [PAYLOAD_BYTES]);
+    assert_eq!(stream.unread_bytes(), 0);
+}

@@ -4,9 +4,9 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 
 import { PortDriver, WorkerAttachment } from '../src/index.js';
 import { CLIENT, PROVIDER } from './support/attach.js';
-import { PageChannel } from './support/echo.client.generated.js';
+import { PageChannel } from '@typeport/duplex-test-support/fixtures/echo.client';
 import { NO_CHECKS } from './support/echo.js';
-import { WorkerChannel } from './support/echo.provider.generated.js';
+import { WorkerChannel } from '@typeport/duplex-test-support/fixtures/echo.provider';
 import { TestTarget } from './support/target.js';
 
 describe('WorkerAttachment', () => {

@@ -105,3 +105,40 @@ fn should_identify_an_invalid_type_module_path() {
     assert!(matches!(error, GenerationError::Definition(message)
         if message.starts_with("the Rust path `my-types`: ")));
 }
+
+#[test]
+fn should_describe_support_and_generate_schema_migrations() {
+    use typedef_schema::{TypeMigration, VersionMigration};
+    use typeport_generator_core::{Role, SchemaMigrationModule};
+
+    let support = RsGenerator.describe_support();
+    assert_eq!(RsGenerator.name(), "rs");
+    assert_eq!(support.codecs, vec!["binary", "json", "termbase"]);
+    assert_eq!(support.roles, vec![Role::Client, Role::Provider]);
+    assert!(support.migrations);
+
+    let old_schema = Schema::parse("struct Record { id: u32 }").unwrap();
+    let new_schema = Schema::parse("struct Record { id: u32, label: string = \"\" }").unwrap();
+    let rules = VersionMigration::default();
+    let type_migration = TypeMigration::new(&old_schema, &new_schema, &rules).unwrap();
+    let older = SchemaModule::from_schema(
+        ModuleName::new("record").with_major(1),
+        &old_schema,
+        "record 1.0",
+    );
+    let newer = SchemaModule::from_schema(ModuleName::new("record"), &new_schema, "record 2.0");
+    let migration = SchemaMigrationModule {
+        older,
+        newer,
+        migration: &type_migration,
+        source: "record 1.0 to 2.0".to_owned(),
+    };
+    let files = RsGenerator
+        .generate_schema_migration(&migration, &RsOptions::default())
+        .unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].path, Path::new("record_v1_migration.rs"));
+    assert!(files[0].text.contains("pub mod older"));
+    assert!(files[0].text.contains("pub mod newer"));
+    assert!(files[0].text.contains("pub trait Migration"));
+}

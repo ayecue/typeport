@@ -2,8 +2,8 @@ import { Role } from '@typeport/duplex-core';
 import { Transport } from '@typeport/duplex-transport';
 import { vi } from 'vitest';
 
-import { CHANNEL, CONNECTION, logFrame, MemoryDriver } from '../../../duplex-channel/test/support/channel.js';
-import { encodeFrame, encodeSlices, TestAliasTable } from '../../../duplex-channel/test/support/frames.js';
+import { CHANNEL, CONNECTION, logFrame, MemoryDriver } from '@typeport/duplex-test-support/harness/channel';
+import { encodeFrame, encodeSlices, TestAliasTable } from '@typeport/duplex-test-support/harness/frames';
 import { Relay } from '../../src/index.js';
 
 export function attachSiblings() {

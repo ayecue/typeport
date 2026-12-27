@@ -5,8 +5,7 @@ use typeport_generator_rs::{RsGenerator, RsOptions};
 #[test]
 fn should_generate_the_work_modules_for_the_test_worker() {
     let major = DefinitionFixture::load_major("work", 1);
-    let folder =
-        OutputFolder::create_rust("duplex-transport-worker", "tests/support/process/protocol");
+    let folder = OutputFolder::create_rust("duplex-test-support", "src/fixtures/work");
 
     for role in [Role::Provider, Role::Client] {
         let module = ProtocolModule::new(

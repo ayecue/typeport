@@ -1,6 +1,6 @@
 import { BinaryReader, BinaryWriter } from '@typeport/typecast-binary';
-import { Channel, Release, ReleaseTag } from '../releases.generated.js';
-import { Length, Unit } from '../units.generated.js';
+import { Channel, Release, ReleaseTag } from '@typeport/duplex-test-support/fixtures/releases';
+import { Length, Unit } from '@typeport/duplex-test-support/fixtures/units';
 
 export function createValues() {
   return {

@@ -32,6 +32,7 @@ internal abstract class Outbound : ExchangeEntry, IDisposable
         && !stopped
         && Volatile.Read(ref cancellationFlag) == 0
         && Store.IsWritable;
+    protected virtual bool HasOpenWriter => true;
     protected abstract ReceiveWindow? Window { get; }
     protected abstract void Deliver(Frame frame);
     protected abstract void Fail(Exception error);
@@ -171,7 +172,7 @@ internal abstract class Outbound : ExchangeEntry, IDisposable
         Fail(error);
     }
 
-    public void Receive(EndpointDispatch dispatch, Frame frame)
+    public void Receive(EndpointDispatch dispatch, Frame frame, PooledBuffer? lease = null)
     {
         if (terminal)
             return;
@@ -212,7 +213,7 @@ internal abstract class Outbound : ExchangeEntry, IDisposable
             }
         }
         Store.Session!.PendingDeliveries++;
-        dispatch.Enqueue(() => Settle(frame), frame);
+        dispatch.Enqueue(() => Settle(frame), frame, lease);
         if (!terminal)
             RecordActivity();
     }
@@ -272,6 +273,7 @@ internal abstract class Outbound : ExchangeEntry, IDisposable
     {
         SetEnded();
         Store.Remove(this);
-        StopWriter(ChannelException.CreateChannelEnd(ErrorCode.ClosedChannel));
+        if (HasOpenWriter)
+            StopWriter(ChannelException.CreateChannelEnd(ErrorCode.ClosedChannel));
     }
 }

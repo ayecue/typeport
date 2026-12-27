@@ -3,6 +3,7 @@ use std::rc::Rc;
 
 use duplex_core::ErrorCode;
 use duplex_transport::{Scheduler, StartError, Submission};
+use typecast_stream::OutboundRecord;
 
 use super::slot::{Receiver, Record, Slot};
 
@@ -128,7 +129,7 @@ impl<S: Scheduler> LinkEnd<S> {
         Ok(())
     }
 
-    pub(super) fn submit(&self, bytes: Vec<u8>, sequence: u64) -> Submission {
+    pub(super) fn submit(&self, bytes: OutboundRecord, sequence: u64) -> Submission {
         let output = self.output();
 
         if self.is_closed.get() || output.record.borrow().is_some() {

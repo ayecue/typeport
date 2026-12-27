@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Echo, Event, Notice, Position, Tracking } from '../../duplex-channel/test/tracking.client.generated.js';
-import { Position as ForeignPosition } from '../../duplex-channel/test/tracking.provider.generated.js';
+import { Echo, Event, Notice, Position, Tracking } from '@typeport/duplex-test-support/fixtures/tracking.client';
+import { Position as ForeignPosition } from '@typeport/duplex-test-support/fixtures/tracking.provider';
 import { ClientCatalog } from '../src/index.js';
 
 describe('client message catalog', () => {

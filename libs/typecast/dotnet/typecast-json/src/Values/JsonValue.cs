@@ -31,7 +31,7 @@ public static partial class JsonValue
 
     /// <summary>Written as a base64 string.</summary>
     public static readonly IJsonCodec<byte[]> Bytes = new JsonCodec<byte[]>(
-        (writer, value) => writer.WriteString(Convert.ToBase64String(value)),
+        (writer, value) => writer.WriteBase64(value),
         ReadBytes
     );
 
@@ -52,11 +52,38 @@ public static partial class JsonValue
 
     private static byte[] ReadBytes(JsonReader reader)
     {
-        var text = reader.ReadString();
-
+        var span = reader.ReadStringSpan();
+        if (span.IsEmpty)
+        {
+            return Array.Empty<byte>();
+        }
+        if ((span.Length & 3) == 0)
+        {
+            var padding = 0;
+            if (span[span.Length - 1] == '=')
+            {
+                padding = 1;
+                if (span.Length >= 2 && span[span.Length - 2] == '=')
+                {
+                    padding = 2;
+                }
+            }
+            var exactLength = (span.Length >> 2) * 3 - padding;
+            if (exactLength >= 0)
+            {
+                var bytes = new byte[exactLength];
+                if (
+                    Convert.TryFromBase64Chars(span, bytes, out var written)
+                    && written == exactLength
+                )
+                {
+                    return bytes;
+                }
+            }
+        }
         try
         {
-            return Convert.FromBase64String(text);
+            return Convert.FromBase64String(span.ToString());
         }
         catch (FormatException)
         {

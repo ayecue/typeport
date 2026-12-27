@@ -2,7 +2,7 @@ import { Capabilities, Role } from '@typeport/duplex-core';
 import { WorkerAttachment } from '@typeport/duplex-transport-worker';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
-import { createPort } from '../../duplex-transport-worker/test/support/ports.js';
+import { createPort } from '@typeport/duplex-test-support/harness/ports';
 import { ClientWorkerDriver, clientWorkerAttachment, LocalWorker } from '../src/index.js';
 
 describe('client worker roles', () => {

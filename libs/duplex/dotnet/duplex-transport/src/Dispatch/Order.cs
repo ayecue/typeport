@@ -118,6 +118,7 @@ internal sealed class FragmentOrder
         foreach (var mark in marks)
         {
             mark.IsReleased = true;
+            mark.Message?.ReleaseLease();
             mark.Message = null;
         }
         marks.Clear();

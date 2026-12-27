@@ -1,10 +1,10 @@
 import { Requirement, Violation } from '@typeport/duplex-core';
 import { ChannelError } from '@typeport/duplex-transport';
 import type { ChannelOptions, IncomingStream, NextHandler, RouteContext } from '../../src/index.js';
-import * as client from '../calculator.client.generated.js';
-import { Phase, Quotient, Step } from '../calculator.provider.generated.js';
-import * as provider from '../calculator.provider.generated.js';
-import { MemoryLink, NO_CHECKS, settle } from './channel.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { Phase, Quotient, Step } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { MemoryLink, NO_CHECKS, settle } from '@typeport/duplex-test-support/harness/channel';
 
 export async function exchangeMessages(link: MemoryLink): Promise<void> {
   for (let round = 0; round < 4; round++) {

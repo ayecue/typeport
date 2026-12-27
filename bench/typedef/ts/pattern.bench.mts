@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { createLowercasePattern } from '../../../libs/typedef/ts/typedef-core/test/support/pattern.js';
+import { createLowercasePattern } from '@typeport/typedef-test-support';
 
 const EXPRESSION = /^[a-z]+$/;
 // A single short match is shorter than the clock's resolution.

@@ -4,10 +4,10 @@ import { Relay } from '@typeport/duplex-relay';
 import { SnapshotStrategy } from '@typeport/duplex-strategy-snapshot';
 import { expect } from 'vitest';
 
-import { Position } from '../../tracking.client.generated.js';
-import { CONNECTION } from '../channel.js';
-import { encodeFrame, encodeSlices } from '../frames.js';
-import { createObserver } from '../tracking.js';
+import { Position } from '@typeport/duplex-test-support/fixtures/tracking.client';
+import { CONNECTION } from '@typeport/duplex-test-support/harness/channel';
+import { encodeFrame, encodeSlices } from '@typeport/duplex-test-support/harness/frames';
+import { createObserver } from '@typeport/duplex-test-support/harness/tracking';
 
 export const RELAY_CHANNEL_ID = 3311066957;
 export const LIMIT = 16 * 1024 * 1024;

@@ -4,9 +4,9 @@ import { FrameKind } from '@typeport/duplex-core/wire';
 import { ChannelError, ChannelErrorKind, Transport } from '@typeport/duplex-transport';
 
 import { BinaryPayloadCodec } from '../../src/index.js';
-import { Add, Log, UserChannel } from '../calculator.client.generated.js';
-import { CalculatorChannel } from '../calculator.provider.generated.js';
-import { CallbackCodec } from '../support/callback-codec.js';
+import { Add, Log, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { CalculatorChannel } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { CallbackCodec } from '@typeport/duplex-test-support/harness/callback-codec';
 import {
   ack,
   CONNECTION,
@@ -18,11 +18,11 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { takeFrames } from '../support/channel/frames.js';
 import { PEER_CLOSE } from '../support/connection/lifecycle.js';
-import { encodeBody } from '../support/frames.js';
-import { startTransport } from '../support/transport.js';
+import { encodeBody } from '@typeport/duplex-test-support/harness/frames';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 
 describe('preconnection messages', () => {
   beforeEach(zeroRandomValues);

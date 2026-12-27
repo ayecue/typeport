@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ValidationError } from '@typeport/typedef-core';
 import { BinaryReader, BinaryWriter } from '../src/index.js';
-import { TextSample } from './strings.generated.js';
-import { encode } from './support/codec.js';
+import { TextSample } from '@typeport/typecast-test-support/binary/strings';
+import { encode } from '@typeport/typecast-test-support';
 
 describe('binary string encodings', () => {
   it('selects each encoding independently', () => {

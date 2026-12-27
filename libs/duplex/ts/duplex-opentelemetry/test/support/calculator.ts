@@ -8,7 +8,7 @@ import {
   DivisionFailure,
   Phase,
   Quotient
-} from '../../../duplex-channel/test/calculator.provider.generated.js';
+} from '@typeport/duplex-test-support/fixtures/calculator.provider';
 
 export class Calculator extends CalculatorRouter {
   override handleAdd({ a, b }: Add): bigint {

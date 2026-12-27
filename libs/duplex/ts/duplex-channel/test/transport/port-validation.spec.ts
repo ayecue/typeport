@@ -1,5 +1,5 @@
 import { Relay } from '@typeport/duplex-relay';
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
@@ -8,17 +8,17 @@ import { providerWorkerAttachment } from '@typeport/duplex-provider-driver-worke
 import { ChannelError, Submission } from '@typeport/duplex-transport';
 import { CORE, ErrorCode, Role } from '@typeport/duplex-core';
 import { BATCH_RECEIVE_TAG, PORT_DISCONNECT_TAG } from '@typeport/duplex-local-messaging';
-import { Calculation } from '../calculator.client.generated.js';
+import { Calculation } from '@typeport/duplex-test-support/fixtures/calculator.client';
 import {
   CONNECTION,
   MemoryDriver,
   restoreMocksAndTimers,
   waitForSettlement,
   zeroRandomValues
-} from '../support/channel.js';
-import { encodeFrame, encodeSlices } from '../support/frames.js';
-import { createObserver } from '../support/tracking.js';
-import { Event } from '../tracking.client.generated.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { encodeFrame, encodeSlices } from '@typeport/duplex-test-support/harness/frames';
+import { createObserver } from '@typeport/duplex-test-support/harness/tracking';
+import { Event } from '@typeport/duplex-test-support/fixtures/tracking.client';
 import { createMalformedAckFrame, createSingleSliceBatch } from '../support/transport/batches.js';
 import { createGaugeReader } from '../support/transport/output.js';
 

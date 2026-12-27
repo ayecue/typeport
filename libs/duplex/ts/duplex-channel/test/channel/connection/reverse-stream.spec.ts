@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createPair, restoreMocksAndTimers, zeroRandomValues } from '../../support/channel.js';
+import { createPair, restoreMocksAndTimers, zeroRandomValues } from '@typeport/duplex-test-support/harness/channel';
 import { ConfirmingUserRouter, ReverseSumRouter } from '../../support/role-tests.js';
-import * as client from '../../calculator.client.generated.js';
-import * as provider from '../../calculator.provider.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
 
 beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);

@@ -1,6 +1,6 @@
 import { PendingEncoding, Bundle } from '@typeport/duplex-strategy';
 import { describe, expect, it } from 'vitest';
-import { Notice, Status, Tracking, Position } from '../../duplex-channel/test/tracking.provider.generated.js';
+import { Notice, Status, Tracking, Position } from '@typeport/duplex-test-support/fixtures/tracking.provider';
 import { ProviderBatchPolicy } from '../src/index.js';
 
 describe('provider batch policy', () => {

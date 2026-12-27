@@ -1,9 +1,9 @@
 import { Role } from '@typeport/duplex-core';
 import { describe, expect, it } from 'vitest';
 
-import { Tracking, TrackingPeer } from '../../duplex-channel/test/tracking.client.generated.js';
+import { Tracking, TrackingPeer } from '@typeport/duplex-test-support/fixtures/tracking.client';
 import { ClientSetup } from '../src/setup.js';
-import { Access, AccessPeer } from './open.client.generated.js';
+import { Access, AccessPeer } from '@typeport/duplex-test-support/fixtures/open.client';
 
 describe('ClientSetup.validate', () => {
   it('should reject provider handshake handlers and migrations with specific errors', () => {

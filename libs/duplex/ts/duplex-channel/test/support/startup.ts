@@ -1,5 +1,5 @@
 import type { Receiver } from '@typeport/duplex-transport';
-import { MemoryDriver } from './channel.js';
+import { MemoryDriver } from '@typeport/duplex-test-support/harness/channel';
 
 /** Runs test code at the points where a driver can call back into its transport. */
 export class ReentrantDriver extends MemoryDriver {

@@ -16,6 +16,9 @@ switch (args)
     case ["serve"]:
         ClientServer.Run();
         return 0;
+    case ["serve", var mode]:
+        ClientServer.Run(mode);
+        return 0;
     case ["load", var port, var workload, var clients, var seconds]:
         var duration = TimeSpan.FromSeconds(double.Parse(seconds, CultureInfo.InvariantCulture));
         Environment.SetEnvironmentVariable("TYPEPORT_BENCH_LOAD", $"{workload}/{clients}/{port}");

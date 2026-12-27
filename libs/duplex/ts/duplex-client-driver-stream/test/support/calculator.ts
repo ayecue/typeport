@@ -5,7 +5,7 @@ import type { Readable, Writable } from 'node:stream';
 import { inject } from 'vitest';
 
 import { ClientStreamDriver } from '../../src/index.js';
-import { Progress, UserChannel, UserRouter } from '../calculator.client.generated.js';
+import { Progress, UserChannel, UserRouter } from '@typeport/duplex-test-support/fixtures/calculator.client';
 
 export const EXAMPLE = 'stdio-calculator';
 

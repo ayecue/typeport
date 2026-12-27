@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Pattern } from '../../src/index.js';
-import { createLowercasePattern } from '../support/pattern.js';
+import { createLowercasePattern } from '@typeport/typedef-test-support';
 
 describe('Pattern', () => {
   it('should reject impossible table lengths before allocating the states or slots', () => {
@@ -72,5 +72,11 @@ describe('Pattern', () => {
 
     expect(pattern.matches(accentedBytes, 0, 1)).toBe(true);
     expect(pattern.matches(accentedBytes, 0, accentedBytes.byteLength)).toBe(false);
+  });
+
+  it('should reject short headers and invalid base64 in Pattern.decode', () => {
+    expect(() => Pattern.decode('!!!not-base64!!!')).toThrow();
+    expect(() => Pattern.decode('')).toThrow(RangeError);
+    expect(() => Pattern.decode(btoa('short'))).toThrow(RangeError);
   });
 });

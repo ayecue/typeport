@@ -1,10 +1,10 @@
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { vi } from 'vitest';
 
-import * as provider from '../../calculator.provider.generated.js';
-import { MemoryDriver, NO_CHECKS, settle } from '../channel.js';
-import type { TestFrame } from '../frames.js';
-import { startTransport } from '../transport.js';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { MemoryDriver, NO_CHECKS, settle } from '@typeport/duplex-test-support/harness/channel';
+import type { TestFrame } from '@typeport/duplex-test-support/harness/frames';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { takeFrames } from './frames.js';
 
 export const MAX_BUFFERED_BYTES = 16 * 1024 * 1024;

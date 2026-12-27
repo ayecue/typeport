@@ -99,7 +99,7 @@ impl NestedFixture {
         RsGenerator
             .generate_binary_codec(
                 &self.create_module(),
-                "crate::support::nested::definition",
+                "crate::binary::nested::definition",
                 &RsOptions::default(),
             )
             .expect("the standalone codec generates")

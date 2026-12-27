@@ -1,13 +1,13 @@
-import { startTransport } from '../../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { BinaryWriter, type BinaryReader } from '@typeport/typecast-binary';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { BinaryPayloadCodec, ConnectionStateKind } from '../../../src/index.js';
 import { ErrorCode, HandshakeValue, Role, type IHandshake } from '@typeport/duplex-core';
-import { Calculation } from '../../calculator.provider.generated.js';
-import * as member from '../../login.client.generated.js';
-import { ServiceChannel, Session } from '../../login.provider.generated.js';
+import { Calculation } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as member from '@typeport/duplex-test-support/fixtures/login.client';
+import { ServiceChannel, Session } from '@typeport/duplex-test-support/fixtures/login.provider';
 import {
   addFrame,
   Adder,
@@ -22,11 +22,11 @@ import {
   settle,
   waitForSettlement,
   zeroRandomValues
-} from '../../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { MAX_BUFFERED_BYTES } from '../../support/channel/capacity.js';
 import { takeFrames, takeKinds } from '../../support/channel/frames.js';
 import { deliverOpen, recordEvents } from '../../support/connection/lifecycle.js';
-import { encode, writeToHex, decodeHex } from '../../support/frames.js';
+import { encode, writeToHex, decodeHex } from '@typeport/duplex-test-support/harness/frames';
 import { FullBatch } from '../../support/full-batch.js';
 import { Directory } from '../../support/login.js';
 

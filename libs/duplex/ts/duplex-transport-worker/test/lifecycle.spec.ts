@@ -4,9 +4,9 @@ import { BATCH_RECEIVE_TAG, PORT_DISCONNECT_TAG } from '@typeport/duplex-local-m
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { createDriver, startTransport } from './support/attach.js';
-import { PageChannel, Shout } from './support/echo.client.generated.js';
+import { PageChannel, Shout } from '@typeport/duplex-test-support/fixtures/echo.client';
 import { Echoer, NO_CHECKS } from './support/echo.js';
-import { WorkerChannel } from './support/echo.provider.generated.js';
+import { WorkerChannel } from '@typeport/duplex-test-support/fixtures/echo.provider';
 import { collectTransportMetrics, getTransportMetrics } from './support/monitoring.js';
 import { createSecurity } from './support/security.js';
 import { TestTarget } from './support/target.js';

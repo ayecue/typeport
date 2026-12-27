@@ -4,7 +4,7 @@ import { ChannelSettings } from '../../src/configuration/settings.js';
 import { DEFAULT_HEALTH_CHECK } from '@typeport/duplex-core';
 import { DEFAULT_MAX_MESSAGE } from '../../src/configuration/options.js';
 import { DEFAULT_STREAM_WINDOW } from '@typeport/duplex-transport';
-import { Login } from '../login.provider.generated.js';
+import { Login } from '@typeport/duplex-test-support/fixtures/login.provider';
 import { VALIDATION } from '../support/channel/options.js';
 
 describe('flavours', () => {

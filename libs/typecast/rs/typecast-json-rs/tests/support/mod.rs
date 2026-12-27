@@ -12,7 +12,7 @@ impl Support {
         GeneratedFixture::with_path(
             name,
             Path::new(env!("TYPECAST")).join(format!(
-                "rs/typecast-json/tests/support/{name}.generated.rs"
+                "rs/typecast-test-support/src/json/{name}.generated.rs"
             )),
             "UPDATE_RS",
             "typecast-json-rs",

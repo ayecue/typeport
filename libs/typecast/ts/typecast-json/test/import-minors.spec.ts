@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { JsonEncodeError, JsonEncodeFailure, JsonReader, JsonValue, JsonWriter } from '../src/index.js';
-import { Gauge, Reading } from './gauge.generated.js';
-import { Ruler, Unit } from './ruler.generated.js';
+import { Gauge, Reading } from '@typeport/typecast-test-support/json/gauge';
+import { Ruler, Unit } from '@typeport/typecast-test-support/json/ruler';
 
 describe('a schema importing another at other minors', () => {
   it('checks enum keys and values at the effective minor', () => {

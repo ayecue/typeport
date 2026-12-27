@@ -38,3 +38,32 @@ test('should_match_named_declarations_only_at_word_boundaries', () => {
     assert.equal(pattern.exec(`${keyword} 1Counter`), null);
   }
 });
+
+test('should_resolve_every_internal_repository_reference_and_compile_patterns', () => {
+  function walk(node, repository, language) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item, repository, language);
+      return;
+    }
+    if (typeof node.include === 'string' && node.include.startsWith('#')) {
+      const ruleName = node.include.slice(1);
+      assert(Object.hasOwn(repository, ruleName), `${language} missing repository rule #${ruleName}`);
+    }
+    for (const key of ['match', 'begin', 'end']) {
+      if (typeof node[key] === 'string') {
+        assert.doesNotThrow(
+          () => new RegExp(node[key], 'u'),
+          `${language} invalid regex in ${key}: ${node[key]}`
+        );
+      }
+    }
+    for (const value of Object.values(node)) walk(value, repository, language);
+  }
+
+  for (const [language, grammar] of grammars) {
+    assert(grammar.repository && typeof grammar.repository === 'object', `${language} has repository`);
+    walk(grammar.patterns, grammar.repository, language);
+    walk(grammar.repository, grammar.repository, language);
+  }
+});

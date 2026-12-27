@@ -375,7 +375,7 @@ fn should_generate_adjacent_provider_migrations_for_a_common_listener() {
             &[1, 2, 3].map(|major| (Version::new(major, 0), source)),
         )
         .unwrap();
-    let folder = OutputFolder::create_rust("duplex-channel", "tests/support/inquiry");
+    let folder = OutputFolder::create_rust("duplex-test-support", "src/fixtures/inquiry");
     let module = |major, role| {
         RsFixture::create_protocol_module(
             &format!("inquiry_v{major}"),
@@ -438,7 +438,7 @@ fn should_generate_the_job_modules_for_the_handler_tests() {
             )],
         )
         .expect("the protocol parses");
-    let folder = OutputFolder::create_rust("duplex-channel", "tests/support/handler");
+    let folder = OutputFolder::create_rust("duplex-test-support", "src/fixtures/jobs");
 
     for role in [Role::Client, Role::Provider] {
         for file in RsGenerator

@@ -1,8 +1,8 @@
 import { Role } from '@typeport/duplex-core';
 
-import type { SecuredEnd } from '../../../duplex-channel/test/support/scenario.js';
+import type { SecuredEnd } from '@typeport/duplex-test-support/harness/scenario';
 import { Security, SecurityRole } from '../../src/index.js';
-import { fillZeros } from './security.js';
+import { fillZeros } from '@typeport/duplex-test-support/harness/security';
 
 function createKey(byte: number): Uint8Array {
   return new Uint8Array(32).fill(byte);

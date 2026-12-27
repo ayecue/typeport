@@ -10,6 +10,8 @@ import { RequestClient } from './connection/request.js';
 import type { HttpSettings } from './options.js';
 
 const EMPTY = new Uint8Array(0);
+const ACK_DELAY_MS = 5;
+const ACK_IMMEDIATE_BATCHES = 8n;
 
 export class HttpConnection {
   readonly #requests: RequestClient;
@@ -20,6 +22,7 @@ export class HttpConnection {
   #posting = false;
   #isReading = false;
   #ackdIdx = 0n;
+  #ackTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(settings: HttpSettings, receiver: Receiver) {
     const requests = new RequestClient(settings);
@@ -53,6 +56,7 @@ export class HttpConnection {
   }
 
   close(): void {
+    this.#clearAckTimer();
     this.#posts.clear();
     this.#requests.close();
     this.#downstream.close();
@@ -66,9 +70,16 @@ export class HttpConnection {
       return Submission.fail(ErrorCode.Overload);
     }
 
+    this.#clearAckTimer();
     this.#start();
 
     return Submission.UNTRACKED;
+  }
+
+  #clearAckTimer(): void {
+    if (this.#ackTimer === undefined) return;
+    clearTimeout(this.#ackTimer);
+    this.#ackTimer = undefined;
   }
 
   #start(): void {
@@ -86,6 +97,10 @@ export class HttpConnection {
     try {
       while (!this.#requests.isClosed && (this.#posts.hasPending || this.#needsAcknowledgement)) {
         const post = this.#posts.takeNext();
+
+        if (post === undefined && this.#ackTimer !== undefined) break;
+        this.#clearAckTimer();
+
         const cursor = this.#downstream.sequence;
 
         await this.#requests.post(cursor, post?.body ?? EMPTY, (body, response) => this.#readPost(body, response));
@@ -145,7 +160,19 @@ export class HttpConnection {
   #receive(batch: Uint8Array): void {
     this.#notify(() => this.#receiver.receive(batch));
     if (this.#requests.isClosed || !this.#needsAcknowledgement) return;
-    this.#start();
+    if (this.#posts.hasPending || this.#downstream.sequence - this.#ackdIdx >= ACK_IMMEDIATE_BATCHES) {
+      this.#clearAckTimer();
+      this.#start();
+
+      return;
+    }
+
+    if (this.#ackTimer !== undefined) return;
+    this.#ackTimer = setTimeout(() => {
+      this.#ackTimer = undefined;
+      if (this.#requests.isClosed || !this.#needsAcknowledgement) return;
+      this.#start();
+    }, ACK_DELAY_MS);
   }
 
   /** An application callback error preserves transport usability, so it must not end the requests. */

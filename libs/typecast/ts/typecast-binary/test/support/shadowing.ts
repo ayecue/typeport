@@ -1,6 +1,6 @@
 import { BinaryReader, BinaryWriter } from '../../src/index.js';
-import { Level, Task } from '../fill.generated.js';
-import { Ruler } from '../ruler.generated.js';
+import { Level, Task } from '@typeport/typecast-test-support/binary/fill';
+import { Ruler } from '@typeport/typecast-test-support/binary/ruler';
 
 export function convert<T>(value: { write(writer: BinaryWriter): void }, read: (reader: BinaryReader) => T): T {
   const writer = new BinaryWriter();

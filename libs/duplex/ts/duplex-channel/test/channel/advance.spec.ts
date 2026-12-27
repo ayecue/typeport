@@ -2,11 +2,11 @@ import { DeliveryStatus, MAX_BUFFERED_BYTES } from '@typeport/duplex-strategy';
 import { handleError } from '@typeport/handle-error';
 import { describe, afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { Location, Notice, Status } from '../tracking.provider.generated.js';
-import { restoreMocksAndTimers, settle, zeroRandomValues } from '../support/channel.js';
-import { AdvanceQueue, FixedDeadline, ManualExpiry } from '../../../duplex-transport/test/support/deadlines.js';
+import { Location, Notice, Status } from '@typeport/duplex-test-support/fixtures/tracking.provider';
+import { restoreMocksAndTimers, settle, zeroRandomValues } from '@typeport/duplex-test-support/harness/channel';
+import { AdvanceQueue, FixedDeadline, ManualExpiry } from '@typeport/duplex-test-support/harness/deadlines';
 import { createLocation } from '../support/channel/tracking.js';
-import { encodeBody } from '../support/frames.js';
+import { encodeBody } from '@typeport/duplex-test-support/harness/frames';
 import { createOverdue, createSchedule, Sequence } from '../support/scheduling.js';
 
 describe('delivery deadlines', () => {

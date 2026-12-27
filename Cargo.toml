@@ -37,7 +37,9 @@ duplex-client-strategy-snapshot = { version = "1.0.0", path = "libs/duplex/rs/du
 duplex-provider-strategy = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider-strategy" }
 duplex-provider-strategy-batch = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider-strategy-batch" }
 duplex-provider-strategy-snapshot = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider-strategy-snapshot" }
+duplex-client-driver-http = { version = "1.0.0", path = "libs/duplex/rs/duplex-client-driver-http" }
 duplex-client-driver-stream = { version = "1.0.0", path = "libs/duplex/rs/duplex-client-driver-stream" }
+duplex-client-driver-websocket = { version = "1.0.0", path = "libs/duplex/rs/duplex-client-driver-websocket" }
 duplex-provider-tokio = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider-tokio" }
 duplex-provider-driver-websocket = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider-driver-websocket" }
 duplex-transport-websocket = { version = "1.0.0", path = "libs/duplex/rs/duplex-transport-websocket" }
@@ -84,6 +86,7 @@ typecast-termbase-cs = { version = "1.0.0", path = "libs/typecast/rs/typecast-te
 typecast-termbase-greyscript = { version = "1.0.0", path = "libs/typecast/rs/typecast-termbase-greyscript" }
 typecast-termbase-layout = { version = "1.0.0", path = "libs/typecast/rs/typecast-termbase-layout" }
 typecast-termbase-rs = { version = "1.0.0", path = "libs/typecast/rs/typecast-termbase-rs" }
+typecast-test-support = { path = "libs/typecast/rs/typecast-test-support" }
 typecast-ts = { version = "1.0.0", path = "libs/typecast/rs/typecast-ts" }
 typedef-commands = { version = "1.0.0", path = "libs/typedef/rs/typedef-commands" }
 typedef-core = { version = "1.0.0", path = "libs/typedef/rs/typedef-core" }
@@ -139,7 +142,6 @@ serde_json = "1"
 sha2 = { version = "0.10", default-features = false }
 simdutf8 = "0.1.5"
 slotmap = "1.1"
-smallvec = { version = "1.13", features = ["const_generics", "union"] }
 snow = { version = "0.10", default-features = false, features = ["default-resolver", "std", "use-chacha20poly1305", "use-sha2", "use-curve25519", "use-getrandom"] }
 syn = "2"
 thiserror = "2"

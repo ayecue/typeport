@@ -1,4 +1,5 @@
 import { JsonEncodeError, JsonEncodeFailure } from '../errors.js';
+import { CURSOR_SAFE } from '../read/internal.js';
 import type { JsonReader } from '../read/reader.js';
 import type { JsonWriter } from '../write/writer.js';
 import type { JsonValueCodec } from './codec.js';
@@ -6,6 +7,7 @@ import type { JsonValueCodec } from './codec.js';
 const INTEGER = /^-?(0|[1-9][0-9]*)$/;
 
 export class JsonIntegerCodec implements JsonValueCodec<number> {
+  readonly [CURSOR_SAFE] = true;
   constructor(
     readonly min: number,
     readonly max: number
@@ -31,6 +33,7 @@ export class JsonIntegerCodec implements JsonValueCodec<number> {
 
 /** Written as a string: JSON readers that parse doubles are exact only up to 2^53. */
 export class JsonWideIntegerCodec implements JsonValueCodec<bigint> {
+  readonly [CURSOR_SAFE] = true;
   constructor(
     readonly min: bigint,
     readonly max: bigint
@@ -61,6 +64,7 @@ export enum FloatWidth {
 }
 
 export class JsonFloatCodec implements JsonValueCodec<number> {
+  readonly [CURSOR_SAFE] = true;
   constructor(readonly bits: FloatWidth) {}
 
   write(writer: JsonWriter, value: number): void {

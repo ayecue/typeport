@@ -2,7 +2,7 @@ import { clientWorkerAttachment } from '@typeport/duplex-client-driver-worker';
 import { Capabilities } from '@typeport/duplex-core';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
-import { PageChannel, Shout } from '../../duplex-transport-worker/test/support/echo.client.generated.js';
+import { PageChannel, Shout } from '@typeport/duplex-test-support/fixtures/echo.client';
 import { LocalWorker, ProviderWorkerDriver, providerWorkerAttachment, WorkerBootstrap } from '../src/index.js';
 import { NO_CHECKS, serveEcho } from './support/service.js';
 

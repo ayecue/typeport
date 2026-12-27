@@ -1,9 +1,9 @@
 import { type DeliveryStrategy, type DeliverySubmission, Selection } from '@typeport/duplex-strategy';
 import { SnapshotStrategy, type DeliveryPolicy } from '@typeport/duplex-strategy-snapshot';
 
-import { FixedDeadline } from '../../../duplex-transport/test/support/deadlines.js';
-import { Location, Status } from '../tracking.provider.generated.js';
-import { createTracker } from './tracking.js';
+import { FixedDeadline } from '@typeport/duplex-test-support/harness/deadlines';
+import { Location, Status } from '@typeport/duplex-test-support/fixtures/tracking.provider';
+import { createTracker } from '@typeport/duplex-test-support/harness/tracking';
 
 export async function createSchedule(interval?: number, policy?: DeliveryPolicy) {
   const { transport, driver, scheduler, tracker } = await createTracker();

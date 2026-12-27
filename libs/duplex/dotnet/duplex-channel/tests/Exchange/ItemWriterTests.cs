@@ -83,4 +83,197 @@ public class ItemWriterTests
         if (codec != null)
             Assert.Equal(1000, codec.Operations.Count);
     }
+
+    [Fact]
+    public async Task should_resume_on_hub_after_credit_wait_and_respect_configure_await_false()
+    {
+        var hub = new Hub();
+        const uint total = 24;
+        var suspended = false;
+        var onHubAfterWait = new List<bool>();
+        var handlers = new Handlers
+        {
+            OnCount = async writer =>
+            {
+                await writer.StartAsync(Provider.Phase.Active);
+                var sum = 0ul;
+                for (var value = 1u; value <= total; value++)
+                {
+                    var write = writer.WriteAsync(value);
+                    if (!write.IsCompleted)
+                        suspended = true;
+                    await write;
+                    onHubAfterWait.Add(hub.IsCurrent);
+                    sum += value;
+                }
+                return sum;
+            },
+        };
+        var peers = await ConnectWindowedAsync(hub, handlers, 4);
+        try
+        {
+            IDownload<Phase, uint, ulong> download = null!;
+            await ShutdownSetup.RunAsync(
+                hub,
+                isDedicated: true,
+                () => download = peers.UserChannel.Count(new Count(total), Token)
+            );
+            using (download)
+            {
+                await download.Start.WaitAsync(ShutdownSetup.WaitLimit, Token);
+                var sum = 0ul;
+                while (true)
+                {
+                    var item = await download
+                        .ReadAsync()
+                        .AsTask()
+                        .WaitAsync(ShutdownSetup.WaitLimit, Token);
+                    if (!item.HasValue)
+                        break;
+                    Assert.False(hub.IsCurrent);
+                    sum += item.Value;
+                }
+                var expected = (ulong)total * (total + 1) / 2;
+                Assert.Equal(expected, sum);
+                Assert.Equal(
+                    expected,
+                    await download.Result.WaitAsync(ShutdownSetup.WaitLimit, Token)
+                );
+            }
+            Assert.True(suspended);
+            Assert.Equal((int)total, onHubAfterWait.Count);
+            Assert.All(onHubAfterWait, isHub => Assert.True(isHub));
+
+            // ConfigureAwait(false) must opt out of hub resumption when waiting for credit.
+            var optOutSuspended = false;
+            var resumedOnHub = true;
+            handlers.OnCount = async writer =>
+            {
+                await writer.StartAsync(Provider.Phase.Active);
+                var sum = 0ul;
+                for (var value = 1u; value <= total; value++)
+                {
+                    var write = writer.WriteAsync(value);
+                    if (!write.IsCompleted)
+                        optOutSuspended = true;
+                    await write.ConfigureAwait(false);
+                    sum += value;
+                }
+                resumedOnHub = hub.IsCurrent;
+                return sum;
+            };
+            IDownload<Phase, uint, ulong> optOut = null!;
+            await ShutdownSetup.RunAsync(
+                hub,
+                isDedicated: true,
+                () => optOut = peers.UserChannel.Count(new Count(total), Token)
+            );
+            using (optOut)
+            {
+                await optOut.Start.WaitAsync(ShutdownSetup.WaitLimit, Token);
+                while (
+                    (
+                        await optOut.ReadAsync().AsTask().WaitAsync(ShutdownSetup.WaitLimit, Token)
+                    ).HasValue
+                ) { }
+                Assert.Equal(
+                    (ulong)total * (total + 1) / 2,
+                    await optOut.Result.WaitAsync(ShutdownSetup.WaitLimit, Token)
+                );
+            }
+            Assert.True(optOutSuspended);
+            Assert.False(resumedOnHub);
+        }
+        finally
+        {
+            await hub.StopAsync(() => { }).WaitAsync(ShutdownSetup.WaitLimit, Token);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task should_wake_a_handler_waiting_for_credit_on_cancel_or_hub_stop(bool stopHub)
+    {
+        var hub = new Hub();
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handlerDone = new TaskCompletionSource<Exception?>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var handlers = new Handlers
+        {
+            OnCount = async writer =>
+            {
+                try
+                {
+                    await writer.StartAsync(Provider.Phase.Active);
+                    for (var value = 1u; value <= 24; value++)
+                    {
+                        var write = writer.WriteAsync(value);
+                        if (!write.IsCompleted)
+                            waiting.TrySetResult();
+                        await write;
+                    }
+                    handlerDone.TrySetResult(null);
+                    return 0ul;
+                }
+                catch (Exception error)
+                {
+                    handlerDone.TrySetResult(error);
+                    throw;
+                }
+            },
+        };
+        var peers = await ConnectWindowedAsync(hub, handlers, 4);
+        try
+        {
+            using var cancel = new CancellationTokenSource();
+            IDownload<Phase, uint, ulong> download = null!;
+            await ShutdownSetup.RunAsync(
+                hub,
+                isDedicated: true,
+                () => download = peers.UserChannel.Count(new Count(24), cancel.Token)
+            );
+            await waiting.Task.WaitAsync(ShutdownSetup.WaitLimit, Token);
+
+            if (stopHub)
+                await hub.StopAsync(() => { }).WaitAsync(ShutdownSetup.WaitLimit, Token);
+            else
+                cancel.Cancel();
+
+            var error = await handlerDone.Task.WaitAsync(ShutdownSetup.WaitLimit, Token);
+            Assert.True(
+                error is ChannelException or OperationCanceledException,
+                $"Expected channel end or cancellation, got {error?.GetType().Name ?? "null"}"
+            );
+            download.Dispose();
+        }
+        finally
+        {
+            if (!stopHub)
+                await hub.StopAsync(() => { }).WaitAsync(ShutdownSetup.WaitLimit, Token);
+        }
+    }
+
+    private static async Task<Peers> ConnectWindowedAsync(
+        Hub hub,
+        Handlers handlers,
+        uint streamWindow
+    )
+    {
+        hub.Start();
+        var connected = new TaskCompletionSource<Peers>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        hub.Post(() =>
+        {
+            var peers = new Peers(
+                hub,
+                handlers,
+                new ChannelOptions { StreamWindow = streamWindow }
+            );
+            peers.UserChannel.OnAck += _ => connected.SetResult(peers);
+        });
+        return await connected.Task.WaitAsync(ShutdownSetup.WaitLimit, Token);
+    }
 }

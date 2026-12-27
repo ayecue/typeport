@@ -3,7 +3,7 @@ using System.IO;
 using Typeport.Typecast.Binary.Errors;
 using Typeport.Typecast.Termbase.Read;
 using Typeport.Typecast.Termbase.Write;
-using static Typeport.Typecast.Termbase.Tests.Support.TermbaseCodecFixture;
+using static Typeport.Typecast.TestSupport.Support.TermbaseCodecFixture;
 
 namespace Typeport.Typecast.Termbase.Tests;
 

@@ -1,7 +1,7 @@
 import type { Protocol } from '@typeport/duplex-core';
 import { describe, expect, it } from 'vitest';
 
-import { Location, Notice, Status, Tracking } from '../../duplex-channel/test/tracking.provider.generated.js';
+import { Location, Notice, Status, Tracking } from '@typeport/duplex-test-support/fixtures/tracking.provider';
 import { ProviderCatalog } from '../src/index.js';
 
 describe('ProviderCatalog boundaries', () => {

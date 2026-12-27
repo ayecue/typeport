@@ -2,7 +2,7 @@ import { CORE, ErrorCode, Role } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-channel/endpoint';
 import { BinaryWriter } from '@typeport/typecast-binary';
 
-import { Login, Whoami } from '../login.provider.generated.js';
+import { Login, Whoami } from '@typeport/duplex-test-support/fixtures/login.provider';
 
 function encodeSingleFrameBatch(
   from: Role,

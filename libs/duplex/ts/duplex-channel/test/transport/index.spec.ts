@@ -1,9 +1,14 @@
 import { DeliveryStatus } from '@typeport/duplex-strategy';
 import { Relay } from '@typeport/duplex-relay';
-import { startTransport } from '../support/transport.js';
-import * as tracking from '../tracking.client.generated.js';
-import { TrackerChannel, Status } from '../tracking.provider.generated.js';
-import { createObserver, createTracker, deliverTracking, Tracker } from '../support/tracking.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
+import * as tracking from '@typeport/duplex-test-support/fixtures/tracking.client';
+import { TrackerChannel, Status } from '@typeport/duplex-test-support/fixtures/tracking.provider';
+import {
+  createObserver,
+  createTracker,
+  deliverTracking,
+  Tracker
+} from '@typeport/duplex-test-support/harness/tracking';
 import { SnapshotStrategy } from '@typeport/duplex-strategy-snapshot';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,11 +23,11 @@ import { EndpointRegistration, NO_CONNECTION } from '@typeport/duplex-transport/
 import { RelayRegistration } from '@typeport/duplex-transport/relay';
 import { ErrorCode, Role } from '@typeport/duplex-core';
 import type { NextHandler, RouteContext } from '../../src/index.js';
-import * as client from '../calculator.client.generated.js';
-import * as provider from '../calculator.provider.generated.js';
-import { Session } from '../login.provider.generated.js';
-import * as member from '../login.client.generated.js';
-import * as service from '../login.provider.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { Session } from '@typeport/duplex-test-support/fixtures/login.provider';
+import * as member from '@typeport/duplex-test-support/fixtures/login.client';
+import * as service from '@typeport/duplex-test-support/fixtures/login.provider';
 import {
   ack,
   addFrame,
@@ -43,8 +48,14 @@ import {
   settle,
   waitForSettlement,
   zeroRandomValues
-} from '../support/channel.js';
-import { encode, encodeFrame, encodeHex, encodeSlices, TestAliasTable } from '../support/frames.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import {
+  encode,
+  encodeFrame,
+  encodeHex,
+  encodeSlices,
+  TestAliasTable
+} from '@typeport/duplex-test-support/harness/frames';
 import { Directory, Doorman } from '../support/login.js';
 import { connectClient, flushOutput } from '../support/transport/output.js';
 

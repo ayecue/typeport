@@ -1,5 +1,5 @@
 import { Relay } from '@typeport/duplex-relay';
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { Security, SecurityRole } from '@typeport/duplex-security';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,9 +8,9 @@ import { FrameKind } from '@typeport/duplex-core/wire';
 import { Submission, SubmissionKind, WriteCompletion } from '@typeport/duplex-transport';
 import { RelayRegistration } from '@typeport/duplex-transport/relay';
 import { SecurityLevel, CORE, ErrorCode, Role } from '@typeport/duplex-core';
-import * as client from '../calculator.client.generated.js';
-import { Login } from '../login.client.generated.js';
-import * as provider from '../calculator.provider.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { Login } from '@typeport/duplex-test-support/fixtures/login.client';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   Adder,
   addFrame,
@@ -23,13 +23,13 @@ import {
   settle,
   waitForSettlement,
   zeroRandomValues
-} from '../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { createRelayPingBatch } from '../support/transport/batches.js';
 import { UntrackedMemoryDriver } from '../support/transport/drivers.js';
 import { REPLY, START } from '../support/transport/handshake.js';
 import { attachWaitingEndpoint } from '../support/transport/output.js';
 import { createStubFactory } from '../support/transport/security.js';
-import { TurnScheduler } from '../../../duplex-transport/test/support/scheduler.js';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 
 beforeEach(zeroRandomValues);
 

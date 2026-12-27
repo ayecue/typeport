@@ -1,8 +1,8 @@
 import { type ChannelOptions, type IncomingStream, type NextHandler, type ResponseWriter } from '../../src/index.js';
-import * as client from '../calculator.client.generated.js';
-import { Phase } from '../calculator.provider.generated.js';
-import * as provider from '../calculator.provider.generated.js';
-import { MemoryLink, NO_CHECKS } from './channel.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { Phase } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { MemoryLink, NO_CHECKS } from '@typeport/duplex-test-support/harness/channel';
 
 export class Counter extends provider.CalculatorRouter {
   readonly sentItems: unknown[] = [];

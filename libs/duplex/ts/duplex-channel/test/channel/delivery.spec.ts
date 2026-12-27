@@ -6,13 +6,13 @@ import { describe, afterEach, beforeEach, expect, inject, it, vi } from 'vitest'
 
 import { Bundle, Submission, Transport } from '@typeport/duplex-transport';
 import { Capabilities, Role } from '@typeport/duplex-core';
-import { Event, Position } from '../tracking.client.generated.js';
-import { Location, Notice, Status } from '../tracking.provider.generated.js';
-import { FirstValue } from '../../../duplex-transport/test/support/first-value.js';
-import { createObserver, createTracker } from '../support/tracking.js';
+import { Event, Position } from '@typeport/duplex-test-support/fixtures/tracking.client';
+import { Location, Notice, Status } from '@typeport/duplex-test-support/fixtures/tracking.provider';
+import { FirstValue } from '@typeport/duplex-test-support/harness/first-value';
+import { createObserver, createTracker } from '@typeport/duplex-test-support/harness/tracking';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { createLocation, deliveryLimits as limits, frame, manual } from '../support/channel/tracking.js';
-import { CalculatorChannel } from '../calculator.provider.generated.js';
+import { CalculatorChannel } from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import { createProgress } from '../support/validation.js';
 import {
   MemoryDriver,
@@ -22,7 +22,7 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 
 describe('frame delivery', () => {
   beforeEach(() => {

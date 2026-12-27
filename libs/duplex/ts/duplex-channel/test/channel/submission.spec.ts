@@ -3,11 +3,11 @@ import { DeliveryStatus, MAX_BUFFERED_BYTES } from '@typeport/duplex-strategy';
 import { ChannelError } from '@typeport/duplex-transport';
 import { describe, afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { FirstValue } from '../../../duplex-transport/test/support/first-value.js';
-import { restoreMocksAndTimers, zeroRandomValues } from '../support/channel.js';
+import { FirstValue } from '@typeport/duplex-test-support/harness/first-value';
+import { restoreMocksAndTimers, zeroRandomValues } from '@typeport/duplex-test-support/harness/channel';
 import { createObserver, createSender, original, originalBytes, replacement } from '../support/channel/submission.js';
 import { deliveryLimits, frame, manual } from '../support/channel/tracking.js';
-import { Position } from '../tracking.client.generated.js';
+import { Position } from '@typeport/duplex-test-support/fixtures/tracking.client';
 
 describe('delivery submissions', () => {
   beforeEach(zeroRandomValues);

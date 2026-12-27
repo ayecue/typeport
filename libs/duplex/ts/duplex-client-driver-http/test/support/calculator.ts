@@ -1,7 +1,7 @@
 import { Transport, type PreparedTransport } from '@typeport/duplex-transport';
 
 import { HttpDriver, type Downstream } from '../../src/index.js';
-import { Progress, UserChannel, UserRouter } from '../calculator.client.generated.js';
+import { Progress, UserChannel, UserRouter } from '@typeport/duplex-test-support/fixtures/calculator.client';
 import { CalculatorExample } from './example.js';
 
 export class NoteCollector extends UserRouter {

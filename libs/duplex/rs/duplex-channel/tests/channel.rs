@@ -251,7 +251,7 @@ fn should_run_the_health_check_on_a_timer_of_the_driver() {
     let interval = HealthCheck::default().interval;
 
     assert_eq!(checked_queue.timers(), [interval, interval]);
-    assert_eq!(unchecked_queue.timers(), []);
+    assert_eq!(unchecked_queue.timers(), [] as [std::time::Duration; 0]);
 }
 
 #[test]

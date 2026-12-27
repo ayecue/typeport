@@ -98,45 +98,79 @@ public static class FloatText
             // Mono's "R" writes -0 as 0.
             return 1 / value < 0 ? "-0" : "0";
         }
-        var text = value.ToString("R", CultureInfo.InvariantCulture);
-        var isNegative = text.StartsWith("-", StringComparison.Ordinal);
-        var magnitude = isNegative ? text.Substring(1) : text;
+        var result = new StringBuilder(32);
+        Write(value, result);
+        return result.ToString();
+    }
+
+    internal static void Write(double value, StringBuilder target)
+    {
+        if (value == 0)
+        {
+            // Mono's "R" writes -0 as 0.
+            target.Append(1 / value < 0 ? "-0" : "0");
+            return;
+        }
+        Span<char> formatted = stackalloc char[32];
+        ReadOnlySpan<char> text = value.TryFormat(
+            formatted,
+            out var written,
+            "R",
+            CultureInfo.InvariantCulture
+        )
+            ? formatted.Slice(0, written)
+            : value.ToString("R", CultureInfo.InvariantCulture).AsSpan();
+        var isNegative = text.Length > 0 && text[0] == '-';
+        var magnitude = isNegative ? text.Slice(1) : text;
         var mark = magnitude.IndexOf('E');
         var exponent =
             mark >= 0
                 ? int.Parse(
-                    magnitude.Substring(mark + 1),
+                    magnitude.Slice(mark + 1),
                     NumberStyles.AllowLeadingSign,
                     CultureInfo.InvariantCulture
                 )
                 : 0;
-        var mantissa = mark >= 0 ? magnitude.Substring(0, mark) : magnitude;
+        var mantissa = mark >= 0 ? magnitude.Slice(0, mark) : magnitude;
         var point = mantissa.IndexOf('.');
-        var digits = point >= 0 ? mantissa.Remove(point, 1) : mantissa;
-        var integerLength = (point >= 0 ? point : mantissa.Length) + exponent;
-        var result = new StringBuilder();
-        if (isNegative)
+        Span<char> digitBuffer = stackalloc char[32];
+        int digitCount;
+        if (point >= 0)
         {
-            result.Append('-');
-        }
-        if (integerLength <= 0)
-        {
-            result.Append("0.").Append('0', -integerLength).Append(digits.TrimEnd('0'));
-        }
-        else if (integerLength >= digits.Length)
-        {
-            result.Append(digits).Append('0', integerLength - digits.Length);
+            mantissa.Slice(0, point).CopyTo(digitBuffer);
+            var afterPoint = mantissa.Slice(point + 1);
+            afterPoint.CopyTo(digitBuffer.Slice(point));
+            digitCount = point + afterPoint.Length;
         }
         else
         {
-            var fraction = digits.Substring(integerLength).TrimEnd('0');
-            result.Append(digits, 0, integerLength);
+            mantissa.CopyTo(digitBuffer);
+            digitCount = mantissa.Length;
+        }
+        var digits = digitBuffer.Slice(0, digitCount);
+        var integerLength = (point >= 0 ? point : mantissa.Length) + exponent;
+        if (isNegative)
+        {
+            target.Append('-');
+        }
+        if (integerLength <= 0)
+        {
+            var trimmed = digits.TrimEnd('0');
+            target.Append("0.").Append('0', -integerLength).Append(trimmed);
+        }
+        else if (integerLength >= digits.Length)
+        {
+            target.Append(digits).Append('0', integerLength - digits.Length);
+        }
+        else
+        {
+            var fraction = digits.Slice(integerLength).TrimEnd('0');
+            target.Append(digits.Slice(0, integerLength));
             if (fraction.Length > 0)
             {
-                result.Append('.').Append(fraction);
+                target.Append('.').Append(fraction);
             }
         }
-        return result.ToString();
     }
 
     /// <summary><c>-?digits(.digits)?(E[+-]digits)?</c>.</summary>

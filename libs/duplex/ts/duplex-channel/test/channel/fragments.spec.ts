@@ -18,7 +18,7 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import {
   createFragment,
   encodeDeclaredFrame,
@@ -27,7 +27,7 @@ import {
   splitIntoFragments,
   U32_MAX
 } from '../support/channel/fragments.js';
-import { encode, encodeFrame } from '../support/frames.js';
+import { encode, encodeFrame } from '@typeport/duplex-test-support/harness/frames';
 
 beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);

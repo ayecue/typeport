@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { Scenario, scenarios, validate } from './support/scenario.js';
+import { Scenario, scenarios, validate } from '@typeport/duplex-test-support/harness/scenario';
 
 describe('the shared scenarios', () => {
   const plainScenarios = scenarios.filter(([, scenario]) => !scenario.requires?.includes('security'));

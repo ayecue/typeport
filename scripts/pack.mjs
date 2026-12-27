@@ -94,13 +94,22 @@ class PackageFolder {
   }
 
   packNpmRuntimes() {
+    const publicPackages = globSync('libs/*/ts/*/package.json', { cwd: repository })
+      .map((file) => ({
+        folder: dirname(file),
+        manifest: JSON.parse(readFileSync(join(repository, file), 'utf8'))
+      }))
+      .filter(({ manifest }) => manifest.private !== true);
+
     // tsc leaves output for moved and deleted modules in the directory pnpm packs.
-    for (const config of globSync('libs/*/ts/*/tsconfig.build.json', { cwd: repository })) {
-      rmSync(join(repository, dirname(config), 'dist'), { recursive: true, force: true });
+    for (const { folder } of publicPackages) {
+      rmSync(join(repository, folder, 'dist'), { recursive: true, force: true });
     }
 
-    this.run('pnpm', ['--filter', './libs/**', 'build']);
-    this.run('pnpm', ['--filter', './libs/**', 'exec', 'pnpm', 'pack', '--pack-destination', this.path]);
+    const filters = publicPackages.flatMap(({ manifest }) => ['--filter', manifest.name]);
+
+    this.run('pnpm', [...filters, 'build']);
+    this.run('pnpm', [...filters, 'exec', 'pnpm', 'pack', '--pack-destination', this.path]);
   }
 
   packNugetRuntimes() {

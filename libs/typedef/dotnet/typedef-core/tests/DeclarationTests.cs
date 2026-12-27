@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using Typeport.Typedef.Core.Tests.Declarations;
 using Typeport.Typedef.Core.Values;
+using Typeport.Typedef.TestSupport.Declarations;
 
 namespace Typeport.Typedef.Core.Tests;
 

@@ -6,6 +6,14 @@ export class JsonPath {
     readonly segment: string | number | undefined
   ) {}
 
+  static fromSegments(segments: readonly (string | number)[]): JsonPath {
+    let path = JsonPath.DOCUMENT;
+
+    for (let index = 0; index < segments.length; index++) path = new JsonPath(path, segments[index]);
+
+    return path;
+  }
+
   describe(): string {
     return this.getSegments()
       .map((segment, index) => {

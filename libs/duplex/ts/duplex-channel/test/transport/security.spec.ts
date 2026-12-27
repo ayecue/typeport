@@ -1,5 +1,5 @@
 import { Relay } from '@typeport/duplex-relay';
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,12 +13,12 @@ import {
   type SecurityFactory
 } from '@typeport/duplex-transport';
 import { ErrorCode, Role, SecurityLevel } from '@typeport/duplex-core';
-import { TurnScheduler } from '../../../duplex-transport/test/support/scheduler.js';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 import { createCalculatorOpenBatch } from '../support/role-tests.js';
-import * as client from '../calculator.client.generated.js';
-import * as provider from '../calculator.provider.generated.js';
-import * as vaultClient from '../vault.client.generated.js';
-import * as vaultProvider from '../vault.provider.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as vaultClient from '@typeport/duplex-test-support/fixtures/vault.client';
+import * as vaultProvider from '@typeport/duplex-test-support/fixtures/vault.provider';
 import {
   Adder,
   MemoryDriver,
@@ -26,7 +26,7 @@ import {
   NO_CHECKS,
   restoreMocksAndTimers,
   waitForSettlement
-} from '../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { START as HANDSHAKE_START, REPLY as HANDSHAKE_REPLY } from '../support/transport/handshake.js';
 import {
   createStubFactory,

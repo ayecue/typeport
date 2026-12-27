@@ -6,9 +6,17 @@ import { FrameEncoder, NO_LIMIT, type WritePermit } from '@typeport/duplex-trans
 import { Bundle, ChannelError, ChannelErrorKind } from '@typeport/duplex-transport';
 import { ErrorCode, Role } from '@typeport/duplex-core';
 
-import { Log, UserChannel } from '../calculator.client.generated.js';
-import { CallbackCodec } from '../support/callback-codec.js';
-import { ack, CHANNEL, CONNECTION, createBatch, logFrame, NO_CHECKS, NO_CONNECTION } from '../support/channel.js';
+import { Log, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { CallbackCodec } from '@typeport/duplex-test-support/harness/callback-codec';
+import {
+  ack,
+  CHANNEL,
+  CONNECTION,
+  createBatch,
+  logFrame,
+  NO_CHECKS,
+  NO_CONNECTION
+} from '@typeport/duplex-test-support/harness/channel';
 import { createEndpointTransport } from '../support/endpoint.js';
 import { RetainingCodec, writeLog } from '../support/transport/encoding.js';
 

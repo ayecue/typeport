@@ -1,7 +1,7 @@
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Diagnosers;
 using Typeport.Typedef.Core.Tags;
-using Typeport.Typedef.Core.Tests.Declarations;
+using Typeport.Typedef.TestSupport.Declarations;
 
 namespace Typeport.Typedef.Bench;
 

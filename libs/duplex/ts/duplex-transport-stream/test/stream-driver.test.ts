@@ -8,7 +8,7 @@ import { Submission, WriteCompletion, FailureCategory } from '@typeport/duplex-t
 import { handleError } from '@typeport/handle-error';
 
 import { StreamDriver } from '../src/index.js';
-import { captureReportedErrors } from '../../duplex-transport/test/support/reported-errors.js';
+import { captureReportedErrors } from '@typeport/duplex-test-support/harness/reported-errors';
 import {
   clientAttachments as attachments,
   createClientDriver as createDriver,

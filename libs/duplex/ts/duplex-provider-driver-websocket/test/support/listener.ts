@@ -4,7 +4,7 @@ import { onTestFinished } from 'vitest';
 import { WebSocket } from 'ws';
 import { handleError } from '@typeport/handle-error';
 
-import { CalculatorRouter, type Add } from '../../../duplex-channel/test/calculator.provider.generated.js';
+import { CalculatorRouter, type Add } from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import { WebSocketListener, type WebSocketListenerOptions } from '../../src/index.js';
 
 export const limits = Object.freeze({ maxPayload: 65536, maxPendingBytes: 65536 });

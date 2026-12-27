@@ -8,6 +8,8 @@ const NO_BYTES = new Uint8Array(0);
 
 export class CipherState {
   readonly #key: Uint8Array | undefined;
+  readonly #nonce = new Uint8Array(NONCE_LENGTH);
+  readonly #nonceView = new DataView(this.#nonce.buffer);
   #counter = 0n;
 
   constructor(key?: Uint8Array) {
@@ -17,7 +19,7 @@ export class CipherState {
   encrypt(associatedData: Uint8Array, plaintext: Uint8Array, prefix: Uint8Array = NO_BYTES): Uint8Array {
     if (this.#key === undefined) return concatBytes(prefix, plaintext);
 
-    const nonce = CipherState.#createNonce(this.#counter);
+    const nonce = this.#prepareNonce();
     const ciphertext = CryptoProvider.resolve().encrypt(this.#key, nonce, associatedData, plaintext, prefix);
 
     this.#counter++;
@@ -28,7 +30,7 @@ export class CipherState {
   decrypt(associatedData: Uint8Array, ciphertext: Uint8Array, prefix: Uint8Array = NO_BYTES): Uint8Array | undefined {
     if (this.#key === undefined) return concatBytes(prefix, ciphertext);
     try {
-      const nonce = CipherState.#createNonce(this.#counter);
+      const nonce = this.#prepareNonce();
       const plaintext = CryptoProvider.resolve().decrypt(this.#key, nonce, associatedData, ciphertext, prefix);
 
       this.#counter++;
@@ -39,11 +41,9 @@ export class CipherState {
     }
   }
 
-  static #createNonce(counter: bigint): Uint8Array {
-    const nonce = new Uint8Array(NONCE_LENGTH);
+  #prepareNonce(): Uint8Array {
+    this.#nonceView.setBigUint64(COUNTER_OFFSET, this.#counter, true);
 
-    new DataView(nonce.buffer).setBigUint64(COUNTER_OFFSET, counter, true);
-
-    return nonce;
+    return this.#nonce;
   }
 }

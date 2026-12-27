@@ -1,24 +1,39 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { LineLimits, LineLimitsOverlay } from '../../../libs/typedef/ts/typedef-core/test/declarations.generated.js';
+import { LineLimits, LineLimitsOverlay } from '@typeport/typedef-test-support/declarations';
+
+interface OverlayVector {
+  readonly initialTextPerLine: number;
+  readonly initialTagsPerLine: number;
+  readonly expectedTagsPerLine: readonly (number | null)[];
+}
+
+const vector = (
+  JSON.parse(readFileSync(resolve('tests/typedef/vectors/compatibility.json'), 'utf8')) as {
+    readonly overlay: OverlayVector;
+  }
+).overlay;
 
 describe('overlay values', () => {
   it('should distinguish omitted null and numeric overlay values', () => {
-    const original = new LineLimits({ textPerLine: 80, tagsPerLine: 4 });
+    const original = new LineLimits({
+      textPerLine: vector.initialTextPerLine,
+      tagsPerLine: vector.initialTagsPerLine
+    });
     const changes = [{}, { tagsPerLine: null }, { tagsPerLine: 0 }, { tagsPerLine: 0xffff_ffff }];
     const tags = changes.map((change) => {
       const updated = new LineLimitsOverlay(change).apply(original);
 
-      expect(updated.textPerLine).toBe(80);
+      expect(updated.textPerLine).toBe(vector.initialTextPerLine);
 
       return updated.tagsPerLine;
     });
 
-    expect(tags).toEqual([4, null, 0, 0xffff_ffff]);
-    expect(original.tagsPerLine).toBe(4);
+    expect(tags).toEqual(vector.expectedTagsPerLine);
+    expect(original.tagsPerLine).toBe(vector.initialTagsPerLine);
 
     const folder = process.env.TYPEPORT_EXCHANGE;
 

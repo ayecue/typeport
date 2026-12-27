@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ChannelError } from '@typeport/duplex-transport';
 import { ErrorCode } from '@typeport/duplex-core';
-import { Add, Count, Sum } from '../../calculator.client.generated.js';
-import { Adder } from '../../support/channel.js';
+import { Add, Count, Sum } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { Adder } from '@typeport/duplex-test-support/harness/channel';
 import { connect } from '../../support/channel/batching.js';
 import { BatchCounter, Counter, WINDOW } from '../../support/streams.js';
 

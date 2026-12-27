@@ -1,9 +1,9 @@
 import { BinaryReader, BinaryWriter } from '@typeport/typecast-binary';
 import { expect, test } from 'vitest';
 
-import { LineLimits, Settings } from '../../../libs/typecast/ts/typecast-binary/test/declarations.generated.js';
-import { decode, encode } from '../../../libs/typecast/ts/typecast-binary/test/support/codec.js';
-import { createSettings } from '../../../libs/typecast/ts/typecast-json/test/support/values.js';
+import { LineLimits, Settings } from '@typeport/typecast-test-support/binary/declarations';
+import { decode, encode } from '@typeport/typecast-test-support';
+import { createSettings } from '@typeport/typecast-test-support';
 import { SIZES, TEXTS, countRounds, createBytes, createText, repeat } from './support/values.mjs';
 
 const ITEM_COUNT = 4096;
@@ -44,6 +44,52 @@ test(`should write and read settings ${SETTINGS_ROUND_COUNT} times`, async ({ be
         decode(Settings.read, bytes);
       })
     )
+  );
+});
+
+test('should write and read 1000 settings', async ({ bench }) => {
+  const { level, signal, levels, aliases, lineLimits, ratio } = createSettings();
+  const sample = new Settings({
+    level: Number(level),
+    signal: Number(signal),
+    levels: new Map([...levels].map(([key, value]) => [Number(key), Number(value)])),
+    aliases,
+    lineLimits: new LineLimits({ textPerLine: lineLimits?.textPerLine, tagsPerLine: lineLimits?.tagsPerLine }),
+    ratio
+  });
+  const items = Array.from({ length: 1000 }, () => sample);
+  const writer = new BinaryWriter();
+  const writeBorrowed = () => {
+    writer.reset();
+    writer.writeLength(items.length);
+    for (const item of items) item.write(writer);
+  };
+
+  const writeAll = () => {
+    writeBorrowed();
+
+    return writer.copyBytes();
+  };
+
+  const bytes = writeAll();
+  const readAll = () => {
+    const reader = new BinaryReader(bytes);
+
+    return Array.from({ length: reader.readLength() }, () => Settings.read(reader));
+  };
+
+  expect(readAll()).toEqual(items);
+
+  await bench.compare(
+    bench('write', () => {
+      writeAll();
+    }),
+    bench('write to a reused buffer', () => {
+      writeBorrowed();
+    }),
+    bench('read', () => {
+      readAll();
+    })
   );
 });
 
@@ -107,17 +153,29 @@ test.for([
     read: (reader: BinaryReader) => reader.readU32()
   },
   {
+    name: 'f32',
+    values: Array.from({ length: ITEM_COUNT }, (_, index) => Math.fround(index + 1 / 3)),
+    write: (writer: BinaryWriter, value: number) => writer.writeF32(value),
+    read: (reader: BinaryReader) => reader.readF32()
+  },
+  {
     name: 'f64',
     values: Array.from({ length: ITEM_COUNT }, (_, index) => index * 1.1),
     write: (writer: BinaryWriter, value: number) => writer.writeF64(value),
     read: (reader: BinaryReader) => reader.readF64()
+  },
+  {
+    name: 'u64',
+    values: Array.from({ length: ITEM_COUNT }, (_, index) => BigInt(index) * 1_000_000_007n),
+    write: (writer: BinaryWriter, value: bigint) => writer.writeU64(value),
+    read: (reader: BinaryReader) => reader.readU64()
   }
 ])(`should write and read ${ITEM_COUNT} $name values`, async ({ values, write, read }, { bench }) => {
   const writer = new BinaryWriter();
   const writeList = () => {
     writer.reset();
     writer.writeLength(values.length);
-    for (const value of values) write(writer, value);
+    for (const value of values) (write as (writer: BinaryWriter, value: unknown) => void)(writer, value);
   };
 
   const readList = (bytes: Uint8Array) => {

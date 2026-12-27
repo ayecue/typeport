@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { ChannelError } from '@typeport/duplex-transport';
 import { ErrorCode, Role } from '@typeport/duplex-core';
-import { UserRouter } from '../../calculator.client.generated.js';
-import { Confirm } from '../../calculator.provider.generated.js';
+import { UserRouter } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { Confirm } from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   CONNECTION,
   logFrame,
@@ -15,10 +15,10 @@ import {
   open,
   restoreMocksAndTimers,
   zeroRandomValues
-} from '../../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { createEndedStream, createStream } from '../../support/connection/input-end.js';
 import { PEER_CLOSE } from '../../support/connection/lifecycle.js';
-import { encodeFrame, encodeHex, writeToHex } from '../../support/frames.js';
+import { encodeFrame, encodeHex, writeToHex } from '@typeport/duplex-test-support/harness/frames';
 import { createNotificationSequence, progressFrame } from '../../support/order.js';
 
 beforeEach(zeroRandomValues);

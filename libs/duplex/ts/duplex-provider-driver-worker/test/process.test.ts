@@ -5,7 +5,7 @@ import { Capabilities, ErrorCode } from '@typeport/duplex-core';
 import { defineObservation } from '@typeport/duplex-transport/observation';
 import { describe, expect, onTestFinished, vi } from 'vitest';
 
-import { Shout } from '../../duplex-transport-worker/test/support/echo.client.generated.js';
+import { Shout } from '@typeport/duplex-test-support/fixtures/echo.client';
 import { ProviderProcess } from '../src/process.js';
 import { childTest as it } from './support/fixtures.js';
 import { openChannel, startChild } from './support/hosts.js';

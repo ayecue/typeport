@@ -2,7 +2,7 @@ import { Role } from '@typeport/duplex-core';
 import { DeliveryStatus, type StrategyType } from '@typeport/duplex-strategy';
 import { describe, expect, it, vi } from 'vitest';
 
-import { Position } from '../../duplex-channel/test/tracking.client.generated.js';
+import { Position } from '@typeport/duplex-test-support/fixtures/tracking.client';
 import { ClientSession } from '../src/index.js';
 import { createClientSenderProbe } from './support/session.js';
 

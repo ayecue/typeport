@@ -6,11 +6,11 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { PortDriver } from '../src/index.js';
 import { CLIENT, createDriver, createHost, declareRelay, PROVIDER, startTransport } from './support/attach.js';
-import { PageChannel, Shout } from './support/echo.client.generated.js';
+import { PageChannel, Shout } from '@typeport/duplex-test-support/fixtures/echo.client';
 import { createFakeWorker, Echoer, NO_CHECKS } from './support/echo.js';
-import { Echo, WorkerChannel } from './support/echo.provider.generated.js';
+import { Echo, WorkerChannel } from '@typeport/duplex-test-support/fixtures/echo.provider';
 import { collectTransportMetrics, getTransportMetrics } from './support/monitoring.js';
-import { createPorts } from './support/ports.js';
+import { createPorts } from '@typeport/duplex-test-support/harness/ports';
 import { TestTarget } from './support/target.js';
 
 describe('PortDriver.prepare', () => {

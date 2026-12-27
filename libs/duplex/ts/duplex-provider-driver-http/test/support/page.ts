@@ -2,7 +2,7 @@ import { ChannelError, Transport } from '@typeport/duplex-transport';
 import { ErrorCode } from '@typeport/duplex-core';
 import { HttpDriver, type Downstream } from '@typeport/duplex-client-driver-http';
 
-import { Add, UserChannel } from '../calculator.client.generated.js';
+import { Add, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
 
 export async function add(url: string, downstream: Downstream, count: number): Promise<number | string> {
   const owner = Transport.prepare(new HttpDriver({ url, downstream }));

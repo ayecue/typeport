@@ -1,13 +1,18 @@
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { SampleState, collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SecurityLevel, ErrorCode } from '@typeport/duplex-core';
 import { type Receiver, type SecurityFactory, type TransportOptions } from '@typeport/duplex-transport';
-import * as provider from '../calculator.provider.generated.js';
-import { NO_CHECKS, restoreMocksAndTimers, settle, zeroRandomValues } from '../support/channel.js';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import {
+  NO_CHECKS,
+  restoreMocksAndTimers,
+  settle,
+  zeroRandomValues
+} from '@typeport/duplex-test-support/harness/channel';
 import { IdleDriver, ReentrantDriver } from '../support/startup.js';
-import { captureReportedErrors } from '../../../duplex-transport/test/support/reported-errors.js';
+import { captureReportedErrors } from '@typeport/duplex-test-support/harness/reported-errors';
 import { tryCreateTransport } from '../support/transport/drivers.js';
 import { HandshakeSession } from '../support/transport/handshake.js';
 

@@ -23,8 +23,21 @@ describe('base64', () => {
 
   it.each([true, false])('should refuse text that is not base64 (with Buffer: %s)', async (hasNodeBuffer) => {
     const { decodeBase64 } = await loadCodec(hasNodeBuffer);
+    const longPrefix = 'A'.repeat(256);
 
-    for (const text of ['A', 'AB', 'ABC', 'A===', 'AB=C', '-_8=', 'AAAA\n', ' AAA'])
+    for (const text of [
+      'A',
+      'AB',
+      'ABC',
+      'A===',
+      'AB=C',
+      '-_8=',
+      'AAAA\n',
+      ' AAA',
+      `${longPrefix}A===`,
+      `${longPrefix}!AAA`,
+      `${longPrefix}AB=C`
+    ])
       expect(decodeBase64(text)).toBeUndefined();
   });
 

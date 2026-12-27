@@ -23,6 +23,7 @@ public sealed class JsonEnumerationCodec<T> : IJsonCodec<T>, IVersionedJsonKeyCo
     private readonly IReadOnlyDictionary<uint, ushort> additions;
     private readonly IReadOnlyDictionary<uint, string> texts;
     private readonly Dictionary<string, uint> members;
+    private readonly Dictionary<uint, string> namesByValue;
 
     public JsonEnumerationCodec(
         EnumType type,
@@ -37,45 +38,66 @@ public sealed class JsonEnumerationCodec<T> : IJsonCodec<T>, IVersionedJsonKeyCo
         this.fromValue = fromValue;
         this.additions = additions ?? new Dictionary<uint, ushort>();
         this.texts = texts ?? new Dictionary<uint, string>();
-        members = type.Members.ToDictionary(GetMemberText, member => member.Value);
+        members = new Dictionary<string, uint>(type.Members.Count);
+        namesByValue = new Dictionary<uint, string>(type.Members.Count);
+        foreach (var member in type.Members)
+        {
+            var memberText = GetMemberText(member);
+            members.Add(memberText, member.Value);
+            namesByValue[member.Value] = memberText;
+        }
     }
 
     public string GetText(T value)
     {
         var number = toValue(value);
-        var member =
-            type.Members.FirstOrDefault(candidate => candidate.Value == number)
-            ?? throw new ArgumentOutOfRangeException(
+        if (!namesByValue.TryGetValue(number, out var memberText))
+        {
+            throw new ArgumentOutOfRangeException(
                 nameof(value),
                 $"no member {number} of `{type.Name}`"
             );
+        }
 
-        return GetMemberText(member);
+        return memberText;
     }
 
     public string GetText(T value, ushort minor)
     {
-        if (additions.TryGetValue(toValue(value), out var since) && minor < since)
+        var number = toValue(value);
+        if (additions.Count > 0 && additions.TryGetValue(number, out var since) && minor < since)
         {
             throw new JsonEncodeException(JsonEncodeFailure.Unavailable);
         }
 
-        return GetText(value);
+        if (!namesByValue.TryGetValue(number, out var memberText))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(value),
+                $"no member {number} of `{type.Name}`"
+            );
+        }
+
+        return memberText;
     }
 
     public void Write(JsonWriter writer, T value) =>
         writer.WriteString(GetText(value, writer.Minor));
 
-    public T Read(JsonReader reader) => ReadMember(reader.ReadString(), reader.Fail);
+    public T Read(JsonReader reader) => ReadMember(reader, reader.ReadString(), isKey: false);
 
-    public T ReadKey(JsonReader reader, string text) => ReadMember(text, reader.FailKey);
+    public T ReadKey(JsonReader reader, string text) => ReadMember(reader, text, isKey: true);
 
-    private T ReadMember(string text, Func<string, JsonDecodeException> createException) =>
-        members.TryGetValue(text, out var value)
-            ? fromValue(value)
-            : throw createException(
-                $"`{text}` isn't a member of `{type.Name}`{FormatMemberList()}"
-            );
+    private T ReadMember(JsonReader reader, string text, bool isKey)
+    {
+        if (members.TryGetValue(text, out var value))
+        {
+            return fromValue(value);
+        }
+
+        var message = $"`{text}` isn't a member of `{type.Name}`{FormatMemberList()}";
+        throw isKey ? reader.FailKey(message) : reader.Fail(message);
+    }
 
     private string FormatMemberList() =>
         type.Members.Count > MemberListLimit

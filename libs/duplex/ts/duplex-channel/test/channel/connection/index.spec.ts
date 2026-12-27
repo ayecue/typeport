@@ -1,13 +1,13 @@
-import { startTransport } from '../../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { VersionConflict } from '@typeport/duplex-client';
 import { ConnectionStateKind } from '../../../src/connection/state.js';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { CORE, ErrorCode, Role, type VersionNumber } from '@typeport/duplex-core';
-import { Calculation, UserChannel } from '../../calculator.client.generated.js';
-import * as legacy from '../../legacy.provider.generated.js';
-import { Session } from '../../login.provider.generated.js';
+import { Calculation, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import * as legacy from '@typeport/duplex-test-support/fixtures/legacy.provider';
+import { Session } from '@typeport/duplex-test-support/fixtures/login.provider';
 import {
   MemoryDriver,
   NO_CHECKS,
@@ -15,8 +15,8 @@ import {
   settle,
   waitForSettlement,
   zeroRandomValues
-} from '../../support/channel.js';
-import { encode } from '../../support/frames.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { encode } from '@typeport/duplex-test-support/harness/frames';
 import { Directory, createLoginPair } from '../../support/login.js';
 
 beforeEach(zeroRandomValues);

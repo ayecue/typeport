@@ -1,11 +1,11 @@
-import { startTransport } from './transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { onTestFinished } from 'vitest';
 
 import { HandshakeDenial, type HandshakeHandler } from '@typeport/duplex-provider';
-import { Credentials, Denial, Session } from '../login.provider.generated.js';
-import * as member from '../login.client.generated.js';
-import * as service from '../login.provider.generated.js';
-import { NO_CHECKS, UntrackedPortDriver } from './channel.js';
+import { Credentials, Denial, Session } from '@typeport/duplex-test-support/fixtures/login.provider';
+import * as member from '@typeport/duplex-test-support/fixtures/login.client';
+import * as service from '@typeport/duplex-test-support/fixtures/login.provider';
+import { NO_CHECKS, UntrackedPortDriver } from '@typeport/duplex-test-support/harness/channel';
 
 export class Authenticator implements HandshakeHandler<Credentials, Session> {
   routeHandshake({ user, token }: Credentials): Session | Promise<Session> {

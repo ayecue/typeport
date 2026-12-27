@@ -1,6 +1,6 @@
 using System.IO;
-using Typeport.Typecast.Termbase.Tests.SceneSchema;
-using static Typeport.Typecast.Termbase.Tests.Support.TermbaseCodecFixture;
+using Typeport.Typecast.TestSupport.Termbase.SceneSchema;
+using static Typeport.Typecast.TestSupport.Support.TermbaseCodecFixture;
 
 namespace Typeport.Typecast.Termbase.Tests;
 

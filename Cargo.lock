@@ -918,6 +918,7 @@ dependencies = [
 name = "duplex-provider-strategy-batch"
 version = "1.0.0"
 dependencies = [
+ "duplex-core",
  "duplex-provider-strategy",
  "duplex-strategy",
 ]
@@ -1002,18 +1003,32 @@ version = "1.0.0"
 dependencies = [
  "duplex-channel",
  "duplex-client",
+ "duplex-client-driver-http",
+ "duplex-client-driver-stream",
+ "duplex-client-driver-websocket",
  "duplex-core",
+ "duplex-local-messaging",
  "duplex-protocol",
  "duplex-provider",
+ "duplex-provider-driver-http",
+ "duplex-provider-driver-stream",
+ "duplex-provider-driver-websocket",
+ "duplex-relay",
  "duplex-scheduler",
  "duplex-transport",
+ "duplex-transport-stream",
+ "duplex-transport-worker",
+ "rcgen",
  "serde_json",
  "tokio",
+ "tokio-rustls",
  "typecast-binary",
  "typecast-core",
  "typecast-stream",
+ "typecast-test-support",
  "typedef-core",
  "typedef-schema",
+ "typedef-test-support",
 ]
 
 [[package]]
@@ -2906,6 +2921,7 @@ dependencies = [
  "simdutf8",
  "thiserror",
  "typecast-core",
+ "typecast-test-support",
  "typedef-core",
 ]
 
@@ -3020,9 +3036,11 @@ dependencies = [
  "itoa",
  "memchr",
  "ryu",
+ "simdutf8",
  "thiserror",
  "typecast-binary",
  "typecast-core",
+ "typecast-test-support",
  "typedef-core",
 ]
 
@@ -3111,9 +3129,13 @@ name = "typecast-termbase"
 version = "1.0.0"
 dependencies = [
  "itoa",
+ "memchr",
+ "ryu",
+ "simdutf8",
  "thiserror",
  "typecast-binary",
  "typecast-core",
+ "typecast-test-support",
  "typedef-core",
  "typedef-schema",
  "typedef-test-support",
@@ -3135,9 +3157,9 @@ dependencies = [
 name = "typecast-termbase-greyscript"
 version = "1.0.0"
 dependencies = [
- "duplex-test-support",
  "typecast-termbase-layout",
  "typedef-schema",
+ "typedef-test-support",
 ]
 
 [[package]]
@@ -3166,6 +3188,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "typecast-test-support"
+version = "1.0.0"
+dependencies = [
+ "typecast-binary",
+ "typecast-core",
+ "typecast-json",
+ "typecast-termbase",
+ "typedef-core",
+]
+
+[[package]]
 name = "typecast-ts"
 version = "1.0.0"
 dependencies = [
@@ -3191,6 +3224,7 @@ name = "typedef-core"
 version = "1.0.0"
 dependencies = [
  "thiserror",
+ "typedef-test-support",
 ]
 
 [[package]]
@@ -3250,6 +3284,7 @@ name = "typedef-test-support"
 version = "1.0.0"
 dependencies = [
  "base64",
+ "typedef-core",
  "typedef-schema",
 ]
 
@@ -3280,12 +3315,21 @@ dependencies = [
  "criterion",
  "duplex-channel",
  "duplex-client",
+ "duplex-client-driver-http",
  "duplex-client-driver-stream",
+ "duplex-client-driver-websocket",
+ "duplex-client-driver-worker",
+ "duplex-core",
  "duplex-provider",
+ "duplex-provider-driver-http",
  "duplex-provider-driver-stream",
+ "duplex-provider-driver-websocket",
+ "duplex-provider-driver-worker",
+ "duplex-scheduler",
  "duplex-test-support",
  "duplex-transport",
  "duplex-transport-stream",
+ "duplex-transport-worker",
  "tokio",
  "tokio-rustls",
 ]
@@ -3310,6 +3354,9 @@ dependencies = [
  "typecast-binary",
  "typecast-core",
  "typecast-json",
+ "typecast-stream",
+ "typecast-termbase",
+ "typecast-test-support",
  "typedef-core",
 ]
 
@@ -3380,11 +3427,11 @@ dependencies = [
 name = "typeport-generator-greyscript"
 version = "1.0.0"
 dependencies = [
- "duplex-test-support",
  "serde",
  "typecast-termbase-greyscript",
  "typecast-termbase-layout",
  "typedef-schema",
+ "typedef-test-support",
  "typeport-generator-core",
 ]
 
@@ -3428,10 +3475,15 @@ dependencies = [
 name = "typeport-tests-duplex"
 version = "1.0.0"
 dependencies = [
+ "duplex-channel",
+ "duplex-client",
  "duplex-core",
+ "duplex-provider-driver-websocket",
  "duplex-test-support",
- "typecast-binary",
- "typecast-core",
+ "duplex-transport",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -3441,6 +3493,7 @@ dependencies = [
  "typecast-binary",
  "typecast-core",
  "typecast-json",
+ "typecast-test-support",
  "typedef-core",
  "typedef-schema",
  "typeport-generator-core",
@@ -3453,9 +3506,14 @@ dependencies = [
 name = "typeport-tests-typecast"
 version = "1.0.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "typecast-binary",
  "typecast-core",
  "typecast-json",
+ "typecast-stream",
+ "typecast-termbase",
+ "typecast-test-support",
  "typedef-core",
 ]
 
@@ -3463,10 +3521,14 @@ dependencies = [
 name = "typeport-tests-typedef"
 version = "1.0.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "typecast-binary",
  "typecast-core",
  "typecast-json",
+ "typecast-test-support",
  "typedef-core",
+ "typedef-test-support",
 ]
 
 [[package]]

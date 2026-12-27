@@ -1,12 +1,19 @@
-import { startTransport } from '../../duplex-channel/test/support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { describe, expect, it } from 'vitest';
 import { ConnectionStateKind } from '@typeport/duplex-channel';
 import { ErrorCode } from '@typeport/duplex-core';
 import { BinaryWriter } from '@typeport/typecast-binary';
 
 import { GENERATED_CODE_1_0, VersionConflict, type ClientOptions } from '../src/index.js';
-import { Credentials, Denial, Login, LoginPeer, MemberChannel, Session } from './login.client.generated.js';
-import { Ask, ClientChannel, PeerCheck, PeerCheckPeer } from './peers.client.generated.js';
+import {
+  Credentials,
+  Denial,
+  Login,
+  LoginPeer,
+  MemberChannel,
+  Session
+} from '@typeport/duplex-test-support/fixtures/login.client';
+import { Ask, ClientChannel, PeerCheck, PeerCheckPeer } from '@typeport/duplex-test-support/fixtures/peers.client';
 import { encodeAck, encodeRefuse, LoopbackDriver, NoticeRecorder } from './support/client.js';
 
 describe('@typeport/duplex-client', () => {

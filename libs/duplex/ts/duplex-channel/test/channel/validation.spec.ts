@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { Requirement } from '@typeport/duplex-core';
-import * as client from '../calculator.client.generated.js';
-import { Quotient } from '../calculator.provider.generated.js';
-import * as provider from '../calculator.provider.generated.js';
-import { NO_CHECKS, settle } from '../support/channel.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { Quotient } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { NO_CHECKS, settle } from '@typeport/duplex-test-support/harness/channel';
 import {
   createConnectedChannels,
   exchangeMessages,

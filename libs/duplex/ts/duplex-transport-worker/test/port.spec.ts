@@ -4,9 +4,9 @@ import { BATCH_RECEIVE_TAG, PORT_DISCONNECT_TAG } from '@typeport/duplex-local-m
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { createDriver, startTransport } from './support/attach.js';
-import { PageChannel } from './support/echo.client.generated.js';
+import { PageChannel } from '@typeport/duplex-test-support/fixtures/echo.client';
 import { NO_CHECKS } from './support/echo.js';
-import { createPorts } from './support/ports.js';
+import { createPorts } from '@typeport/duplex-test-support/harness/ports';
 
 describe('PortDriver', () => {
   it('should transfer only the submitted range and detach exact buffers', async () => {

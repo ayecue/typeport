@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use duplex_test_support::generation::OutputFolder;
 use typecast_termbase_greyscript::{GreyScriptCodec, UnsupportedItem};
 use typecast_termbase_layout::TermbaseLayout;
 use typedef_schema::{Schema, VersionHistory};
+use typedef_test_support::OutputFolder;
 
 pub struct GeneratorFixture;
 

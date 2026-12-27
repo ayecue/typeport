@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { Echo, Event, Position, Tracking } from '../../duplex-channel/test/tracking.client.generated.js';
+import { Echo, Event, Position, Tracking } from '@typeport/duplex-test-support/fixtures/tracking.client';
 import { ClientCatalog } from '../src/index.js';
 
 describe('ClientCatalog boundaries', () => {

@@ -1,5 +1,5 @@
 using Typeport.Typecast.Binary.Errors;
-using Typeport.Typecast.Binary.Tests.RulerSchema;
+using Typeport.Typecast.TestSupport.Binary.RulerSchema;
 using Xunit;
 using BinaryReader = Typeport.Typecast.Binary.Read.BinaryReader;
 using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;

@@ -4,8 +4,8 @@ import { describe, afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { Role } from '@typeport/duplex-core';
-import { CalculatorChannel, CalculatorRouter } from '../calculator.provider.generated.js';
-import { Location, Status } from '../tracking.provider.generated.js';
+import { CalculatorChannel, CalculatorRouter } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { Location, Status } from '@typeport/duplex-test-support/fixtures/tracking.provider';
 import {
   addFrame,
   CONNECTION,
@@ -15,9 +15,9 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
-import { FirstValue } from '../../../duplex-transport/test/support/first-value.js';
-import { encodeBody } from '../support/frames.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { FirstValue } from '@typeport/duplex-test-support/harness/first-value';
+import { encodeBody } from '@typeport/duplex-test-support/harness/frames';
 import { createSchedule, Sequence } from '../support/scheduling.js';
 
 describe('delivery scheduling', () => {

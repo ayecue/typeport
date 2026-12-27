@@ -12,8 +12,9 @@ impl Support {
     pub fn create_fixture(name: &str, file: &str) -> GeneratedFixture {
         GeneratedFixture::with_path(
             name,
-            Path::new(env!("TYPECAST"))
-                .join(format!("dotnet/typecast-json/tests/Generated/{file}.g.cs")),
+            Path::new(env!("TYPECAST")).join(format!(
+                "dotnet/typecast-test-support/src/Generated/Json/{file}.g.cs"
+            )),
             "UPDATE_CS",
             "typecast-json-cs",
         )

@@ -1,4 +1,4 @@
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Health } from '../../src/session/health.js';
@@ -7,9 +7,9 @@ import { FrameKind } from '@typeport/duplex-core/wire';
 import { ChannelError } from '@typeport/duplex-transport';
 import { ErrorCode, Requirement, Role, Violation } from '@typeport/duplex-core';
 import type { NextHandler, ResponseWriter, RouteContext } from '../../src/index.js';
-import * as client from '../calculator.client.generated.js';
-import { DivisionFailure, Phase, Quotient } from '../calculator.provider.generated.js';
-import * as provider from '../calculator.provider.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { DivisionFailure, Phase, Quotient } from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   ack,
   createBatch,
@@ -37,8 +37,8 @@ import {
   createWatchedClient,
   InvalidAdder,
   zeroRandomValues
-} from '../support/channel.js';
-import { encodeBody } from '../support/frames.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { encodeBody } from '@typeport/duplex-test-support/harness/frames';
 
 beforeEach(zeroRandomValues);
 

@@ -9,15 +9,15 @@ pub struct Support;
 
 impl Support {
     pub fn create_options() -> TsOptions {
-        TsOptions::default()
-            .with_package("@typeport/typecast-json", "../src/index.js")
-            .with_suffix(".generated")
+        TsOptions::default().with_suffix(".generated")
     }
 
     pub fn create_fixture(name: &str) -> GeneratedFixture {
         GeneratedFixture::with_path(
             name,
-            Path::new(env!("TYPECAST")).join(format!("ts/typecast-json/test/{name}.generated.ts")),
+            Path::new(env!("TYPECAST")).join(format!(
+                "ts/typecast-test-support/src/json/{name}.generated.ts"
+            )),
             "UPDATE_TS",
             "typecast-json-ts",
         )

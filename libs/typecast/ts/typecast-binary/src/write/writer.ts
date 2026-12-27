@@ -4,9 +4,6 @@ import { ImportMinorMapping } from '@typeport/typecast-core';
 import {
   ASCII_LIMIT,
   BIGINT_ONE,
-  BIGINT_PAYLOAD,
-  BIGINT_RANGE,
-  BIGINT_SHIFT,
   BIGINT_WORD_BITS,
   BMP_END,
   BYTE_BITS,
@@ -30,7 +27,6 @@ import {
   LITTLE_ENDIAN,
   LONE_SURROGATE,
   MAX_CODE_POINT,
-  MAX_SAFE_BIGINT,
   MAX_U32_BYTES,
   MAX_U64_BYTES,
   MAX_UTF8_BYTES_PER_UNIT,
@@ -287,18 +283,48 @@ export class BinaryWriter {
   writeVaruint64(value: bigint): void {
     BinaryWriter.requireBigInteger(value, 0n, U64_MAX);
 
-    if (value <= MAX_SAFE_BIGINT) this.writeRawVaruint(Number(value));
-    else this.writeBigIntVaruint(value);
-  }
+    if (value < 0x80n) {
+      this.writeByte(Number(value));
 
-  private writeBigIntVaruint(value: bigint): void {
-    this.ensureCapacity(MAX_U64_BYTES);
-    while (value >= BIGINT_RANGE) {
-      this.buffer[this.offset++] = Number(value & BIGINT_PAYLOAD) | CONTINUATION;
-      value >>= BIGINT_SHIFT;
+      return;
     }
 
-    this.buffer[this.offset++] = Number(value);
+    if (value <= 0xffff_ffffn) {
+      this.writeRawVaruint(Number(value));
+
+      return;
+    }
+
+    this.ensureCapacity(MAX_U64_BYTES);
+
+    const buffer = this.buffer;
+    let offset = this.offset;
+    const low = Number(value & 0xffff_ffffn);
+    const high = Number(value >> 32n);
+
+    buffer[offset++] = (low & PAYLOAD) | CONTINUATION;
+    buffer[offset++] = ((low >>> 7) & PAYLOAD) | CONTINUATION;
+    buffer[offset++] = ((low >>> 14) & PAYLOAD) | CONTINUATION;
+    buffer[offset++] = ((low >>> 21) & PAYLOAD) | CONTINUATION;
+
+    const mid = (low >>> 28) | ((high & 0x7) << 4);
+    let remaining = high >>> 3;
+
+    if (remaining === 0) {
+      buffer[offset++] = mid;
+      this.offset = offset;
+
+      return;
+    }
+
+    buffer[offset++] = mid | CONTINUATION;
+    while (remaining >= CONTINUATION) {
+      buffer[offset++] = (remaining & PAYLOAD) | CONTINUATION;
+      remaining >>>= SHIFT;
+    }
+
+    buffer[offset++] = remaining;
+    this.offset = offset;
   }
 
   writeLength(length: number): void {
@@ -415,7 +441,7 @@ export class BinaryWriter {
   }
 
   writeU64(value: bigint): void {
-    this.writeVaruint64(BinaryWriter.requireBigInteger(value, 0n, U64_MAX));
+    this.writeVaruint64(value);
   }
 
   writeI16(value: number): void {

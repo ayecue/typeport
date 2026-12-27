@@ -1,7 +1,7 @@
 using System.Text;
 using Typeport.Typecast.Binary.Read;
-using Typeport.Typecast.Binary.Tests.Declarations;
-using static Typeport.Typecast.Binary.Tests.Support.BinaryCodecFixture;
+using Typeport.Typecast.TestSupport.Binary.Declarations;
+using static Typeport.Typecast.TestSupport.Support.BinaryCodecFixture;
 
 namespace Typeport.Typecast.Binary.Tests;
 

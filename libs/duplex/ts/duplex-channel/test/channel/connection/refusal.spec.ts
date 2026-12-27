@@ -1,10 +1,10 @@
-import { startTransport } from '../../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { ConnectionStateKind } from '../../../src/index.js';
 import { ErrorCode } from '@typeport/duplex-core';
-import * as member from '../../login.client.generated.js';
+import * as member from '@typeport/duplex-test-support/fixtures/login.client';
 import {
   MemoryDriver,
   NO_CHECKS,
@@ -12,7 +12,7 @@ import {
   settle,
   waitForSettlement,
   zeroRandomValues
-} from '../../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import { LoginProvider } from '../../support/login-provider.js';
 
 describe('connection refusal', () => {

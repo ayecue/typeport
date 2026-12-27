@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
 import { ChannelError } from '@typeport/duplex-transport';
 
-import { Add, Divide, DivisionFailure, Log, Quotient } from './calculator.client.generated.js';
+import { Add, Divide, DivisionFailure, Log, Quotient } from '@typeport/duplex-test-support/fixtures/calculator.client';
 import { BUILD_TIMEOUT, calculate, EXAMPLE, resolveExamplePath, calculators } from './support/calculator.js';
 
 beforeAll(() => {

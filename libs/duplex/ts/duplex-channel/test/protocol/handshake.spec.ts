@@ -3,9 +3,9 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { BinaryPayloadCodec } from '../../src/index.js';
 import { HandshakeValue, type AckOf, type OpenOf, type RefusalOf } from '@typeport/duplex-core';
 import { HandshakePayload } from '../../src/codec/value.js';
-import * as calculator from '../calculator.client.generated.js';
-import * as client from '../login.client.generated.js';
-import * as provider from '../login.provider.generated.js';
+import * as calculator from '@typeport/duplex-test-support/fixtures/calculator.client';
+import * as client from '@typeport/duplex-test-support/fixtures/login.client';
+import * as provider from '@typeport/duplex-test-support/fixtures/login.provider';
 import { MARKER, MarkerPayloadCodec } from '../support/marker-codec.js';
 
 describe('handshake payloads', () => {

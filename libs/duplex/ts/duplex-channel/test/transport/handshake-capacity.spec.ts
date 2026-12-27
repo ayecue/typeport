@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ErrorCode } from '@typeport/duplex-core';
 import { ReceiveOutcomeKind, Submission } from '@typeport/duplex-transport';
-import { UserChannel } from '../calculator.client.generated.js';
-import { NO_CHECKS, settle } from '../support/channel.js';
+import { UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import { NO_CHECKS, settle } from '@typeport/duplex-test-support/harness/channel';
 import { prepareHandshake, REPLY, START } from '../support/transport/handshake.js';
 
 describe('security handshake record capacity', () => {

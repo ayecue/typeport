@@ -1,8 +1,8 @@
 import { ProviderSession } from '@typeport/duplex-provider-strategy';
 import { Role } from '@typeport/duplex-core';
-import { DeliverySenderProbe } from '../../../duplex-strategy/test/support/delivery.js';
+import { DeliverySenderProbe } from '@typeport/duplex-test-support/harness/delivery';
 
-import { Status } from '../../../duplex-channel/test/tracking.provider.generated.js';
+import { Status } from '@typeport/duplex-test-support/fixtures/tracking.provider';
 
 export const snapshotOptions = { limits: { keys: 8, bytes: 4096, updateBytes: 512 }, maxAge: 100, interval: 10 };
 

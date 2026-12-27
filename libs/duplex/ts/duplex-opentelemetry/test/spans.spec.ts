@@ -5,7 +5,7 @@ import { LogLevel, LogEventKind, type LogEvent } from '@typeport/duplex-event-lo
 import { ChannelError, FailureCategory, HandshakeState } from '@typeport/duplex-transport';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addLogEvents, traceRequest } from '../src/index.js';
-import { Add, Count, Divide } from '../../duplex-channel/test/calculator.client.generated.js';
+import { Add, Count, Divide } from '@typeport/duplex-test-support/fixtures/calculator.client';
 import { Peers } from './support/peers.js';
 import { TraceCapture } from './support/traces.js';
 

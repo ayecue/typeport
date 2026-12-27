@@ -1,3 +1,4 @@
+import { hasLoneSurrogate } from '../encoding/surrogates.js';
 import { JsonDecodeError, JsonLocation } from '../errors.js';
 import { JsonKind, type JsonNode } from './node.js';
 import { JsonParser } from './parser.js';
@@ -8,34 +9,44 @@ export class JsonDocument {
   readonly text: string | undefined;
   readonly value: unknown;
   readonly syntaxError: JsonDecodeError | undefined;
+  readonly mayHaveLoneSurrogate: boolean;
   #nodes: JsonNode | undefined;
 
-  private constructor(text: string | undefined, value: unknown, syntaxError: JsonDecodeError | undefined) {
+  private constructor(
+    text: string | undefined,
+    value: unknown,
+    syntaxError: JsonDecodeError | undefined,
+    mayHaveLoneSurrogate: boolean
+  ) {
     this.text = text;
     this.value = value;
     this.syntaxError = syntaxError;
+    this.mayHaveLoneSurrogate = mayHaveLoneSurrogate;
   }
 
-  static parse(text: string): JsonDocument {
+  static parse(text: string, fromValidUtf8 = false): JsonDocument {
     try {
-      return new JsonDocument(text, JSON.parse(text), undefined);
+      const mayHaveLoneSurrogate = text.includes('\\u') || (!fromValidUtf8 && hasLoneSurrogate(text));
+
+      return new JsonDocument(text, JSON.parse(text), undefined, mayHaveLoneSurrogate);
     } catch {
-      const document = new JsonDocument(text, undefined, undefined);
+      const document = new JsonDocument(text, undefined, undefined, true);
 
       return new JsonDocument(
         text,
         undefined,
-        document.#findSyntaxError() ?? new JsonDecodeError('expected a value', JsonLocation.DOCUMENT_START)
+        document.#findSyntaxError() ?? new JsonDecodeError('expected a value', JsonLocation.DOCUMENT_START),
+        true
       );
     }
   }
 
   static createFromError(error: JsonDecodeError): JsonDocument {
-    return new JsonDocument('', undefined, error);
+    return new JsonDocument('', undefined, error, false);
   }
 
   static createFromValue(value: unknown): JsonDocument {
-    return new JsonDocument(undefined, value, undefined);
+    return new JsonDocument(undefined, value, undefined, true);
   }
 
   /** `JSON.parse` accepts unpaired surrogates. */

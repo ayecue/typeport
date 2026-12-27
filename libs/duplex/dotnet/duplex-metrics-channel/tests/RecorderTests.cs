@@ -88,4 +88,42 @@ public class RecorderTests
         Assert.Null(setup.Reader.Read().Gauges!.Value.AwaitingCredit);
         Assert.Equal(4, setup.Reader.ReadDetailed().Gauges!.Value.AwaitingCredit);
     }
+
+    [Fact]
+    public void should_track_session_and_invalid_notification_counters_without_saturation()
+    {
+        var setup = new RecorderSetup();
+        setup.Observer.RecordSessionStart();
+        setup.Observer.RecordInvalidNotification();
+        setup.Observer.RecordSessionEnd();
+
+        var counters = setup.Reader.Read().Counters;
+        Assert.Equal(1, counters.SessionsStarted);
+        Assert.Equal(1, counters.SessionsEnded);
+        Assert.Equal(1, counters.InvalidNotifications);
+        Assert.False(counters.IsSaturated);
+    }
+
+    [Fact]
+    public void should_distinguish_hub_ownership_and_reject_off_thread_reads()
+    {
+        var setup = new RecorderSetup();
+        var otherHub = new Hub();
+        Assert.False(setup.Reader.BelongsTo(otherHub));
+        Exception? offThreadError = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                _ = setup.Reader.Read();
+            }
+            catch (Exception error)
+            {
+                offThreadError = error;
+            }
+        });
+        thread.Start();
+        thread.Join();
+        Assert.IsType<InvalidOperationException>(offThreadError);
+    }
 }

@@ -4,16 +4,8 @@
   <ItemGroup>
     <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-binary/src/Typeport.Typecast.Binary.csproj" />
     <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-json/src/Typeport.Typecast.Json.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile
-      Include="$(Typeport)libs/typecast/dotnet/typecast-json/tests/Generated/Declarations.g.cs"
-      LinkBase="Generated"
-    />
-    <Compile
-      Include="$(Typeport)libs/typecast/dotnet/typecast-json/tests/Support/SettingsFixture.cs"
-      LinkBase="Support"
-    />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-stream/src/Typeport.Typecast.Stream.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-termbase/src/Typeport.Typecast.Termbase.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-test-support/src/Typeport.Typecast.TestSupport.csproj" />
   </ItemGroup>
 </Project>

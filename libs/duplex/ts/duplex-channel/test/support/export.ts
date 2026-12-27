@@ -1,4 +1,4 @@
-import { startTransport } from './transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { LogLevel, createEventLog, takeLogReader } from '@typeport/duplex-event-log';
 import { collectTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { onTestFinished } from 'vitest';
@@ -12,7 +12,7 @@ import type { ExportSink } from '../../examples/monitoring/sinks/sink.js';
 import { ErrorCode, Role } from '@typeport/duplex-core';
 import { Transport, type TransportOptions } from '@typeport/duplex-transport';
 import { defineObservation, ObservationFactory, type TransportEventSink } from '@typeport/duplex-transport/observation';
-import { MemoryDriver } from './channel.js';
+import { MemoryDriver } from '@typeport/duplex-test-support/harness/channel';
 
 /** A cooperative sink that keeps what it emits, with a clock that the test advances. */
 export class ExportSetup {

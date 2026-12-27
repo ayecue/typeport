@@ -1,7 +1,7 @@
 using Typeport.Typecast.Json.Errors;
 using Typeport.Typecast.Json.Read;
-using Typeport.Typecast.Json.Tests.Declarations;
-using Typeport.Typecast.Json.Tests.Support;
+using Typeport.Typecast.TestSupport.Json.Declarations;
+using Typeport.Typecast.TestSupport.Support;
 using Typeport.Typedef.Core.Validation;
 
 namespace Typeport.Typecast.Json.Tests;

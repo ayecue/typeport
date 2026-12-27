@@ -3,8 +3,8 @@ import { Driver, Submission, type Receiver } from '@typeport/duplex-transport';
 import { FrameKind } from '@typeport/duplex-channel/endpoint';
 import { BinaryWriter } from '@typeport/typecast-binary';
 
-import { Login } from '../login.client.generated.js';
-import { ClientRouter, type Notice } from '../peers.client.generated.js';
+import { Login } from '@typeport/duplex-test-support/fixtures/login.client';
+import { ClientRouter, type Notice } from '@typeport/duplex-test-support/fixtures/peers.client';
 
 export class LoopbackDriver extends Driver {
   readonly transport = 'memory';

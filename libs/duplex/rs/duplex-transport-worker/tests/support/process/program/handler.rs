@@ -2,9 +2,7 @@ use std::io;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use duplex_channel::{
-    HandlerError, HandlerThread, NextMessage, Responder, StreamResponder, WeakChannel,
-};
+use duplex_channel::{HandlerThread, NextMessage, Responder, StreamResponder, WeakChannel};
 use duplex_provider_driver_stream::{ProviderStream, StreamDriver};
 use duplex_tokio::LocalCaller;
 
@@ -221,16 +219,5 @@ impl WorkerRouter for WorkHandler {
 
             Ok(RelayReport { items, end })
         });
-    }
-}
-
-impl TryFrom<HandlerError> for WorkFailure {
-    type Error = HandlerError;
-
-    fn try_from(error: HandlerError) -> Result<Self, HandlerError> {
-        Ok(match error {
-            HandlerError::Panic(_) => Self::Panic,
-            HandlerError::ThreadEnd => Self::ThreadEnd,
-        })
     }
 }

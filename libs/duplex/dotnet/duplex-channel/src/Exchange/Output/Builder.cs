@@ -28,7 +28,7 @@ internal sealed class ResponseBuilder<R> : WriteWork
             return operation.Post(Entry.Store.Hub, () => Begin(builder));
         operation.TryStart();
         Begin(builder);
-        return operation.GetResult();
+        return operation.GetResult(Entry.Store.Hub);
     }
 
     private void Begin(Func<R> builder)

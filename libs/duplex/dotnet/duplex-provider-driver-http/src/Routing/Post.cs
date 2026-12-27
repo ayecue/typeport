@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Buffers;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -108,14 +109,15 @@ public sealed partial class HttpProvider
             return null;
         }
         using var buffer = new MemoryStream();
-        var chunk = new byte[Math.Min(limit + 1, 8192)];
+        var chunkSize = Math.Min(limit + 1, 8192);
+        var chunk = ArrayPool<byte>.Shared.Rent(chunkSize);
         try
         {
             while (true)
             {
                 var remainingBytes = limit - (int)buffer.Length;
                 var bytes = await exchange
-                    .Input.ReadAsync(chunk, 0, Math.Min(chunk.Length, remainingBytes + 1), token)
+                    .Input.ReadAsync(chunk, 0, Math.Min(chunkSize, remainingBytes + 1), token)
                     .ConfigureAwait(false);
                 if (bytes == 0)
                     break;
@@ -138,6 +140,10 @@ public sealed partial class HttpProvider
         {
             exchange.StatusCode = 400;
             return null;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(chunk);
         }
     }
 }

@@ -1,0 +1,48 @@
+{
+  "name": "@typeport/typedef-test-support",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Internal test support and generated fixtures for typedef",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./declarations": {
+      "source": "./src/declarations.generated.ts",
+      "default": "./src/declarations.generated.ts"
+    },
+    "./conversion": {
+      "source": "./src/conversion.generated.ts",
+      "default": "./src/conversion.generated.ts"
+    },
+    "./conversion/older": {
+      "source": "./src/conversion.older.generated.ts",
+      "default": "./src/conversion.older.generated.ts"
+    },
+    "./conversion/newer": {
+      "source": "./src/conversion.newer.generated.ts",
+      "default": "./src/conversion.newer.generated.ts"
+    },
+    "./migration": {
+      "source": "./src/migration.generated.ts",
+      "default": "./src/migration.generated.ts"
+    },
+    "./migration/older": {
+      "source": "./src/migration.older.generated.ts",
+      "default": "./src/migration.older.generated.ts"
+    },
+    "./migration/newer": {
+      "source": "./src/migration.newer.generated.ts",
+      "default": "./src/migration.newer.generated.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@typeport/typedef-core": "workspace:*"
+  }
+}

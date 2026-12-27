@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { Upgrade, createWorld } from '../../../libs/typedef/ts/typedef-core/test/support/upgrade.js';
+import { Upgrade, createWorld } from '@typeport/typedef-test-support';
 
 // A single conversion is shorter than the clock's resolution.
 const ROUND_COUNT = 100;

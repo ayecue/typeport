@@ -1,9 +1,9 @@
 using Typeport.Typecast.Json.Errors;
 using Typeport.Typecast.Json.Read;
-using Typeport.Typecast.Json.Tests.GaugeSchema;
-using Typeport.Typecast.Json.Tests.RulerSchema;
 using Typeport.Typecast.Json.Values;
 using Typeport.Typecast.Json.Write;
+using Typeport.Typecast.TestSupport.Json.GaugeSchema;
+using Typeport.Typecast.TestSupport.Json.RulerSchema;
 
 namespace Typeport.Typecast.Json.Tests;
 

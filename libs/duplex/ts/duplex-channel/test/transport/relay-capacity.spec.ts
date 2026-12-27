@@ -16,14 +16,14 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
-import { encodeFrame } from '../support/frames.js';
-import { deliverTracking } from '../support/tracking.js';
-import { startTransport } from '../support/transport.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { encodeFrame } from '@typeport/duplex-test-support/harness/frames';
+import { deliverTracking } from '@typeport/duplex-test-support/harness/tracking';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { createRelayPingBatch } from '../support/transport/batches.js';
 import { createGaugeReader, hasOutputCapacity } from '../support/transport/output.js';
 import { BATCH_SIZE, createTwoSliceBatch, KINDS, LIMIT, RELAY_CHANNEL_ID } from '../support/transport/relay.js';
-import { Event, ObserverChannel, Position, Tracking } from '../tracking.client.generated.js';
+import { Event, ObserverChannel, Position, Tracking } from '@typeport/duplex-test-support/fixtures/tracking.client';
 
 describe('relay capacity', () => {
   beforeEach(zeroRandomValues);

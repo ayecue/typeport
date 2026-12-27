@@ -7,13 +7,17 @@ import {
   CLIENT_IDENTITY,
   createIdentifiedSecurity,
   PROVIDER_IDENTITY
-} from '../../../../duplex-security/test/support/security.js';
+} from '@typeport/duplex-test-support/harness/security';
 import type { RouteContext } from '../../../src/index.js';
-import { Add, Count, Log, UserChannel, UserRouter } from '../../calculator.client.generated.js';
-import { CalculatorChannel, CalculatorRouter, Confirm } from '../../calculator.provider.generated.js';
-import { Adder, MemoryLink } from '../channel.js';
+import { Add, Count, Log, UserChannel, UserRouter } from '@typeport/duplex-test-support/fixtures/calculator.client';
+import {
+  CalculatorChannel,
+  CalculatorRouter,
+  Confirm
+} from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { Adder, MemoryLink } from '@typeport/duplex-test-support/harness/channel';
 import { deliverAll, monitoring, type Configuration } from '../monitoring.js';
-import { startTransport } from '../transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 
 export async function runDeterministicWorkload(config: Configuration, secure: boolean) {
   const link = new MemoryLink();

@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../src/Typeport.Typecast.Binary.csproj" />
+    <ProjectReference Include="../../typecast-test-support/src/Typeport.Typecast.TestSupport.csproj" />
   </ItemGroup>
 
   <ItemGroup>

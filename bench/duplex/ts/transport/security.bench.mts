@@ -1,25 +1,18 @@
-import { Security, SecurityRole } from '@typeport/duplex-security';
+import type { Security } from '@typeport/duplex-security';
+import { createClientNoise, createProviderNoise } from '@typeport/duplex-test-support/drivers';
 import { ReceiveOutcomeKind, type RecordSecurity } from '@typeport/duplex-transport';
 import { expect, test } from 'vitest';
 
-const INITIATOR_IDENTITY = new Uint8Array(32).fill(1);
-const RESPONDER_IDENTITY = new Uint8Array(32).fill(2);
 const CORE_MAJOR = 1;
 const SLICE_COUNT = 1;
-
-function createSecurity(role: SecurityRole, identity: Uint8Array, peer: Uint8Array, signBatches: boolean): Security {
-  const verify = Security.createPinnedKeyVerifier([Security.derivePublicKey(peer)]);
-
-  return new Security({ role, identity, verify, signBatches });
-}
 
 class SessionPair {
   readonly #initiator: Security;
   readonly #responder: Security;
 
   constructor(signBatches: boolean) {
-    this.#initiator = createSecurity(SecurityRole.Initiator, INITIATOR_IDENTITY, RESPONDER_IDENTITY, signBatches);
-    this.#responder = createSecurity(SecurityRole.Responder, RESPONDER_IDENTITY, INITIATOR_IDENTITY, signBatches);
+    this.#initiator = createClientNoise(signBatches);
+    this.#responder = createProviderNoise(signBatches);
   }
 
   connect(): { sender: RecordSecurity; receiver: RecordSecurity } {

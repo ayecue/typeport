@@ -1,4 +1,4 @@
-import { startTransport } from '../support/transport.js';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
@@ -7,8 +7,8 @@ import { FrameKind } from '@typeport/duplex-core/wire';
 import { ChannelError } from '@typeport/duplex-transport';
 import { NO_CONNECTION } from '@typeport/duplex-transport/endpoint';
 import type { NextHandler, RouteContext } from '../../src/index.js';
-import * as client from '../calculator.client.generated.js';
-import * as provider from '../calculator.provider.generated.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import {
   ack,
   addFrame,
@@ -28,7 +28,7 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
+} from '@typeport/duplex-test-support/harness/channel';
 import {
   createCreditFrame,
   createEndFrame,
@@ -46,7 +46,7 @@ import {
   StalledDriver,
   takeNonListenFrames as takeFrames
 } from '../support/channel/capacity.js';
-import { encodeFrame, encodeHex } from '../support/frames.js';
+import { encodeFrame, encodeHex } from '@typeport/duplex-test-support/harness/frames';
 import { addResponse } from '../support/order.js';
 import { Counter, STREAM_OPTIONS, WINDOW } from '../support/streams.js';
 

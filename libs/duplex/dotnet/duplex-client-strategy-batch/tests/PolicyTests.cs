@@ -51,4 +51,16 @@ public class PolicyTests
             policy.SelectPending(Status.MessageType, current)
         );
     }
+
+    [Fact]
+    public void should_reject_non_requests_and_report_snapshot_support()
+    {
+        var policy = new ClientBatchPolicy(
+            TestSupport.Tracking.Client.Tracking.Definition,
+            new ClientBatchOptions(true)
+        );
+        Assert.Throws<ArgumentException>(() => policy.DescribeRequest(Event.MessageType));
+        Assert.True(policy.SupportsSnapshot(Position.MessageType, new SendSession(1, 1)));
+        Assert.False(policy.SupportsSnapshot(Event.MessageType, new SendSession(1, 1)));
+    }
 }

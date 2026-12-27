@@ -1,8 +1,6 @@
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
-import { build } from 'esbuild';
+import { bundleBrowserScript, PageServer } from '@typeport/duplex-test-support/harness/browser';
 import { chromium, type Browser } from 'playwright';
 
 import type { Downstream } from '../../src/index.js';
@@ -10,41 +8,6 @@ import { CalculatorExample } from './example.js';
 import type { CalculationReport } from './page.js';
 
 const PAGE = fileURLToPath(new URL('./page.ts', import.meta.url));
-
-class PageServer {
-  private constructor(
-    private readonly server: Server,
-    readonly url: string
-  ) {}
-
-  static async start(script: string): Promise<PageServer> {
-    const server = createServer((request, response) => {
-      if (request.url === '/page.js') {
-        response.writeHead(200, { 'content-type': 'text/javascript' });
-        response.end(script);
-
-        return;
-      }
-
-      response.writeHead(200, { 'content-type': 'text/html' });
-      response.end('<!doctype html><script src="/page.js"></script>');
-    });
-
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-
-    const { port } = server.address() as AddressInfo;
-
-    return new PageServer(server, `http://127.0.0.1:${port}/`);
-  }
-
-  get origin(): string {
-    return new URL(this.url).origin;
-  }
-
-  close(): Promise<void> {
-    return new Promise((resolve) => this.server.close(() => resolve()));
-  }
-}
 
 export class BrowserSession {
   #pageServer: PageServer | undefined;
@@ -54,19 +17,9 @@ export class BrowserSession {
   async start(): Promise<void> {
     CalculatorExample.build();
 
-    const bundleResult = await build({
-      entryPoints: [PAGE],
-      bundle: true,
-      format: 'iife',
-      globalName: 'calculatorPage',
-      platform: 'browser',
-      target: 'es2022',
-      conditions: ['source'],
-      write: false,
-      logLevel: 'warning'
-    });
+    const script = await bundleBrowserScript(PAGE, 'calculatorPage');
 
-    this.#pageServer = await PageServer.start(bundleResult.outputFiles[0]!.text);
+    this.#pageServer = await PageServer.start(script);
     this.#browser = await chromium.launch();
   }
 

@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LogEventKind, takeLogReader } from '@typeport/duplex-event-log';
 import { getChannelMetrics } from '@typeport/duplex-metrics-channel';
 import { getTransportMetrics } from '@typeport/duplex-metrics-transport';
-import { TurnScheduler } from '../../../duplex-transport/test/support/scheduler.js';
-import { Log, UserChannel } from '../calculator.client.generated.js';
+import { TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
+import { Log, UserChannel } from '@typeport/duplex-test-support/fixtures/calculator.client';
 import {
   ack,
   CHANNEL,
@@ -22,12 +22,12 @@ import {
   restoreMocksAndTimers,
   settle,
   zeroRandomValues
-} from '../support/channel.js';
-import { decode, encodeBody } from '../support/frames.js';
+} from '@typeport/duplex-test-support/harness/channel';
+import { decode, encodeBody } from '@typeport/duplex-test-support/harness/frames';
 import { CONFIGURATIONS, monitoring } from '../support/monitoring.js';
-import { deliverTracking } from '../support/tracking.js';
-import { startTransport } from '../support/transport.js';
-import { Status, TrackerChannel } from '../tracking.provider.generated.js';
+import { deliverTracking } from '@typeport/duplex-test-support/harness/tracking';
+import { startTransport } from '@typeport/duplex-test-support/harness/transport';
+import { Status, TrackerChannel } from '@typeport/duplex-test-support/fixtures/tracking.provider';
 
 beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);

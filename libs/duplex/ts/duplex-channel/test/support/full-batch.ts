@@ -2,7 +2,7 @@ import type { Role } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { Bundle, type Transport } from '@typeport/duplex-transport';
 import { EndpointRegistration, NO_LIMIT } from '@typeport/duplex-transport/endpoint';
-import { CHANNEL } from './channel.js';
+import { CHANNEL } from '@typeport/duplex-test-support/harness/channel';
 
 /** A batch that any further frame fills, so the driver receives it within the commit of that frame. */
 export class FullBatch {

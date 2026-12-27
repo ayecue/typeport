@@ -1,26 +1,40 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 import { FieldMetadata, Tag } from '@typeport/typedef-core';
-import { Settings } from '../../../libs/typedef/ts/typedef-core/test/declarations.generated.js';
+import { Settings } from '@typeport/typedef-test-support/declarations';
+
+interface MetadataVector {
+  readonly tag: string;
+  readonly wrongCaseTag: string;
+  readonly expectedField: string;
+  readonly expectedValue: string;
+  readonly expectedDefault: string;
+}
+
+const vector = (
+  JSON.parse(readFileSync(resolve('tests/typedef/vectors/compatibility.json'), 'utf8')) as {
+    readonly metadata: MetadataVector;
+  }
+).metadata;
 
 describe('field metadata', () => {
   it('should find the setting field by its exact tag', () => {
-    const field = FieldMetadata.findByTag(Settings.fields, 'setting');
+    const field = FieldMetadata.findByTag(Settings.fields, vector.tag);
 
     expect.assert(field);
-    expect(field.name).toBe('name');
-    expect(FieldMetadata.findByTag(Settings.fields, 'Setting')).toBeUndefined();
+    expect(field.name).toBe(vector.expectedField);
+    expect(FieldMetadata.findByTag(Settings.fields, vector.wrongCaseTag)).toBeUndefined();
 
-    const key = Tag.find(field.tags, 'setting')?.value;
+    const key = Tag.find(field.tags, vector.tag)?.value;
     const folder = process.env.TYPEPORT_EXCHANGE;
 
     expect.assert(typeof key === 'string');
-    expect(key).toBe('tool.name');
-    expect(field.property).toBe('name');
-    expect(new Settings({}).name).toBe('tool');
+    expect(key).toBe(vector.expectedValue);
+    expect(field.property).toBe(vector.expectedField);
+    expect(new Settings({}).name).toBe(vector.expectedDefault);
 
     if (!folder) return;
 

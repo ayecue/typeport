@@ -1,7 +1,6 @@
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
+import { PageServer } from '@typeport/duplex-test-support/harness/browser';
 import { build, type Metafile } from 'esbuild';
 import { chromium, type Browser } from 'playwright';
 
@@ -9,37 +8,6 @@ import type { BrowserFixtureReport, BrowserPortReport } from './reports.js';
 
 const PAGE = fileURLToPath(new URL('./page.ts', import.meta.url));
 const PLAIN_ENTRY = fileURLToPath(new URL('./plain-entry.ts', import.meta.url));
-
-class PageServer {
-  private constructor(
-    private readonly server: Server,
-    readonly url: string
-  ) {}
-
-  static async start(script: string): Promise<PageServer> {
-    const server = createServer((request, response) => {
-      if (request.url === '/page.js') {
-        response.writeHead(200, { 'content-type': 'text/javascript' });
-        response.end(script);
-
-        return;
-      }
-
-      response.writeHead(200, { 'content-type': 'text/html' });
-      response.end('<!doctype html><script src="/page.js"></script>');
-    });
-
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-
-    const { port } = server.address() as AddressInfo;
-
-    return new PageServer(server, `http://127.0.0.1:${port}/`);
-  }
-
-  close(): Promise<void> {
-    return new Promise((resolve) => this.server.close(() => resolve()));
-  }
-}
 
 export interface BundleInspection {
   readonly inputs: string[];

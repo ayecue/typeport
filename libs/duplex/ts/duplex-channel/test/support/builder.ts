@@ -1,5 +1,5 @@
 import type { NextHandler, RouteContext } from '../../src/index.js';
-import * as provider from '../calculator.provider.generated.js';
+import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
 
 /** Builds responses only once a test starts them. */
 export class ControlledBuilder extends provider.CalculatorRouter {

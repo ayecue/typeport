@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use duplex_test_support::generation::OutputFolder;
+use typedef_test_support::OutputFolder;
 use typeport_generator_core::{CodecSet, GeneratorRegistry, Target};
 use typeport_generator_greyscript::GreyScriptGenerator;
 
