@@ -1,6 +1,6 @@
 # Typeport.Duplex.Metrics.Channel
 
-Optional metrics of a Typeport Duplex channel: sessions, requests, health, and overload.
+Track [sessions, requests and overloads](https://github.com/ayecue/typeport/blob/main/docs/monitoring.md#metrics) per channel.
 
 ```csharp
 using Typeport.Duplex;
@@ -14,14 +14,6 @@ if (channel.TryGetMetrics(out var reader))
 }
 ```
 
-Only channels whose options contain the collector record. Read on the hub's owner until the channel has closed, then on
-any thread. A reader doesn't retain its channel. `ReadDetailed` also counts the streams waiting for credit, which takes
-time proportional to the active requests.
+Read on the hub owner thread until close, then on any thread. `Read()` takes constant time. `ReadDetailed()` scans active requests to count streams waiting for credit.
 
-An overload counts once, on the first observed channel that it passes through.
-
-It targets `netstandard2.1` and references only `Typeport.Duplex.Channel`. Without it, the runtime records nothing. It
-works with or without the other collectors: `Typeport.Duplex.Metrics.Transport` and `Typeport.Duplex.EventLog`.
-
-`Typeport.Duplex.Metrics.Channel.Sources` contains the same library as C# sources, for projects that
-compile it into their own assembly, such as Unity plugins.
+`netstandard2.1` · [Typeport.Duplex.Metrics.Channel.Sources](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages)

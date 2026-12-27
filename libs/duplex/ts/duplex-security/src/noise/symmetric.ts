@@ -8,7 +8,7 @@ const PROTOCOL_NAME = new TextEncoder().encode('Noise_XX_25519_ChaChaPoly_SHA256
 const NO_BYTES = new Uint8Array(0);
 
 export class SymmetricState {
-  #chainingKey: Uint8Array = PROTOCOL_NAME.slice();
+  #chainKey: Uint8Array = PROTOCOL_NAME.slice();
   #hash: Uint8Array = PROTOCOL_NAME.slice();
   #cipher = new CipherState();
 
@@ -25,9 +25,9 @@ export class SymmetricState {
   }
 
   mixKey(input: Uint8Array): void {
-    const [chainingKey, key] = SymmetricState.#deriveHkdf(this.#chainingKey, input);
+    const [chainKey, key] = SymmetricState.#deriveHkdf(this.#chainKey, input);
 
-    this.#chainingKey = chainingKey;
+    this.#chainKey = chainKey;
     this.#cipher = new CipherState(key);
   }
 
@@ -48,13 +48,13 @@ export class SymmetricState {
   }
 
   split(): [CipherState, CipherState] {
-    const [initiator, responder] = SymmetricState.#deriveHkdf(this.#chainingKey, NO_BYTES);
+    const [initiator, responder] = SymmetricState.#deriveHkdf(this.#chainKey, NO_BYTES);
 
     return [new CipherState(initiator), new CipherState(responder)];
   }
 
-  static #deriveHkdf(chainingKey: Uint8Array, input: Uint8Array): [Uint8Array, Uint8Array] {
-    const temporary = hmac(sha256, chainingKey, input);
+  static #deriveHkdf(chainKey: Uint8Array, input: Uint8Array): [Uint8Array, Uint8Array] {
+    const temporary = hmac(sha256, chainKey, input);
     const first = hmac(sha256, temporary, Uint8Array.of(1));
     const second = hmac(sha256, temporary, concatBytes(first, Uint8Array.of(2)));
 

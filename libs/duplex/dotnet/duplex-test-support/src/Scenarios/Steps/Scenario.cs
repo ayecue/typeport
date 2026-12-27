@@ -6,13 +6,17 @@ namespace Typeport.Duplex.TestSupport;
 
 internal static class Scenario
 {
-    public static string Duplex =>
+    public static string Duplex => GetPath("Duplex");
+
+    public static string Fixtures => Path.Combine(GetPath("DuplexTests"), "fixtures");
+
+    public static string Folder => Path.Combine(GetPath("DuplexTests"), "scenarios");
+
+    private static string GetPath(string key) =>
         typeof(Scenario)
             .Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .Single(attribute => attribute.Key == "Duplex")
+            .Single(attribute => attribute.Key == key)
             .Value!;
-
-    public static string Folder => Path.Combine(Duplex, "scenarios");
 
     public static JsonObject Load(string name) =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(Folder, name + ".json")))!.AsObject();

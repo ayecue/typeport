@@ -105,3 +105,7 @@ impl fmt::Display for VersionRefusal {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/refusal.rs"]
+mod tests;

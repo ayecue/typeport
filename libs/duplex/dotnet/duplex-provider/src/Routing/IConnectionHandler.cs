@@ -6,5 +6,8 @@ namespace Typeport.Duplex;
 
 public interface IConnectionHandler
 {
-    ValueTask<OpeningDecision> DecideAsync(object? open, CancellationToken cancellation);
+    ValueTask<HandshakeValidationOutcome> ValidateAsync(
+        object? open,
+        CancellationToken cancellation
+    );
 }

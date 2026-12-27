@@ -5,20 +5,64 @@ use std::time::Duration;
 use duplex_channel::ChannelOptions;
 use duplex_core::Role;
 use duplex_provider_strategy::{Delivery as _, Sender as _};
-use duplex_strategy_snapshot::{Proposal, Snapshots};
+use duplex_strategy_snapshot::{Proposal, SnapshotStrategy};
 use duplex_test_support::Recorder;
 use duplex_test_support::binary::BinaryCodec;
 use duplex_test_support::fixtures::calculator_provider::{Add, Calculation, Calculator};
 use duplex_test_support::fixtures::tracking_provider::{Location, Notice, Point, Status};
 use duplex_test_support::future::Executor;
-use duplex_transport::DeliveryStatus;
+use duplex_transport::{DeliveryStatus, RecordCapacity};
 
 use crate::support::CalculatorFixture;
 use crate::support::advance::AdvanceQueue;
+use crate::support::delivery::DeliveryFixture;
 use crate::support::lifecycle::MAX_BUFFERED_BYTES;
 use crate::support::scheduling::DeliveryDriver;
 use crate::support::sequence::Sequence;
 use crate::support::strategy::{FirstValue, ManualExpiry};
+
+#[test]
+fn should_preserve_snapshot_order_across_message_types_during_a_write() {
+    let (tracker, transport) = DeliveryDriver::connect(None);
+    let driver = transport.driver();
+    let updates = tracker.sender().unwrap();
+    let first = Notice {
+        text: "first".into(),
+    };
+    let location = Location {
+        at: Point { x: 1, y: 2 },
+        entity_id: 1,
+    };
+    let next = Notice {
+        text: "next".into(),
+    };
+    let replacement = DeliveryDriver::create_status(1, "new");
+    let expected = [
+        BinaryCodec::encode_bytes(&first),
+        BinaryCodec::encode_bytes(&location),
+        BinaryCodec::encode_bytes(&next),
+        BinaryCodec::encode_bytes(&replacement),
+    ];
+
+    updates
+        .bind_delivery::<Location, SnapshotStrategy>(DeliveryFixture::MANUAL)
+        .unwrap();
+    tracker.send(&first).unwrap();
+    updates.submit(&location).unwrap();
+    updates
+        .submit(&DeliveryDriver::create_status(1, "old"))
+        .unwrap();
+    updates.flush_delivery().unwrap();
+    driver.on_submit.replace(Some(Box::new(move || {
+        tracker.send(&next).unwrap();
+        assert_eq!(
+            tracker.sender().unwrap().submit(&replacement).unwrap(),
+            DeliveryStatus::Replaced
+        );
+    })));
+    driver.clock.run_tasks();
+    assert_eq!(*driver.messages.borrow(), expected);
+}
 
 #[test]
 fn should_advance_again_after_an_ordered_write_and_partial_selection() {
@@ -45,12 +89,12 @@ fn should_advance_again_after_an_ordered_write_and_partial_selection() {
             };
 
             expected.push(BinaryCodec::encode_bytes(&location));
-            updates.offer(&location).unwrap();
+            updates.submit(&location).unwrap();
         }
 
         if sibling {
             updates
-                .offer(&DeliveryDriver::create_status(1, "pending"))
+                .submit(&DeliveryDriver::create_status(1, "pending"))
                 .unwrap();
         }
 
@@ -94,7 +138,7 @@ fn should_process_a_deadline_changed_by_the_final_selection() {
 
     updates.bind_delivery::<Location, AdvanceQueue>(()).unwrap();
     updates
-        .offer(&Location {
+        .submit(&Location {
             at: Point { x: 0, y: 0 },
             entity_id: 1,
         })
@@ -119,7 +163,7 @@ fn should_suppress_a_panicked_advance_after_partial_selection() {
     updates.bind_delivery::<Location, AdvanceQueue>(()).unwrap();
     for entity_id in 1..=2 {
         updates
-            .offer(&Location {
+            .submit(&Location {
                 at: Point { x: 0, y: 0 },
                 entity_id,
             })
@@ -160,7 +204,7 @@ fn should_not_repeat_an_overdue_deadline_when_time_passes_before_the_flush() {
     let updates = tracker.sender().unwrap();
 
     updates
-        .offer(&DeliveryDriver::create_status(1, "one"))
+        .submit(&DeliveryDriver::create_status(1, "one"))
         .unwrap();
     driver.clock.advance(6);
     assert_eq!(driver.messages.borrow().len(), 1);
@@ -179,7 +223,7 @@ fn should_keep_sibling_deadlines_after_an_advance_panics() {
     let updates = tracker.sender().unwrap();
 
     updates
-        .offer(&DeliveryDriver::create_status(1, "one"))
+        .submit(&DeliveryDriver::create_status(1, "one"))
         .unwrap();
 
     let failure = catch_unwind(AssertUnwindSafe(|| driver.clock.advance(5))).unwrap_err();
@@ -189,7 +233,7 @@ fn should_keep_sibling_deadlines_after_an_advance_panics() {
     driver.clock.advance(95);
     assert_eq!(
         transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .expired,
@@ -214,7 +258,7 @@ fn should_expire_an_unready_frame_once_during_ordered_flushes() {
 
     updates.bind_delivery::<Location, ManualExpiry>(()).unwrap();
     updates
-        .offer(&Location {
+        .submit(&Location {
             at: Point { x: 0, y: 0 },
             entity_id: 1,
         })
@@ -247,7 +291,7 @@ fn should_expire_an_unready_frame_once_during_ordered_flushes() {
 }
 
 #[test]
-fn should_expire_before_offering_at_the_deadline() {
+fn should_expire_before_submitting_at_the_deadline() {
     let (tracker, transport) = DeliveryDriver::connect(None);
     let driver = transport.driver();
     let old = DeliveryDriver::create_status(1, "old");
@@ -256,12 +300,12 @@ fn should_expire_before_offering_at_the_deadline() {
 
     let updates = tracker.sender().unwrap();
 
-    updates.offer(&old).unwrap();
+    updates.submit(&old).unwrap();
     driver.clock.elapse_without_callbacks(20);
-    updates.offer(&other).unwrap();
+    updates.submit(&other).unwrap();
 
     let charge = transport
-        .delivery_stats::<Snapshots>()
+        .delivery_stats::<SnapshotStrategy>()
         .unwrap()
         .unwrap()
         .pending_bytes;
@@ -272,9 +316,12 @@ fn should_expire_before_offering_at_the_deadline() {
     assert!(driver.messages.borrow().is_empty());
     driver.clock.elapse_without_callbacks(80);
     driver.bytes.set(MAX_BUFFERED_BYTES - charge);
-    assert_eq!(updates.offer(&new).unwrap(), DeliveryStatus::Stored);
+    assert_eq!(updates.submit(&new).unwrap(), DeliveryStatus::Stored);
 
-    let stats = transport.delivery_stats::<Snapshots>().unwrap().unwrap();
+    let stats = transport
+        .delivery_stats::<SnapshotStrategy>()
+        .unwrap()
+        .unwrap();
 
     assert_eq!((stats.expired, stats.pending_bytes), (1, charge));
     driver.bytes.set(0);
@@ -301,7 +348,7 @@ fn should_preserve_future_deadlines_after_an_overdue_strategy() {
     let updates = tracker.sender().unwrap();
 
     updates
-        .offer(&DeliveryDriver::create_status(1, "one"))
+        .submit(&DeliveryDriver::create_status(1, "one"))
         .unwrap();
     driver.clock.advance(5);
     driver.clock.assert_delays(&[5, 35]);
@@ -310,7 +357,7 @@ fn should_preserve_future_deadlines_after_an_overdue_strategy() {
     assert_eq!(driver.clock.wakeups.get(), 2);
     assert_eq!(
         transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .committed,
@@ -328,7 +375,7 @@ fn should_resume_delivery_on_notification_without_a_waiting_writer() {
     let updates = tracker.sender().unwrap();
 
     updates
-        .offer(&DeliveryDriver::create_status(1, "one"))
+        .submit(&DeliveryDriver::create_status(1, "one"))
         .unwrap();
     driver.bytes.set(MAX_BUFFERED_BYTES);
     updates.flush_delivery().unwrap();
@@ -348,7 +395,7 @@ fn should_poll_for_delivery_without_a_waiting_writer() {
     let updates = tracker.sender().unwrap();
 
     updates
-        .offer(&DeliveryDriver::create_status(1, "one"))
+        .submit(&DeliveryDriver::create_status(1, "one"))
         .unwrap();
     driver.bytes.set(MAX_BUFFERED_BYTES);
     updates.flush_delivery().unwrap();
@@ -359,6 +406,85 @@ fn should_poll_for_delivery_without_a_waiting_writer() {
     assert_eq!(driver.messages.borrow().len(), 1);
     driver.clock.advance(100);
     assert_eq!(driver.clock.wakeups.get(), 2);
+}
+
+#[test]
+fn should_resume_a_blocked_record_before_the_waiting_snapshot() {
+    let (tracker, transport) = DeliveryDriver::connect(None);
+    let driver = transport.driver();
+    let updates = tracker.sender().unwrap();
+    let notice = Notice {
+        text: "first".into(),
+    };
+    let status = DeliveryDriver::create_status(1, "second");
+
+    driver.capacity.set(Some(RecordCapacity {
+        available: 0,
+        limit: MAX_BUFFERED_BYTES,
+    }));
+    tracker.send(&notice).unwrap();
+    driver.clock.run_tasks();
+    updates.submit(&status).unwrap();
+    updates.flush_delivery().unwrap();
+    driver.clock.advance(10);
+    assert!(driver.messages.borrow().is_empty());
+    assert_eq!(driver.clock.wakeups.get(), 1);
+    driver.capacity.set(None);
+    driver.clock.advance(10);
+    driver.clock.advance(100);
+    assert_eq!(driver.clock.wakeups.get(), 2);
+    assert_eq!(
+        *driver.messages.borrow(),
+        [
+            BinaryCodec::encode_bytes(&notice),
+            BinaryCodec::encode_bytes(&status)
+        ]
+    );
+}
+
+#[test]
+fn should_cancel_a_capacity_retry_when_disconnected_during_scheduling() {
+    let (tracker, transport) = DeliveryDriver::connect(None);
+    let driver = transport.driver();
+    let updates = tracker.sender().unwrap();
+    let weak = transport.downgrade();
+
+    updates
+        .submit(&DeliveryDriver::create_status(1, "one"))
+        .unwrap();
+    driver.bytes.set(MAX_BUFFERED_BYTES);
+    driver
+        .clock
+        .on_timeout
+        .set(Some(Box::new(move || weak.handle_disconnect())));
+    updates.flush_delivery().unwrap();
+    driver.clock.assert_delays(&[100, 10]);
+    driver.clock.advance(100);
+    assert_eq!(driver.clock.wakeups.get(), 0);
+    assert!(driver.messages.borrow().is_empty());
+}
+
+#[test]
+fn should_keep_one_retry_when_the_scheduler_resumes_a_blocked_delivery() {
+    let (tracker, transport) = DeliveryDriver::connect(None);
+    let driver = transport.driver();
+    let updates = tracker.sender().unwrap();
+    let weak = transport.downgrade();
+
+    updates
+        .submit(&DeliveryDriver::create_status(1, "one"))
+        .unwrap();
+    driver.bytes.set(MAX_BUFFERED_BYTES);
+    driver
+        .clock
+        .on_timeout
+        .set(Some(Box::new(move || weak.resume_writes())));
+    updates.flush_delivery().unwrap();
+    driver.clock.assert_delays(&[100, 10, 10]);
+    driver.bytes.set(0);
+    driver.clock.advance(100);
+    assert_eq!(driver.clock.wakeups.get(), 1);
+    assert_eq!(driver.messages.borrow().len(), 1);
 }
 
 #[test]
@@ -394,7 +520,7 @@ fn should_share_capacity_polling_with_a_waiting_writer() {
         let updates = tracker.sender().unwrap();
 
         updates
-            .offer(&DeliveryDriver::create_status(1, "one"))
+            .submit(&DeliveryDriver::create_status(1, "one"))
             .unwrap();
         driver.bytes.set(MAX_BUFFERED_BYTES);
 
@@ -434,7 +560,7 @@ fn should_preserve_flush_and_expiry_timers_under_pressure() {
     let updates = tracker.sender().unwrap();
 
     updates
-        .offer(&DeliveryDriver::create_status(1, "one"))
+        .submit(&DeliveryDriver::create_status(1, "one"))
         .unwrap();
     driver.bytes.set(MAX_BUFFERED_BYTES);
     driver.clock.advance(40);
@@ -442,7 +568,7 @@ fn should_preserve_flush_and_expiry_timers_under_pressure() {
     driver.clock.advance(60);
     assert_eq!(
         transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .expired,
@@ -460,7 +586,7 @@ fn should_stop_polling_when_the_driver_guarantees_a_notification() {
     let updates = tracker.sender().unwrap();
 
     updates
-        .offer(&DeliveryDriver::create_status(1, "one"))
+        .submit(&DeliveryDriver::create_status(1, "one"))
         .unwrap();
     driver.bytes.set(MAX_BUFFERED_BYTES);
     updates.flush_delivery().unwrap();
@@ -476,7 +602,7 @@ fn should_stop_polling_when_the_driver_guarantees_a_notification() {
 }
 
 #[test]
-fn should_reject_the_offer_if_advance_disconnects_the_transport() {
+fn should_reject_the_submission_if_advance_disconnects_the_transport() {
     let (tracker, transport) = DeliveryDriver::connect(None);
     let driver = transport.driver();
     let weak = transport.downgrade();
@@ -488,20 +614,25 @@ fn should_reject_the_offer_if_advance_disconnects_the_transport() {
     let updates = tracker.sender().unwrap();
 
     updates
-        .offer(&DeliveryDriver::create_status(1, "one"))
+        .submit(&DeliveryDriver::create_status(1, "one"))
         .unwrap();
     driver.clock.elapse_without_callbacks(5);
     assert!(matches!(
-        updates.offer(&DeliveryDriver::create_status(1, "two")),
+        updates.submit(&DeliveryDriver::create_status(1, "two")),
         Err(duplex_transport::Error::Unavailable)
     ));
-    assert!(transport.delivery_stats::<Snapshots>().unwrap().is_none());
+    assert!(
+        transport
+            .delivery_stats::<SnapshotStrategy>()
+            .unwrap()
+            .is_none()
+    );
     driver.clock.advance(100);
     assert_eq!(driver.clock.wakeups.get(), 0);
 }
 
 #[test]
-fn should_preserve_an_immediate_offer_during_submission() {
+fn should_preserve_an_immediate_update_during_driver_submission() {
     let (tracker, transport) =
         DeliveryDriver::connect_with_policy(None, |update| Proposal::Insert {
             deadline: Some(update.now + Duration::from_millis(if update.key == 1 { 5 } else { 0 })),
@@ -518,18 +649,54 @@ fn should_preserve_an_immediate_offer_during_submission() {
 
     driver.on_submit.replace(Some(Box::new(move || {
         assert_eq!(
-            channel.sender().unwrap().offer(&second).unwrap(),
+            channel.sender().unwrap().submit(&second).unwrap(),
             DeliveryStatus::Stored
         );
     })));
 
     let updates = tracker.sender().unwrap();
 
-    updates.offer(&first).unwrap();
+    updates.submit(&first).unwrap();
     driver.clock.advance(5);
     driver.clock.advance(0);
     assert_eq!(*driver.messages.borrow(), expected);
     driver.clock.assert_delays(&[5, 95, 0, 100]);
+}
+
+#[test]
+fn should_send_every_selected_frame_before_a_write_from_the_strategy() {
+    let (tracker, transport) = DeliveryDriver::connect(None);
+    let driver = transport.driver();
+    let updates = tracker.sender().unwrap();
+    let notice = Notice {
+        text: "next".into(),
+    };
+    let locations = [1, 200, 300].map(|entity_id| Location {
+        at: Point { x: 1, y: 2 },
+        entity_id,
+    });
+    let expected = [
+        BinaryCodec::encode_bytes(&locations[0]),
+        BinaryCodec::encode_bytes(&locations[1]),
+        BinaryCodec::encode_bytes(&notice),
+        BinaryCodec::encode_bytes(&locations[2]),
+    ];
+
+    transport
+        .register_strategy(Sequence::on_accept(move |remaining| {
+            if remaining == 1 {
+                tracker.send(&notice).unwrap();
+            }
+        }))
+        .unwrap();
+    updates.bind_delivery::<Location, Sequence>(()).unwrap();
+    for location in &locations {
+        updates.submit(location).unwrap();
+    }
+
+    driver.clock.run_tasks();
+    driver.clock.advance(0);
+    assert_eq!(*driver.messages.borrow(), expected);
 }
 
 #[test]
@@ -544,7 +711,7 @@ fn should_process_a_deadline_created_by_selection() {
     updates.bind_delivery::<Location, Sequence>(()).unwrap();
     for entity_id in 1..=2 {
         updates
-            .offer(&Location {
+            .submit(&Location {
                 at: Point { x: 0, y: 0 },
                 entity_id,
             })
@@ -576,8 +743,8 @@ fn should_rotate_ready_strategies_after_a_stale_deadline() {
 
     updates.bind_delivery::<Location, FirstValue>(80).unwrap();
     driver.notifies.set(true);
-    updates.offer(&status).unwrap();
-    updates.offer(&location).unwrap();
+    updates.submit(&status).unwrap();
+    updates.submit(&location).unwrap();
     driver.bytes.set(MAX_BUFFERED_BYTES);
     driver.clock.run_tasks();
     driver.clock.advance(5);
@@ -609,7 +776,7 @@ fn should_poll_through_a_non_notifying_writable_transition() {
     let updates = tracker.sender().unwrap();
 
     updates
-        .offer(&DeliveryDriver::create_status(1, "one"))
+        .submit(&DeliveryDriver::create_status(1, "one"))
         .unwrap();
     driver.bytes.set(MAX_BUFFERED_BYTES);
     updates.flush_delivery().unwrap();
@@ -637,7 +804,7 @@ fn should_accept_an_inline_timeout_before_registration_returns() {
     let updates = tracker.sender().unwrap();
 
     updates
-        .offer(&DeliveryDriver::create_status(1, "one"))
+        .submit(&DeliveryDriver::create_status(1, "one"))
         .unwrap();
     driver.clock.run_tasks();
     assert_eq!(driver.messages.borrow().len(), 1);
@@ -652,11 +819,11 @@ fn should_ignore_a_cancelled_timer_with_the_same_deadline() {
     let updates = tracker.sender().unwrap();
 
     updates
-        .offer(&DeliveryDriver::create_status(1, "one"))
+        .submit(&DeliveryDriver::create_status(1, "one"))
         .unwrap();
     assert!(duplex_provider_strategy::Delivery::<Status>::invalidate(&updates, 1).unwrap());
     updates
-        .offer(&DeliveryDriver::create_status(2, "two"))
+        .submit(&DeliveryDriver::create_status(2, "two"))
         .unwrap();
     driver.clock.fire_stale_timer();
     driver.clock.assert_delays(&[40, 40]);

@@ -4,12 +4,12 @@ import { CodecError, RecordReader, Records } from '../src/index.js';
 import { encodeRecord as encode, MAX_SEQUENCE } from './support/codec.js';
 
 describe('Records', () => {
-  it('should_prefix_batches_with_length_and_sequence', () => {
+  it('should prefix batches with length and sequence', () => {
     expect(encode(1n, Uint8Array.of(7, 8))).toEqual(Uint8Array.of(3, 1, 7, 8));
     expect(encode(200n, Uint8Array.of(9))).toEqual(Uint8Array.of(3, 0xc8, 0x01, 9));
   });
 
-  it.each([1n, 127n, 128n, 2n ** 53n, 2n ** 53n + 1n, MAX_SEQUENCE])('should_round_trip_sequence_%s', (sequence) => {
+  it.each([1n, 127n, 128n, 2n ** 53n, 2n ** 53n + 1n, MAX_SEQUENCE])('should round trip sequence %s', (sequence) => {
     const batches: [bigint, Uint8Array][] = [];
     const reader = new RecordReader(64, false);
 
@@ -26,11 +26,11 @@ describe('Records', () => {
     ['a sequence above 64 bits', [11, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x02, 1]],
     ['a heartbeat outside a stream', [0]],
     ['a record above the limit', [65]]
-  ])('should_reject_invalid_record_%s', (_, bytes) => {
+  ])('should reject invalid record %s', (_, bytes) => {
     expect(() => new RecordReader(64, false).process(Uint8Array.from(bytes), () => {})).toThrow(CodecError);
   });
 
-  it('should_skip_stream_heartbeats_and_reject_truncated_records', () => {
+  it('should skip stream heartbeats and reject truncated records', () => {
     const reader = new RecordReader(64, true);
     const sequences: bigint[] = [];
 
@@ -39,7 +39,7 @@ describe('Records', () => {
     expect(() => reader.finish()).toThrow(CodecError);
   });
 
-  it('should_preserve_unread_record_input_on_pause', () => {
+  it('should preserve unread record input on pause', () => {
     const reader = new RecordReader(64, false);
     const sequences: bigint[] = [];
     const receive = (sequence: bigint): void => void sequences.push(sequence);
@@ -53,7 +53,7 @@ describe('Records', () => {
     reader.finish();
   });
 
-  it('should_propagate_record_listener_errors', () => {
+  it('should propagate record listener errors', () => {
     const failure = new RangeError('listener');
 
     expect(() =>
@@ -63,7 +63,7 @@ describe('Records', () => {
     ).toThrow(failure);
   });
 
-  it('should_compute_maximum_batch_capacity_at_each_prefix_boundary', () => {
+  it('should compute maximum batch capacity at each prefix boundary', () => {
     for (const sequence of [1n, 127n, 128n, MAX_SEQUENCE])
       for (const available of [0, 1, 2, 3, 12, 127, 128, 129, 130, 131, 16_384, 16_385, 16_386, 16_387, 16_388]) {
         const capacity = Records.getBatchCapacity(sequence, available);
@@ -75,7 +75,7 @@ describe('Records', () => {
       }
   });
 
-  it('should_split_bodies_only_into_complete_batches', () => {
+  it('should split bodies only into complete batches', () => {
     expect([...Records.split(Uint8Array.of(1, 7, 2, 8, 9))]).toEqual([Uint8Array.of(7), Uint8Array.of(8, 9)]);
     for (const body of [[0], [2, 1], [0x80], [0x80, 0x80, 0x80, 0x80, 1]])
       expect(() => [...Records.split(Uint8Array.from(body))]).toThrow(CodecError);

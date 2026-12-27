@@ -24,7 +24,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('the handshake', () => {
-  it('should_refuse_unhandled_member_opens', async () => {
+  it('should refuse unhandled member opens', async () => {
     const { client } = createLoginPair('ada', 't0k');
     const reason = await client.closeEvent;
 
@@ -32,13 +32,13 @@ describe('the handshake', () => {
     expect(client.state.kind === ConnectionStateKind.Failure ? client.state.refusal : undefined).toBeUndefined();
   });
 
-  it('should_report_handler_failure_when_the_open_router_throws', async () => {
+  it('should report handler failure when the open router throws', async () => {
     const { client } = createLoginPair(
       'ada',
       't0k',
       [
         {
-          routeOpen(): Session {
+          routeHandshake(): Session {
             throw new Error('broken');
           }
         }
@@ -50,7 +50,7 @@ describe('the handshake', () => {
     expect(reason).toBe(ErrorCode.HandlerFailure);
   });
 
-  it('should_await_deferred_open_acceptance', async () => {
+  it('should await deferred open acceptance', async () => {
     let accept: (session: Session) => void = () => undefined;
 
     const { client } = createLoginPair(
@@ -58,7 +58,7 @@ describe('the handshake', () => {
       't0k',
       [
         {
-          routeOpen(): Promise<Session> {
+          routeHandshake(): Promise<Session> {
             return new Promise((resolve) => (accept = resolve));
           }
         }
@@ -78,7 +78,7 @@ describe('the handshake', () => {
 });
 
 describe('versions', () => {
-  it('should_refuse_unsupported_client_versions', async () => {
+  it('should refuse unsupported client versions', async () => {
     const driver = new MemoryDriver();
 
     new legacy.ServerChannel(startTransport(driver), NO_CHECKS);
@@ -118,7 +118,7 @@ describe('versions', () => {
     ]);
   });
 
-  it('should_identify_which_peer_to_update_on_version_refusal', async () => {
+  it('should identify which peer to update on version refusal', async () => {
     const cases: [ErrorCode, VersionNumber, number[]][] = [
       [ErrorCode.VersionMismatch, { major: 0, minor: 4 }, [0]],
       [ErrorCode.VersionMismatch, { major: 2, minor: 0 }, [2]],

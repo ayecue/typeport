@@ -382,7 +382,7 @@ public sealed class Transport : IObservedTransport, IGaugeSource<TransportOccupa
         var failure = new CallbackFailure();
         failure.Invoke(() => Endpoints.CloseAll(reason, false));
         failure.Invoke(Writer.FlushAll);
-        failure.ThrowIfFailed();
+        failure.ThrowOnFailure();
     }
 
     private void End(ErrorCode reason, FailureCategory? cause, bool isEndOfStream = false)
@@ -410,7 +410,7 @@ public sealed class Transport : IObservedTransport, IGaugeSource<TransportOccupa
         }
         else
             FinishEnd(reason, ref failure);
-        failure.ThrowIfFailed();
+        failure.ThrowOnFailure();
     }
 
     private void FinishInput()
@@ -422,7 +422,7 @@ public sealed class Transport : IObservedTransport, IGaugeSource<TransportOccupa
         using var callback = CallbackScope.Enter();
         var failure = new CallbackFailure();
         FinishEnd(ErrorCode.ConnectionLoss, ref failure);
-        failure.ThrowIfFailed();
+        failure.ThrowOnFailure();
     }
 
     private void FinishEnd(ErrorCode reason, ref CallbackFailure failure)

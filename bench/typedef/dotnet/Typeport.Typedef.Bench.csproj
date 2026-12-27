@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../Benchmarks.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/typedef/dotnet/typedef-core/src/Typeport.Typedef.Core.csproj" />
+    <Compile
+      Include="$(Typeport)libs/typedef/dotnet/typedef-core/tests/Generated/Declarations.g.cs"
+      LinkBase="Generated"
+    />
+  </ItemGroup>
+</Project>

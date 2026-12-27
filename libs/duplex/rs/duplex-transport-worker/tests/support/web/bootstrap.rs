@@ -5,7 +5,7 @@ use std::task::{Context, Poll, Waker};
 use duplex_client_driver_worker::ClientWorker;
 use duplex_provider_driver_worker::ProviderWorker;
 use duplex_transport::{Transport, TransportOptions};
-use duplex_transport_worker::{BootstrapPorts, ClaimError, PostMessageDriver};
+use duplex_transport_worker::{BootstrapPortTable, ClaimError, PostMessageDriver};
 use wasm_bindgen::JsValue;
 
 use super::{Port, WorkerGlobal};
@@ -27,7 +27,7 @@ impl BootstrapFixture {
         std::array::from_fn(|_| Port::create("", &JsValue::UNDEFINED, ""))
     }
 
-    pub fn claim_all(ports: &mut BootstrapPorts) -> Result<Transports, ClaimError> {
+    pub fn claim_all(ports: &mut BootstrapPortTable) -> Result<Transports, ClaimError> {
         Ok((
             ports.claim_main(ClientWorker, TransportOptions::default())?,
             ports.claim_channel(42, ProviderWorker, TransportOptions::default())?,

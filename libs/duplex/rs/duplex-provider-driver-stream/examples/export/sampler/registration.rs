@@ -34,14 +34,14 @@ impl Registration {
         self.time = now;
 
         let metrics = self.metrics.as_ref().map(MetricsReader::read);
-        let received = metrics
+        let record_count = metrics
             .filter(|sample| !sample.saturated)
             .map(|sample| sample.records_received);
-        let received_delta = received
+        let received_delta = record_count
             .zip(self.previous)
             .and_then(|(current, previous)| current.checked_sub(previous));
 
-        self.previous = received;
+        self.previous = record_count;
 
         let events = self
             .events
@@ -53,9 +53,9 @@ impl Registration {
             .as_ref()
             .and_then(LogReader::end_details)
             .or_else(|| metrics.and_then(|sample| sample.end_details));
-        let finished = metrics.is_none_or(|sample| {
-            matches!(sample.state, SampleState::Ended | SampleState::Detached)
-        }) && self.events.as_ref().is_none_or(LogReader::is_finished)
+        let is_complete = metrics
+            .is_none_or(|sample| matches!(sample.state, SampleState::End | SampleState::Detached))
+            && self.events.as_ref().is_none_or(LogReader::is_finished)
             && self.unread() == 0;
 
         (
@@ -65,10 +65,10 @@ impl Registration {
                 metrics,
                 end_details,
                 events,
-                lost,
+                lost_entries: lost,
                 received_delta,
             },
-            finished,
+            is_complete,
         )
     }
 }

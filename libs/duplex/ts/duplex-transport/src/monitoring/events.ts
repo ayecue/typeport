@@ -1,19 +1,30 @@
 import type { ErrorCode, Role } from '@typeport/duplex-core';
 import type { ObservationFactory } from './factory.js';
 
-export type FailureCategory = 'read' | 'write' | 'flush' | 'framing' | 'security';
+export enum FailureCategory {
+  Read,
+  Write,
+  Flush,
+  Framing,
+  Security
+}
 
-export type OpeningState =
-  'opening' | 'listening' | 'pendingDecision' | 'preparedControl' | 'active' | 'failed' | 'ended';
+export enum HandshakeState {
+  Idle,
+  InFlight,
+  Validating,
+  Processing,
+  Success
+}
 
 export interface RouteEventSink {
-  recordSessionActivated(coreMajor: number, coreMinor: number, protocolMajor: number, protocolMinor: number): void;
-  recordSessionEnded(reason: ErrorCode): void;
-  recordChannelClosed(reason: ErrorCode, isLocalOverload: boolean): void;
-  recordOpeningFailed(openingState: OpeningState, reason: ErrorCode): void;
-  recordHandshakeRefused(openingState: OpeningState, reason: ErrorCode): void;
-  recordHealthUnhealthy(): void;
-  recordHealthRecovered(): void;
+  recordSessionActivation(coreMajor: number, coreMinor: number, protocolMajor: number, protocolMinor: number): void;
+  recordSessionEnd(reason: ErrorCode): void;
+  recordChannelClosure(reason: ErrorCode, isLocalOverload: boolean): void;
+  recordHandshakeFailure(handshakeState: HandshakeState, reason: ErrorCode): void;
+  recordHandshakeRefusal(handshakeState: HandshakeState, reason: ErrorCode): void;
+  recordHealthDegradation(): void;
+  recordHealthRecovery(): void;
 }
 
 export interface TransportEventSink {

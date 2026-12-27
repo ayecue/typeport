@@ -7,8 +7,7 @@ use tokio::task;
 
 use super::worker::ParentChannelOf;
 
-/// A channel's health checks, run by the test through `Channel::check` instead of on their interval, so that no
-/// check depends on how fast the worker starts or answers.
+/// Drives `Channel::check` manually in tests so health checks do not depend on worker timing.
 pub struct DrivenHealthChecks {
     channel: ParentChannelOf,
     changes: mpsc::UnboundedReceiver<Health>,
@@ -42,16 +41,15 @@ impl DrivenHealthChecks {
         }
     }
 
-    /// Checks until the worker has answered more pings than the close threshold allows missing. Each unanswered check
-    /// sends a ping and makes the connection unhealthy, and only the answer makes it healthy again.
-    pub async fn check_recovery(&mut self) {
-        let mut responses = 0;
+    /// Only unhealthy checks wait for recovery; checks with prior activity do not send a ping.
+    pub async fn verify_recoveries_beyond_close_threshold(&mut self) {
+        let mut recovery_count = 0;
 
-        while responses <= Self::CLOSE_THRESHOLD {
+        while recovery_count <= Self::CLOSE_THRESHOLD {
             self.channel.check();
             if self.channel.health() == Health::Unhealthy {
                 tokio::select! {
-                    () = Self::recover(&mut self.changes) => responses += 1,
+                    () = Self::recover(&mut self.changes) => recovery_count += 1,
                     reason = self.channel.close_event() => panic!("the connection closed: {reason:?}"),
                 }
             }

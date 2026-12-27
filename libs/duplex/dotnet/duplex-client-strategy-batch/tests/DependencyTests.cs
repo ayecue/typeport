@@ -6,7 +6,7 @@ public class DependencyTests
 {
     [Fact]
     public void should_reference_only_protocol_definitions_of_core() =>
-        CoreInternals.VerifyDefinitions(
+        CoreReferenceCheck.VerifyDefinitions(
             typeof(ClientBatchPolicy).Assembly,
             [
                 "Typeport.Duplex.MessageType",

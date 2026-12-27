@@ -6,11 +6,11 @@ using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 namespace Typeport.Duplex.Internal.Channel;
 
 /// <summary>Converts the payloads of a handshake, which precede the negotiation of a minor.</summary>
-internal sealed class HandshakePayloads
+internal sealed class HandshakePayloadCodec
 {
     private readonly ChannelSettings settings;
 
-    public HandshakePayloads(ChannelSettings settings) => this.settings = settings;
+    public HandshakePayloadCodec(ChannelSettings settings) => this.settings = settings;
 
     public byte[] Encode(PayloadType? type, object? value)
     {

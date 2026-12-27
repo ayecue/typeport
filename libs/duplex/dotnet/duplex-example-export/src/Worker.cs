@@ -64,7 +64,7 @@ public sealed class ExportWorker
     {
         Interlocked.CompareExchange(
             ref status,
-            (int)WorkerStatus.Stopping,
+            (int)WorkerStatus.InactiveTransition,
             (int)WorkerStatus.Running
         );
         Wake();
@@ -81,7 +81,7 @@ public sealed class ExportWorker
         do
         {
             wakeup.WaitOne();
-            canStop = Status == WorkerStatus.Stopping;
+            canStop = Status == WorkerStatus.InactiveTransition;
             for (var index = 0; index < slots.Length; index++)
                 canStop &= TryProcess(index);
         } while (!canStop);

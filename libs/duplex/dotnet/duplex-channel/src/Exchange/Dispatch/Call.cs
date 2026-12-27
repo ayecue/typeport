@@ -49,10 +49,10 @@ internal sealed class Outbound<I, E, S, O, R>
     protected override void Fail(Exception error)
     {
         reader?.Fail(error);
-        if (error is OperationCanceledException cancelled)
+        if (error is OperationCanceledException cancelError)
         {
-            start?.TrySetCanceled(cancelled.CancellationToken);
-            result.TrySetCanceled(cancelled.CancellationToken);
+            start?.TrySetCanceled(cancelError.CancellationToken);
+            result.TrySetCanceled(cancelError.CancellationToken);
         }
         else
         {

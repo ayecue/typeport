@@ -4,4 +4,4 @@
 
 ### Minor changes
 
-- Bind a declared keyed notification to a provider sender with `ProviderSnapshots.bind`. Both roles use the shared snapshot algorithm for replacement and expiry.
+- Bind a declared keyed notification to a provider sender with `ProviderSnapshotBinder.bind`. Both roles use the shared snapshot algorithm for replacement and expiry.

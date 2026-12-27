@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use duplex_scheduler::TokioScheduler;
 use duplex_tokio::ReadGate;
-use duplex_transport::{DriverRoles, PreparedTransport};
+use duplex_transport::{DriverCapabilities, PreparedTransport};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::watch;
 
@@ -18,17 +18,17 @@ pub(super) struct Parts {
     pub(super) writer: Box<dyn AsyncWrite + Unpin>,
 }
 
-impl<R: DriverRoles<Family = StreamFamily>> StreamDriver<R> {
+impl<R: DriverCapabilities<TransportKind = StreamFamily>> StreamDriver<R> {
     pub fn prepare(
         roles: R,
         reader: impl AsyncRead + Unpin + 'static,
         writer: impl AsyncWrite + Unpin + 'static,
         options: impl Into<StreamOptions>,
     ) -> PreparedTransport<Self> {
-        Self::prepare_named(roles, "stream", reader, writer, options)
+        Self::prepare_with_name(roles, "stream", reader, writer, options)
     }
 
-    pub fn prepare_named(
+    pub fn prepare_with_name(
         roles: R,
         name: &'static str,
         reader: impl AsyncRead + Unpin + 'static,
@@ -53,7 +53,9 @@ impl<R: DriverRoles<Family = StreamFamily>> StreamDriver<R> {
 
         let (reader, writer) = stream.into_split();
 
-        Ok(Self::prepare_named(roles, "tcp", reader, writer, options))
+        Ok(Self::prepare_with_name(
+            roles, "tcp", reader, writer, options,
+        ))
     }
 
     #[cfg(feature = "stdio")]

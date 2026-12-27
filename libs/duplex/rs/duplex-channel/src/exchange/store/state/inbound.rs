@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use duplex_core::ConnectionId;
 
+use super::TimeoutState;
 use crate::codec::Body;
 
 pub(crate) enum InboundState {
@@ -12,7 +13,7 @@ pub(crate) enum InboundState {
     },
     HandlerActive {
         connection: ConnectionId,
-        deadline: Option<Duration>,
+        timeout: Option<TimeoutState>,
     },
     // The exchange ID stays reserved until the rejection is written or deferred.
     Rejection,

@@ -20,10 +20,10 @@ public class EventLogTests
         var entries = provider.ReadLog();
         Assert.Equal(
             [
-                LogEventKind.SessionActivated,
-                LogEventKind.SessionEnded,
-                LogEventKind.ChannelClosed,
-                LogEventKind.TransportEnded,
+                LogEventKind.SessionActivation,
+                LogEventKind.SessionEnd,
+                LogEventKind.ChannelClosure,
+                LogEventKind.TransportEnd,
             ],
             entries.Select(entry => entry.Kind)
         );
@@ -50,7 +50,7 @@ public class EventLogTests
         provider.Receive(FixtureSetup.CreateOpenBatch());
 
         Assert.Equal(
-            [LogEventKind.SessionActivated, LogEventKind.SessionEnded, LogEventKind.ChannelClosed],
+            [LogEventKind.SessionActivation, LogEventKind.SessionEnd, LogEventKind.ChannelClosure],
             provider.ReadLog().Select(entry => entry.Kind)
         );
     }
@@ -112,7 +112,7 @@ public class EventLogTests
 
         var entries = provider.ReadLog();
         Assert.Equal(
-            [LogEventKind.ChannelClosed, LogEventKind.TransportEnded],
+            [LogEventKind.ChannelClosure, LogEventKind.TransportEnd],
             entries.Select(entry => entry.Kind)
         );
         Assert.Equal(FailureCategory.Read, entries[1].Failure);
@@ -129,10 +129,10 @@ public class EventLogTests
         provider.Receive(FixtureSetup.CreateOpenBatch());
 
         var entry = Assert.Single(provider.ReadLog());
-        Assert.Equal(LogEventKind.OpeningFailed, entry.Kind);
+        Assert.Equal(LogEventKind.HandshakeFailure, entry.Kind);
         Assert.Null(entry.Reason);
         Assert.Null(entry.Session);
-        Assert.Equal(OpeningState.WaitingForDecision, entry.OpeningState);
+        Assert.Equal(HandshakeState.Validating, entry.HandshakeState);
         provider.Open();
     }
 
@@ -150,7 +150,7 @@ public class EventLogTests
                 }
             )
         );
-        provider.Receive(InvalidBatches.EncodeTruncated());
+        provider.Receive(InvalidBatches.EncodeTruncatedBatch());
 
         Assert.Empty(provider.ReadLog());
     }
@@ -183,9 +183,9 @@ public class EventLogTests
 
         Assert.Equal(
             [
-                (LogEventKind.SessionActivated, 1L),
-                (LogEventKind.SessionEnded, 1L),
-                (LogEventKind.ChannelClosed, null),
+                (LogEventKind.SessionActivation, 1L),
+                (LogEventKind.SessionEnd, 1L),
+                (LogEventKind.ChannelClosure, null),
             ],
             provider.ReadLog().Select(entry => (entry.Kind, entry.Session))
         );
@@ -203,9 +203,9 @@ public class EventLogTests
 
         Assert.Equal(
             [
-                (LogEventKind.SessionActivated, 2L),
-                (LogEventKind.SessionEnded, 2L),
-                (LogEventKind.ChannelClosed, 2L),
+                (LogEventKind.SessionActivation, 2L),
+                (LogEventKind.SessionEnd, 2L),
+                (LogEventKind.ChannelClosure, 2L),
             ],
             provider.ReadLog().Skip(2).Select(entry => (entry.Kind, entry.Session))
         );

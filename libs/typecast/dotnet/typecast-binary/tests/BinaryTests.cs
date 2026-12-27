@@ -8,7 +8,7 @@ namespace Typeport.Typecast.Binary.Tests;
 public class BinaryTests
 {
     [Fact]
-    public void ShouldReadWhatItWrites()
+    public void should_read_what_it_writes()
     {
         var writer = new BinaryWriter();
 
@@ -21,7 +21,7 @@ public class BinaryTests
     }
 
     [Fact]
-    public void ShouldRejectTrailingInput()
+    public void should_reject_trailing_input()
     {
         var reader = new BinaryReader([1, 2]);
 
@@ -31,7 +31,7 @@ public class BinaryTests
     }
 
     [Fact]
-    public void ShouldReportTheRequirementAStringViolates()
+    public void should_report_the_requirement_a_string_violates()
     {
         var writer = new BinaryWriter();
 

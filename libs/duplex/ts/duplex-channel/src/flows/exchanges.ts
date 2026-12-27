@@ -1,6 +1,6 @@
 import type { SendPolicy } from '@typeport/duplex-strategy';
 import type { ErrorCode, Role, PeerOf, Protocol, IMessage } from '@typeport/duplex-core';
-import { ChannelError, type OpeningState } from '@typeport/duplex-transport';
+import { ChannelError, type HandshakeState } from '@typeport/duplex-transport';
 import type { EndpointRegistration } from '@typeport/duplex-transport/endpoint';
 import type { ChannelSettings } from '../configuration/settings.js';
 import type { Connection } from '../connection/lifecycle.js';
@@ -39,7 +39,7 @@ interface ExchangeSetup<P extends Protocol, L extends PeerOf<P>> {
   readonly metrics: ChannelObserver | undefined;
 }
 
-export class ChannelExchanges<P extends Protocol, L extends PeerOf<P>> {
+export class ExchangePipeline<P extends Protocol, L extends PeerOf<P>> {
   readonly sender: MessageSender;
   readonly output: ChannelOutput;
   readonly capacity: ChannelCapacity;
@@ -159,14 +159,14 @@ export class ChannelExchanges<P extends Protocol, L extends PeerOf<P>> {
     return this.#incomingFlows.resumeBuilder();
   }
 
-  readGauges(openingState: OpeningState, includeExchangeScan: boolean): ChannelGauges {
+  readGauges(handshakeState: HandshakeState, includeExchangeScan: boolean): ChannelGauges {
     return {
-      openingState,
+      handshakeState,
       preconnectionMessages: this.#messageQueue.size,
       outboundRequests: this.#outgoingFlows.size,
       inboundRequests: this.#incomingFlows.size,
-      waitingForCredit: includeExchangeScan
-        ? this.#outgoingFlows.countWaitingForCredit() + this.#incomingFlows.countWaitingForCredit()
+      awaitingCredit: includeExchangeScan
+        ? this.#outgoingFlows.countAwaitingCredit() + this.#incomingFlows.countAwaitingCredit()
         : undefined
     };
   }

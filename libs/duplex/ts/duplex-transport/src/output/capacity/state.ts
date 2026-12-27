@@ -7,7 +7,7 @@ import type { Endpoint, EndpointTable } from '../../endpoint/table.js';
 import type { Egress } from '../batch/egress.js';
 import type { Drain } from '../drain.js';
 import type { RecordSubmission } from '../submission/record.js';
-import { WriteGrants } from './grant.js';
+import { WriteTurnTracker } from './grant.js';
 import { Occupancy } from './occupancy.js';
 import { CapacityWakeup } from './wakeup.js';
 
@@ -19,7 +19,7 @@ export class WriteCapacity {
   readonly #submission: RecordSubmission;
   readonly #drain: Drain;
   readonly #occupancy: Occupancy;
-  readonly #grants = new WriteGrants();
+  readonly #turns = new WriteTurnTracker();
   readonly #wakeup: CapacityWakeup;
 
   constructor(
@@ -50,7 +50,7 @@ export class WriteCapacity {
   }
 
   #canWrite(): boolean {
-    return !this.isReserved && this.#submission.failure === undefined && this.#grants.permitsWrite;
+    return !this.isReserved && this.#submission.failure === undefined && this.#turns.permitsWrite;
   }
 
   get isRequested(): boolean {
@@ -88,7 +88,7 @@ export class WriteCapacity {
   }
 
   consumeTurn(): void {
-    this.#grants.consumeTurn();
+    this.#turns.consumeTurn();
   }
 
   canForward(endpoint: Endpoint, bytes: number, isCurrent: () => boolean): boolean {
@@ -101,7 +101,7 @@ export class WriteCapacity {
     if (this.#egress.canForward(driverBytes, bytes)) return true;
     if (
       bytes <= this.#egress.getReservationLimit(driverBytes) &&
-      (this.#grants.isInTurn || this.#egress.hasCapacity(driverBytes))
+      (this.#turns.isInTurn || this.#egress.hasCapacity(driverBytes))
     )
       this.#occupancy.reserve(endpoint, bytes);
 
@@ -110,10 +110,10 @@ export class WriteCapacity {
 
   tryAcquireBuildSlot(): boolean {
     if (this.#occupancy.isBuildSlotInUse) return false;
-    // The driver's capacity probe can admit another endpoint.
+    // The driver's capacity probe can accept another endpoint.
     if (!this.hasCapacity || this.#occupancy.isBuildSlotInUse) return false;
     this.#occupancy.acquireBuildSlot();
-    if (this.#grants.isInTurn) this.#grants.consumeTurn();
+    if (this.#turns.isInTurn) this.#turns.consumeTurn();
 
     return true;
   }
@@ -129,7 +129,7 @@ export class WriteCapacity {
   }
 
   hasWaitingWriters(except?: Route, driverBytes?: number): boolean {
-    if (this.#grants.isInTurn || !this.isRequested) return false;
+    if (this.#turns.isInTurn || !this.isRequested) return false;
 
     return this.#endpoints.needsCapacity(
       except,
@@ -185,23 +185,23 @@ export class WriteCapacity {
 
     if (reservation !== undefined) {
       const { endpoint, bytes } = reservation;
-      const admitted = this.#canForwardReservation(bytes);
+      const canForward = this.#canForwardReservation(bytes);
 
       if (this.#occupancy.reservation !== reservation) return;
-      if (!admitted) return this.request();
+      if (!canForward) return this.request();
       this.#occupancy.clearReservation();
-      this.#grants.setNextEndpoint(endpoints.indexOf(endpoint));
+      this.#turns.setNextEndpoint(endpoints.indexOf(endpoint));
     }
 
     if (!this.hasCapacity) return this.request();
     this.#wakeup.cancelRequest();
 
-    const countBefore = this.#grants.turnCounter;
+    const countBefore = this.#turns.turnCounter;
 
     this.#resumeEndpoints(endpoints);
     this.#workQueue.resumeDispatch();
     if (this.isRequested) this.refresh();
-    if (!this.isRequested || !this.hasCapacity || countBefore === this.#grants.turnCounter) return;
+    if (!this.isRequested || !this.hasCapacity || countBefore === this.#turns.turnCounter) return;
     this.scheduleResume();
   }
 
@@ -211,7 +211,7 @@ export class WriteCapacity {
   }
 
   #resumeEndpoints(endpoints: readonly Endpoint[]): void {
-    const start = this.#grants.nextEndpoint;
+    const start = this.#turns.nextEndpoint;
 
     for (let offset = 0; offset < endpoints.length; offset++) {
       if (!this.hasCapacity) return this.request();
@@ -219,25 +219,25 @@ export class WriteCapacity {
       const index = (start + offset) % endpoints.length;
 
       if (!this.#resumeEndpoint(endpoints[index]!)) continue;
-      this.#grants.setNextEndpoint(index + 1);
+      this.#turns.setNextEndpoint(index + 1);
     }
   }
 
   /** Returns true if the endpoint wrote. */
   #resumeEndpoint(endpoint: Endpoint): boolean {
-    const countBefore = this.#grants.turnCounter;
+    const countBefore = this.#turns.turnCounter;
 
-    this.#grants.beginTurn();
+    this.#turns.beginTurn();
     try {
       endpoint.resumeWrites?.();
       if (this.hasCapacity) endpoint.resumeBuilder?.();
     } finally {
-      this.#grants.endTurn();
+      this.#turns.endTurn();
     }
 
     if (endpoint.hasPendingBuilder?.()) this.requestBuildSlot();
 
-    return countBefore !== this.#grants.turnCounter;
+    return countBefore !== this.#turns.turnCounter;
   }
 
   #canForwardReservation(bytes: number): boolean {

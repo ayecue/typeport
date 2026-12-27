@@ -59,9 +59,8 @@ impl<P: Peer, D: Driver> ChannelEndpoint<P, D> {
     }
 
     fn handle_deadline(&self) {
-        self.deadlines.handle_due::<P>(
+        self.deadlines.handle_due(
             &self.transport,
-            &self.settings,
             &self.store,
             |id| self.reject_inbound(id, ErrorCode::Timeout),
             |next| self.schedule_deadline(next),

@@ -59,3 +59,7 @@ impl<C> PlannedSlice<C> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/slice.rs"]
+mod tests;

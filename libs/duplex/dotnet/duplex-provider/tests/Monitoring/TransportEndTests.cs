@@ -19,8 +19,8 @@ public class TransportEndTests
         provider.Transport.Disconnect();
 
         var final = provider.ReadTransport();
-        Assert.Equal(TransportPhase.Ending, nestedPhase);
-        Assert.Equal(TransportPhase.Ended, final.Phase);
+        Assert.Equal(TransportPhase.EndTransition, nestedPhase);
+        Assert.Equal(TransportPhase.End, final.Phase);
         Assert.Equal(ErrorCode.ConnectionLoss, final.EndReason);
         Assert.Null(final.Failure);
         Assert.True(final.Gauges!.Value.OrderedBytes > 0);
@@ -37,7 +37,7 @@ public class TransportEndTests
 
         provider.Transport.Disconnect();
 
-        Assert.Equal(TransportPhase.Ended, phase);
+        Assert.Equal(TransportPhase.End, phase);
     }
 
     [Fact]
@@ -49,9 +49,9 @@ public class TransportEndTests
 
         Assert.Throws<ApplicationException>(provider.Transport.Disconnect);
 
-        Assert.Equal(TransportPhase.Ended, provider.ReadTransport().Phase);
-        Assert.Equal(ChannelPhase.Ended, provider.ReadChannel().Phase);
-        Assert.Equal(LogEventKind.TransportEnded, provider.ReadLog()[^1].Kind);
+        Assert.Equal(TransportPhase.End, provider.ReadTransport().Phase);
+        Assert.Equal(ChannelPhase.End, provider.ReadChannel().Phase);
+        Assert.Equal(LogEventKind.TransportEnd, provider.ReadLog()[^1].Kind);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public class TransportEndTests
         Assert.Equal(1, final.Counters.RecordsReceived);
         Assert.Equal(0, final.Counters.InvalidBatches);
         var entry = Assert.Single(provider.ReadLog());
-        Assert.Equal(LogEventKind.TransportEnded, entry.Kind);
+        Assert.Equal(LogEventKind.TransportEnd, entry.Kind);
         Assert.Equal(FailureCategory.Security, entry.Failure);
     }
 }

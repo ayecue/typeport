@@ -1,8 +1,5 @@
 # Typeport.Typedef.Core.Sources
 
-The C# sources of [Typeport.Typedef.Core](https://www.nuget.org/packages/Typeport.Typedef.Core) as content files with
-the build action `Compile`, and no assembly: they compile into the project that references the package, for projects
-that ship one assembly, such as Unity plugins. The package depends on the source packages of the libraries
-Typeport.Typedef.Core references. The referencing project sets `LangVersion` to `latest`.
+Compile the [Typedef runtime](https://www.nuget.org/packages/Typeport.Typedef.Core) into your assembly. Set `LangVersion` to `latest` and remove any reference to `Typeport.Typedef.Core.dll`.
 
-[Source packages](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages) describes their use.
+[Source package setup](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages)

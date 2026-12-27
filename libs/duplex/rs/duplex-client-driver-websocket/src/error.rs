@@ -40,3 +40,7 @@ impl ConnectError {
         }
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "tests/error.rs"]
+mod tests;

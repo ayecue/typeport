@@ -39,3 +39,7 @@ impl SendContext {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/context.rs"]
+mod tests;

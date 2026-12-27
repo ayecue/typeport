@@ -67,8 +67,8 @@ public sealed partial class HttpProvider
     private async Task RouteAsync(HttpExchange exchange, bool post, CancellationToken token)
     {
         var claim = exchange.GetHeader(Headers.Transport);
-        var received = Headers.ParseCursor(exchange.GetHeader(Headers.Received));
-        var cursor = received ?? 0;
+        var parsedCursor = Headers.ParseCursor(exchange.GetHeader(Headers.Received));
+        var cursor = parsedCursor ?? 0;
         if (post && claim == null && cursor == 0)
         {
             await OpenAsync(exchange, token).ConfigureAwait(false);
@@ -88,14 +88,14 @@ public sealed partial class HttpProvider
         }
         try
         {
-            if (received.HasValue && !session.TryAcknowledge(cursor))
+            if (parsedCursor.HasValue && !session.TryAcknowledge(cursor))
             {
                 exchange.StatusCode = 400;
                 return;
             }
             using var request = CancellationTokenSource.CreateLinkedTokenSource(
                 token,
-                session.Closed
+                session.CloseToken
             );
             if (post)
             {

@@ -17,7 +17,7 @@ import type { SampledEntry } from './entries/entry.js';
 import { SampleRotation } from './entries/rotation.js';
 import { TransportEntry } from './entries/transport.js';
 import type { SamplerOptions } from './options.js';
-import { Registration, type RegistrationHandle, type RegistrationStatus } from './registration.js';
+import { Registration, type RegistrationHandle, RegistrationStatus } from './registration.js';
 import type { SamplerShutdownReport } from './report.js';
 import type { SamplerStatistics } from './statistics.js';
 
@@ -32,7 +32,7 @@ const DRAIN_STEP_MS = 1;
  * Rotates through bounded transport and channel readers and hands detached scalar batches to an ExportSink. It takes
  * one of the sink's owner places while it has registrations.
  */
-export class MonitoringSampler {
+export class Sampler {
   readonly #sink: ExportSink;
   readonly #intervalMs: number;
   readonly #maxEventsPerTransport: number;
@@ -41,7 +41,7 @@ export class MonitoringSampler {
   readonly #scheduleInterval: (periodMs: number, task: () => void) => () => void;
   readonly #transports: SampleRotation<DetachedTransportSample>;
   readonly #channels: SampleRotation<DetachedChannelSample>;
-  /** Kept while idle, so that a batch that is still outstanding counts towards later registrations. */
+  /** Retained while idle, so that a batch that is still outstanding counts towards later registrations. */
   #ownerId: number | undefined;
   #hasOwnerPlace = false;
   #nextLocalId = 0;
@@ -60,7 +60,7 @@ export class MonitoringSampler {
     this.#maxEventsPerTransport = options.maxEventsPerTransport ?? DEFAULT_MAX_EVENTS_PER_TRANSPORT;
     this.#detailedChannelMetrics = options.detailedChannelMetrics ?? false;
     this.#clock = options.clock ?? (() => performance.now());
-    this.#scheduleInterval = options.scheduleInterval ?? MonitoringSampler.#createDefaultInterval;
+    this.#scheduleInterval = options.scheduleInterval ?? Sampler.#createDefaultInterval;
     this.#transports = new SampleRotation(
       options.maxTransports ?? DEFAULT_MAX_REGISTRATIONS,
       options.maxTransportsPerTick ?? DEFAULT_MAX_TRANSPORTS_PER_TICK
@@ -78,24 +78,24 @@ export class MonitoringSampler {
   registerTransport(transport: Transport): RegistrationHandle {
     const status = this.#prepareRegistration(this.#transports);
 
-    // A rejection leaves the transport's only log reader to the application.
-    if (status !== 'registered') return MonitoringSampler.#createRejectedHandle(status);
+    // A rejection lets the application retain the transport's only log reader.
+    if (status !== RegistrationStatus.Registered) return Sampler.#createRejectedHandle(status);
 
     const handle = this.registerTransportReaders(getTransportMetrics(transport), takeLogReader(transport), transport);
 
-    // A transport without monitoring leaves the place unused.
+    // A transport without monitoring releases the unused owner place.
     this.#releaseIfIdle();
 
     return handle;
   }
 
-  /** Pass the transport if neither reader comes from it. Only a weak reference to it is kept. */
+  /** Pass the transport if neither reader comes from it. Only a weak reference to it is retained. */
   registerTransportReaders(
     metrics: MetricsReader | undefined,
     log: LogReader | undefined,
     transport?: Transport
   ): RegistrationHandle {
-    if (metrics === undefined && log === undefined) return MonitoringSampler.#createRejectedHandle('disabled');
+    if (metrics === undefined && log === undefined) return Sampler.#createRejectedHandle(RegistrationStatus.Disabled);
 
     return this.#register(
       this.#transports,
@@ -110,7 +110,7 @@ export class MonitoringSampler {
   }
 
   registerChannelReader(reader: ChannelMetricsReader | undefined): RegistrationHandle {
-    if (reader === undefined) return MonitoringSampler.#createRejectedHandle('disabled');
+    if (reader === undefined) return Sampler.#createRejectedHandle(RegistrationStatus.Disabled);
 
     return this.#register(
       this.#channels,
@@ -218,17 +218,17 @@ export class MonitoringSampler {
   }
 
   #prepareRegistration<Sample>(rotation: SampleRotation<Sample>): RegistrationStatus {
-    if (this.#isStopping || !this.#sink.isAvailable) return 'disabled';
-    if (rotation.isFull) return 'full';
-    if (this.#hasOwnerPlace) return 'registered';
+    if (this.#isStopping || !this.#sink.isAvailable) return RegistrationStatus.Disabled;
+    if (rotation.isFull) return RegistrationStatus.Full;
+    if (this.#hasOwnerPlace) return RegistrationStatus.Registered;
 
     const ownerId = this.#sink.registerOwner(this.#intervalMs, this.#ownerId);
 
-    if (ownerId === undefined) return 'full';
+    if (ownerId === undefined) return RegistrationStatus.Full;
     this.#ownerId = ownerId;
     this.#hasOwnerPlace = true;
 
-    return 'registered';
+    return RegistrationStatus.Registered;
   }
 
   #register<Sample>(
@@ -237,10 +237,10 @@ export class MonitoringSampler {
   ): RegistrationHandle {
     const status = this.#prepareRegistration(rotation);
 
-    if (status !== 'registered') return MonitoringSampler.#createRejectedHandle(status);
+    if (status !== RegistrationStatus.Registered) return Sampler.#createRejectedHandle(status);
 
-    const registration = new Registration(++this.#nextLocalId, (ended) => {
-      rotation.retire(ended);
+    const registration = new Registration(++this.#nextLocalId, (registrationToRetire) => {
+      rotation.retire(registrationToRetire);
       this.#releaseIfIdle();
     });
 

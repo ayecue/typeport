@@ -1,4 +1,4 @@
-import { CORE } from '@typeport/duplex-core';
+import { SecurityLevel, CORE } from '@typeport/duplex-core';
 import { ReceiveOutcomeKind } from '@typeport/duplex-transport';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -22,7 +22,7 @@ import {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('secure session', () => {
-  it('should_match_the_binary_security_fixtures_byte_for_byte', () => {
+  it('should match the binary security fixtures byte for byte', () => {
     const client = createIdentifiedSecurity(
       SecurityRole.Initiator,
       CLIENT_IDENTITY,
@@ -53,7 +53,7 @@ describe('secure session', () => {
     expect(provider.seal(providerBatch)).toEqual(decodeHex(fixtures.secureProviderBatch!));
   });
 
-  it('should_create_independent_fresh_sessions_from_one_security_factory', () => {
+  it('should create independent fresh sessions from one security factory', () => {
     const clientSecurity = createIdentifiedSecurity(
       SecurityRole.Initiator,
       CLIENT_IDENTITY,
@@ -80,17 +80,17 @@ describe('secure session', () => {
     expect(firstProvider.unseal(secondSealed)).toEqual({ kind: ReceiveOutcomeKind.Failure });
   });
 
-  it('should_report_encrypted_or_authenticated_level_and_signing_capability', () => {
+  it('should report encrypted or authenticated level and signing capability', () => {
     const encrypted = new Security({ role: SecurityRole.Initiator });
     const authenticated = createIdentifiedSecurity(SecurityRole.Initiator, CLIENT_IDENTITY, PROVIDER_IDENTITY, false);
     const signed = createIdentifiedSecurity(SecurityRole.Initiator, CLIENT_IDENTITY, PROVIDER_IDENTITY, true);
 
-    expect([encrypted.level, encrypted.signsBatches]).toEqual(['encrypted', false]);
-    expect([authenticated.level, authenticated.signsBatches]).toEqual(['authenticated', false]);
-    expect([signed.level, signed.signsBatches]).toEqual(['authenticated', true]);
+    expect([encrypted.level, encrypted.signsBatches]).toEqual([SecurityLevel.Encrypted, false]);
+    expect([authenticated.level, authenticated.signsBatches]).toEqual([SecurityLevel.Authenticated, false]);
+    expect([signed.level, signed.signsBatches]).toEqual([SecurityLevel.Authenticated, true]);
   });
 
-  it('should_throw_entropy_unavailable_when_global_crypto_lacks_get_random_values', () => {
+  it('should throw entropy unavailable when global crypto lacks get random values', () => {
     vi.stubGlobal('crypto', undefined);
 
     const security = new Security({ role: SecurityRole.Initiator });
@@ -103,7 +103,7 @@ describe('secure session', () => {
     [1, true],
     [100_000, false],
     [100_000, true]
-  ])('should_exchange_batches_in_both_directions (%i bytes, signed: %s)', (length, signsBatches) => {
+  ])('should exchange batches in both directions (%i bytes, signed: %s)', (length, signsBatches) => {
     const clientSecurity = createIdentifiedSecurity(
       SecurityRole.Initiator,
       CLIENT_IDENTITY,
@@ -130,7 +130,7 @@ describe('secure session', () => {
     }
   });
 
-  it.each([false, true])('should_refuse_a_batch_with_any_modified_byte (signed: %s)', (signsBatches) => {
+  it.each([false, true])('should refuse a batch with any modified byte (signed: %s)', (signsBatches) => {
     const clientSecurity = createIdentifiedSecurity(
       SecurityRole.Initiator,
       CLIENT_IDENTITY,
@@ -157,7 +157,7 @@ describe('secure session', () => {
   });
 
   it.each(['secureFirst', 'secureSecond', 'secureThird'])(
-    'should_refuse_%s_with_any_modified_byte_or_truncation',
+    'should refuse %s with any modified byte or truncation',
     (name) => {
       const message = decodeHex(fixtures[name]!);
 
@@ -173,7 +173,7 @@ describe('secure session', () => {
     }
   );
 
-  it('should_refuse_a_low_order_public_key_replayed_batch_untrusted_identity_and_signing_mismatch', () => {
+  it('should refuse a low order public key replayed batch untrusted identity and signing mismatch', () => {
     const providerSecurity = createIdentifiedSecurity(
       SecurityRole.Responder,
       PROVIDER_IDENTITY,
@@ -222,7 +222,7 @@ describe('secure session', () => {
     expect(unsignedClient.unseal(mismatchReply)).toEqual({ kind: ReceiveOutcomeKind.Failure });
   });
 
-  it('should_ignore_data_batches_arriving_before_handshake_completes', () => {
+  it('should ignore data batches arriving before handshake completes', () => {
     const provider = createIdentifiedSecurity(
       SecurityRole.Responder,
       PROVIDER_IDENTITY,

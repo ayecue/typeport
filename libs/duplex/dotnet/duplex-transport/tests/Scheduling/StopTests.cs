@@ -1,4 +1,4 @@
-using static Typeport.Duplex.Tests.HubTimeout;
+using static Typeport.Duplex.Tests.HubTestLimits;
 
 namespace Typeport.Duplex.Tests.Scheduling;
 

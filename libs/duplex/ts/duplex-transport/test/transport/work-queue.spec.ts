@@ -6,7 +6,7 @@ import { TurnScheduler } from '../support/scheduler.js';
 import { CycleReads, enqueue, runAll } from '../support/work-queue.js';
 
 describe('processing', () => {
-  it('should_dispatch_work_in_read_order_after_the_batch_is_read', () => {
+  it('should dispatch work in read order after the batch is read', () => {
     const scheduler = new TurnScheduler();
     const workQueue = new WorkQueue(scheduler, Hub.current, new CycleReads());
     const handledItems: number[] = [];
@@ -21,7 +21,7 @@ describe('processing', () => {
     runAll(scheduler);
   });
 
-  it('should_yield_between_cycles_at_the_work_budget', () => {
+  it('should yield between cycles at the work budget', () => {
     const scheduler = new TurnScheduler();
     const workQueue = new WorkQueue(scheduler, Hub.current, new CycleReads());
     const handledItems: number[] = [];
@@ -39,7 +39,7 @@ describe('processing', () => {
     expect(handledItems.length).toBe(1500);
   });
 
-  it('should_pause_reads_when_queued_work_exceeds_the_limit', () => {
+  it('should pause reads when queued work exceeds the limit', () => {
     const scheduler = new TurnScheduler();
     const reads = new CycleReads();
     const workQueue = new WorkQueue(scheduler, Hub.current, reads);
@@ -56,7 +56,7 @@ describe('processing', () => {
     expect(handledItems.length).toBe(5000);
   });
 
-  it.each([true, false])('should_yield_to_another_transport_after_a_slow_handler_deferred_%s', (deferred) => {
+  it.each([true, false])('should yield to another transport after a slow handler deferred %s', (deferred) => {
     const hub = Hub.current;
     const scheduler = new TurnScheduler();
     const busy = new WorkQueue(scheduler, hub, new CycleReads());
@@ -91,7 +91,7 @@ describe('processing', () => {
     expect(hub.queuedCount).toBe(0);
   });
 
-  it('should_run_tasks_queued_by_flush_after_other_outer_event_tasks', () => {
+  it('should run tasks queued by flush after other outer event tasks', () => {
     const hub = Hub.current;
     const calls: string[] = [];
 
@@ -108,7 +108,7 @@ describe('processing', () => {
     expect(calls).toEqual(['first', 'second', 'later']);
   });
 
-  it('should_share_the_time_budget_across_drivers_with_different_clock_origins', () => {
+  it('should share the time budget across drivers with different clock origins', () => {
     const hub = Hub.current;
     const firstScheduler = new TurnScheduler();
     const secondScheduler = new TurnScheduler();
@@ -143,7 +143,7 @@ describe('processing', () => {
     expect(calls).toEqual(['first', 'second', 'next cycle']);
   });
 
-  it('should_rotate_transports_and_pause_reads_only_on_the_busy_transport', () => {
+  it('should rotate transports and pause reads only on the busy transport', () => {
     const busyScheduler = new TurnScheduler();
     const calmScheduler = new TurnScheduler();
     const busyReads = new CycleReads();
@@ -167,7 +167,7 @@ describe('processing', () => {
     expect(Hub.current.queuedCount).toBe(0);
   });
 
-  it('should_defer_work_only_for_earlier_fragmented_notifications', () => {
+  it('should defer work only for earlier fragmented notifications', () => {
     const scheduler = new TurnScheduler();
     const workQueue = new WorkQueue(scheduler, Hub.current, new CycleReads());
     const items: number[] = [];
@@ -191,7 +191,7 @@ describe('processing', () => {
     expect(workQueue.hasWork).toBe(false);
   });
 
-  it('should_dispatch_reassembled_notifications_at_the_first_fragment_position', () => {
+  it('should dispatch reassembled notifications at the first fragment position', () => {
     const scheduler = new TurnScheduler();
     const workQueue = new WorkQueue(scheduler, Hub.current, new CycleReads());
     const items: string[] = [];
@@ -213,7 +213,7 @@ describe('processing', () => {
     expect(items).toEqual(['first', 'second', 'later']);
   });
 
-  it('should_insert_only_the_work_of_a_completed_notification_at_its_mark', () => {
+  it('should insert only the work of a completed notification at its mark', () => {
     const scheduler = new TurnScheduler();
     const workQueue = new WorkQueue(scheduler, Hub.current, new CycleReads());
     const items: string[] = [];

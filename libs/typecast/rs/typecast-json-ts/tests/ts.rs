@@ -1,37 +1,24 @@
 use std::path::Path;
 
 use typedef_schema::{Schema, SchemaLibrary, Version};
-use typedef_test_support::{DECLARATION_RENAMES, GeneratedFixture};
+use typedef_test_support::DECLARATION_RENAMES;
 use typeport_generator_core::{CodecSet, DefinitionGenerator, ModuleName, SchemaModule};
-use typeport_generator_ts::{TsGenerator, TsOptions};
+use typeport_generator_ts::TsGenerator;
 
-fn create_options() -> TsOptions {
-    TsOptions::default()
-        .with_package("@typeport/typecast-json", "../src/index.js")
-        .with_suffix(".generated")
-}
-
-fn create_fixture(name: &str) -> GeneratedFixture {
-    GeneratedFixture::with_path(
-        name,
-        Path::new(env!("TYPECAST")).join(format!("ts/typecast-json/test/{name}.generated.ts")),
-        "UPDATE_TS",
-        "typecast-json-ts",
-    )
-}
+use crate::support::Support;
 
 #[test]
 fn should_generate_the_json_codec_of_the_fixture() {
-    let fixture = create_fixture("declarations");
+    let fixture = Support::create_fixture("declarations");
     let schema = fixture.read_schema(DECLARATION_RENAMES);
     let module = SchemaModule::from_schema(
         ModuleName::new("declarations"),
         &schema,
-        "libs/typedef/fixtures/declarations.schema",
+        "tests/typedef/fixtures/declarations.schema",
     )
     .with_codecs(CodecSet::new(["json"]));
     let files = TsGenerator
-        .generate_schema(&module, &create_options())
+        .generate_schema(&module, &Support::create_options())
         .unwrap();
 
     fixture.assert_up_to_date(&files[0].text);
@@ -43,15 +30,15 @@ fn should_generate_the_json_codec_of_empty_structs() {
     let module = SchemaModule::from_schema(ModuleName::new("empty"), &schema, "empty")
         .with_codecs(CodecSet::new(["json"]));
     let files = TsGenerator
-        .generate_schema(&module, &create_options())
+        .generate_schema(&module, &Support::create_options())
         .unwrap();
 
-    create_fixture("empty").assert_up_to_date(&files[0].text);
+    Support::create_fixture("empty").assert_up_to_date(&files[0].text);
 }
 
 #[test]
 fn should_generate_the_json_codec_of_the_schemas_that_import_another() {
-    let fixtures = Path::new(env!("TYPEDEF")).join("fixtures");
+    let fixtures = Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures");
     let mut library = SchemaLibrary::new([fixtures.clone()]);
 
     for name in ["limits", "screen", "panel", "ruler", "gauge", "fill"] {
@@ -67,16 +54,16 @@ fn should_generate_the_json_codec_of_the_schemas_that_import_another() {
         )
         .with_codecs(CodecSet::new(["json"]));
         let files = TsGenerator
-            .generate_schema(&module, &create_options())
+            .generate_schema(&module, &Support::create_options())
             .unwrap();
 
-        create_fixture(name).assert_up_to_date(&files[0].text);
+        Support::create_fixture(name).assert_up_to_date(&files[0].text);
     }
 }
 
 #[test]
 fn should_generate_the_json_codec_of_a_schema_whose_names_shadow_locals_and_globals() {
-    let fixtures = Path::new(env!("TYPEDEF")).join("fixtures");
+    let fixtures = Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures");
     let history = SchemaLibrary::new([fixtures])
         .build_versions::<Schema>(
             "shadowing",
@@ -113,8 +100,8 @@ fn should_generate_the_json_codec_of_a_schema_whose_names_shadow_locals_and_glob
     )
     .with_codecs(CodecSet::new(["json"]));
     let files = TsGenerator
-        .generate_schema(&module, &create_options())
+        .generate_schema(&module, &Support::create_options())
         .unwrap();
 
-    create_fixture("shadowing").assert_up_to_date(&files[0].text);
+    Support::create_fixture("shadowing").assert_up_to_date(&files[0].text);
 }

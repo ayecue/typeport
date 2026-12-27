@@ -1,4 +1,4 @@
-import type { Protocol, SecurityLevel } from '@typeport/duplex-core';
+import { type Protocol, SecurityLevel } from '@typeport/duplex-core';
 import {
   ReceiveOutcomeKind,
   type ReceiveOutcome,
@@ -89,6 +89,11 @@ export class SignedVaultChannel extends ClientChannel<Protocol, vaultClient.Vaul
 
 export class EncryptedVaultChannel extends ClientChannel<Protocol, vaultClient.VaultPeer.Asker> {
   constructor(transport: Transport) {
-    super(transport, { ...vaultClient.Vault, security: 'encrypted' }, vaultClient.VaultPeer.Asker, NO_CHECKS);
+    super(
+      transport,
+      { ...vaultClient.Vault, security: SecurityLevel.Encrypted },
+      vaultClient.VaultPeer.Asker,
+      NO_CHECKS
+    );
   }
 }

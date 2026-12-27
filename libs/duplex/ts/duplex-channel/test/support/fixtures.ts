@@ -27,7 +27,7 @@ import {
 } from '../layouts.generated.js';
 import { decodeHex, writeToHex } from './frames.js';
 
-export const fixtures = JSON.parse(readFileSync(join(inject('duplex'), 'fixtures/binary.json'), 'utf8')) as Record<
+export const fixtures = JSON.parse(readFileSync(join(inject('tests'), 'fixtures/binary.json'), 'utf8')) as Record<
   string,
   string
 >;

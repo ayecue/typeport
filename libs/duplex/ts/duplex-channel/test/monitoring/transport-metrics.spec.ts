@@ -1,8 +1,10 @@
+import { SampleState } from '@typeport/duplex-transport/observation';
+import { HandshakeState } from '@typeport/duplex-transport';
 import { startTransport } from '../support/transport.js';
 import type { MetricsReader } from '@typeport/duplex-metrics-transport';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { collectChannelMetrics, getChannelMetrics } from '@typeport/duplex-metrics-channel';
-import { createEventLog, takeLogReader } from '@typeport/duplex-event-log';
+import { LogLevel, LogEventKind, createEventLog, takeLogReader } from '@typeport/duplex-event-log';
 import { PortDriver } from '@typeport/duplex-transport-worker';
 import { clientWorkerAttachment } from '@typeport/duplex-client-driver-worker';
 import { SecurityRole } from '@typeport/duplex-security';
@@ -14,6 +16,7 @@ import { FrameKind } from '@typeport/duplex-core/wire';
 import { ErrorCode, Role } from '@typeport/duplex-core';
 import { Collector } from '../../../test/support/collector.mjs';
 import {
+  FailureCategory,
   RuntimeScheduler,
   Submission,
   SubmissionKind,
@@ -42,7 +45,11 @@ import { createSingleSliceBatch } from '../support/transport/batches.js';
 import { CountedTransport } from '../support/monitoring/counted-transport.js';
 import { ReportingDriver, UntrackedDriver } from '../support/monitoring/drivers.js';
 import { captureReportedErrors } from '../../../duplex-transport/test/support/reported-errors.js';
-import { FailingScheduler, TurnScheduler } from '../../../duplex-transport/test/support/scheduler.js';
+import {
+  SchedulerOperation,
+  FailingScheduler,
+  TurnScheduler
+} from '../../../duplex-transport/test/support/scheduler.js';
 import {
   CLIENT_IDENTITY,
   createIdentifiedSecurity,
@@ -57,7 +64,7 @@ describe('transport metrics and late guards', () => {
 
   afterEach(restoreMocksAndTimers);
 
-  it('should_show_submission_inside_synchronous_reply_and_count_completion_once', async () => {
+  it('should show submission inside synchronous reply and count completion once', async () => {
     let seenDuringReply:
       { recordsSubmitted: number; bytesSubmitted: number; submittedRecordPending: boolean | undefined } | undefined;
     let metrics!: MetricsReader;
@@ -105,7 +112,7 @@ describe('transport metrics and late guards', () => {
     expect(metrics.read().recordsCompleted).toBe(1);
   });
 
-  it('should_measure_byte_length_before_port_driver_transfers_buffer', async () => {
+  it('should measure byte length before port driver transfers buffer', async () => {
     const { port1, port2 } = new MessageChannel();
 
     onTestFinished(() => {
@@ -139,14 +146,14 @@ describe('transport metrics and late guards', () => {
     expect(snapshot.recordsCompleted).toBe(1);
   });
 
-  it.each(['throw', 'explicit'])('should_omit_failure_counts_for_an_undeclared_write_failure_%s', async (source) => {
+  it.each(['throw', 'explicit'])('should omit failure counts for an undeclared write failure %s', async (source) => {
     const driver = new MemoryDriver();
-    const transport = startTransport(driver, { metrics: collectTransportMetrics, logging: createEventLog() });
+    const transport = startTransport(driver, { metrics: collectTransportMetrics, logger: createEventLog() });
 
     expect(driver.reportsSubmissionFailures).toBe(false);
     expect(getTransportMetrics(transport)!.read().submissionFailures).toBeUndefined();
     driver.submit = () => {
-      if (source === 'explicit') return Submission.fail(ErrorCode.ConnectionLoss, 'write');
+      if (source === 'explicit') return Submission.fail(ErrorCode.ConnectionLoss, FailureCategory.Write);
       throw new Error('driver stopped');
     };
 
@@ -161,14 +168,14 @@ describe('transport metrics and late guards', () => {
     expect(takeLogReader(transport)!.endDetails?.failureCategory).toBeUndefined();
   });
 
-  it('should_count_explicit_write_failures_independently_of_completion_tracking', async () => {
+  it('should count explicit write failures independently of completion tracking', async () => {
     const driver = new (class extends UntrackedDriver {
       override get reportsSubmissionFailures(): boolean {
         return true;
       }
 
       override submit(): Submission {
-        return Submission.fail(ErrorCode.ConnectionLoss, 'write');
+        return Submission.fail(ErrorCode.ConnectionLoss, FailureCategory.Write);
       }
     })();
     const transport = startTransport(driver, { metrics: collectTransportMetrics });
@@ -179,15 +186,15 @@ describe('transport metrics and late guards', () => {
     expect(getTransportMetrics(transport)!.read()).toMatchObject({
       recordsCompleted: undefined,
       submissionFailures: 1,
-      failureCategory: 'write'
+      failureCategory: FailureCategory.Write
     });
   });
 
   it.each([ErrorCode.Overload, ErrorCode.ConnectionLoss, ErrorCode.ClosedChannel])(
-    'should_preserve_submit_refusal_%s_without_reporting_a_write_failure',
+    'should preserve submit refusal %s without reporting a write failure',
     async (reason) => {
       const driver = new ReportingDriver();
-      const transport = startTransport(driver, { metrics: collectTransportMetrics, logging: createEventLog() });
+      const transport = startTransport(driver, { metrics: collectTransportMetrics, logger: createEventLog() });
 
       driver.submit = () => Submission.fail(reason);
       new UserChannel(transport, NO_CHECKS);
@@ -203,12 +210,12 @@ describe('transport metrics and late guards', () => {
     }
   );
 
-  it('should_count_explicit_failure_once_preserve_reason_and_reject_success_after_failure', async () => {
+  it('should count explicit failure once preserve reason and reject success after failure', async () => {
     class FailingDriver extends ReportingDriver {
       override submit(_batch: Uint8Array, sequence: number): Submission {
         this.lastSequence = sequence;
 
-        return Submission.fail(ErrorCode.ConnectionLoss, 'write');
+        return Submission.fail(ErrorCode.ConnectionLoss, FailureCategory.Write);
       }
     }
 
@@ -221,9 +228,9 @@ describe('transport metrics and late guards', () => {
 
     const snapshot = metrics.read();
 
-    expect(snapshot.state).toBe('ended');
+    expect(snapshot.state).toBe(SampleState.End);
     expect(snapshot.endReason).toBe(ErrorCode.ConnectionLoss);
-    expect(snapshot.failureCategory).toBe('write');
+    expect(snapshot.failureCategory).toBe(FailureCategory.Write);
     expect(snapshot.recordsSubmitted).toBe(1);
     expect(snapshot.recordsCompleted).toBe(0);
     expect(snapshot.submissionFailures).toBe(1);
@@ -233,27 +240,27 @@ describe('transport metrics and late guards', () => {
   });
 
   it.each(['submit', 'kind', 'reason', 'failureCategory'])(
-    'should_attribute_only_a_direct_driver_throw_to_write_failure_in_%s',
+    'should attribute only a direct driver throw to write failure in %s',
     async (source) => {
       const driver = new ReportingDriver();
-      const transport = startTransport(driver, { metrics: collectTransportMetrics, logging: createEventLog() });
+      const transport = startTransport(driver, { metrics: collectTransportMetrics, logger: createEventLog() });
       const error = new Error('test failure');
 
       driver.submit = () => {
         if (source === 'submit') throw error;
 
         return {
-          get kind(): SubmissionKind.Failed {
+          get kind(): SubmissionKind.Failure {
             if (source === 'kind') throw error;
 
-            return SubmissionKind.Failed;
+            return SubmissionKind.Failure;
           },
           get reason(): ErrorCode {
             if (source === 'reason') throw error;
 
             return ErrorCode.ConnectionLoss;
           },
-          get failureCategory(): 'write' {
+          get failureCategory(): FailureCategory.Write {
             throw error;
           }
         };
@@ -263,10 +270,10 @@ describe('transport metrics and late guards', () => {
 
       await settle();
 
-      const failureCategory = source === 'submit' ? 'write' : undefined;
+      const failureCategory = source === 'submit' ? FailureCategory.Write : undefined;
 
       expect(getTransportMetrics(transport)!.read()).toMatchObject({
-        state: 'ended',
+        state: SampleState.End,
         endReason: ErrorCode.ConnectionLoss,
         recordsSubmitted: 1,
         recordsCompleted: 0,
@@ -274,12 +281,12 @@ describe('transport metrics and late guards', () => {
         failureCategory
       });
       expect(takeLogReader(transport)!.endDetails).toEqual({ reason: ErrorCode.ConnectionLoss, failureCategory });
-      expect(getChannelMetrics(user)!.read().state).toBe('ended');
+      expect(getChannelMetrics(user)!.read().state).toBe(SampleState.End);
     }
   );
 
-  it.each(['read', 'write', 'flush', 'framing'] as const)(
-    'should_count_only_explicit_write_failure_for_pending_submission_on_%s',
+  it.each([FailureCategory.Read, FailureCategory.Write, FailureCategory.Flush, FailureCategory.Framing] as const)(
+    'should count only explicit write failure for pending submission on %s',
     async (category) => {
       let receiver!: Receiver;
       const driver = new (class extends ReportingDriver {
@@ -293,26 +300,26 @@ describe('transport metrics and late guards', () => {
           return Submission.PENDING;
         }
       })();
-      const transport = startTransport(driver, { metrics: collectTransportMetrics, logging: createEventLog() });
+      const transport = startTransport(driver, { metrics: collectTransportMetrics, logger: createEventLog() });
 
       new UserChannel(transport, NO_CHECKS);
       await settle();
       expect(getTransportMetrics(transport)!.read().submittedRecordPending).toBe(true);
       receiver.handleDisconnect(undefined, category);
-      receiver.handleDisconnect(undefined, 'write');
+      receiver.handleDisconnect(undefined, FailureCategory.Write);
       receiver.completeWrite?.(1);
       expect(getTransportMetrics(transport)!.read()).toMatchObject({
         recordsSubmitted: 1,
         recordsCompleted: 0,
         submittedRecordPending: true,
-        submissionFailures: category === 'write' ? 1 : 0,
+        submissionFailures: category === FailureCategory.Write ? 1 : 0,
         failureCategory: category
       });
       expect(takeLogReader(transport)!.endDetails?.failureCategory).toBe(category);
     }
   );
 
-  it('should_count_a_synchronous_write_disconnect_once_before_a_failed_return', async () => {
+  it('should count a synchronous write disconnect once before a failed return', async () => {
     let receiver!: Receiver;
     const driver = new (class extends ReportingDriver {
       override open(target: Receiver): () => void {
@@ -322,9 +329,9 @@ describe('transport metrics and late guards', () => {
       }
 
       override submit(): Submission {
-        receiver.handleDisconnect(ErrorCode.Panic, 'write');
+        receiver.handleDisconnect(ErrorCode.Panic, FailureCategory.Write);
 
-        return Submission.fail(ErrorCode.ConnectionLoss, 'write');
+        return Submission.fail(ErrorCode.ConnectionLoss, FailureCategory.Write);
       }
     })();
     const transport = startTransport(driver, { metrics: collectTransportMetrics });
@@ -336,11 +343,11 @@ describe('transport metrics and late guards', () => {
       recordsSubmitted: 1,
       recordsCompleted: 0,
       submissionFailures: 1,
-      failureCategory: 'write'
+      failureCategory: FailureCategory.Write
     });
   });
 
-  it('should_ignore_stale_and_premature_sequence_completions_in_metrics', async () => {
+  it('should ignore stale and premature sequence completions in metrics', async () => {
     class PendingSequenceDriver extends MemoryDriver {
       override submit(batch: Uint8Array, sequence: number): Submission {
         this.lastSequence = sequence;
@@ -383,7 +390,7 @@ describe('transport metrics and late guards', () => {
     driver.disconnect();
   });
 
-  it('should_exclude_nested_receive_errors_across_an_inline_flush_on_another_transport', async () => {
+  it('should exclude nested receive errors across an inline flush on another transport', async () => {
     let throwInNestedReceive = false;
     let submittedInline = false;
     const otherDriver = new ReportingDriver();
@@ -429,7 +436,7 @@ describe('transport metrics and late guards', () => {
     const driver = new NestedReceiveThrowDriver();
     const transport = startTransport(driver, {
       metrics: collectTransportMetrics,
-      logging: createEventLog(),
+      logger: createEventLog(),
       scheduler: new ThrowingTimeScheduler()
     });
     const metrics = getTransportMetrics(transport)!;
@@ -448,7 +455,7 @@ describe('transport metrics and late guards', () => {
     const snapshot = metrics.read();
 
     expect(submittedInline).toBe(true);
-    expect(snapshot.state).toBe('ended');
+    expect(snapshot.state).toBe(SampleState.End);
     expect(snapshot.recordsSubmitted).toBeGreaterThanOrEqual(2);
     expect(snapshot.submissionFailures).toBe(0);
     expect(snapshot.failureCategory).toBeUndefined();
@@ -456,13 +463,13 @@ describe('transport metrics and late guards', () => {
     otherDriver.disconnect();
   });
 
-  it.each([true, false])('should_exclude_errors_escaping_end_event_with_metrics_%s', (metrics) => {
+  it.each([true, false])('should exclude errors escaping end event with metrics %s', (metrics) => {
     const driver = new ReportingDriver();
     const scheduler = new FailingScheduler();
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
     const transport = startTransport(driver, {
       metrics: metrics ? collectTransportMetrics : undefined,
-      logging: createEventLog(),
+      logger: createEventLog(),
       scheduler
     });
     const receivedLogs: string[] = [];
@@ -483,9 +490,9 @@ describe('transport metrics and late guards', () => {
 
     driver.submit = () => {
       // Without a next turn, the end of the event defers the remaining work, which runs inline before the error.
-      scheduler.failsNext = 'scheduleNextTurn';
+      scheduler.failsNext = SchedulerOperation.NextTurn;
       scheduler.prepareFailure = () => {
-        scheduler.failsNext = 'defer';
+        scheduler.failsNext = SchedulerOperation.Defer;
         scheduler.prepareFailure = (task) => task();
       };
 
@@ -511,7 +518,7 @@ describe('transport metrics and late guards', () => {
     expect(getTransportMetrics(transport)?.read().submissionFailures).toBe(metrics ? 0 : undefined);
   });
 
-  it('should_not_read_the_failure_reporting_of_a_driver_when_monitoring_is_disabled', async () => {
+  it('should not read the failure reporting of a driver when monitoring is disabled', async () => {
     const driver = new ReportingDriver();
     const reports = vi.spyOn(driver, 'reportsSubmissionFailures', 'get');
 
@@ -522,7 +529,7 @@ describe('transport metrics and late guards', () => {
     driver.disconnect();
   });
 
-  it('should_leave_pending_record_pending_on_writable_and_count_capacity_and_pause_once', async () => {
+  it('should leave pending record pending on writable and count capacity and pause once', async () => {
     class PendingDriver extends MemoryDriver {
       override submit(batch: Uint8Array, sequence: number): Submission {
         this.lastSequence = sequence;
@@ -548,13 +555,13 @@ describe('transport metrics and late guards', () => {
     expect(metrics.read().recordsCompleted).toBe(0);
 
     // Nested pauses count only the outer 0 -> 1 transition.
-    transport.pauseReading();
-    transport.pauseReading();
+    transport.pause();
+    transport.pause();
     expect(metrics.read().readPauses).toBe(1);
     expect(metrics.read().readPauseActive).toBe(true);
-    transport.resumeReading();
+    transport.resume();
     expect(metrics.read().readPauseActive).toBe(true);
-    transport.resumeReading();
+    transport.resume();
     expect(metrics.read().readPauseActive).toBe(false);
 
     // Complete first write, then verify capacity request counts 0 -> 1 once even across retry polls.
@@ -578,7 +585,7 @@ describe('transport metrics and late guards', () => {
     expect(calculator.connection).toBeUndefined();
   });
 
-  it('should_omit_tracked_counters_for_untracked_drivers_and_never_query_driver_on_sample', async () => {
+  it('should omit tracked counters for untracked drivers and never query driver on sample', async () => {
     const driver = new UntrackedDriver();
     const getQueuedBytesSpy = vi.spyOn(driver, 'getQueuedBytes');
     const transport = startTransport(driver, { metrics: collectTransportMetrics });
@@ -611,7 +618,7 @@ describe('transport metrics and late guards', () => {
     expect(metrics.read().recordsCompleted).toBeUndefined();
   });
 
-  it('should_deliver_valid_prefix_and_count_unrouted_slice_and_invalid_batch_once', async () => {
+  it('should deliver valid prefix and count unrouted slice and invalid batch once', async () => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver, { metrics: collectTransportMetrics });
     const metrics = getTransportMetrics(transport)!;
@@ -656,7 +663,7 @@ describe('transport metrics and late guards', () => {
     expect(snapshot.malformedSlices).toBe(0);
   });
 
-  it('should_count_malformed_slice_only_on_frame_parse_error_and_not_handler_throw', async () => {
+  it('should count malformed slice only on frame parse error and not handler throw', async () => {
     let routerInvoked = false;
     const driver = new MemoryDriver();
     const transport = startTransport(driver, { metrics: collectTransportMetrics });
@@ -686,8 +693,8 @@ describe('transport metrics and late guards', () => {
     expect(metrics.read().invalidBatches).toBe(0);
   });
 
-  it('should_preserve_pre_cleanup_gauges_on_disconnect_and_finalize_even_on_exception', async () => {
-    let stateDuringTeardown: string | undefined;
+  it('should preserve pre cleanup gauges on disconnect and finalize even on exception', async () => {
+    let stateDuringTeardown: SampleState | undefined;
     let orderedDuringTeardown: number | undefined;
     let metrics!: MetricsReader;
 
@@ -716,7 +723,7 @@ describe('transport metrics and late guards', () => {
     const driver = new ThrowingCloseDriver();
     const transport = startTransport(driver, {
       metrics: collectTransportMetrics,
-      logging: createEventLog({ level: 'information' })
+      logger: createEventLog({ level: LogLevel.Information })
     });
     const log = takeLogReader(transport)!;
 
@@ -738,12 +745,12 @@ describe('transport metrics and late guards', () => {
 
     expect(() => driver.disconnect()).toThrow('teardown close failure');
 
-    expect(stateDuringTeardown).toBe('ending');
+    expect(stateDuringTeardown).toBe(SampleState.EndTransition);
     expect(orderedDuringTeardown).toBeGreaterThan(0);
 
     const final = metrics.read();
 
-    expect(final.state).toBe('ended');
+    expect(final.state).toBe(SampleState.End);
     expect(final.gaugesAtTeardownStart).toBe(true);
     expect(final.endReason).toBe(ErrorCode.ConnectionLoss);
     expect(final.submittedRecordPending).toBe(true);
@@ -753,10 +760,14 @@ describe('transport metrics and late guards', () => {
     expect(log.isEnded).toBe(true);
     expect(log.endDetails?.reason).toBe(ErrorCode.ConnectionLoss);
     expect(Object.isFrozen(log.endDetails)).toBe(true);
-    expect(log.read().map((event) => event.kind)).toEqual(['sessionActivated', 'channelClosed', 'transportError']);
+    expect(log.read().map((event) => event.kind)).toEqual([
+      LogEventKind.SessionActivation,
+      LogEventKind.ChannelClosure,
+      LogEventKind.TransportError
+    ]);
     expect(getChannelMetrics(user)!.read()).toMatchObject({
-      state: 'ended',
-      openingState: 'active',
+      state: SampleState.End,
+      handshakeState: HandshakeState.Success,
       sessionsStarted: 1,
       sessionsEnded: 1,
       closeReason: ErrorCode.ConnectionLoss
@@ -766,10 +777,10 @@ describe('transport metrics and late guards', () => {
   });
 
   it.each([false, true])(
-    'should_drop_late_plain_and_protected_records_during_and_after_teardown (monitoring: %s)',
+    'should drop late plain and protected records during and after teardown (monitoring: %s)',
     async (enabled) => {
       const options: TransportOptions = enabled
-        ? { metrics: collectTransportMetrics, logging: createEventLog({ level: 'information' }) }
+        ? { metrics: collectTransportMetrics, logger: createEventLog({ level: LogLevel.Information }) }
         : {};
       const lateBatch = encode(createBatch(Role.Client, CONNECTION, logFrame('late-plain')));
       let rawReceiver!: Receiver;
@@ -846,14 +857,14 @@ describe('transport metrics and late guards', () => {
     }
   );
 
-  it('should_preserve_received_bytes_and_saturation_after_collecting_live_transports', async () => {
+  it('should preserve received bytes and saturation after collecting live transports', async () => {
     vi.useRealTimers();
 
     const collector = new Collector();
     const createReader = (saturate: boolean): MetricsReader => {
       const transport = new CountedTransport(100);
 
-      if (saturate) transport.recordReceived(Number.MAX_SAFE_INTEGER);
+      if (saturate) transport.recordReceival(Number.MAX_SAFE_INTEGER);
 
       return transport.metrics;
     };
@@ -861,11 +872,11 @@ describe('transport metrics and late guards', () => {
     const reader = createReader(false);
     const saturated = createReader(true);
 
-    expect(reader.read().state).toBe('live');
-    expect(saturated.read().state).toBe('live');
+    expect(reader.read().state).toBe(SampleState.Live);
+    expect(saturated.read().state).toBe(SampleState.Live);
     await collector.collect();
     expect(reader.read()).toMatchObject({
-      state: 'detached',
+      state: SampleState.Detached,
       endReason: undefined,
       failureCategory: undefined,
       recordsReceived: 1,
@@ -874,7 +885,7 @@ describe('transport metrics and late guards', () => {
       isSaturated: false
     });
     expect(saturated.read()).toMatchObject({
-      state: 'detached',
+      state: SampleState.Detached,
       recordsReceived: 2,
       bytesReceived: Number.MAX_SAFE_INTEGER,
       isSaturated: true

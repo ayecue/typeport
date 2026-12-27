@@ -19,33 +19,38 @@ public static class BatchFormatter
                 write(FormatEvent(sample.Id, entry));
             if (sample.LostEvents == null && sample.Metrics?.Previous == null)
                 write(
-                    Invariant(
+                    FormatInvariant(
                         $"transport {sample.Id}: metrics only (logging disabled or log already assigned)"
                     )
                 );
             else if (sample.LostEvents > 0)
-                write(Invariant($"transport {sample.Id}: {sample.LostEvents} events lost"));
+                write(FormatInvariant($"transport {sample.Id}: {sample.LostEvents} events lost"));
         }
         foreach (ref readonly var sample in batch.Channels)
             write(FormatChannel(sample.Id, sample.Metrics));
         if (batch.SkippedTicks > 0)
-            write(Invariant($"batch {batch.Sequence}: total skipped ticks: {batch.SkippedTicks}"));
+            write(
+                FormatInvariant(
+                    $"batch {batch.Sequence}: total skipped ticks: {batch.SkippedTicks}"
+                )
+            );
     }
 
     private static string FormatTransport(int id, in MetricsDelta<TransportMetrics> metrics)
     {
         var counters = metrics.Current.Counters;
-        var line = Invariant(
+        var line = FormatInvariant(
             $"transport {id}: {metrics.Current.Phase}, received {counters.BytesReceived} bytes, submitted {counters.BytesSubmitted} bytes"
         );
         if (metrics.Current.Gauges is { } gauges)
-            line += Invariant(
+            line += FormatInvariant(
                 $", {gauges.OrderedBytes + gauges.StrategyBytes} bytes queued, waiting: {gauges.IsWaitingForCapacity}"
             );
         if (GetReceiveRate(metrics) is { } rate)
-            line += Invariant($", {rate:0} bytes/s received");
+            line += FormatInvariant($", {rate:0} bytes/s received");
         return metrics.Current.EndReason is { } reason
-            ? line + Invariant($", ended: {reason} ({FormatFailure(metrics.Current.Failure)})")
+            ? line
+                + FormatInvariant($", ended: {reason} ({FormatFailure(metrics.Current.Failure)})")
             : line;
     }
 
@@ -64,26 +69,28 @@ public static class BatchFormatter
     private static string FormatChannel(int id, in MetricsDelta<ChannelMetrics> metrics)
     {
         var counters = metrics.Current.Counters;
-        return Invariant(
+        return FormatInvariant(
             $"channel {id}: {metrics.Current.Phase}, {counters.SessionsStarted} sessions, {counters.OverloadReturns} overloads, {counters.InvalidNotifications} invalid notifications"
         );
     }
 
     private static string FormatEvent(int id, in LogEvent entry)
     {
-        var line = Invariant($"transport {id}: [{entry.Severity}] #{entry.Sequence} {entry.Kind}");
+        var line = FormatInvariant(
+            $"transport {id}: [{entry.Severity}] #{entry.Sequence} {entry.Kind}"
+        );
         if (entry.Channel is { } channel)
-            line += Invariant($", channel {channel} as {entry.Role}");
+            line += FormatInvariant($", channel {channel} as {entry.Role}");
         if (entry.Session is { } session)
-            line += Invariant($", session {session}");
+            line += FormatInvariant($", session {session}");
         if (entry.Reason is { } reason)
-            line += Invariant($", {reason}");
+            line += FormatInvariant($", {reason}");
         return entry.Failure == null ? line : line + $" ({FormatFailure(entry.Failure)})";
     }
 
     private static string FormatFailure(FailureCategory? failure) =>
         failure?.ToString() ?? "no known failure";
 
-    private static string Invariant(FormattableString text) =>
+    private static string FormatInvariant(FormattableString text) =>
         text.ToString(CultureInfo.InvariantCulture);
 }

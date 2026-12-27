@@ -1,4 +1,4 @@
-use duplex_transport::{DriverRoles, StartError};
+use duplex_transport::{DriverCapabilities, StartError};
 
 use crate::WorkerFamily;
 use crate::web::message_port::TransportOwner;
@@ -8,7 +8,7 @@ pub(in crate::web::bootstrap) trait StartableTransport {
     fn start(&mut self) -> Result<(), StartError>;
 }
 
-impl<R: DriverRoles<Family = WorkerFamily>> StartableTransport for TransportOwner<R> {
+impl<R: DriverCapabilities<TransportKind = WorkerFamily>> StartableTransport for TransportOwner<R> {
     fn start(&mut self) -> Result<(), StartError> {
         TransportOwner::start(self)
     }

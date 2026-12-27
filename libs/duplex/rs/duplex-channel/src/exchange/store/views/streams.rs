@@ -52,14 +52,22 @@ impl<'a> StreamView<'a> {
     pub(crate) fn inbound_stream_target(
         self,
         exchange_id: u32,
-        refresh_deadline: impl FnOnce(u32) -> Option<Duration>,
+        record_activity: impl FnOnce(EntryId, u32) -> Result<(), Error>,
     ) -> Option<(EntryId, u32, u32, u32)> {
-        let mut store = self.inner.borrow_mut();
-        let id = store.ids.find_inbound(exchange_id)?;
-        let (remote_type_id, type_id, item_count) = store
-            .slots
-            .get_mut(id)?
-            .inbound_stream_target(refresh_deadline)?;
+        let (id, type_id) = {
+            let store = self.inner.borrow();
+            let id = store.ids.find_inbound(exchange_id)?;
+            let entry = store.slots.get(id).filter(|entry| entry.has_input())?;
+
+            (id, entry.type_id())
+        };
+
+        record_activity(id, type_id).ok()?;
+
+        // A clock callback can cancel the request and immediately reuse its exchange ID.
+        let store = self.inner.borrow();
+        let entry = store.slots.get(id).filter(|entry| entry.is_active())?;
+        let (remote_type_id, item_count) = entry.inbound_stream_target()?;
 
         Some((id, remote_type_id, type_id, item_count))
     }
@@ -110,8 +118,14 @@ impl<'a> StreamView<'a> {
         delivery
     }
 
-    pub(crate) fn grant_credit(self, for_message: bool, exchange_id: u32, count: u32) {
-        let waker = {
+    pub(crate) fn grant_credit(
+        self,
+        for_message: bool,
+        exchange_id: u32,
+        count: u32,
+        resume: impl FnOnce(EntryId),
+    ) {
+        let grant = {
             let mut store = self.inner.borrow_mut();
             let target = if for_message {
                 store.find_response_target(exchange_id)
@@ -119,15 +133,30 @@ impl<'a> StreamView<'a> {
                 store.ids.find_inbound(exchange_id)
             };
 
-            target
-                .and_then(|id| store.slots.get_mut(id))
-                .and_then(Entry::streams_mut)
-                .and_then(|pair| pair.grant_output_credit(count))
+            target.and_then(|id| {
+                let pair = store.slots.get_mut(id)?.streams_mut()?;
+
+                pair.grant_output_credit(count).map(|waker| (id, waker))
+            })
         };
 
-        if let Some(waker) = waker {
+        if let Some((id, waker)) = grant {
+            if !for_message {
+                resume(id);
+            }
+
             waker.wake();
         }
+    }
+
+    pub(crate) fn cancel_credit_wait(self, id: EntryId) -> bool {
+        self.inner
+            .borrow_mut()
+            .slots
+            .get_mut(id)
+            .and_then(Entry::streams_mut)
+            .and_then(|pair| pair.output.as_mut())
+            .is_some_and(OutputHandle::cancel_credit_wait)
     }
 
     pub(crate) fn start_input(self, id: EntryId) -> Option<u32> {
@@ -191,7 +220,6 @@ impl<'a> StreamView<'a> {
         self,
         id: EntryId,
         context: Option<&mut Context<'_>>,
-        refresh_deadline: impl FnOnce(u32) -> Option<Duration>,
     ) -> Poll<Result<(u32, u32, ConnectionId, u32), Error>> {
         let mut store = self.inner.borrow_mut();
         let entry = store
@@ -199,7 +227,25 @@ impl<'a> StreamView<'a> {
             .get_mut(id)
             .ok_or(Error::ChannelEnd(ErrorCode::ClosedChannel))?;
 
-        entry.acquire_response_target(context, refresh_deadline)
+        entry.acquire_response_target(context)
+    }
+
+    pub(crate) fn record_activity(
+        self,
+        id: EntryId,
+        now: Duration,
+        timeout: Duration,
+    ) -> Result<(), Error> {
+        let mut store = self.inner.borrow_mut();
+        let entry = store
+            .slots
+            .get_mut(id)
+            .ok_or(Error::ChannelEnd(ErrorCode::ClosedChannel))?;
+
+        entry.verify_output()?;
+        entry.record_activity(now, timeout);
+
+        Ok(())
     }
 
     pub(crate) fn verify_output(self, id: EntryId) -> Result<(), Error> {
@@ -233,12 +279,11 @@ impl<'a> StreamView<'a> {
         stream: usize,
         remaining_credit: u32,
         item_count: u32,
-        refresh_deadline: impl FnOnce(u32) -> Option<Duration>,
     ) {
         let mut store = self.inner.borrow_mut();
 
         if let Some(entry) = store.slots.get_mut(id) {
-            entry.finish_bulk_items(stream, remaining_credit, item_count, refresh_deadline);
+            entry.finish_bulk_items(stream, remaining_credit, item_count);
         }
     }
 }

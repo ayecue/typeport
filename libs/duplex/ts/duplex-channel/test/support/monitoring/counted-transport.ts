@@ -18,10 +18,10 @@ export class CountedTransport {
 
     this.#transport = ExportSetup.createTransport({ metrics });
     this.metrics = getTransportMetrics(this.#transport)!;
-    this.recordReceived(bytesReceived);
+    this.recordReceival(bytesReceived);
   }
 
-  recordReceived(bytes: number): void {
-    this.#observer.recordReceived(bytes);
+  recordReceival(bytes: number): void {
+    this.#observer.recordReceival(bytes);
   }
 }

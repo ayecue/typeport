@@ -7,3 +7,7 @@ mod stdio;
 
 pub use driver::{StreamDriver, StreamFamily};
 pub use options::StreamOptions;
+
+#[cfg(test)]
+#[path = "tests/support/shared.rs"]
+mod test_support;

@@ -34,16 +34,16 @@ export class ClientSetup<P extends Protocol, L extends PeerOf<P>> {
     peer: L,
     options: ClientOptions<P, L> | undefined
   ): unknown {
-    if (options?.openHandlers !== undefined)
-      throw new TypeError('client channels do not accept provider opening handlers');
+    if (options?.handshakeHandlers !== undefined)
+      throw new TypeError('client channels do not accept provider handshake handlers');
     if (options?.migrations !== undefined) throw new TypeError('client channels do not accept protocol migrations');
 
     const open = options?.open;
 
     if (protocol.handshake?.hasOpen) {
-      if (open === undefined) throw new TypeError(`protocol "${protocol.channel}" requires an opening payload`);
+      if (open === undefined) throw new TypeError(`protocol "${protocol.channel}" requires a handshake payload`);
     } else if (open !== undefined) {
-      throw new TypeError(`protocol "${protocol.channel}" does not declare an opening payload`);
+      throw new TypeError(`protocol "${protocol.channel}" does not declare a handshake payload`);
     }
 
     if (peer !== Role.Client) throw new TypeError(`client channels require the client peer of "${protocol.channel}"`);

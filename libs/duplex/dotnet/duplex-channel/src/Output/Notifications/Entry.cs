@@ -26,9 +26,9 @@ internal sealed class QueuedMessage
     public Outbound? Call { get; }
     public bool NeedsNegotiation { get; private set; }
 
-    public void ReplaceBody(byte[] converted)
+    public void ReplaceBody(byte[] body)
     {
-        Body = converted;
+        Body = body;
         NeedsNegotiation = false;
     }
 }

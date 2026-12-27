@@ -37,7 +37,7 @@ public sealed class PortTests
         var right = new Receiver();
         var (first, second) = WorkerPort.CreatePair(3);
         using var sender = first.Bind(left.Hub, Provider);
-        var queue = Assert.IsAssignableFrom<IQueuingDriver>(sender);
+        var queue = Assert.IsAssignableFrom<IQueuedBytes>(sender);
         var capacity = Assert.IsAssignableFrom<IRecordCapacity>(sender);
         var notifications = Assert.IsAssignableFrom<IWriteNotifications>(sender);
         sender.Start(left);
@@ -104,7 +104,7 @@ public sealed class PortTests
         Assert.Empty(left.Completions);
         Assert.Equal(1, left.Disconnects);
         Assert.Equal(1, right.Disconnects);
-        Assert.Equal(0, ((IQueuingDriver)sender).QueuedBytes);
+        Assert.Equal(0, ((IQueuedBytes)sender).QueuedBytes);
         Assert.Equal(ErrorCode.ConnectionLoss, sender.Submit([2], 4).Reason);
     }
 
@@ -164,7 +164,7 @@ public sealed class PortTests
         left.Hub.RunReadyWork();
         Assert.Empty(left.Completions);
         Assert.Equal(1, left.Disconnects);
-        Assert.Equal(0, ((IQueuingDriver)sender).QueuedBytes);
+        Assert.Equal(0, ((IQueuedBytes)sender).QueuedBytes);
     }
 
     [Fact]

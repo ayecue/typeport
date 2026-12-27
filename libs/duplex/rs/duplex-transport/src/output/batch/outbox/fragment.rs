@@ -19,7 +19,11 @@ impl Outbox {
     }
 
     pub(in crate::output::batch) fn take(&mut self, to: usize) {
-        self.byte_offset += (to - self.unsent_start) as u64;
+        let length = to - self.unsent_start;
+        let delivery = self.delivery_bytes.min(length);
+
+        self.delivery_bytes -= delivery;
+        self.ordered_offset = self.ordered_offset.wrapping_add((length - delivery) as u64);
         self.unsent_start = to;
         while self.runs.front().is_some_and(|run| run.end <= to) {
             self.runs.pop_front();

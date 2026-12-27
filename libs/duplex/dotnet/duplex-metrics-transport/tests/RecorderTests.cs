@@ -63,12 +63,12 @@ public class RecorderTests
         setup.BeginEnd(null);
         setup.Source.IsSubmissionPending = false;
         setup.Observer.RecordCompleted();
-        Assert.Equal(TransportPhase.Ending, setup.Reader.Read().Phase);
+        Assert.Equal(TransportPhase.EndTransition, setup.Reader.Read().Phase);
 
         setup.Observer.FinishEnd();
 
         var final = setup.Reader.Read();
-        Assert.Equal(TransportPhase.Ended, final.Phase);
+        Assert.Equal(TransportPhase.End, final.Phase);
         Assert.Equal(1, final.Counters.RecordsCompleted);
         Assert.True(final.Gauges!.Value.IsSubmissionPending);
         Assert.Equal(9, final.Gauges.Value.LastDriverBytes);

@@ -1,4 +1,10 @@
-import type { OrderedFrames, OrderedPlanner, PlannedSlice, Run } from '@typeport/duplex-strategy';
+import {
+  RoutePlan,
+  type OrderedFrames,
+  type OrderedPlanner,
+  type PlannedSlice,
+  type Run
+} from '@typeport/duplex-strategy';
 import { Fragment, MIN_FRAGMENT_BYTES } from './fragment.js';
 import { BundlePass } from './pass.js';
 
@@ -6,8 +12,8 @@ const FLUSH_BYTES = 64 * 1024;
 
 export class BatchPlanner<R, T extends OrderedFrames<R>> implements OrderedPlanner<R, T> {
   readonly targetBytes = FLUSH_BYTES;
-  getFlushThreshold(pending: number): number {
-    return pending >= FLUSH_BYTES ? pending + FLUSH_BYTES : FLUSH_BYTES;
+  getFlushThreshold(pendingBytes: number): number {
+    return pendingBytes >= FLUSH_BYTES ? pendingBytes + FLUSH_BYTES : FLUSH_BYTES;
   }
 
   readonly slices: PlannedSlice<R, T>[] = [];
@@ -19,21 +25,21 @@ export class BatchPlanner<R, T extends OrderedFrames<R>> implements OrderedPlann
   #pass: BundlePass<T> | undefined;
   #singleBundle: number | undefined;
   #remainingRuns = 0;
-  #sent: Set<number> | undefined;
+  #sentBundles: Set<number> | undefined;
 
-  planRoute(outbox: T): 'direct' | 'slices' {
+  planRoute(outbox: T): RoutePlan {
     this.#pass?.exclude(outbox);
-    if (this.canWriteDirectly(outbox)) return 'direct';
+    if (this.canWriteDirectly(outbox)) return RoutePlan.Direct;
     this.#planBatch(outbox.frontRun!.bundle, [outbox]);
 
-    return 'slices';
+    return RoutePlan.Slices;
   }
 
   endPass(): void {
     this.#pass = undefined;
     this.#singleBundle = undefined;
     this.#remainingRuns = 0;
-    this.#sent = undefined;
+    this.#sentBundles = undefined;
     this.#outbox = undefined;
   }
 
@@ -60,7 +66,7 @@ export class BatchPlanner<R, T extends OrderedFrames<R>> implements OrderedPlann
         if (outbox.runs[index]!.bundle === bundle) continue;
         if (ready.length === 1) {
           this.#remainingRuns = outbox.runs.length - outbox.firstRunIndex;
-          this.#sent = new Set();
+          this.#sentBundles = new Set();
         } else {
           this.#pass = new BundlePass(ready);
         }
@@ -85,9 +91,9 @@ export class BatchPlanner<R, T extends OrderedFrames<R>> implements OrderedPlann
     if (this.#remainingRuns > 0) {
       const run = ready[0]!.frontRun;
 
-      if (run === undefined || this.#sent!.has(run.bundle)) return undefined;
+      if (run === undefined || this.#sentBundles!.has(run.bundle)) return undefined;
       this.#remainingRuns--;
-      this.#sent!.add(run.bundle);
+      this.#sentBundles!.add(run.bundle);
       this.#planBatch(run.bundle, ready);
 
       return ready;

@@ -2,20 +2,17 @@ import { describe, expect, it } from 'vitest';
 
 import { ChunkAssembler, ChunkOutcomeKind, type ChunkOutcome } from '../../src/index.js';
 import { recordAllocations } from '../support/allocations.js';
-import { addAll } from '../support/chunks.js';
-
-const CHUNK_LENGTH = 4096;
-const U32_MAX = 0xffff_ffff;
+import { addAll, CHUNK_LENGTH, U32_MAX } from '../support/chunks.js';
 
 describe('ChunkAssembler memory', () => {
-  it.each([NaN, Infinity, -1, 0.5])('should_refuse_an_invalid_byte_limit (%s)', (limit) => {
+  it.each([NaN, Infinity, -1, 0.5])('should refuse an invalid byte limit (%s)', (limit) => {
     const assembler = new ChunkAssembler();
 
     expect(assembler.add(new Uint8Array(), true, () => limit)).toEqual({ kind: ChunkOutcomeKind.Refusal });
   });
 
   it.each([CHUNK_LENGTH, U32_MAX, Number.MAX_SAFE_INTEGER])(
-    'should_allocate_for_the_first_chunk_instead_of_its_limit (%i)',
+    'should allocate for the first chunk instead of its limit (%i)',
     (limit) => {
       const assembler = new ChunkAssembler();
       const chunk = new Uint8Array([1, 2, 3, 4, 5]);
@@ -25,7 +22,7 @@ describe('ChunkAssembler memory', () => {
     }
   );
 
-  it('should_join_single_byte_chunks_in_linear_memory', () => {
+  it('should join single byte chunks in linear memory', () => {
     const assembler = new ChunkAssembler();
     const chunks = Array.from({ length: CHUNK_LENGTH }, (_, index) => new Uint8Array([index]));
     let outcome: ChunkOutcome | undefined;
@@ -42,7 +39,7 @@ describe('ChunkAssembler memory', () => {
     expect(lengths.reduce((total, length) => total + length, 0)).toBeLessThan(CHUNK_LENGTH * 2);
   });
 
-  it('should_allocate_the_limit_once_half_the_record_has_arrived', () => {
+  it('should allocate the limit once half the record has arrived', () => {
     const assembler = new ChunkAssembler();
     const chunk = new Uint8Array(CHUNK_LENGTH);
     const limit = CHUNK_LENGTH * 4 + 1;
@@ -55,7 +52,7 @@ describe('ChunkAssembler memory', () => {
     expect(lengths).toEqual([CHUNK_LENGTH, CHUNK_LENGTH * 2, limit]);
   });
 
-  it('should_allocate_only_the_record_length_for_a_final_chunk', () => {
+  it('should allocate only the record length for a final chunk', () => {
     const assembler = new ChunkAssembler();
     const chunk = new Uint8Array(CHUNK_LENGTH);
 
@@ -67,7 +64,7 @@ describe('ChunkAssembler memory', () => {
     expect(lengths).toEqual([CHUNK_LENGTH, CHUNK_LENGTH * 2, CHUNK_LENGTH * 2 + 1]);
   });
 
-  it('should_refuse_a_chunk_over_the_limit_without_allocating', () => {
+  it('should refuse a chunk over the limit without allocating', () => {
     const assembler = new ChunkAssembler();
     const chunk = new Uint8Array(CHUNK_LENGTH);
     let outcome: ChunkOutcome | undefined;
@@ -90,7 +87,7 @@ describe('ChunkAssembler memory', () => {
     ).toEqual(['Refusal', [2]]);
   });
 
-  it('should_keep_the_record_when_the_caller_reuses_its_chunk', () => {
+  it('should keep the record when the caller reuses its chunk', () => {
     const assembler = new ChunkAssembler();
     const chunk = new Uint8Array([1]);
 
@@ -108,7 +105,7 @@ describe('ChunkAssembler memory', () => {
     expect(single).toEqual({ kind: ChunkOutcomeKind.Complete, bytes: new Uint8Array([3]) });
   });
 
-  it('should_accept_empty_chunks', () => {
+  it('should accept empty chunks', () => {
     const outcomes = addAll(
       new ChunkAssembler(),
       [

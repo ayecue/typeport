@@ -3,8 +3,8 @@ import type { ConnectionClosure } from '../../../connection/state.js';
 
 export interface AckAccess {
   isCurrentAck(scope: AckScope): boolean;
-  installSession(session: SessionDefinition, connection: number): void;
-  closeOpening(state: ConnectionClosure, connection: number): void;
+  initSession(session: SessionDefinition, connection: number): void;
+  closeHandshake(state: ConnectionClosure, connection: number): void;
 }
 
 export class AckScope implements IAckScope {
@@ -25,7 +25,7 @@ export class AckScope implements IAckScope {
     const access = this.#consumeAccess();
 
     if (access === undefined) return false;
-    access.installSession(session, this.#connection);
+    access.initSession(session, this.#connection);
 
     return true;
   }
@@ -34,7 +34,7 @@ export class AckScope implements IAckScope {
     const access = this.#consumeAccess();
 
     if (access === undefined) return false;
-    access.closeOpening(state, this.#connection);
+    access.closeHandshake(state, this.#connection);
 
     return true;
   }

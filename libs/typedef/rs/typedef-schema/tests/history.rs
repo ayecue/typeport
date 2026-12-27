@@ -24,12 +24,15 @@ fn should_preserve_utf8_histories_and_round_trip_utf16_le() {
     let utf8 = parse("<utf8>");
     let utf16_le = parse("<utf16le>");
     let hash = |schema: &Schema| TypeFingerprint::hash_schema(schema, &AdditionTable::EMPTY);
+
     assert_eq!(default.to_entries(), utf8.to_entries());
     assert_eq!(hash(&default), hash(&utf8));
     assert_ne!(hash(&default), hash(&utf16_le));
+
     let loaded = SchemaEntryReader::new(&utf16_le.to_entries(), &utf16_le.to_footer())
         .read(&mut SchemaLibrary::default())
         .unwrap();
+
     assert_eq!(loaded.to_entries(), utf16_le.to_entries());
     assert_eq!(hash(&utf16_le), hash(&loaded));
     for encoding in ["utf16", "utf16be", "ascii", "", "utf8, utf16le"] {
@@ -41,11 +44,15 @@ fn should_preserve_utf8_histories_and_round_trip_utf16_le() {
 fn should_read_every_schema_version_without_source() {
     let mut folders = Vec::new();
 
-    find_schema_folders(&Path::new(env!("TYPEDEF")).join("fixtures"), &mut folders);
+    find_schema_folders(
+        &Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures"),
+        &mut folders,
+    );
 
-    let declarations =
-        std::fs::read_to_string(Path::new(env!("TYPEDEF")).join("fixtures/declarations.schema"))
-            .expect("the declarations fixture");
+    let declarations = std::fs::read_to_string(
+        Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures/declarations.schema"),
+    )
+    .expect("the declarations fixture");
     let mut schemas = vec![(
         "declarations".to_owned(),
         Schema::parse(&declarations).expect("the declarations"),

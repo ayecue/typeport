@@ -19,7 +19,7 @@ impl<P: Peer, D: Driver> TransitionCall<'_, P, D> {
     pub(super) fn decision_id(&self) -> Option<u32> {
         self.channel
             .lifecycle
-            .claimed_id()
+            .client_request_id()
             .filter(|_| matches!(self.event, Event::Decision) && self.is_valid())
     }
 
@@ -34,7 +34,7 @@ impl<P: Peer, D: Driver> ProviderHost for TransitionCall<'_, P, D> {
     }
 
     fn is_claimed(&self) -> bool {
-        self.channel.lifecycle.claimed_id().is_some()
+        self.channel.lifecycle.client_request_id().is_some()
     }
 
     fn listen(&self) {
@@ -84,7 +84,7 @@ impl<P: Peer, D: Driver> ProviderHost for TransitionCall<'_, P, D> {
             id
         } else if let Some(id) = self
             .open_id()
-            .filter(|&id| self.channel.lifecycle.claimed_id() != Some(id))
+            .filter(|&id| self.channel.lifecycle.client_request_id() != Some(id))
         {
             id
         } else {

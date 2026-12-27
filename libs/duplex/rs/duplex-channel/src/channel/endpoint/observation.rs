@@ -34,11 +34,11 @@ impl<P: Peer, D: Driver> GaugeSource<ChannelOccupancy> for ChannelEndpoint<P, D>
             .as_ref()
             .expect("only monitored channels have readers");
         let mut gauges = ChannelOccupancy {
-            opening_state: self.output.controls().opening_state(monitor.phase()),
+            handshake_state: self.output.controls().handshake_state(monitor.phase()),
             preconnection_messages: Err(Busy),
             outbound_requests: Err(Busy),
             inbound_requests: Err(Busy),
-            waiting_for_credit: detailed.then_some(Err(Busy)),
+            awaiting_credit: detailed.then_some(Err(Busy)),
         };
 
         self.store.sample(&mut gauges);

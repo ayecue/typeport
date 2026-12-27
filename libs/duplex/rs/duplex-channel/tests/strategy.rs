@@ -5,7 +5,7 @@ use duplex_channel::ChannelOptions;
 use duplex_client_strategy::{Delivery as _, Sender as _};
 use duplex_core::{ErrorCode, Role};
 use duplex_provider_strategy::{Delivery as _, Sender as _};
-use duplex_strategy_snapshot::{SnapshotLimits, SnapshotOptions, Snapshots};
+use duplex_strategy_snapshot::{SnapshotLimits, SnapshotOptions, SnapshotStrategy};
 use duplex_test_support::fixtures::calculator_client::User;
 use duplex_test_support::fixtures::calculator_provider::{Calculator, Log};
 use duplex_test_support::fixtures::tracking_client::{self as client, Observer, Position};
@@ -33,7 +33,7 @@ fn should_wait_for_a_change_after_empty_selection() {
         .bind_delivery::<Location, FirstValue>(80)
         .unwrap();
     provider_sender
-        .offer(&Location {
+        .submit(&Location {
             at: Point { x: 0, y: 0 },
             entity_id: 1,
         })
@@ -61,7 +61,7 @@ fn should_rotate_registered_strategies() {
 
     transport.register_strategy(FirstValue::default()).unwrap();
     transport
-        .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
 
     let provider_sender = tracker.sender().unwrap();
@@ -70,11 +70,11 @@ fn should_rotate_registered_strategies() {
         .bind_delivery::<Location, FirstValue>(80)
         .unwrap();
     provider_sender
-        .bind_delivery::<Status, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<Status, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
     assert!(
         provider_sender
-            .bind_delivery::<Location, Snapshots>(DeliveryFixture::MANUAL)
+            .bind_delivery::<Location, SnapshotStrategy>(DeliveryFixture::MANUAL)
             .is_err()
     );
 
@@ -83,19 +83,19 @@ fn should_rotate_registered_strategies() {
         entity_id: 1,
     };
 
-    provider_sender.offer(&location).unwrap();
+    provider_sender.submit(&location).unwrap();
     assert!(matches!(
-        provider_sender.offer(&location),
+        provider_sender.submit(&location),
         Err(Error::Rejection(ErrorCode::Overload))
     ));
     provider_sender
-        .offer(&Status {
+        .submit(&Status {
             text: "first".into(),
             entity_id: 2,
         })
         .unwrap();
     provider_sender
-        .offer(&Status {
+        .submit(&Status {
             text: "second".into(),
             entity_id: 2,
         })
@@ -109,7 +109,7 @@ fn should_rotate_registered_strategies() {
     );
     assert_eq!(
         transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .replaced,
@@ -133,13 +133,15 @@ fn should_limit_delivery_turns() {
         update_bytes: 80,
     };
 
-    transport.register_strategy(Snapshots::new(limits)).unwrap();
+    transport
+        .register_strategy(SnapshotStrategy::new(limits))
+        .unwrap();
     transport.register_strategy(FirstValue::default()).unwrap();
 
     let provider_sender = tracker.sender().unwrap();
 
     provider_sender
-        .bind_delivery::<Status, Snapshots>(SnapshotOptions {
+        .bind_delivery::<Status, SnapshotStrategy>(SnapshotOptions {
             limits,
             ..DeliveryFixture::MANUAL
         })
@@ -149,7 +151,7 @@ fn should_limit_delivery_turns() {
         .unwrap();
     for entity_id in 0..1025 {
         provider_sender
-            .offer(&Status {
+            .submit(&Status {
                 text: "a".into(),
                 entity_id,
             })
@@ -157,7 +159,7 @@ fn should_limit_delivery_turns() {
     }
 
     provider_sender
-        .offer(&Location {
+        .submit(&Location {
             at: Point { x: 0, y: 0 },
             entity_id: 1,
         })
@@ -183,7 +185,7 @@ fn should_scope_handles_to_the_transport() {
             .bind_delivery::<Location, FirstValue>(80)
             .unwrap();
         provider_sender
-            .offer(&Location {
+            .submit(&Location {
                 at: Point { x: 0, y: 0 },
                 entity_id: 1,
             })
@@ -213,7 +215,7 @@ fn should_reject_foreign_handles() {
         .bind_delivery::<Location, FirstValue>(80)
         .unwrap();
     provider_sender
-        .offer(&Location {
+        .submit(&Location {
             at: Point { x: 0, y: 0 },
             entity_id: 1,
         })
@@ -234,7 +236,7 @@ fn should_reject_foreign_handles() {
     };
 
     assert!(matches!(
-        provider_sender.offer(&status),
+        provider_sender.submit(&status),
         Err(Error::Unavailable)
     ));
     assert!(
@@ -310,7 +312,7 @@ fn should_allow_disconnect_inside_strategy_release() {
         .bind_delivery::<client::Position, FirstValue>(128)
         .unwrap();
     client_sender
-        .offer(&client::Position {
+        .submit(&client::Position {
             entity_id: 9,
             text: "stale".into(),
         })
@@ -380,26 +382,26 @@ fn should_close_sibling_and_send_ordinary_during_strategy_release() {
     );
 
     let released = Rc::new(RefCell::new(Vec::new()));
-    let reentrant_offer = Rc::new(RefCell::new(None));
+    let reentrant_submission = Rc::new(RefCell::new(None));
     let sync_reply = Rc::new(RefCell::new(None));
 
     near.register_strategy(ReentrantStrategy::new(Rc::clone(&released)).with_release({
         let observer = observer.clone();
         let calculator = calculator.clone();
-        let reentrant_offer = Rc::clone(&reentrant_offer);
+        let reentrant_submission = Rc::clone(&reentrant_submission);
         let sync_reply = Rc::clone(&sync_reply);
 
         move || {
             let err = observer
                 .sender()
                 .unwrap()
-                .offer(&client::Position {
+                .submit(&client::Position {
                     entity_id: 1,
                     text: "blocked".into(),
                 })
                 .err();
 
-            reentrant_offer.replace(err);
+            reentrant_submission.replace(err);
             // Close a second bound channel inside release (must not panic or drop its release).
             observer.close(ErrorCode::ClosedChannel);
 
@@ -417,7 +419,7 @@ fn should_close_sibling_and_send_ordinary_during_strategy_release() {
         }
     }))
     .unwrap();
-    near.register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+    near.register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
 
     let provider_sender = tracker.sender().unwrap();
@@ -429,16 +431,16 @@ fn should_close_sibling_and_send_ordinary_during_strategy_release() {
     let client_sender = observer.sender().unwrap();
 
     client_sender
-        .bind_delivery::<client::Position, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<client::Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
     client_sender
-        .offer(&client::Position {
+        .submit(&client::Position {
             entity_id: 7,
             text: "stale-sibling".into(),
         })
         .unwrap();
     assert_eq!(
-        near.delivery_stats::<Snapshots>()
+        near.delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .pending_keys,
@@ -448,13 +450,13 @@ fn should_close_sibling_and_send_ordinary_during_strategy_release() {
     tracker.close(ErrorCode::ClosedChannel);
     queue.deliver();
 
-    assert_eq!(*reentrant_offer.borrow(), Some(Error::Unavailable));
+    assert_eq!(*reentrant_submission.borrow(), Some(Error::Unavailable));
     assert_eq!(released.borrow().len(), 1);
 
     let snapshot_stats = near
-        .delivery_stats::<Snapshots>()
+        .delivery_stats::<SnapshotStrategy>()
         .unwrap()
-        .expect("Snapshots registration survives");
+        .expect("SnapshotStrategy registration survives");
 
     assert_eq!(snapshot_stats.pending_keys, 0);
     assert_eq!(snapshot_stats.pending_bytes, 0);
@@ -509,7 +511,7 @@ fn should_preserve_surviving_sibling_capacity_after_release() {
         }
     }))
     .unwrap();
-    near.register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+    near.register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
 
     let provider_sender = tracker.sender().unwrap();
@@ -521,10 +523,10 @@ fn should_preserve_surviving_sibling_capacity_after_release() {
     let client_sender = observer.sender().unwrap();
 
     client_sender
-        .bind_delivery::<client::Position, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<client::Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
     client_sender
-        .offer(&client::Position {
+        .submit(&client::Position {
             entity_id: 55,
             text: "survives".into(),
         })
@@ -535,7 +537,7 @@ fn should_preserve_surviving_sibling_capacity_after_release() {
 
     assert_eq!(released.borrow().len(), 1);
     assert_eq!(
-        near.delivery_stats::<Snapshots>()
+        near.delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .pending_keys,
@@ -547,7 +549,7 @@ fn should_preserve_surviving_sibling_capacity_after_release() {
     queue.deliver();
     assert_eq!(*positions.borrow(), [55]);
     assert_eq!(
-        near.delivery_stats::<Snapshots>()
+        near.delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .pending_keys,
@@ -571,20 +573,20 @@ fn should_restore_write_capacity_after_a_strategy_callback_closes_another_channe
                 .unwrap();
 
         queue.deliver();
-        near.register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        near.register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
             .unwrap();
 
         let client_sender = observer.sender().unwrap();
 
         client_sender
-            .bind_delivery::<Position, Snapshots>(DeliveryFixture::MANUAL)
+            .bind_delivery::<Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
             .unwrap();
         client_sender
-            .offer(&DeliveryFixture::create_position(1, &"x".repeat(60)))
+            .submit(&DeliveryFixture::create_position(1, &"x".repeat(60)))
             .unwrap();
 
         let charge = near
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .pending_bytes;
@@ -666,16 +668,16 @@ fn should_abort_bind_when_callback_closes_route_or_disconnects() {
 
         let released = Rc::new(RefCell::new(Vec::new()));
 
-        near.register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        near.register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
             .unwrap();
 
         let client_sender = observer.sender().unwrap();
 
         client_sender
-            .bind_delivery::<client::Position, Snapshots>(DeliveryFixture::MANUAL)
+            .bind_delivery::<client::Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
             .unwrap();
         client_sender
-            .offer(&client::Position {
+            .submit(&client::Position {
                 entity_id: 12,
                 text: "sibling".into(),
             })
@@ -705,7 +707,7 @@ fn should_abort_bind_when_callback_closes_route_or_disconnects() {
                 assert_eq!(result, Err(Error::Unavailable));
                 assert_eq!(released.borrow().len(), 1);
                 assert!(matches!(
-                    provider_sender.offer(&Location {
+                    provider_sender.submit(&Location {
                         at: Point { x: 1, y: 2 },
                         entity_id: 1,
                     }),
@@ -719,13 +721,13 @@ fn should_abort_bind_when_callback_closes_route_or_disconnects() {
                 assert_eq!(result, Err(Error::Unavailable));
                 assert_eq!(released.borrow().len(), 1);
                 assert_eq!(near.delivery_stats::<ReentrantStrategy>().unwrap(), None);
-                assert_eq!(near.delivery_stats::<Snapshots>().unwrap(), None);
+                assert_eq!(near.delivery_stats::<SnapshotStrategy>().unwrap(), None);
                 assert!(positions.borrow().is_empty());
             }
             "close-sibling" => {
                 assert_eq!(result, Ok(()));
                 assert_eq!(
-                    near.delivery_stats::<Snapshots>()
+                    near.delivery_stats::<SnapshotStrategy>()
                         .unwrap()
                         .unwrap()
                         .pending_keys,
@@ -733,7 +735,7 @@ fn should_abort_bind_when_callback_closes_route_or_disconnects() {
                 );
                 assert!(positions.borrow().is_empty());
                 provider_sender
-                    .offer(&Location {
+                    .submit(&Location {
                         at: Point { x: 3, y: 4 },
                         entity_id: 88,
                     })
@@ -747,7 +749,7 @@ fn should_abort_bind_when_callback_closes_route_or_disconnects() {
 }
 
 #[test]
-fn should_reject_offer_when_callback_closes_route_or_disconnects() {
+fn should_reject_a_submission_when_callback_closes_route_or_disconnects() {
     for disconnect in [false, true] {
         let (near, far, queue) = Memory::create_transports();
         let tracker =
@@ -776,22 +778,22 @@ fn should_reject_offer_when_callback_closes_route_or_disconnects() {
 
         let released = Rc::new(RefCell::new(Vec::new()));
 
-        near.register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        near.register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
             .unwrap();
 
         let client_sender = observer.sender().unwrap();
 
         client_sender
-            .bind_delivery::<client::Position, Snapshots>(DeliveryFixture::MANUAL)
+            .bind_delivery::<client::Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
             .unwrap();
         client_sender
-            .offer(&client::Position {
+            .submit(&client::Position {
                 entity_id: 33,
                 text: "keep".into(),
             })
             .unwrap();
 
-        near.register_strategy(ReentrantStrategy::new(Rc::clone(&released)).with_offer({
+        near.register_strategy(ReentrantStrategy::new(Rc::clone(&released)).with_submit({
             let near = near.clone();
             let tracker = tracker.clone();
 
@@ -811,7 +813,7 @@ fn should_reject_offer_when_callback_closes_route_or_disconnects() {
             .bind_delivery::<Location, ReentrantStrategy>(())
             .unwrap();
 
-        let result = provider_sender.offer(&Location {
+        let result = provider_sender.submit(&Location {
             at: Point { x: 1, y: 1 },
             entity_id: 4,
         });
@@ -822,11 +824,11 @@ fn should_reject_offer_when_callback_closes_route_or_disconnects() {
         assert_eq!(released.borrow().len(), 1, "disconnect={disconnect}");
         assert!(
             locations.borrow().is_empty(),
-            "stale offered frame must not be delivered"
+            "stale submitted frame must not be delivered"
         );
 
         if disconnect {
-            assert_eq!(near.delivery_stats::<Snapshots>().unwrap(), None);
+            assert_eq!(near.delivery_stats::<SnapshotStrategy>().unwrap(), None);
             assert!(positions.borrow().is_empty());
         } else {
             client_sender.flush_delivery().unwrap();
@@ -882,7 +884,7 @@ fn should_discard_selection_when_select_closes_route_or_disconnects() {
             }),
         )
         .unwrap();
-        near.register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        near.register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
             .unwrap();
 
         let provider_sender = tracker.sender().unwrap();
@@ -894,11 +896,11 @@ fn should_discard_selection_when_select_closes_route_or_disconnects() {
         let client_sender = observer.sender().unwrap();
 
         client_sender
-            .bind_delivery::<client::Position, Snapshots>(DeliveryFixture::MANUAL)
+            .bind_delivery::<client::Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
             .unwrap();
 
         client_sender
-            .offer(&client::Position {
+            .submit(&client::Position {
                 entity_id: 77,
                 text: "sibling-ready".into(),
             })
@@ -908,7 +910,7 @@ fn should_discard_selection_when_select_closes_route_or_disconnects() {
         }
 
         provider_sender
-            .offer(&Location {
+            .submit(&Location {
                 at: Point { x: 5, y: 6 },
                 entity_id: 99,
             })
@@ -938,7 +940,7 @@ fn should_discard_selection_when_select_closes_route_or_disconnects() {
                     "sibling closed during select must not deliver stale frame in same select pass"
                 );
                 assert_eq!(
-                    near.delivery_stats::<Snapshots>()
+                    near.delivery_stats::<SnapshotStrategy>()
                         .unwrap()
                         .unwrap()
                         .pending_keys,

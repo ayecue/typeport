@@ -32,7 +32,6 @@ duplex-provider-driver-worker = { workspace = true, features = ["port"] }
 duplex-strategy-snapshot.workspace = true
 duplex-test-support = { workspace = true, features = ["tokio"] }
 tokio = { workspace = true, features = ["rt", "sync", "time", "macros"] }
-tokio-rustls.workspace = true
 typecast-binary.workspace = true
 typecast-stream.workspace = true
 
@@ -46,11 +45,6 @@ path = "tests/main.rs"
 [[example]]
 name = "export"
 test = true
-
-[[example]]
-name = "clients"
-test = true
-required-features = ["security"]
 
 [[example]]
 name = "tcp-provider"

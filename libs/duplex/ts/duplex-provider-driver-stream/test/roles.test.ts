@@ -10,7 +10,7 @@ import { StreamDriver } from '@typeport/duplex-transport-stream';
 import { ProviderStreamDriver, providerStreamAttachment } from '../src/index.js';
 
 describe('Stream permissions and ownership', () => {
-  it('should_freeze_one_role_by_default_and_consume_a_pair_once', () => {
+  it('should freeze one role by default and consume a pair once', () => {
     const input = new PassThrough();
     const output = new PassThrough();
     const client = ClientStreamDriver.adopt(input, output);
@@ -38,7 +38,7 @@ describe('Stream permissions and ownership', () => {
     expect(output.listenerCount('drain')).toBe(0);
   });
 
-  it('should_validate_attachment_identity_and_copy_the_role_set', () => {
+  it('should validate attachment identity and copy the role set', () => {
     const input = new PassThrough();
     const output = new PassThrough();
 
@@ -69,7 +69,7 @@ describe('Stream permissions and ownership', () => {
     client.dispose();
   });
 
-  it('should_close_accepted_sockets_and_leave_borrowed_sockets_open', () => {
+  it('should close accepted sockets and leave borrowed sockets open', () => {
     const socket = new Socket();
 
     ProviderStreamDriver.accept(socket, { owned: false }).dispose();
@@ -82,7 +82,7 @@ describe('Stream permissions and ownership', () => {
     expect(socket.destroyed).toBe(true);
   });
 
-  it('should_retain_both_borrowed_pipes_until_the_last_write_settles', () => {
+  it('should retain both borrowed pipes until the last write settles', () => {
     const stdout = new PassThrough();
     let finish!: () => void;
     const stdin = new Writable({
@@ -108,7 +108,7 @@ describe('Stream permissions and ownership', () => {
     expect(stdout.destroyed).toBe(false);
   });
 
-  it.each([false, true])('should_respect_pipe_ownership_on_failure_%s', (owned) => {
+  it.each([false, true])('should respect pipe ownership on failure %s', (owned) => {
     for (const factory of [ClientStreamDriver, ProviderStreamDriver]) {
       const child = { stdin: new PassThrough(), stdout: new PassThrough() };
       const owner = factory.adoptChild(child, { owned });
@@ -122,7 +122,7 @@ describe('Stream permissions and ownership', () => {
     }
   });
 
-  it('should_close_owned_sockets_on_framing_failure_and_release_borrowed_sockets', () => {
+  it('should close owned sockets on framing failure and release borrowed sockets', () => {
     for (const owned of [false, true]) {
       const socket = new Socket();
       const owner = ClientStreamDriver.adoptTcp(socket, { owned });
@@ -135,7 +135,7 @@ describe('Stream permissions and ownership', () => {
     }
   });
 
-  it('should_refuse_to_transfer_an_in_use_pipe_or_own_process_stdio', () => {
+  it('should refuse to transfer an in use pipe or own process stdio', () => {
     const input = new PassThrough();
     const output = new PassThrough();
     const owner = ClientStreamDriver.adopt(input, output);
@@ -151,7 +151,7 @@ describe('Stream permissions and ownership', () => {
     }
   });
 
-  it('should_bind_standard_io_and_child_pipes_in_both_roles_without_reading', () => {
+  it('should bind standard io and child pipes in both roles without reading', () => {
     const child = { stdin: new PassThrough(), stdout: new PassThrough() };
 
     for (const factory of [ClientStreamDriver, ProviderStreamDriver]) {

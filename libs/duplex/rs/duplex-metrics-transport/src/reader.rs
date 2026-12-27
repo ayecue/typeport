@@ -42,3 +42,7 @@ impl MetricsReader {
         sample
     }
 }
+
+#[cfg(test)]
+#[path = "tests/reader.rs"]
+mod tests;

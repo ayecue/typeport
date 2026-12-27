@@ -36,3 +36,7 @@ impl StreamOptions {
         Transport::prepare(driver, self.transport)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/options.rs"]
+mod tests;

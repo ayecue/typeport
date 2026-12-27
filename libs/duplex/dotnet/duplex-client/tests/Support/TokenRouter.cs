@@ -4,13 +4,13 @@ namespace Typeport.Duplex.Tests;
 
 internal sealed class TokenRouter : ServiceRouter
 {
-    public override ValueTask<OpenDecision<Session, Denial>> HandleOpen(
+    public override ValueTask<HandshakeDecision<Session, Denial>> HandleHandshake(
         Credentials open,
         CancellationToken cancellation
     ) =>
         ValueTask.FromResult(
             open.Token == "t0k"
-                ? OpenDecision<Session, Denial>.Accept(new Session($"hello, {open.User}"))
-                : OpenDecision<Session, Denial>.Refuse(Denial.WrongToken)
+                ? HandshakeDecision<Session, Denial>.Accept(new Session($"hello, {open.User}"))
+                : HandshakeDecision<Session, Denial>.Refuse(Denial.WrongToken)
         );
 }

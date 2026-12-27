@@ -21,7 +21,12 @@ export class DeadlineTimer {
     const timer = (this.#timer ??= new Deadline(this.#scheduler, () => this.#handleDeadline()));
 
     if (timer.time <= at) return;
-    timer.schedule(at, at - this.#scheduler.getTime());
+
+    const now = this.#scheduler.getTime();
+
+    // A custom clock can schedule an earlier deadline during getTime().
+    if (timer.time <= at) return;
+    timer.schedule(at, at - now);
   }
 
   clear(): void {
@@ -34,7 +39,8 @@ export class DeadlineTimer {
     let next: number | undefined;
 
     for (const flow of flows.listFlows()) {
-      if (flow.deadline !== undefined && flow.deadline <= now) flow.handleDeadline(now);
+      if (flows.get(flow.exchangeId) !== flow) continue;
+      if (flow.deadline !== undefined && flow.deadline <= now) flow.handleDeadline();
       if (flows.get(flow.exchangeId) !== flow || flow.deadline === undefined) continue;
       next = Math.min(next ?? Infinity, flow.deadline);
     }

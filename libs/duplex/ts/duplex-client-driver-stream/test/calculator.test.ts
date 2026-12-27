@@ -23,35 +23,35 @@ afterEach(() => {
 });
 
 describe('the Rust calculator over standard input and output', () => {
-  it('should_reply_to_a_request', async () => {
+  it('should reply to a request', async () => {
     const { user } = calculate();
     const sum = await user.send(new Add({ a: 20n, b: 22n }));
 
     expect(sum).toBe(42n);
   });
 
-  it('should_request_confirmation_before_replying', async () => {
+  it('should request confirmation before replying', async () => {
     const { user } = calculate();
     const quotient = await user.send(new Divide({ dividend: 7n, divisor: 2n }));
 
     expect(quotient).toEqual(new Quotient.WithRemainder({ value: 3n, remainder: 1n }));
   });
 
-  it('should_fail_a_declined_request', async () => {
+  it('should fail a declined request', async () => {
     const { user } = calculate(false);
     const quotient = user.send(new Divide({ dividend: 7n, divisor: 2n }));
 
     await expect(quotient).rejects.toEqual(ChannelError.fail(DivisionFailure.Refusal));
   });
 
-  it('should_report_the_declared_failure_for_division_by_zero', async () => {
+  it('should report the declared failure for division by zero', async () => {
     const { user } = calculate();
     const quotient = user.send(new Divide({ dividend: 7n, divisor: 0n }));
 
     await expect(quotient).rejects.toEqual(ChannelError.fail(DivisionFailure.ByZero));
   });
 
-  it('should_notify_the_user', async () => {
+  it('should notify the user', async () => {
     const { user, confirmer } = calculate();
     const waitForNote = confirmer.waitForNote();
 
@@ -60,7 +60,7 @@ describe('the Rust calculator over standard input and output', () => {
     expect(confirmer.notes).toEqual(['halfway']);
   });
 
-  it('should_exit_on_input_eof', async () => {
+  it('should exit on input EOF', async () => {
     const { user, calculator } = calculate();
 
     await user.send(new Add({ a: 1n, b: 1n }));

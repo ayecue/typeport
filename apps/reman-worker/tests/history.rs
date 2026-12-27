@@ -1,25 +1,7 @@
-use reman_protocol_client::ecosystem_client::{
-    self, ReadPackages, ReadVersionStates, WriteVersions,
-};
-use reman_schema::reman::{Package, VersionChange, VersionState};
+use reman_protocol_client::ecosystem_client::{self, ReadVersionStates, WriteVersions};
+use reman_schema::reman::{VersionChange, VersionState};
 
-use crate::repository::DefinitionRepository;
-
-impl DefinitionRepository {
-    fn read_package(&self, ecosystem: &str, workspace: &str) -> Package {
-        self.worker
-            .collect::<ecosystem_client::Reman, _, _>(ReadPackages {
-                ecosystem: ecosystem.to_owned().into(),
-                build_folders: Vec::new().into(),
-                workspaces: vec![workspace.to_owned()].into(),
-            })
-            .unwrap()
-            .remove(0)
-            .workspace
-            .packages
-            .remove(0)
-    }
-}
+use crate::support::repository::DefinitionRepository;
 
 #[test]
 fn should_report_an_open_version_and_the_definitions_it_imports() {

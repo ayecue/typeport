@@ -4,15 +4,15 @@ using Typeport.Duplex.Integration;
 namespace Typeport.Duplex.Internal.Client;
 
 /// <summary>Repeats the <c>Open</c> of an attempt, with at most one waiting for capacity.</summary>
-internal sealed class OpenRetry
+internal sealed class HandshakeRetry
 {
-    private readonly OpeningAttempt attempt;
+    private readonly HandshakeAttempt attempt;
     private readonly HealthCheck? health;
     private uint missedChecks;
     private bool isSending;
     private bool hasRepeat;
 
-    public OpenRetry(OpeningAttempt attempt, HealthCheck? health)
+    public HandshakeRetry(HandshakeAttempt attempt, HealthCheck? health)
     {
         this.attempt = attempt;
         this.health = health;

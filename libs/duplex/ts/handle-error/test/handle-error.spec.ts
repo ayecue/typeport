@@ -11,7 +11,7 @@ afterEach(() => {
 
 describe("handleError", () => {
   describe("with a context handler", () => {
-    it("should_invoke_only_the_context_handler", async () => {
+    it("should invoke only the context handler", async () => {
       const handleError = await importFreshHandleError();
       const reportError = vi.fn();
       vi.stubGlobal("reportError", reportError);

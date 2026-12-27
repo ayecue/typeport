@@ -10,14 +10,10 @@ internal abstract class WriteWork
 {
     private byte[]? prepared;
 
-    protected WriteWork(ExchangeEntry entry)
-    {
-        Entry = entry;
-        Node = new LinkedListNode<WriteWork>(this);
-    }
+    protected WriteWork(ExchangeEntry entry) => Entry = entry;
 
     public ExchangeEntry Entry { get; }
-    public LinkedListNode<WriteWork> Node { get; }
+    public LinkedListNode<WriteWork>? QueueNode { get; private set; }
     public virtual bool IsBuilder => false;
     protected abstract void Encode(FrameEncoder encoder);
     public abstract void Commit();
@@ -25,8 +21,11 @@ internal abstract class WriteWork
 
     public void Submit() => Entry.Store.Writes.Add(this);
 
-    // A custom codec can consume the available capacity. Retain its one successful
-    // conversion until the outbox accepts it; binary payloads write straight into the outbox.
+    public void AppendTo(LinkedList<WriteWork> waiters) =>
+        waiters.AddLast(QueueNode ??= new LinkedListNode<WriteWork>(this));
+
+    // A custom codec can consume the available capacity. Reuse its successful
+    // conversion so a capacity retry cannot repeat the codec's side effects.
     public bool TryEncode(FrameEncoder encoder, ChannelSettings settings)
     {
         if (prepared != null)
@@ -60,13 +59,13 @@ internal abstract class WriteWork
                     Encode(temporary);
                 }
             ) ?? throw ChannelException.CreateRejection(ErrorCode.Overload);
-        if (Node.List != null)
+        if (Entry.Store.Writes.IsHead(this))
             prepared = bytes;
     }
 
     public void Withdraw()
     {
         prepared = null;
-        Node.List?.Remove(Node);
+        Entry.Store.Writes.Remove(this);
     }
 }

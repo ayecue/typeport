@@ -61,3 +61,7 @@ impl RelayClose {
         self.is_closed.set(true);
     }
 }
+
+#[cfg(test)]
+#[path = "tests/close.rs"]
+mod tests;

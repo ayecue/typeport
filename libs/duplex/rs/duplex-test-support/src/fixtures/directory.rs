@@ -17,7 +17,7 @@ impl Directory {
 
     #[expect(
         clippy::needless_pass_by_value,
-        reason = "a connect handler takes the opening's payload"
+        reason = "a connect handler takes the handshake payload"
     )]
     pub fn sign_in(credentials: Credentials, connection: PendingConnection<Login>) {
         match (credentials.user.as_str(), credentials.token.as_str()) {

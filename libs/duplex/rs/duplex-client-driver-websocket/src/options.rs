@@ -172,3 +172,7 @@ impl ClientOptions {
         self
     }
 }
+
+#[cfg(test)]
+#[path = "tests/options.rs"]
+mod tests;

@@ -42,7 +42,7 @@ impl TransportObserver for Recorder {
     fn record(&self, fact: TransportFact) {
         let mut sample = self.snapshot.get();
 
-        if sample.state == SampleState::Ended {
+        if sample.state == SampleState::End {
             return;
         }
 
@@ -50,12 +50,12 @@ impl TransportObserver for Recorder {
             TransportFact::Received(bytes) => sample.receive(bytes),
             TransportFact::Submitted(bytes) => sample.submit(bytes),
             TransportFact::Completed => sample.complete(),
-            TransportFact::WriteFailed => sample.fail(),
+            TransportFact::WriteFailure => sample.fail(),
             TransportFact::InvalidBatch => sample.reject_batch(),
             TransportFact::MalformedSlice => sample.reject_slice(),
             TransportFact::UnroutedSlice => sample.skip_slice(),
             TransportFact::CapacityRequested => sample.request_capacity(),
-            TransportFact::ReadsPaused => sample.pause(),
+            TransportFact::ReadPause => sample.pause(),
             TransportFact::DriverBytes(bytes) => sample.driver_bytes_last_observed = Some(bytes),
         }
 
@@ -64,7 +64,7 @@ impl TransportObserver for Recorder {
 
     fn begin_end(&self, end: TransportEnd, gauges: TransportGauges) {
         self.snapshot.update(|sample| TransportMetrics {
-            state: SampleState::Ending,
+            state: SampleState::EndTransition,
             end_details: Some(end),
             gauges: Some(gauges),
             ..sample
@@ -73,8 +73,12 @@ impl TransportObserver for Recorder {
 
     fn finish(&self) {
         self.snapshot.update(|sample| TransportMetrics {
-            state: SampleState::Ended,
+            state: SampleState::End,
             ..sample
         });
     }
 }
+
+#[cfg(test)]
+#[path = "tests/recorder.rs"]
+mod tests;

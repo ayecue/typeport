@@ -9,7 +9,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('reverse requests during an active stream', () => {
-  it('should_complete_provider_confirm_requests_while_client_streams_sum_and_reuse_ids_on_reconnect', async () => {
+  it('should complete provider confirm requests while client streams sum and reuse ids on reconnect', async () => {
     const { user, calculator } = createPair();
     const userRouter = new ConfirmingUserRouter();
     const providerRouter = new ReverseSumRouter(calculator);

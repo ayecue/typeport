@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use duplex_strategy::{BindingId, Bundle, DeliveryStatus, Offer, Strategy};
+use duplex_strategy::{BindingId, Bundle, DeliveryStatus, DeliverySubmission, Strategy};
 
 use super::TransportWriter;
 use crate::driver::Driver;
@@ -47,13 +47,13 @@ impl<D: Driver> TransportWriter<D> {
         self.delivery.binding(route, message)
     }
 
-    pub(crate) fn offer(
+    pub(crate) fn submit_delivery(
         &self,
         driver: &D,
         endpoints: &EndpointTable,
         route: Route,
         message: u32,
-        offer: Offer,
+        submission: DeliverySubmission,
         bytes: Vec<u8>,
     ) -> Result<DeliveryStatus, Error> {
         let measure_output_bytes = || {
@@ -73,7 +73,7 @@ impl<D: Driver> TransportWriter<D> {
         };
 
         self.delivery
-            .offer(route, message, offer, bytes, measure_output_bytes)
+            .submit(route, message, submission, bytes, measure_output_bytes)
     }
 
     pub(crate) fn invalidate(&self, route: Route, message: u32, key: u32) -> bool {

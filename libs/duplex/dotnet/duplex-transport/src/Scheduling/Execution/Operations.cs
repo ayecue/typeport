@@ -3,7 +3,7 @@ using System;
 
 namespace Typeport.Duplex.Integration;
 
-public static class HubScheduling
+public static class HubScheduler
 {
     /// <summary>
     /// Refuses new operations from the start of a stop. If the caller awaits the result,

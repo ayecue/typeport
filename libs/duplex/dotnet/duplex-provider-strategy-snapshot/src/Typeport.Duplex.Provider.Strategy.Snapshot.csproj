@@ -3,7 +3,7 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <RootNamespace>Typeport.Duplex.Provider.Strategy.Snapshot</RootNamespace>
-    <Description>Typed keyed snapshot offers of a Typeport Duplex provider</Description>
+    <Description>Typed snapshot submissions for Typeport Duplex providers</Description>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

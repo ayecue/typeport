@@ -1,14 +1,16 @@
 use std::time::Duration;
 
-use duplex_strategy::{BindingId, Delivery, DeliveryError, FrameId, Offer, Selection, Strategy};
-use duplex_strategy_snapshot::{DeliveryPolicy, SnapshotLimits, SnapshotOptions, Snapshots};
+use duplex_strategy::{
+    BindingId, Delivery, DeliveryError, DeliverySubmission, FrameId, Selection, Strategy,
+};
+use duplex_strategy_snapshot::{DeliveryPolicy, SnapshotLimits, SnapshotOptions, SnapshotStrategy};
 
-use super::admission::RecordingAdmission;
+use super::store::StoreRecorder;
 
 pub struct SnapshotFixture {
-    pub snapshots: Snapshots,
+    pub snapshots: SnapshotStrategy,
     pub binding: BindingId,
-    pub admission: RecordingAdmission,
+    pub admission: StoreRecorder,
 }
 
 impl SnapshotFixture {
@@ -28,14 +30,17 @@ impl SnapshotFixture {
     };
 
     pub fn new(options: SnapshotOptions) -> Self {
-        Self::with_strategy(Snapshots::new(Self::LIMITS), options)
+        Self::with_strategy(SnapshotStrategy::new(Self::LIMITS), options)
     }
 
     pub fn with_policy(policy: DeliveryPolicy) -> Self {
-        Self::with_strategy(Snapshots::with_policy(Self::LIMITS, policy), Self::MANUAL)
+        Self::with_strategy(
+            SnapshotStrategy::with_policy(Self::LIMITS, policy),
+            Self::MANUAL,
+        )
     }
 
-    fn with_strategy(mut snapshots: Snapshots, options: SnapshotOptions) -> Self {
+    fn with_strategy(mut snapshots: SnapshotStrategy, options: SnapshotOptions) -> Self {
         let binding = BindingId::allocate().unwrap();
 
         snapshots.bind(binding, options).unwrap();
@@ -43,7 +48,7 @@ impl SnapshotFixture {
         Self {
             snapshots,
             binding,
-            admission: RecordingAdmission::default(),
+            admission: StoreRecorder::default(),
         }
     }
 
@@ -56,25 +61,25 @@ impl SnapshotFixture {
     }
 
     /// Returns the handle of the stored frame.
-    pub fn offer(&mut self, key: u32, bytes: usize, now: u64) -> Result<FrameId, DeliveryError> {
-        self.offer_to(self.binding, key, bytes, now)
+    pub fn submit(&mut self, key: u32, bytes: usize, now: u64) -> Result<FrameId, DeliveryError> {
+        self.submit_to(self.binding, key, bytes, now)
     }
 
-    pub fn offer_to(
+    pub fn submit_to(
         &mut self,
         binding: BindingId,
         key: u32,
         bytes: usize,
         now: u64,
     ) -> Result<FrameId, DeliveryError> {
-        let offer = Offer {
+        let submission = DeliverySubmission {
             binding,
             key,
             bytes,
             now: Duration::from_millis(now),
         };
 
-        self.snapshots.offer(offer, &mut self.admission)?;
+        self.snapshots.submit(submission, &mut self.admission)?;
 
         Ok(self.admission.stores.last().unwrap().1)
     }

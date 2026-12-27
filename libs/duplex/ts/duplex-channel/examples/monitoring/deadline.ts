@@ -9,7 +9,7 @@ export class Deadline {
     return !(this.#endMs > performance.now());
   }
 
-  /** The timer keeps the process running: an awaited shutdown would otherwise end with it, before the deadline. */
+  /** The timer prevents the process from exiting: an awaited shutdown would otherwise end with it, before the deadline. */
   wait(delayMs: number): Promise<void> {
     const remainingMs = Math.max(0, this.#endMs - performance.now());
 

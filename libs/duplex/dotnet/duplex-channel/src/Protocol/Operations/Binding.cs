@@ -37,14 +37,14 @@ public sealed class ProtocolBinding
                 count++;
             }
         }
-        var required = new HashSet<PayloadType>();
+        var payloadSet = new HashSet<PayloadType>();
         foreach (var type in definition.GetPayloads())
         {
             GetPayload(type);
-            if (!required.Add(type))
+            if (!payloadSet.Add(type))
                 throw new ArgumentException($"Repeated segment descriptor: {type.Name}.");
         }
-        if (count != this.messages.Count || required.Count != this.payloads.Count)
+        if (count != this.messages.Count || payloadSet.Count != this.payloads.Count)
             throw new ArgumentException("The binding includes operations outside its definition.");
     }
 

@@ -2,9 +2,9 @@ use duplex_core::ConnectionId;
 use typecast_binary::{BinaryReader, BinaryWriter};
 use typedef_core::Fixed32;
 
+use crate::codec::RouteCodec;
 use crate::definition::{self, Role};
 use crate::error::Error;
-use crate::wire::RouteCodec;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Route {

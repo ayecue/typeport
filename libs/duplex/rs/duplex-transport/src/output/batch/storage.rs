@@ -91,22 +91,7 @@ impl BatchStorage {
             outbox.set_ready(true);
         }
 
-        if outbox.has_runs() {
-            debug_assert_eq!(frames.len(), 1);
-
-            let bytes = &frames[0];
-
-            outbox.prepend(route, bundle, bytes);
-            self.pending_bytes += bytes.len();
-        } else {
-            for bytes in frames {
-                let start = outbox.frames().len();
-
-                outbox.frames_mut().write_raw(&bytes);
-                outbox.append(route.connection, bundle, outbox.frames().len(), start);
-                self.pending_bytes += bytes.len();
-            }
-        }
+        self.pending_bytes += outbox.prepend_delivery(route, bundle, frames);
 
         index
     }

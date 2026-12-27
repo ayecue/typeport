@@ -5,13 +5,19 @@ rs/typecast-binary-rs: none
 rs/typecast-binary-layout-rs: none
 rs/typecast-json: none
 rs/typecast-stream: none
+rs/typeport-generator-cs: none
+rs/typeport-generator-ts: none
 ts/@typeport/typecast-stream: none
+dotnet/Typeport.Typecast.Core: none
+dotnet/Typeport.Typecast.Core.Sources: none
 dotnet/Typeport.Typecast.Stream: none
 dotnet/Typeport.Typecast.Stream.Sources: none
 ---
 
-**Rust binary append encoding:** Add scoped append encoding (`Append`, `BinaryOutput`, `Encode::encode_append`, and `BinaryWriter::append` / `start_append`) in `typecast-core` and `typecast-binary`, and update `typecast-binary-rs` and `typecast-binary-layout-rs` so generated Rust binary codecs write directly into output buffers without per-item intermediate writers. Generated Rust binary modules now reference `GENERATED_CODE_1_0` on `typecast-core` and `typecast-binary`, while both crates retain their `0.1` and `0.6` markers for earlier generated modules.
+Generated Rust binary codecs append directly to the output buffer. They require the 1.0 runtime markers. The runtime still accepts modules generated for 0.1 and 0.6.
 
-**Record boundaries:** Rust `RecordStream::unread_bytes()` and TypeScript `RecordStream.isEmpty` let stream drivers distinguish clean EOF from a truncated record.
+C# and TypeScript schema generation rejects unsupported binary encoding revisions when `binary` is selected.
 
-**TypeScript and .NET stream memory bounds:** `ChunkAssembler` in `@typeport/typecast-stream` and `Typeport.Typecast.Stream` (and `.Sources`) now grows its buffer geometrically in proportion to received bytes instead of allocating the announced record limit on the first chunk. .NET `ChunkAssembler` adds an `Add` overload that copies a chunk from a `ReadOnlySpan<byte>`. .NET `RecordStream` adds `IRecordQuota`-gated `Process`, exposes `UnreadBytes`, and reclaims excess read buffers above 256 KiB once unread bytes fit in the initial buffer.
+In .NET, `default(ImportMinorMapping)` and `new ImportMinorMapping()` preserve the requested minor.
+
+Use Rust `RecordStream::unread_bytes()`, TypeScript `RecordStream.isEmpty` or .NET `RecordStream.UnreadBytes` to detect truncated input at EOF. TypeScript and .NET chunk buffers grow as bytes arrive. .NET also accepts `ReadOnlySpan<byte>` chunks and limits processing through `IRecordQuota`.

@@ -10,18 +10,44 @@ namespace Typeport.Duplex.Internal.Channel;
 internal sealed class WriteQueue
 {
     private readonly ExchangeStore store;
-    private readonly LinkedList<WriteWork> queue = new();
+    private readonly LinkedList<WriteWork> waiters = new();
+
+    // An uncontended writer never needs a list node.
+    private WriteWork? head;
     private bool draining;
 
     public WriteQueue(ExchangeStore store) => this.store = store;
 
-    public bool HasPending => queue.Count != 0;
+    public bool HasPending => head != null;
+
+    public bool IsHead(WriteWork work) => head == work;
 
     public void Add(WriteWork work)
     {
-        queue.AddLast(work.Node);
+        if (work.Entry.Store.Writes != this)
+            throw new InvalidOperationException("The write belongs to another queue.");
+        if (head == null)
+            head = work;
+        else if (head == work)
+            throw new InvalidOperationException("The write is already queued.");
+        else
+            work.AppendTo(waiters);
+
         if (!draining && store.Session is ActiveSession session && store.IsWritable)
             store.Sender.DrainQueue(store.Lifecycle, session);
+    }
+
+    public void Remove(WriteWork work)
+    {
+        if (head != work)
+        {
+            if (work.QueueNode is { } node && node.List == waiters)
+                waiters.Remove(node);
+            return;
+        }
+        head = waiters.First?.Value;
+        if (head != null)
+            waiters.RemoveFirst();
     }
 
     public void Resume(FrameOutput output)
@@ -33,9 +59,9 @@ internal sealed class WriteQueue
         {
             var session = store.Session!;
             var settings = store.Settings;
-            while (queue.First != null && store.IsWritable && !store.Sender.HasEarlierOutput)
+            while (head != null && store.IsWritable && !store.Sender.HasEarlierOutput)
             {
-                var work = queue.First.Value;
+                var work = head;
                 if (
                     !output.TryBegin(
                         session.Connection,
@@ -49,7 +75,7 @@ internal sealed class WriteQueue
                 {
                     if (store.Sender.HasEarlierOutput || !store.IsWritable)
                         return;
-                    if (queue.First != work.Node)
+                    if (head != work)
                         continue;
                     if (!work.Entry.CanWrite)
                     {
@@ -60,7 +86,7 @@ internal sealed class WriteQueue
                     {
                         if (work.IsBuilder)
                             frame.AcceptBuilder();
-                        if (!work.TryEncode(frame.Encoder, settings) || queue.First != work.Node)
+                        if (!work.TryEncode(frame.Encoder, settings) || head != work)
                             continue;
                         if (!work.Entry.CanWrite)
                         {
@@ -73,7 +99,7 @@ internal sealed class WriteQueue
                     catch (Exception error)
                     {
                         frame.Dispose();
-                        if (queue.First == work.Node)
+                        if (head == work)
                         {
                             work.Withdraw();
                             var failure = ChannelException.ConvertError(error);

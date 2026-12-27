@@ -20,7 +20,7 @@ fn should_keep_credentials_and_application_denials_out_of_both_transcripts() {
     use crate::support::local::Local;
 
     let options = TransportOptions::new()
-        .with_logging(LogLevel::Information, 8)
+        .with_logger(LogLevel::Information, 8)
         .unwrap();
     let transcripts = [("ada", "token-one"), ("other-user", "token-two")].map(|(user, token)| {
         let clock = ManualScheduler::default();
@@ -50,8 +50,8 @@ fn should_keep_credentials_and_application_denials_out_of_both_transcripts() {
         let server = far.take_log_reader().unwrap().read(8);
 
         assert_eq!((client.len(), server.len()), (1, 1));
-        assert_eq!(client[0].kind, EventKind::OpeningFailed(reason));
-        assert_eq!(server[0].kind, EventKind::HandshakeRefused(reason));
+        assert_eq!(client[0].kind, EventKind::HandshakeFailure(reason));
+        assert_eq!(server[0].kind, EventKind::HandshakeRefusal(reason));
 
         (client, server)
     });
@@ -66,7 +66,7 @@ fn should_record_only_current_health_changes_and_ignore_busy_replies() {
     use duplex_test_support::frames::Frame;
 
     let options = TransportOptions::new()
-        .with_logging(LogLevel::Information, 16)
+        .with_logger(LogLevel::Information, 16)
         .unwrap();
     let (transport, clock) =
         LifecycleDriver::create_with_options(Rc::default(), Rc::default(), options);
@@ -100,18 +100,21 @@ fn should_record_only_current_health_changes_and_ignore_busy_replies() {
     let events = transport.take_log_reader().unwrap().read(16);
 
     assert_eq!(events.len(), 3);
-    assert!(matches!(events[0].kind, EventKind::SessionActivated { .. }));
-    assert_eq!(events[1].kind, EventKind::Unhealthy);
-    assert_eq!(events[2].kind, EventKind::Recovered);
+    assert!(matches!(
+        events[0].kind,
+        EventKind::SessionActivation { .. }
+    ));
+    assert_eq!(events[1].kind, EventKind::HealthDegradation);
+    assert_eq!(events[2].kind, EventKind::HealthRecovery);
 }
 
 #[test]
-fn should_classify_an_opening_failure_by_transition_even_when_reasons_match() {
+fn should_classify_a_handshake_failure_by_transition_even_when_reasons_match() {
     use duplex_test_support::fixtures::calculator_client::{Calculation, User};
     use duplex_test_support::frames::{Frame, Version};
 
     let options = TransportOptions::new()
-        .with_logging(LogLevel::Information, 8)
+        .with_logger(LogLevel::Information, 8)
         .unwrap();
     let (transport, clock) =
         LifecycleDriver::create_with_options(Rc::default(), Rc::default(), options);
@@ -147,11 +150,11 @@ fn should_classify_an_opening_failure_by_transition_even_when_reasons_match() {
     assert_eq!(events.len(), 2);
     assert_eq!(
         events[0].kind,
-        EventKind::OpeningFailed(ErrorCode::ClosedChannel)
+        EventKind::HandshakeFailure(ErrorCode::ClosedChannel)
     );
     assert_eq!(
         events[1].kind,
-        EventKind::ChannelClosed(ErrorCode::ClosedChannel)
+        EventKind::ChannelClosure(ErrorCode::ClosedChannel)
     );
 }
 
@@ -161,7 +164,7 @@ fn should_ignore_client_retries_and_report_one_timeout() {
     use duplex_test_support::fixtures::calculator_client::User;
 
     let options = TransportOptions::new()
-        .with_logging(LogLevel::Information, 8)
+        .with_logger(LogLevel::Information, 8)
         .unwrap();
     let (transport, clock) =
         LifecycleDriver::create_with_options(Rc::default(), Rc::default(), options);
@@ -187,14 +190,17 @@ fn should_ignore_client_retries_and_report_one_timeout() {
     let events = transport.take_log_reader().unwrap().read(8);
 
     assert_eq!(events.len(), 1);
-    assert_eq!(events[0].kind, EventKind::OpeningFailed(ErrorCode::Timeout));
+    assert_eq!(
+        events[0].kind,
+        EventKind::HandshakeFailure(ErrorCode::Timeout)
+    );
     assert_eq!(events[0].session, None);
 }
 
 #[test]
 fn should_limit_the_log_to_one_reader_and_preserve_the_first_failure() {
     let options = TransportOptions::new()
-        .with_logging(LogLevel::Information, 2)
+        .with_logger(LogLevel::Information, 2)
         .unwrap();
     let (transport, clock) =
         LifecycleDriver::create_with_options(Rc::default(), Rc::default(), options);
@@ -229,7 +235,7 @@ fn should_limit_the_log_to_one_reader_and_preserve_the_first_failure() {
     assert_eq!(close.sequence, 3);
     assert_eq!(
         close.kind,
-        EventKind::ChannelClosed(ErrorCode::ConnectionLoss)
+        EventKind::ChannelClosure(ErrorCode::ConnectionLoss)
     );
     assert_eq!(close.session, Some(1));
 
@@ -240,7 +246,7 @@ fn should_limit_the_log_to_one_reader_and_preserve_the_first_failure() {
     let last = reader.read(usize::MAX)[0];
 
     assert_eq!(last.sequence, 4);
-    assert_eq!(last.kind, EventKind::TransportEnded(end));
+    assert_eq!(last.kind, EventKind::TransportEnd(end));
     assert_eq!(reader.unread_events(), 0);
 }
 
@@ -252,7 +258,7 @@ fn should_filter_before_eviction_and_keep_filtered_end() {
         assert!(
             options
                 .clone()
-                .with_logging(LogLevel::Warning, capacity)
+                .with_logger(LogLevel::Warning, capacity)
                 .is_err()
         );
     }
@@ -260,7 +266,7 @@ fn should_filter_before_eviction_and_keep_filtered_end() {
     let (transport, clock) = LifecycleDriver::create_with_options(
         Rc::default(),
         Rc::default(),
-        options.with_logging(LogLevel::Warning, 1).unwrap(),
+        options.with_logger(LogLevel::Warning, 1).unwrap(),
     );
     let channel = duplex_provider::Provider::<Calculator, _>::new(
         &transport,
@@ -281,7 +287,7 @@ fn should_filter_before_eviction_and_keep_filtered_end() {
     assert_eq!(reader.lost_events(), 0);
     assert_eq!(
         reader.read(1)[0].kind,
-        EventKind::ChannelClosed(ErrorCode::Overload)
+        EventKind::ChannelClosure(ErrorCode::Overload)
     );
     assert_eq!(
         reader.end_details().unwrap().reason,
@@ -292,7 +298,7 @@ fn should_filter_before_eviction_and_keep_filtered_end() {
 #[test]
 fn should_record_activation_before_reentrant_close() {
     let options = TransportOptions::new()
-        .with_logging(LogLevel::Information, 8)
+        .with_logger(LogLevel::Information, 8)
         .unwrap();
     let (transport, clock) =
         LifecycleDriver::create_with_options(Rc::default(), Rc::default(), options);
@@ -312,10 +318,13 @@ fn should_record_activation_before_reentrant_close() {
 
     let events = transport.take_log_reader().unwrap().read(8);
 
-    assert!(matches!(events[0].kind, EventKind::SessionActivated { .. }));
-    assert!(matches!(events[1].kind, EventKind::SessionEnded(_)));
-    assert!(matches!(events[2].kind, EventKind::ChannelClosed(_)));
-    assert!(matches!(events[3].kind, EventKind::TransportEnded(_)));
+    assert!(matches!(
+        events[0].kind,
+        EventKind::SessionActivation { .. }
+    ));
+    assert!(matches!(events[1].kind, EventKind::SessionEnd(_)));
+    assert!(matches!(events[2].kind, EventKind::ChannelClosure(_)));
+    assert!(matches!(events[3].kind, EventKind::TransportEnd(_)));
 }
 
 #[test]
@@ -330,7 +339,7 @@ fn should_publish_client_activation_and_health_before_hooks_with_only_the_log() 
         Rc::default(),
         Rc::default(),
         TransportOptions::new()
-            .with_logging(LogLevel::Information, 8)
+            .with_logger(LogLevel::Information, 8)
             .unwrap(),
     );
     let reader = Rc::new(RefCell::new(transport.take_log_reader().unwrap()));
@@ -356,7 +365,7 @@ fn should_publish_client_activation_and_health_before_hooks_with_only_the_log() 
 
             assert!(matches!(
                 activation.kind,
-                EventKind::SessionActivated { .. }
+                EventKind::SessionActivation { .. }
             ));
             assert_eq!(activation.session, Some(1));
         }
@@ -368,7 +377,7 @@ fn should_publish_client_activation_and_health_before_hooks_with_only_the_log() 
             let transition = reader.borrow_mut().read(1)[0];
 
             assert_eq!(health, Health::Unhealthy);
-            assert_eq!(transition.kind, EventKind::Unhealthy);
+            assert_eq!(transition.kind, EventKind::HealthDegradation);
             assert_eq!(transition.session, Some(1));
         }
     });
@@ -390,7 +399,7 @@ fn should_advance_session_numbers_on_relisten_even_when_activation_is_filtered()
         Rc::default(),
         Rc::default(),
         TransportOptions::new()
-            .with_logging(LogLevel::Warning, 1)
+            .with_logger(LogLevel::Warning, 1)
             .unwrap(),
     );
     let channel = duplex_provider::Provider::<Calculator, _>::new(
@@ -414,7 +423,7 @@ fn should_advance_session_numbers_on_relisten_even_when_activation_is_filtered()
     let mut reader = transport.take_log_reader().unwrap();
     let close = reader.read(1)[0];
 
-    assert_eq!(close.kind, EventKind::ChannelClosed(ErrorCode::Overload));
+    assert_eq!(close.kind, EventKind::ChannelClosure(ErrorCode::Overload));
     assert_eq!(close.session, Some(2));
     assert_eq!(reader.lost_events(), 0);
 }

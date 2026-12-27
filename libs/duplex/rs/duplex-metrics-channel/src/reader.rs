@@ -54,3 +54,7 @@ impl ChannelMetricsReader {
         sample
     }
 }
+
+#[cfg(test)]
+#[path = "tests/reader.rs"]
+mod tests;

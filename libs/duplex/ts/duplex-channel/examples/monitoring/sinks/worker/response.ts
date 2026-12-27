@@ -1,4 +1,4 @@
-import type { ProcessedBatch } from '../../processing/processed.js';
+import type { ProcessedBatch } from '../../processing/result.js';
 
 /** Acknowledges one batch. */
 export interface WorkerResponse {

@@ -13,8 +13,8 @@ internal sealed class ExchangeStore
     private readonly HashSet<Inbound> draining = new();
     private readonly Stack<uint> available = new();
     private uint next;
-    private int incoming;
-    private int responding;
+    private int inputCount;
+    private int activeResponseCount;
     private readonly HubShutdownRegistration registration;
     private int openCount;
     private bool isClosed;
@@ -30,7 +30,7 @@ internal sealed class ExchangeStore
         Lifecycle = lifecycle;
         Hub = hub;
         Settings = settings;
-        Deadlines = new Deadlines(hub);
+        Deadlines = new DeadlineSchedule(hub);
         Writes = new WriteQueue(this);
         registration = new HubShutdownRegistration(hub, CloseOnShutdown);
     }
@@ -39,7 +39,7 @@ internal sealed class ExchangeStore
     public ChannelLifecycle Lifecycle { get; }
     public Hub Hub { get; }
     public ChannelSettings Settings { get; }
-    public Deadlines Deadlines { get; }
+    public DeadlineSchedule Deadlines { get; }
     public WriteQueue Writes { get; }
     public ActiveSession? Session { get; private set; }
     public bool IsClosed => isClosed || registration.IsClosed;
@@ -53,7 +53,7 @@ internal sealed class ExchangeStore
     public int CallCount => calls.Count;
     public int RequestCount => requests.Count;
 
-    public int CountWaitingStreams()
+    public int CountStreamsAwaitingCredit()
     {
         var count = 0;
         foreach (var call in calls.Values)
@@ -91,13 +91,13 @@ internal sealed class ExchangeStore
 
     public bool TryReserveInput()
     {
-        if (incoming >= Settings.MaxIncoming)
+        if (inputCount >= Settings.MaxIncoming)
             return false;
-        incoming++;
+        inputCount++;
         return true;
     }
 
-    public void ReleaseInput() => incoming--;
+    public void ReleaseInput() => inputCount--;
 
     public void Add(Inbound request)
     {
@@ -152,9 +152,9 @@ internal sealed class ExchangeStore
 
     public bool TryStart()
     {
-        if (responding >= Settings.MaxActive)
+        if (activeResponseCount >= Settings.MaxActive)
             return false;
-        responding++;
+        activeResponseCount++;
         return true;
     }
 
@@ -164,11 +164,11 @@ internal sealed class ExchangeStore
             return;
         requests.Remove(request.Id);
         if (request.IsResponding)
-            responding--;
+            activeResponseCount--;
     }
 
     /// <summary>Ends every request of the peer and fails blocked writes. Calls can still settle.</summary>
-    public void StopWriting(ErrorCode reason)
+    public void Stop(ErrorCode reason)
     {
         Deadlines.Clear();
         var error = ChannelException.CreateChannelEnd(reason);

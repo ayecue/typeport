@@ -3,10 +3,10 @@ use std::ops::Range;
 use typecast_binary::BinaryReader;
 
 use super::MessageKey;
+use crate::codec::ViolationCodec;
 use crate::definition::{ErrorCode, FrameKind};
 use crate::error::{DecodeFailure, Error};
 use crate::frame::{Control, MessageSegment, Rejection};
-use crate::wire::ViolationCodec;
 
 pub(in crate::frame) const DECLARED_FAILURE: u32 = 0;
 

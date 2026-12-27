@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use duplex_strategy::{
-    Admission, BindingId, Delivery, DeliveryError, FrameId, Offer, Selection, Strategy,
+    BindingId, Delivery, DeliveryError, DeliverySubmission, FrameId, FrameStorage, Selection,
+    Strategy,
 };
 
 use crate::limits::{SnapshotLimits, SnapshotOptions};
@@ -9,13 +10,13 @@ use crate::policy::{DeliveryPolicy, Update};
 use crate::stats::SnapshotStats;
 use crate::store::Store;
 
-pub struct Snapshots {
+pub struct SnapshotStrategy {
     policy: DeliveryPolicy,
     limits: SnapshotLimits,
     store: Store,
 }
 
-impl Snapshots {
+impl SnapshotStrategy {
     pub fn new(limits: SnapshotLimits) -> Self {
         Self::with_policy(limits, Update::propose)
     }
@@ -29,7 +30,7 @@ impl Snapshots {
     }
 }
 
-impl Strategy for Snapshots {
+impl Strategy for SnapshotStrategy {
     type Options = SnapshotOptions;
     type Stats = SnapshotStats;
 
@@ -55,7 +56,7 @@ impl Strategy for Snapshots {
     }
 }
 
-impl Delivery for Snapshots {
+impl Delivery for SnapshotStrategy {
     fn is_ready(&self) -> bool {
         self.store.is_ready()
     }
@@ -64,15 +65,19 @@ impl Delivery for Snapshots {
         self.store.deadline()
     }
 
-    fn offer(&mut self, offer: Offer, admission: &mut dyn Admission) -> Result<(), DeliveryError> {
+    fn submit(
+        &mut self,
+        submission: DeliverySubmission,
+        storage: &mut dyn FrameStorage,
+    ) -> Result<(), DeliveryError> {
         let update = self
             .store
-            .describe(offer)
+            .describe(submission)
             .ok_or(DeliveryError::Unavailable)?;
         let proposal = (self.policy)(update);
 
         self.store
-            .admit(offer.binding, &update, proposal, self.limits, admission)
+            .apply(submission.binding, &update, proposal, self.limits, storage)
     }
 
     fn advance(&mut self, now: Duration, discard: &mut dyn FnMut(FrameId)) {

@@ -32,7 +32,7 @@ public sealed partial class HttpProvider
         {
             using var request = CancellationTokenSource.CreateLinkedTokenSource(
                 token,
-                session.Closed
+                session.CloseToken
             );
             var cancellation = request.Token;
             try
@@ -113,13 +113,13 @@ public sealed partial class HttpProvider
         {
             while (true)
             {
-                var remaining = limit - (int)buffer.Length;
+                var remainingBytes = limit - (int)buffer.Length;
                 var bytes = await exchange
-                    .Input.ReadAsync(chunk, 0, Math.Min(chunk.Length, remaining + 1), token)
+                    .Input.ReadAsync(chunk, 0, Math.Min(chunk.Length, remainingBytes + 1), token)
                     .ConfigureAwait(false);
                 if (bytes == 0)
                     break;
-                if (bytes > remaining)
+                if (bytes > remainingBytes)
                 {
                     exchange.StatusCode = 413;
                     return null;

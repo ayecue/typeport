@@ -5,7 +5,7 @@ use futures_channel::{mpsc, oneshot};
 
 use super::listener::BootstrapSubscription;
 use super::scope::PanicRegistry;
-use super::{BootstrapError, BootstrapPorts, WorkerListener, WorkerScope};
+use super::{BootstrapError, BootstrapPortTable, WorkerListener, WorkerScope};
 
 /// Receives the ports that a host transfers to this worker.
 pub struct WorkerBootstrap;
@@ -16,7 +16,7 @@ impl WorkerBootstrap {
     /// `configure` claims every transferred port and registers its channels. The ports start
     /// after it returns. The future ignores later bootstraps; use [`Self::listen`] to accept them.
     pub fn accept<H: 'static, E: 'static>(
-        configure: impl FnOnce(&mut BootstrapPorts) -> Result<H, E> + 'static,
+        configure: impl FnOnce(&mut BootstrapPortTable) -> Result<H, E> + 'static,
     ) -> impl Future<Output = Result<WorkerScope<H>, BootstrapError<E>>> {
         let (sender, receiver) = oneshot::channel();
         let setup = Cell::new(Some((configure, sender)));
@@ -45,7 +45,7 @@ impl WorkerBootstrap {
 
     /// Accepts any number of hosts. Each bootstrap yields its own scope.
     pub fn listen<H: 'static, E: 'static>(
-        configure: impl Fn(&mut BootstrapPorts) -> Result<H, E> + 'static,
+        configure: impl Fn(&mut BootstrapPortTable) -> Result<H, E> + 'static,
     ) -> WorkerListener<H, E> {
         let (sender, receiver) = mpsc::unbounded();
         let subscription = BootstrapSubscription::install(move |message| {

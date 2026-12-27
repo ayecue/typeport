@@ -45,14 +45,14 @@ class PackageFolder {
     this.packTools();
   }
 
-  packAll(only) {
-    if (!only) this.packCrates();
-    if (!only || only === 'npm') {
+  packPackages(target) {
+    if (!target) this.packCrates();
+    if (!target || target === 'npm') {
       this.packNpmRuntimes();
       this.run('pnpm', ['pack', '--pack-destination', this.path], join(repository, 'apps/cli/npm/cli'));
       this.packPlatforms();
     }
-    if (!only || only === 'nuget') {
+    if (!target || target === 'nuget') {
       this.packNugetRuntimes();
       this.packTools();
     }
@@ -201,7 +201,7 @@ try {
   if (options.prebuilt) {
     packageFolder.packPrebuilt();
   } else {
-    packageFolder.packAll(options.only);
+    packageFolder.packPackages(options.only);
   }
 } finally {
   packageFolder.removeScratch();

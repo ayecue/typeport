@@ -18,8 +18,12 @@ impl<P: Peer<Side = ProviderSide>> Catalog<P> {
         Self::resolve_limit(validates, M::REQUIREMENTS.limit as usize)
     }
 
-    pub fn resolve_limit(_validates: bool, _declared: usize) -> usize {
-        // The declared per-type byte limit applies to client output only.
+    pub fn resolve_limit(_validates: bool, _declared_limit: usize) -> usize {
+        // The declared_limit per-type byte limit applies to client output only.
         usize::MAX
     }
 }
+
+#[cfg(test)]
+#[path = "tests/catalog.rs"]
+mod tests;

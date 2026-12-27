@@ -1,11 +1,13 @@
 import { Bundle, type DeliveryStatus, type StrategyType } from '@typeport/duplex-strategy';
+import type { BinaryWriter } from '@typeport/typecast-binary';
 import { ErrorCode, type Role } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { ChannelError } from '../../errors/channel.js';
+import type { FrameEncoder } from '../../frame/encoder.js';
 import { FrameReader } from '../../frame/reader.js';
 import type { Route } from '../../frame/route.js';
 import type { TransportWriter } from '../../output/writer.js';
-import { FramePermit, type WritePermit } from './permit.js';
+import { PermitSlot, type WritePermit } from './permit.js';
 
 /** Only the connection ID can change during an endpoint's lifetime. */
 export class EndpointWriter {
@@ -14,25 +16,30 @@ export class EndpointWriter {
   readonly #writer: TransportWriter;
   readonly #isAttached: () => boolean;
   #route: Route | undefined;
-  #permit: FramePermit | undefined;
+  readonly #slot: PermitSlot;
   #ownsBuildSlot = false;
-  readonly #releasePermit = (): void => {
-    this.#permit = undefined;
-  };
 
   constructor(channel: number, role: Role, writer: TransportWriter, isAttached: () => boolean) {
     this.#channel = channel;
     this.#role = role;
     this.#writer = writer;
+    this.#slot = new PermitSlot(role, writer);
     this.#isAttached = isAttached;
   }
 
   #getRoute(connection: number | undefined): Route {
+    const route = this.#route;
+
+    if (route !== undefined && route.connection === connection) {
+      if (!this.#isAttached()) throw ChannelError.createUnavailable();
+
+      return route;
+    }
+
     if (connection !== undefined && (!Number.isInteger(connection) || connection < 1 || connection > 0xffff_ffff))
       throw new RangeError('Expected a nonzero 32-bit connection ID');
     if (!this.#isAttached()) throw ChannelError.createUnavailable();
-    if (this.#route === undefined || this.#route.connection !== connection)
-      this.#route = Object.freeze({ from: this.#role, channel: this.#channel, connection });
+    this.#route = Object.freeze({ from: this.#role, channel: this.#channel, connection });
 
     return this.#route;
   }
@@ -82,15 +89,47 @@ export class EndpointWriter {
     maxFrame: number,
     resume = false
   ): WritePermit | undefined {
+    const target = this.#tryBeginFrame(connection, bundle, minor, maxFrame, resume);
+
+    return target === undefined ? undefined : this.#slot.begin(target);
+  }
+
+  /** Synchronously encode one segment. The callback reports whether to schedule a stream write. */
+  tryWriteSegment(
+    connection: number,
+    bundle: Bundle,
+    minor: number,
+    maxFrame: number,
+    encode: (source: BinaryWriter) => boolean,
+    verify?: () => void
+  ): boolean {
+    const target = this.#tryBeginFrame(connection, bundle, minor, maxFrame, false);
+
+    if (target === undefined) return false;
+    this.#slot.writeSegment(target, encode, verify);
+
+    return true;
+  }
+
+  #tryBeginFrame(
+    connection: number | undefined,
+    bundle: Bundle,
+    minor: number,
+    maxFrame: number,
+    resume: boolean
+  ): FrameEncoder | undefined {
     const route = this.#getRoute(connection);
-    const selected = bundle === Bundle.COMMON ? bundle : Bundle.createWithKey(Bundle.getId(bundle));
 
-    if (resume && this.#writer.hasWaitingWriters(route)) return undefined;
-    if (!this.hasCapacity) return undefined;
+    // The common bundle needs no user property read between route lookup and the capacity probe.
+    if (bundle !== Bundle.COMMON || resume) {
+      if (bundle !== Bundle.COMMON) bundle = Bundle.createWithKey(Bundle.getId(bundle));
+      if (resume && this.#writer.hasWaitingWriters(route)) return undefined;
+      if (!this.#isAttached()) return undefined;
+    }
 
-    const encoder = this.#writer.beginAfterCapacityCheck(route, selected, minor, maxFrame);
+    if (!this.#writer.hasCapacity || !this.#isAttached()) return undefined;
 
-    return (this.#permit = new FramePermit(this.#role, encoder, this.#writer, this.#releasePermit));
+    return this.#writer.beginAfterCapacityCheck(route, bundle, minor, maxFrame);
   }
 
   begin(connection: number, bundle: Bundle, minor: number, maxFrame: number): WritePermit {
@@ -117,11 +156,11 @@ export class EndpointWriter {
     return this.#writer.getDeliveryLimit(this.#getRoute(connection), type, key);
   }
 
-  offerDelivery(connection: number, type: number, key: number, frame: Uint8Array): DeliveryStatus {
+  submitDelivery(connection: number, type: number, key: number, frame: Uint8Array): DeliveryStatus {
     if (frame[0] !== FrameKind.Message || FrameReader.getEnd(frame, 0) !== frame.length)
       throw new TypeError('Expected a single delivery message');
 
-    return this.#writer.offerDelivery(this.#getRoute(connection), type, key, frame);
+    return this.#writer.submitDelivery(this.#getRoute(connection), type, key, frame);
   }
 
   invalidateDelivery(connection: number, type: number, key: number): boolean {
@@ -149,6 +188,6 @@ export class EndpointWriter {
 
   revoke(): void {
     this.releaseBuildSlot();
-    this.#permit?.discard();
+    this.#slot.revoke();
   }
 }

@@ -221,9 +221,9 @@ public static class Login
 
 public class ServiceRouter : global::Typeport.Duplex.ProviderRouter
 {
-    public virtual global::System.Threading.Tasks.ValueTask<global::Typeport.Duplex.OpenDecision<Session, Denial>> HandleOpen(Credentials open, global::System.Threading.CancellationToken cancellation) => throw new global::Typeport.Duplex.UnhandledRequestException();
+    public virtual global::System.Threading.Tasks.ValueTask<global::Typeport.Duplex.HandshakeDecision<Session, Denial>> HandleHandshake(Credentials open, global::System.Threading.CancellationToken cancellation) => throw new global::Typeport.Duplex.UnhandledRequestException();
 
-    public override async global::System.Threading.Tasks.ValueTask<global::Typeport.Duplex.OpeningDecision> DecideAsync(object? open, global::System.Threading.CancellationToken cancellation) => await HandleOpen((Credentials)open!, cancellation).ConfigureAwait(false);
+    public override async global::System.Threading.Tasks.ValueTask<global::Typeport.Duplex.HandshakeValidationOutcome> ValidateAsync(object? open, global::System.Threading.CancellationToken cancellation) => await HandleHandshake((Credentials)open!, cancellation).ConfigureAwait(false);
 
     public virtual global::System.Threading.Tasks.ValueTask<string> HandleWhoami(Whoami message, global::Typeport.Duplex.IRequestContext<string> context) => throw new global::Typeport.Duplex.UnhandledRequestException();
 

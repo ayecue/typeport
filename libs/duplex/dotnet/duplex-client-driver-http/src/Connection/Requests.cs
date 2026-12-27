@@ -11,7 +11,7 @@ namespace Typeport.Duplex.Client.Driver.Http;
 
 public sealed partial class HttpDriver
 {
-    private void StartPosting()
+    private void Start()
     {
         if (posting)
             return;
@@ -50,7 +50,7 @@ public sealed partial class HttpDriver
                         IsClosed
                         || (
                             posts.Count == 0
-                            && (options.Mode == HttpMode.LongPoll || received == acknowledged)
+                            && (options.Mode == HttpMode.LongPoll || receivedCursor == ackdCursor)
                         )
                     )
                     {
@@ -58,7 +58,7 @@ public sealed partial class HttpDriver
                         return;
                     }
                     body = TakePost();
-                    cursor = received;
+                    cursor = receivedCursor;
                 }
                 using var request = CreateRequest(HttpMethod.Post, options.Address, cursor);
                 request.Content = new ByteArrayContent(body);
@@ -85,8 +85,8 @@ public sealed partial class HttpDriver
                 {
                     if (IsClosed)
                         return;
-                    acknowledged = cursor;
-                    queued -= body.Length;
+                    ackdCursor = cursor;
+                    queuedBytes -= body.Length;
                     resume = notify && body.Length != 0;
                     if (body.Length != 0)
                         capacityChanged = !resume;

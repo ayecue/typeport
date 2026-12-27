@@ -64,7 +64,7 @@ impl<D: Driver> TransportState<D> {
         self.writer.delivery_binding(route, message)
     }
 
-    pub(crate) fn offer(
+    pub(crate) fn submit(
         &self,
         route: Route,
         message: u32,
@@ -74,12 +74,12 @@ impl<D: Driver> TransportState<D> {
     ) -> Result<DeliveryStatus, Error> {
         self.check_output()?;
 
-        let result = self.writer.offer(
+        let result = self.writer.submit_delivery(
             &self.driver,
             &self.endpoints,
             route,
             message,
-            duplex_strategy::Offer {
+            duplex_strategy::DeliverySubmission {
                 binding,
                 key,
                 bytes: bytes.len(),

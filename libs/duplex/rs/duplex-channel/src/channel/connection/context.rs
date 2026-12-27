@@ -8,7 +8,7 @@ use crate::endpoint::Continuation;
 
 pub(in crate::channel::connection) struct ConnectionContext {
     pub(super) continuation: Continuation,
-    pub(super) claimed_id: Option<u32>,
+    pub(super) client_request_id: Option<u32>,
     pub(in crate::channel::connection) activity: ActivityTracker,
 
     next_epoch: u64,
@@ -24,7 +24,7 @@ impl ConnectionContext {
     ) -> Self {
         Self {
             continuation,
-            claimed_id: None,
+            client_request_id: None,
             activity: ActivityTracker::new(health_check),
 
             next_epoch: 1,
@@ -62,7 +62,7 @@ impl ConnectionContext {
 
     pub(in crate::channel::connection) fn end_session(&mut self) -> u64 {
         self.generation = None;
-        self.claimed_id = None;
+        self.client_request_id = None;
 
         self.advance_attempt()
     }

@@ -6,7 +6,7 @@ using Typeport.Duplex.Integration;
 
 namespace Typeport.Duplex;
 
-/// <summary>Shared channel operations. A role owns activation and its opening policy.</summary>
+/// <summary>Shared channel operations. A role owns activation and its handshake policy.</summary>
 public abstract class DuplexChannel : IObservedChannel
 {
     private readonly EndpointHandle endpoint;
@@ -68,8 +68,8 @@ public abstract class DuplexChannel : IObservedChannel
         where TStrategy : class, Strategy.IDeliveryStrategy<TOptions> =>
         endpoint.BindDelivery<TStrategy, TOptions>(type, options);
 
-    public Strategy.DeliveryStatus OfferDelivery<T>(T message)
-        where T : Message, ISnapshotMessage => endpoint.OfferDelivery(message);
+    public Strategy.DeliveryStatus SubmitDelivery<T>(T message)
+        where T : Message, ISnapshotMessage => endpoint.SubmitDelivery(message);
 
     public bool InvalidateDelivery(MessageType type, uint key) =>
         endpoint.InvalidateDelivery(type, key);

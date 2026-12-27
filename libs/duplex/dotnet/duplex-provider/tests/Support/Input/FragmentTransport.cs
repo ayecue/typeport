@@ -2,10 +2,10 @@ using Typeport.Duplex.TestSupport;
 
 namespace Typeport.Duplex.Tests;
 
-public abstract class FragmentTransport
+internal class FragmentTransport
 {
-    private protected readonly Hub hub = TransportSetup.CreateHub(() => 0);
-    private protected readonly Transport transport;
+    internal readonly Hub hub = TransportSetup.CreateHub(() => 0);
+    internal readonly Transport transport;
 
-    private protected FragmentTransport() => transport = new Transport(hub, new MemoryDriver());
+    internal FragmentTransport() => transport = new Transport(hub, new MemoryDriver());
 }

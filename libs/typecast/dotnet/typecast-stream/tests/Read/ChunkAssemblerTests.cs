@@ -27,7 +27,7 @@ public class ChunkAssemblerTests
     }
 
     [Fact]
-    public void ShouldJoinTheChunksOfARecord()
+    public void should_join_the_chunks_of_a_record()
     {
         var outcomes = AddAll(
             new ChunkAssembler(),
@@ -42,7 +42,7 @@ public class ChunkAssemblerTests
     }
 
     [Fact]
-    public void ShouldReadTheLimitFromOnlyTheFirstChunkOfEachRecord()
+    public void should_read_the_limit_from_only_the_first_chunk_of_each_record()
     {
         var firsts = new List<byte[]>();
 
@@ -66,7 +66,7 @@ public class ChunkAssemblerTests
     }
 
     [Fact]
-    public void ShouldDropARefusedRecordUpToItsLastChunk()
+    public void should_drop_a_refused_record_up_to_its_last_chunk()
     {
         var outcomes = AddAll(
             new ChunkAssembler(),
@@ -81,7 +81,7 @@ public class ChunkAssemblerTests
     }
 
     [Fact]
-    public void ShouldDropARecordThatOutgrowsItsLimitUpToItsLastChunk()
+    public void should_drop_a_record_that_outgrows_its_limit_up_to_its_last_chunk()
     {
         var outcomes = AddAll(
             new ChunkAssembler(),
@@ -101,7 +101,7 @@ public class ChunkAssemblerTests
     }
 
     [Fact]
-    public void ShouldStartANewRecordOnceCleared()
+    public void should_start_a_new_record_once_cleared()
     {
         var assembler = new ChunkAssembler();
 

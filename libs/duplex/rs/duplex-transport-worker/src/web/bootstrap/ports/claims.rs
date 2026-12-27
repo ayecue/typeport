@@ -1,4 +1,4 @@
-use duplex_transport::{DriverRoles, Transport};
+use duplex_transport::{DriverCapabilities, Transport};
 
 use super::StartableTransport;
 use crate::web::bootstrap::error::{ClaimError, InvalidBootstrap};
@@ -7,13 +7,13 @@ use crate::web::message_port::{OwnedPort, TransportOwner};
 use crate::{PostMessageDriver, TransportSetup, WorkerFamily};
 
 /// The ports of one bootstrap. Claim each with the roles that this worker plays on it.
-pub struct BootstrapPorts {
+pub struct BootstrapPortTable {
     main: Option<OwnedPort>,
     channels: Vec<(u32, OwnedPort)>,
     owners: Vec<Box<dyn StartableTransport>>,
 }
 
-impl BootstrapPorts {
+impl BootstrapPortTable {
     pub(super) fn new(
         main: OwnedPort,
         channels: &[u32],
@@ -45,17 +45,17 @@ impl BootstrapPorts {
         self.channels.iter().any(|(id, _)| *id == channel)
     }
 
-    pub fn claim_main<R: DriverRoles<Family = WorkerFamily>>(
+    pub fn claim_main<R: DriverCapabilities<TransportKind = WorkerFamily>>(
         &mut self,
         attachment: R,
         setup: impl Into<TransportSetup>,
     ) -> Result<Transport<PostMessageDriver<R>>, ClaimError> {
-        let port = self.main.take().ok_or(ClaimError::MainClaimed)?;
+        let port = self.main.take().ok_or(ClaimError::MainPortClaimed)?;
 
         Ok(self.prepare(port, attachment, setup.into()))
     }
 
-    pub fn claim_channel<R: DriverRoles<Family = WorkerFamily>>(
+    pub fn claim_channel<R: DriverCapabilities<TransportKind = WorkerFamily>>(
         &mut self,
         channel: u32,
         attachment: R,
@@ -71,7 +71,7 @@ impl BootstrapPorts {
         Ok(self.prepare(port, attachment, setup.into()))
     }
 
-    fn prepare<R: DriverRoles<Family = WorkerFamily>>(
+    fn prepare<R: DriverCapabilities<TransportKind = WorkerFamily>>(
         &mut self,
         port: OwnedPort,
         attachment: R,

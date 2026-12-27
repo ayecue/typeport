@@ -15,20 +15,20 @@ pub(in crate::channel) struct ControlOutput {
 }
 
 impl ControlOutput {
-    pub(in crate::channel) fn opening_state(
+    pub(in crate::channel) fn handshake_state(
         &self,
-        phase: duplex_transport::OpeningState,
-    ) -> Result<duplex_transport::OpeningState, duplex_transport::Busy> {
-        use duplex_transport::OpeningState;
+        phase: duplex_transport::HandshakeState,
+    ) -> Result<duplex_transport::HandshakeState, duplex_transport::Busy> {
+        use duplex_transport::HandshakeState;
 
-        if matches!(phase, OpeningState::Opening | OpeningState::Listening)
+        if matches!(phase, HandshakeState::InFlight | HandshakeState::Idle)
             && self
                 .handshake
                 .try_borrow()
                 .map_err(|_| duplex_transport::Busy)?
                 .is_some()
         {
-            return Ok(OpeningState::AwaitingOutput);
+            return Ok(HandshakeState::Processing);
         }
 
         Ok(phase)

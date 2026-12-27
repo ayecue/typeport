@@ -5,7 +5,7 @@ namespace Typeport.Typedef.Core.Tests.Validation;
 public class ValidationTests
 {
     [Fact]
-    public void ShouldNameTheRequirementAndThePath()
+    public void should_name_the_requirement_and_the_path()
     {
         var error = new ValidationException(Requirement.MaxLength, [1u, 2u]);
 

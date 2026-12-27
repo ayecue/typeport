@@ -3,9 +3,9 @@ import { VersionNumber, VersionTable, type OpenControl } from '@typeport/duplex-
 import { MigrationCatalog } from '../migration/catalog.js';
 import type { MigrationPath } from '../migration/path.js';
 import type { MigrationTable } from '../migration/table.js';
-import type { OpenCandidate } from './candidate.js';
+import type { HandshakeCandidate } from './candidate.js';
 
-export interface OpenCompatibility {
+export interface HandshakeCompatibility {
   readonly flavour: VersionTable;
   readonly path: MigrationPath | undefined;
   readonly refusalReason: ErrorCode | undefined;
@@ -21,7 +21,7 @@ export class Negotiation {
     this.#migrations = migrations;
   }
 
-  resolveVersions(open: OpenControl): OpenCompatibility {
+  resolveVersions(open: OpenControl): HandshakeCompatibility {
     const nativeMajor = this.#flavour.version.major;
 
     if (open.protocol.major === nativeMajor) return Negotiation.#checkVersions(open, this.#flavour, undefined);
@@ -35,7 +35,7 @@ export class Negotiation {
     return Negotiation.#checkVersions(open, new VersionTable(version, versions), path);
   }
 
-  createCandidate(open: OpenControl, { flavour, path }: OpenCompatibility): OpenCandidate {
+  createCandidate(open: OpenControl, { flavour, path }: HandshakeCompatibility): HandshakeCandidate {
     const note = flavour.getVersionInfo(open.protocol.minor)?.deprecationNote;
     const protocol = VersionNumber.selectLowerMinor(open.protocol, flavour.version);
 
@@ -49,7 +49,11 @@ export class Negotiation {
     };
   }
 
-  static #checkVersions(open: OpenControl, flavour: VersionTable, path: MigrationPath | undefined): OpenCompatibility {
+  static #checkVersions(
+    open: OpenControl,
+    flavour: VersionTable,
+    path: MigrationPath | undefined
+  ): HandshakeCompatibility {
     return { flavour, path, refusalReason: Negotiation.#findRefusalReason(open, flavour) };
   }
 

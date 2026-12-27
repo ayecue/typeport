@@ -1,45 +1,22 @@
 # Typeport.Duplex.Client.Driver.Http
 
-Portable `HttpClient` driver (`netstandard2.1`) for client channels, including reverse requests.
-Choose the same `HttpMode.LongPoll`, `HttpMode.Events` or `HttpMode.Stream` as the provider.
+Use the provider's base URL and [HTTP mode](https://www.nuget.org/packages/Typeport.Duplex.Transport.Http). `HttpDriver` adds the GET suffix for `Events` or `Stream`.
 
 ```csharp
 using Typeport.Duplex;
 using Typeport.Duplex.Client.Driver.Http;
 using Typeport.Duplex.IO.Http;
 
-// Run on the hub owner. Keep the owner alive through the application's last exchange.
-var driver = new HttpDriver(new HttpOptions(new Uri("https://example.org/duplex"), HttpMode.Events));
-var owner = Transport.Prepare(hub, driver);
-try
-{
-    var user = new UserChannel(owner.Transport, new UserRouter());
-    owner.Start();
-}
-catch
-{
-    owner.Dispose();
-    throw;
-}
+var hub = new Hub();
+var options = new ClientHttpOptions(new Uri("https://example.org/duplex"), HttpMode.Events);
+using var owner = Transport.Prepare(hub, new HttpDriver(options));
+var user = new UserChannel(owner.Transport, new UserRouter());
+owner.Start();
+// Call hub.RunReadyWork() each turn of the host loop within this scope.
 ```
 
-Dispose `owner` on the hub when finished. Disposal aborts active requests and discards queued output.
-Disposing a started driver directly posts `ConnectionLoss` to the hub.
-The default driver owns its HTTP client and disables redirects. A supplied `HttpClient` remains
-caller-owned: disable automatic redirects, retries and default Duplex headers. Allow concurrent
-GET and POST requests and use a handler that streams response bodies and supports cancellation.
-The driver requires a native HTTP implementation; browser WebGL needs a separate bridge.
+Dispose `owner` on the hub thread after the last exchange. Disposal cancels requests and drops queued output. Writes are untracked. POSTs run serially without retries. POST, record and queue limits default to 16 MiB each. The queue includes the active POST.
 
-Each of `maxPostBytes`, `maxQueuedBytes` and `maxRecordBytes` defaults to 16 MiB. The first two
-include length headers, including the active POST. The last bounds the binary record including
-its sequence or the decoded event batch. A refused submission ends the connection with `Overload`.
-POSTs are serialized and never retried. A streaming client can send an empty POST to acknowledge
-received records. When an event or binary stream ends cleanly, the client opens another GET with
-the same transport ID only if the receive cursor advanced during that GET. Heartbeats or duplicates
-alone end the transport at EOF. Long polling continues even after an empty response.
+If you supply `HttpClient`, you own it. Disable redirects, retries and default Duplex headers. Allow concurrent GET and POST, cancellation and streamed responses. WebGL requires a separate HTTP bridge.
 
-The driver is persistent, uses a default 16,384-item stream window and reports untracked submissions.
-An empty queue gives no guarantee of remote processing.
-
-`Typeport.Duplex.Client.Driver.Http.Sources` contains the same library as C# sources, for projects that
-compile it into their own assembly, such as Unity plugins.
+After clean EOF, a streaming GET reopens only if the [receive cursor](https://github.com/ayecue/typeport/blob/main/docs/duplex-flow-control.md#http-receive-cursor) advanced. Empty long polls always repeat.

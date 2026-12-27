@@ -1,9 +1,10 @@
+import { DeliveryStatus } from '@typeport/duplex-strategy';
 import { Relay } from '@typeport/duplex-relay';
 import { startTransport } from '../support/transport.js';
 import * as tracking from '../tracking.client.generated.js';
 import { TrackerChannel, Status } from '../tracking.provider.generated.js';
 import { createObserver, createTracker, deliverTracking, Tracker } from '../support/tracking.js';
-import { Snapshots } from '@typeport/duplex-strategy-snapshot';
+import { SnapshotStrategy } from '@typeport/duplex-strategy-snapshot';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConnectionStateKind } from '../../src/connection/state.js';
@@ -52,7 +53,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('a transport', () => {
-  it('should_complete_competing_bundles_during_continuous_writes', async () => {
+  it('should complete competing bundles during continuous writes', async () => {
     const { driver, transport, user } = await connectClient({ metrics: collectTransportMetrics });
     const relay = Relay.attach(transport, client.Calculation.channelId, Role.Provider, Bundle.createWithKey(2));
     const log = new client.Log({ text: 'x'.repeat(64000) });
@@ -85,7 +86,7 @@ describe('a transport', () => {
     }
   });
 
-  it('should_resume_reverse_reads_during_graceful_shutdown', async () => {
+  it('should resume reverse reads during graceful shutdown', async () => {
     const driver = new MemoryDriver();
     const resume = vi.spyOn(driver, 'resume');
     const transport = startTransport(driver);
@@ -109,7 +110,7 @@ describe('a transport', () => {
     }
   });
 
-  it('should_use_one_capacity_decision_for_a_relay_close', async () => {
+  it('should use one capacity decision for a relay close', async () => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver);
     const relay = Relay.attach(transport, client.Calculation.channelId, Role.Provider);
@@ -133,7 +134,7 @@ describe('a transport', () => {
     }
   });
 
-  it('should_acknowledge_a_synchronous_record_before_a_pending_sibling', async () => {
+  it('should acknowledge a synchronous record before a pending sibling', async () => {
     const driver = new MemoryDriver();
     const ready = vi.spyOn(driver, 'isWritable', 'get').mockReturnValue(false);
     const transport = startTransport(driver, { metrics: collectTransportMetrics });
@@ -182,13 +183,13 @@ describe('a transport', () => {
     }
   });
 
-  it('should_protect_relay_reservations_from_snapshot_growth', async () => {
+  it('should protect relay reservations from snapshot growth', async () => {
     const { driver, transport, observer } = await createObserver();
     const limits = { keys: 4, bytes: 4096, updateBytes: 2048 };
 
-    transport.registerStrategy(new Snapshots(limits));
-    observer.bindDelivery(tracking.Position, Snapshots, { limits, maxAge: 5000 });
-    observer.offerDelivery(new tracking.Position({ entityId: 0, text: 'a' }));
+    transport.registerStrategy(new SnapshotStrategy(limits));
+    observer.bindDelivery(tracking.Position, SnapshotStrategy, { limits, maxAge: 5000 });
+    observer.submitDelivery(new tracking.Position({ entityId: 0, text: 'a' }));
 
     const relay = Relay.attach(transport, client.Calculation.channelId, Role.Provider);
     const forward = vi.spyOn(RelayRegistration.prototype, 'forward');
@@ -198,8 +199,8 @@ describe('a transport', () => {
       driver.queuedBytes = (16 << 20) - 1024;
       relay.port.postMessage(encode(createBatch(Role.Provider, CONNECTION, logFrame('x'.repeat(2000)))));
       await vi.waitFor(() => expect(forward).toHaveBeenCalledOnce());
-      expect(observer.offerDelivery(new tracking.Position({ entityId: 0, text: 'b' }))).toBe('replaced');
-      expect(() => observer.offerDelivery(new tracking.Position({ entityId: 1, text: 'c' }))).toThrow();
+      expect(observer.submitDelivery(new tracking.Position({ entityId: 0, text: 'b' }))).toBe(DeliveryStatus.Replaced);
+      expect(() => observer.submitDelivery(new tracking.Position({ entityId: 1, text: 'c' }))).toThrow();
       driver.queuedBytes = 0;
       driver.resumeWrites();
       await transport.drain();
@@ -210,7 +211,7 @@ describe('a transport', () => {
     }
   });
 
-  it('should_reserve_capacity_for_large_relay_batches', async () => {
+  it('should reserve capacity for large relay batches', async () => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver);
     const large = Relay.attach(transport, client.Calculation.channelId, Role.Provider);
@@ -243,7 +244,7 @@ describe('a transport', () => {
     }
   });
 
-  it('should_cancel_one_drain_independently', async () => {
+  it('should cancel one drain independently', async () => {
     const { driver, transport, user } = await createConnectedClient();
     const cancellation = new AbortController();
 
@@ -264,7 +265,7 @@ describe('a transport', () => {
     driver.disconnect();
   });
 
-  it.each([0, 256])('should_prioritize_waiting_relays_over_direct_sends_after_%i_cancellations', async (count) => {
+  it.each([0, 256])('should prioritize waiting relays over direct sends after %i cancellations', async (count) => {
     const scheduler = new RuntimeScheduler();
     const { driver, transport, user } = await connectClient({ scheduler });
     const relay = Relay.attach(transport, client.Calculation.channelId, Role.Provider);
@@ -309,7 +310,7 @@ describe('a transport', () => {
     }
   });
 
-  it.each([Role.Client, Role.Provider])('should_retry_a_blocked_handshake_for_role_%i', async (role) => {
+  it.each([Role.Client, Role.Provider])('should retry a blocked handshake for role %i', async (role) => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver);
 
@@ -333,7 +334,7 @@ describe('a transport', () => {
     driver.disconnect();
   });
 
-  it('should_admit_a_waiting_response_builder_alongside_a_relay', async () => {
+  it('should admit a waiting response builder alongside a relay', async () => {
     const { driver, transport, calculator } = await createConnectedProvider();
     const relay = Relay.attach(transport, client.Calculation.channelId, Role.Client);
     const batch = encode(createBatch(Role.Client, CONNECTION, logFrame('payload')));
@@ -373,7 +374,7 @@ describe('a transport', () => {
     }
   });
 
-  it.each([false, true])('should_rotate_relay_admission_with_reservation_%s', async (reserve) => {
+  it.each([false, true])('should rotate relay admission with reservation %s', async (reserve) => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver);
     const peers = [Role.Client, Role.Provider].map((role) => {
@@ -430,7 +431,7 @@ describe('a transport', () => {
     }
   });
 
-  it('should_acknowledge_only_completed_records', async () => {
+  it('should acknowledge only completed records', async () => {
     const driver = new MemoryDriver();
 
     const submit = driver.submit.bind(driver);
@@ -473,7 +474,7 @@ describe('a transport', () => {
     }
   });
 
-  it('should_dispatch_notifications_before_a_matching_close', () => {
+  it('should dispatch notifications before a matching close', () => {
     const driver = new MemoryDriver();
     const logger = new Logger();
     const calculator = new provider.CalculatorChannel(startTransport(driver), { ...NO_CHECKS, routers: [logger] });
@@ -485,7 +486,7 @@ describe('a transport', () => {
   });
 
   it.each([0, 2])(
-    'should_recover_from_bidirectional_saturation_with_%i_relays',
+    'should recover from bidirectional saturation with %i relays',
     async (hops) => {
       const { port1, port2 } = new MessageChannel();
       const ports = [port1, port2];
@@ -549,7 +550,7 @@ describe('a transport', () => {
     10000
   );
 
-  it.each([0, 8192])('should_acknowledge_a_relay_batch_with_%i_bytes_already_queued', async (queuedBytes) => {
+  it.each([0, 8192])('should acknowledge a relay batch with %i bytes already queued', async (queuedBytes) => {
     const driver = new MemoryDriver();
     const scheduler = new RuntimeScheduler();
     const transport = startTransport(driver, { scheduler });
@@ -570,7 +571,7 @@ describe('a transport', () => {
     }
   });
 
-  it('should_copy_fragments_before_releasing_their_buffers', () => {
+  it('should copy fragments before releasing their buffers', () => {
     const link = new MemoryLink();
 
     vi.spyOn(link.scheduler, 'getTime').mockReturnValue(0);
@@ -614,7 +615,7 @@ describe('a transport', () => {
     expect(logger.loggedTexts).toEqual(['first notification', 'second notification']);
   });
 
-  it.each([true, false])('should_retain_mixed_batches_with_retaining_slice_first_%s', (retainedFirst) => {
+  it.each([true, false])('should retain mixed batches with retaining slice first %s', (retainedFirst) => {
     const link = new MemoryLink();
     const transport = link.providerTransport;
     const retained: Uint8Array[] = [];
@@ -641,7 +642,7 @@ describe('a transport', () => {
     expect(retained).toEqual([payload]);
   });
 
-  it('should_defer_small_writes_after_the_first_fragment_flush', async () => {
+  it('should defer small writes after the first fragment flush', async () => {
     const driver = new MemoryDriver();
     const user = new client.UserChannel(startTransport(driver), NO_CHECKS);
 
@@ -658,7 +659,7 @@ describe('a transport', () => {
     expect(driver.postedBatches.length).toBeGreaterThanOrEqual(6);
   });
 
-  it('should_batch_channel_opens_in_the_same_turn', async () => {
+  it('should batch channel opens in the same turn', async () => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver);
     const user = new client.UserChannel(transport, NO_CHECKS);
@@ -676,7 +677,7 @@ describe('a transport', () => {
     expect(user.connection).toBeUndefined();
   });
 
-  it('should_write_one_batch_per_bundle', async () => {
+  it('should write one batch per bundle', async () => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver);
 
@@ -693,7 +694,7 @@ describe('a transport', () => {
     ]);
   });
 
-  it('should_preserve_channel_order_across_bundles', async () => {
+  it('should preserve channel order across bundles', async () => {
     const driver = new MemoryDriver();
     const user = new client.UserChannel(startTransport(driver), NO_CHECKS);
 
@@ -713,7 +714,7 @@ describe('a transport', () => {
     expect(frames).toEqual([1, 1, 1]);
   });
 
-  it('should_announce_an_alias_once_before_reuse', async () => {
+  it('should announce an alias once before reuse', async () => {
     const driver = new MemoryDriver();
     const user = new client.UserChannel(startTransport(driver), NO_CHECKS);
 
@@ -731,7 +732,7 @@ describe('a transport', () => {
     expect(keys).toEqual(['Announcement', 'Alias']);
   });
 
-  it('should_multiplex_protocols', async () => {
+  it('should multiplex protocols', async () => {
     const ports = new MessageChannel();
     const clientTransport = startTransport(new UntrackedPortDriver(ports.port1));
     const providerTransport = startTransport(new UntrackedPortDriver(ports.port2));
@@ -743,7 +744,7 @@ describe('a transport', () => {
     const calculator = new provider.CalculatorChannel(providerTransport, NO_CHECKS).use(new Adder());
     const doorman = new service.ServiceChannel(providerTransport, {
       ...NO_CHECKS,
-      openHandlers: [new Doorman()],
+      handshakeHandlers: [new Doorman()],
       routers: [new Directory()]
     });
     const [sum, name] = await Promise.all([
@@ -763,7 +764,7 @@ describe('a transport', () => {
     ports.port2.close();
   });
 
-  it('should_reject_duplicate_peer_channels', () => {
+  it('should reject duplicate peer channels', () => {
     const transport = startTransport(new MemoryDriver());
 
     new client.UserChannel(transport, NO_CHECKS);
@@ -773,7 +774,7 @@ describe('a transport', () => {
     expect(createSecondChannel).toThrow(TypeError);
   });
 
-  it('should_defer_port_acknowledgements_under_backpressure', async () => {
+  it('should defer port acknowledgements under backpressure', async () => {
     const driver = new MemoryDriver();
     const relay = Relay.attach(startTransport(driver), client.Calculation.channelId, Role.Client);
     const source = new PortDriver(relay.port, [clientWorkerAttachment]);
@@ -796,25 +797,25 @@ describe('a transport', () => {
     relay.close(ErrorCode.ClosedChannel);
   });
 
-  it('should_reset_snapshot_bindings_on_connection_id_reuse', async () => {
+  it('should reset snapshot bindings on connection ID reuse', async () => {
     const { driver, transport, tracker } = await createTracker();
     const limits = { keys: 3, bytes: 1024, updateBytes: 512 };
 
-    transport.registerStrategy(new Snapshots(limits));
-    tracker.bindDelivery(Status, Snapshots, { limits, maxAge: 5000 });
-    tracker.offerDelivery(new Status({ entityId: 1, text: 'old' }));
+    transport.registerStrategy(new SnapshotStrategy(limits));
+    tracker.bindDelivery(Status, SnapshotStrategy, { limits, maxAge: 5000 });
+    tracker.submitDelivery(new Status({ entityId: 1, text: 'old' }));
     deliverTracking(driver, Role.Client, CONNECTION, { kind: FrameKind.Close, reason: ErrorCode.ClosedChannel });
     deliverTracking(driver, Role.Client, NO_CONNECTION, open());
     await settle();
     expect(tracker.connection).toBe(CONNECTION);
-    expect(transport.getDeliveryStats(Snapshots)?.invalidated).toBe(1);
-    expect(() => tracker.offerDelivery(new Status({ entityId: 1, text: 'unbound' }))).toThrow();
-    tracker.bindDelivery(Status, Snapshots, { limits, maxAge: 5000 });
-    expect(tracker.offerDelivery(new Status({ entityId: 1, text: 'new' }))).toBe('stored');
+    expect(transport.getDeliveryStats(SnapshotStrategy)?.invalidated).toBe(1);
+    expect(() => tracker.submitDelivery(new Status({ entityId: 1, text: 'unbound' }))).toThrow();
+    tracker.bindDelivery(Status, SnapshotStrategy, { limits, maxAge: 5000 });
+    expect(tracker.submitDelivery(new Status({ entityId: 1, text: 'new' }))).toBe(DeliveryStatus.Stored);
     tracker.close();
   });
 
-  it.each([false, true])('should_interleave_events_and_snapshot_fragments_with_relay_%s', async (relayed) => {
+  it.each([false, true])('should interleave events and snapshot fragments with relay %s', async (relayed) => {
     const ports = new MessageChannel();
     const destination = new PortDriver(ports.port1, [clientWorkerAttachment]);
     const relay = relayed
@@ -831,24 +832,26 @@ describe('a transport', () => {
     const limits = { keys: 4, bytes: 512000, updateBytes: 256000 };
     const options = { limits, maxAge: 10000, interval: 10 };
 
-    transport.registerStrategy(new Snapshots(limits));
+    transport.registerStrategy(new SnapshotStrategy(limits));
     try {
-      expect(() => observer.bindDelivery(tracking.Position, Snapshots, options)).toThrow();
+      expect(() => observer.bindDelivery(tracking.Position, SnapshotStrategy, options)).toThrow();
       await observer.send(new tracking.Echo({ value: 3 }));
       await transport.drain();
-      observer.bindDelivery(tracking.Position, Snapshots, options);
+      observer.bindDelivery(tracking.Position, SnapshotStrategy, options);
 
       const world = 'w'.repeat(1_048_576);
       const position = 'p'.repeat(200_000);
       const stall = vi.spyOn(source, 'isWritable', 'get').mockReturnValue(false);
 
       observer.send(new tracking.Event({ text: world }));
-      observer.offerDelivery(new tracking.Position({ entityId: 1, text: 'old' }));
-      observer.offerDelivery(new tracking.Position({ entityId: 2, text: 'second' }));
+      observer.submitDelivery(new tracking.Position({ entityId: 1, text: 'old' }));
+      observer.submitDelivery(new tracking.Position({ entityId: 2, text: 'second' }));
       await new Promise((resolve) => setTimeout(resolve, 25));
-      expect(observer.offerDelivery(new tracking.Position({ entityId: 1, text: position }))).toBe('replaced');
+      expect(observer.submitDelivery(new tracking.Position({ entityId: 1, text: position }))).toBe(
+        DeliveryStatus.Replaced
+      );
       observer.sendPrompt(new tracking.Event({ text: 'input' }));
-      expect(transport.getDeliveryStats(Snapshots)?.committed).toBe(0);
+      expect(transport.getDeliveryStats(SnapshotStrategy)?.committed).toBe(0);
       stall.mockRestore();
 
       const write = source.submit.bind(source);
@@ -857,10 +860,12 @@ describe('a transport', () => {
         const status = write(batch, sequence);
 
         if (
-          transport.getDeliveryStats(Snapshots)?.committed === 1 &&
-          transport.getDeliveryStats(Snapshots)?.pendingKeys === 1
+          transport.getDeliveryStats(SnapshotStrategy)?.committed === 1 &&
+          transport.getDeliveryStats(SnapshotStrategy)?.pendingKeys === 1
         ) {
-          expect(observer.offerDelivery(new tracking.Position({ entityId: 1, text: 'latest' }))).toBe('stored');
+          expect(observer.submitDelivery(new tracking.Position({ entityId: 1, text: 'latest' }))).toBe(
+            DeliveryStatus.Stored
+          );
           observer.send(new tracking.Event({ text: 'event' }));
           observer.flushDelivery();
         }
@@ -870,7 +875,11 @@ describe('a transport', () => {
       flushOutput(transport);
       await vi.waitFor(() => expect(logger.updates).toHaveLength(6));
       expect(logger.updates).toEqual([world, 'input', position, 'second', 'event', 'latest']);
-      expect(transport.getDeliveryStats(Snapshots)).toMatchObject({ pendingBytes: 0, committed: 3, replaced: 1 });
+      expect(transport.getDeliveryStats(SnapshotStrategy)).toMatchObject({
+        pendingBytes: 0,
+        committed: 3,
+        replaced: 1
+      });
       await expect(observer.send(new tracking.Echo({ value: 5 }))).resolves.toBe(5);
     } finally {
       observer.close();
@@ -881,7 +890,7 @@ describe('a transport', () => {
     }
   });
 
-  it.each([0, 1, 2])('should_preserve_fragmented_notifications_across_%i_relays', async (hops) => {
+  it.each([0, 1, 2])('should preserve fragmented notifications across %i relays', async (hops) => {
     const ports = new MessageChannel();
     const destination = new PortDriver(ports.port1, [clientWorkerAttachment]);
     const relay =
@@ -934,7 +943,7 @@ describe('a transport', () => {
     }
   });
 
-  it('should_route_requests_through_a_relay_port', async () => {
+  it('should route requests through a relay port', async () => {
     const ports = new MessageChannel();
     const clientTransport = startTransport(new PortDriver(ports.port1, [clientWorkerAttachment]));
     const relayTransport = startTransport(new PortDriver(ports.port2, [providerWorkerAttachment]));
@@ -955,7 +964,7 @@ describe('a transport', () => {
     ports.port2.close();
   });
 
-  it.each([false, true])('should_propagate_relay_close_reasons_to_both_peers_when_stalled_%s', async (stalled) => {
+  it.each([false, true])('should propagate relay close reasons to both peers when stalled %s', async (stalled) => {
     const ports = new MessageChannel();
     const clientTransport = startTransport(new PortDriver(ports.port1, [clientWorkerAttachment]));
     const relayDriver = new PortDriver(ports.port2, [providerWorkerAttachment]);
@@ -986,7 +995,7 @@ describe('a transport', () => {
     ports.port2.close();
   });
 
-  it('should_close_the_relayed_channel_on_disconnect', async () => {
+  it('should close the relayed channel on disconnect', async () => {
     const ports = new MessageChannel();
     const providerTransport = startTransport(new PortDriver(ports.port1, [providerWorkerAttachment]));
     const relayDriver = new PortDriver(ports.port2, [clientWorkerAttachment]);
@@ -1009,7 +1018,7 @@ describe('a transport', () => {
 });
 
 describe('credit', () => {
-  it('should_share_batch_capacity_across_channels', async () => {
+  it('should share batch capacity across channels', async () => {
     const ports = new MessageChannel();
     const clientDriver = new UntrackedPortDriver(ports.port1);
     const sentBatches: Uint8Array[] = [];
@@ -1032,7 +1041,7 @@ describe('credit', () => {
     new provider.CalculatorChannel(providerTransport, NO_CHECKS).use(new Adder());
     new service.ServiceChannel(providerTransport, {
       ...NO_CHECKS,
-      openHandlers: [new Doorman()],
+      handshakeHandlers: [new Doorman()],
       routers: [new Directory()]
     });
     await Promise.all([memberChannel.send(new member.Whoami()), user.send(new client.Add({ a: 0n, b: 0n }))]);
@@ -1063,7 +1072,7 @@ describe('credit', () => {
 });
 
 describe('a disconnected transport', () => {
-  it('should_reject_relay_registration_after_disconnect', () => {
+  it('should reject relay registration after disconnect', () => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver);
     const relay = Relay.attach(transport, client.Calculation.channelId, Role.Client);
@@ -1075,7 +1084,7 @@ describe('a disconnected transport', () => {
     );
   });
 
-  it('should_close_channels_attached_after_disconnect', async () => {
+  it('should close channels attached after disconnect', async () => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver);
 
@@ -1087,7 +1096,7 @@ describe('a disconnected transport', () => {
     await expect(user.closeEvent).resolves.toBe(ErrorCode.ConnectionLoss);
   });
 
-  it('should_reject_a_second_live_transport_on_the_same_driver_and_allow_rebind_after_disconnect', async () => {
+  it('should reject a second live transport on the same driver and allow rebind after disconnect', async () => {
     const driver = new MemoryDriver();
     const first = startTransport(driver);
     const channel = new client.UserChannel(first, NO_CHECKS);
@@ -1110,7 +1119,7 @@ describe('a disconnected transport', () => {
     driver.disconnect();
   });
 
-  it('should_roll_back_driver_ownership_when_transport_startup_throws', () => {
+  it('should roll back driver ownership when transport startup throws', () => {
     const driver = new MemoryDriver();
 
     Object.defineProperty(driver, 'setIdle', {
@@ -1130,12 +1139,12 @@ describe('a disconnected transport', () => {
     driver.disconnect();
   });
 
-  it('should_notify_initial_subscribers_on_open', async () => {
+  it('should notify subscribers when the handshake starts', async () => {
     const user = new client.UserChannel(startTransport(new MemoryDriver()), NO_CHECKS);
-    let openState = false;
+    let handshakeStarted = false;
 
-    user.subscribeOpen(() => (openState = true));
+    user.subscribeHandshake(() => (handshakeStarted = true));
     await settle();
-    expect(openState).toBe(true);
+    expect(handshakeStarted).toBe(true);
   });
 });

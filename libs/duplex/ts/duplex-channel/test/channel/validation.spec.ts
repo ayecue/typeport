@@ -14,7 +14,7 @@ import {
 } from '../support/validation.js';
 
 describe('validation', () => {
-  it('should_reject_invalid_fields_before_sending', async () => {
+  it('should reject invalid fields before sending', async () => {
     const { link, user, handledMessages } = createConnectedChannels();
     const quotient = user.send(new client.Divide({ dividend: 6n, divisor: 3n, precision: 13 }));
 
@@ -23,7 +23,7 @@ describe('validation', () => {
     expect(handledMessages).toEqual([]);
   });
 
-  it('should_reject_invalid_fields_when_the_client_skips_validation', async () => {
+  it('should reject invalid fields when the client skips validation', async () => {
     const { link, user, handledMessages } = createConnectedChannels(SKIP_VALIDATION);
     const quotient = user.send(new client.Divide({ dividend: 6n, divisor: 3n, precision: 13 }));
 
@@ -32,7 +32,7 @@ describe('validation', () => {
     expect(handledMessages).toEqual([]);
   });
 
-  it('should_accept_fields_at_the_declared_maximum', async () => {
+  it('should accept fields at the declared maximum', async () => {
     const { link, user } = createConnectedChannels();
     const quotient = user.send(new client.Divide({ dividend: 6n, divisor: 3n, precision: 12 }));
 
@@ -40,7 +40,7 @@ describe('validation', () => {
     await expect(quotient).resolves.toEqual(new client.Quotient.Exact({ value: 2n }));
   });
 
-  it('should_report_nested_validation_error_paths', () => {
+  it('should report nested validation error paths', () => {
     const { calculator } = createConnectedChannels();
     const errors = [createProgress('divide', 'Add'), createProgress(''), createProgress('a'.repeat(33))].map(
       (message) => {
@@ -61,7 +61,7 @@ describe('validation', () => {
     ]);
   });
 
-  it('should_deliver_unvalidated_provider_notifications_when_checks_are_disabled', async () => {
+  it('should deliver unvalidated provider notifications when checks are disabled', async () => {
     const { link, user, calculator } = createConnectedChannels(NO_CHECKS, SKIP_VALIDATION);
     const names: string[] = [];
 
@@ -78,14 +78,14 @@ describe('validation', () => {
     expect(names).toEqual(['Not Validated']);
   });
 
-  it('should_reject_messages_above_the_schema_limit_before_sending', () => {
+  it('should reject messages above the schema limit before sending', () => {
     const { user } = createConnectedChannels();
     const sendLog = () => user.send(new client.Log({ text: 'x'.repeat(4 * 1024 * 1024) }));
 
     expect(sendLog).toThrow(createValidationError([], Requirement.Limit));
   });
 
-  it('should_reject_out_of_range_request_numbers', async () => {
+  it('should reject out of range request numbers', async () => {
     const { link, user } = createConnectedChannels(SKIP_VALIDATION);
     const stream = user.send(new client.Count({ to: 10_001 }));
 
@@ -95,7 +95,7 @@ describe('validation', () => {
     await expect(stream.start()).rejects.toEqual(createValidationError([0], Requirement.Maximum));
   });
 
-  it('should_reject_out_of_range_stream_items', async () => {
+  it('should reject out of range stream items', async () => {
     const { link, user, retainedStreams } = createConnectedChannels(SKIP_VALIDATION);
     const { stream, response } = user.send(new client.Sum());
 
@@ -106,7 +106,7 @@ describe('validation', () => {
     expect(retainedStreams).toHaveLength(1);
   });
 
-  it('should_reject_incoming_streams_above_the_item_limit', async () => {
+  it('should reject incoming streams above the item limit', async () => {
     const window = { ...SKIP_VALIDATION, streamWindow: 2000 };
     const { link, user } = createConnectedChannels(window, window);
     const { stream, response } = user.send(new client.Sum());
@@ -117,7 +117,7 @@ describe('validation', () => {
     await expect(response).rejects.toEqual(createValidationError([], Requirement.MaxLength));
   });
 
-  it('should_reject_excess_stream_items_before_sending', async () => {
+  it('should reject excess stream items before sending', async () => {
     const window = { ...NO_CHECKS, streamWindow: 2000 };
     const { link, user } = createConnectedChannels(window, window);
     const { stream } = user.send(new client.Sum());

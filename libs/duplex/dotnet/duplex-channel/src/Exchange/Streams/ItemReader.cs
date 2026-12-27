@@ -96,8 +96,8 @@ internal sealed class ItemReader<T, E> : IStreamReader<T, E>
         if (error is OperationCanceledException)
             items.Clear();
         Deliver();
-        if (error is OperationCanceledException cancelled)
-            result.TrySetCanceled(cancelled.CancellationToken);
+        if (error is OperationCanceledException cancelError)
+            result.TrySetCanceled(cancelError.CancellationToken);
         else
             result.TrySetException(error);
     }

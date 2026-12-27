@@ -4,7 +4,7 @@ use duplex_channel::ChannelOptions;
 use duplex_client_strategy::{Delivery as _, Sender as _};
 use duplex_core::{ErrorCode, Role};
 use duplex_provider_strategy::{Delivery as _, Sender as _};
-use duplex_strategy_snapshot::{SnapshotLimits, SnapshotOptions, Snapshots};
+use duplex_strategy_snapshot::{SnapshotLimits, SnapshotOptions, SnapshotStrategy};
 use duplex_test_support::Memory;
 use duplex_test_support::fixtures::tracking_client::{Observer, Position};
 use duplex_test_support::fixtures::tracking_provider::{self, Status, Tracker};
@@ -31,7 +31,7 @@ fn should_reject_snapshot_bindings_for_older_peers() {
     .unwrap();
 
     transport
-        .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
 
     let open = Slice {
@@ -55,7 +55,7 @@ fn should_reject_snapshot_bindings_for_older_peers() {
     let updates = tracker.sender().unwrap();
 
     assert!(matches!(
-        updates.bind_delivery::<Status, Snapshots>(DeliveryFixture::MANUAL),
+        updates.bind_delivery::<Status, SnapshotStrategy>(DeliveryFixture::MANUAL),
         Err(Error::Unavailable)
     ));
     assert_eq!(
@@ -72,35 +72,35 @@ fn should_reject_snapshot_bindings_for_older_peers() {
 #[test]
 fn should_match_delivery_trace() {
     let turns: serde_json::Value = serde_json::from_str(include_str!(concat!(
-        env!("DUPLEX"),
-        "/fixtures/delivery.json"
+        env!("TYPEPORT_TESTS"),
+        "/duplex/fixtures/delivery.json"
     )))
     .unwrap();
     let (observer, tracker, queue) = Memory::create_connected_pair::<Observer, Tracker>();
     let received = DeliveryFixture::record_updates(&tracker);
 
     observer
-        .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
 
     let updates = observer.sender().unwrap();
 
     updates
-        .bind_delivery::<Position, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
 
-    let offer = |pairs: &serde_json::Value| {
+    let submit = |pairs: &serde_json::Value| {
         for pair in pairs.as_array().unwrap() {
             let key = serde_json::from_value(pair[0].clone()).unwrap();
 
             updates
-                .offer(&DeliveryFixture::create_position(key, &pair[1].to_string()))
+                .submit(&DeliveryFixture::create_position(key, &pair[1].to_string()))
                 .unwrap();
         }
     };
 
     for turn in turns.as_array().unwrap() {
-        offer(&turn["offers"]);
+        submit(&turn["submissions"]);
         if let Some(value) = turn.get("prompt") {
             observer
                 .send_prompt(&DeliveryFixture::create_event(&value.to_string()))
@@ -112,7 +112,7 @@ fn should_match_delivery_trace() {
         }
 
         if let Some(pairs) = turn.get("afterFlush") {
-            offer(pairs);
+            submit(pairs);
         }
 
         queue.deliver();
@@ -165,43 +165,49 @@ fn should_validate_snapshot_proposals() {
     let received = DeliveryFixture::record_updates(&tracker);
 
     observer
-        .register_strategy(Snapshots::with_policy(DeliveryFixture::LIMITS, |update| {
-            if update.key == 2 {
-                return Proposal::Refuse;
-            }
+        .register_strategy(SnapshotStrategy::with_policy(
+            DeliveryFixture::LIMITS,
+            |update| {
+                if update.key == 2 {
+                    return Proposal::Refuse;
+                }
 
-            if update.previous.is_some() {
-                return Proposal::Replace {
-                    handle: duplex_strategy::FrameId::allocate().unwrap(),
-                    expires: update.now + update.max_age,
-                };
-            }
+                if update.previous.is_some() {
+                    return Proposal::Replace {
+                        handle: duplex_strategy::FrameId::allocate().unwrap(),
+                        expires: update.now + update.max_age,
+                    };
+                }
 
-            update.propose()
-        }))
+                update.propose()
+            },
+        ))
         .unwrap();
 
     let updates = observer.sender().unwrap();
 
     updates
-        .bind_delivery::<Position, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
     updates
-        .offer(&DeliveryFixture::create_position(1, "original"))
+        .submit(&DeliveryFixture::create_position(1, "original"))
         .unwrap();
 
     let transport = queue.transport(Role::Client);
-    let before = transport.delivery_stats::<Snapshots>().unwrap();
+    let before = transport.delivery_stats::<SnapshotStrategy>().unwrap();
 
     assert!(matches!(
-        updates.offer(&DeliveryFixture::create_position(1, "replacement")),
+        updates.submit(&DeliveryFixture::create_position(1, "replacement")),
         Err(Error::Unavailable)
     ));
     assert!(matches!(
-        updates.offer(&DeliveryFixture::create_position(2, "refused")),
+        updates.submit(&DeliveryFixture::create_position(2, "refused")),
         Err(Error::Rejection(ErrorCode::Overload))
     ));
-    assert_eq!(before, transport.delivery_stats::<Snapshots>().unwrap());
+    assert_eq!(
+        before,
+        transport.delivery_stats::<SnapshotStrategy>().unwrap()
+    );
     updates.flush_delivery().unwrap();
     queue.deliver();
     assert_eq!(*received.borrow(), ["original"]);
@@ -214,13 +220,13 @@ fn should_schedule_snapshots_during_ordered_writes() {
     let transport = queue.transport(Role::Client);
 
     transport
-        .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
 
     let updates = observer.sender().unwrap();
 
     updates
-        .bind_delivery::<Position, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
     queue.defer_completion(Role::Client);
     observer
@@ -230,7 +236,7 @@ fn should_schedule_snapshots_during_ordered_writes() {
         .send(&DeliveryFixture::create_event("prior"))
         .unwrap();
     updates
-        .offer(&DeliveryFixture::create_position(1, "update"))
+        .submit(&DeliveryFixture::create_position(1, "update"))
         .unwrap();
     updates.flush_delivery().unwrap();
     queue.deliver();
@@ -254,13 +260,13 @@ fn should_preserve_snapshot_ordering_boundaries() {
     let transport = queue.transport(Role::Client);
 
     transport
-        .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
 
     let updates = observer.sender().unwrap();
 
     updates
-        .bind_delivery::<Position, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
     queue.defer_completion(Role::Client);
 
@@ -277,7 +283,7 @@ fn should_preserve_snapshot_ordering_boundaries() {
 
     for key in 0..3 {
         updates
-            .offer(&DeliveryFixture::create_position(key, "update"))
+            .submit(&DeliveryFixture::create_position(key, "update"))
             .unwrap();
     }
 
@@ -292,7 +298,7 @@ fn should_preserve_snapshot_ordering_boundaries() {
 
     assert_eq!(
         transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .committed,
@@ -331,12 +337,14 @@ fn should_alternate_snapshots_and_ordered_fragments() {
         update_bytes: 10_000,
     };
 
-    transport.register_strategy(Snapshots::new(limits)).unwrap();
+    transport
+        .register_strategy(SnapshotStrategy::new(limits))
+        .unwrap();
 
     let updates = provider.sender().unwrap();
 
     updates
-        .bind_delivery::<Status, Snapshots>(SnapshotOptions {
+        .bind_delivery::<Status, SnapshotStrategy>(SnapshotOptions {
             limits,
             ..DeliveryFixture::MANUAL
         })
@@ -361,7 +369,7 @@ fn should_alternate_snapshots_and_ordered_fragments() {
     for _ in 0..32 {
         for entity_id in 0..8 {
             updates
-                .offer(&Status {
+                .submit(&Status {
                     entity_id,
                     text: text[..9_000].into(),
                 })
@@ -371,7 +379,7 @@ fn should_alternate_snapshots_and_ordered_fragments() {
         updates.flush_delivery().unwrap();
 
         let before = transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .committed;
@@ -380,7 +388,7 @@ fn should_alternate_snapshots_and_ordered_fragments() {
         queue.run_tasks();
 
         let selected = transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .committed
@@ -407,17 +415,17 @@ fn should_prioritize_prompt_flush() {
     queue.deliver();
 
     transport
-        .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
 
     let updates = observer.sender().unwrap();
 
     updates
-        .bind_delivery::<Position, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
     queue.defer_completion(Role::Client);
     updates
-        .offer(&DeliveryFixture::create_position(1, "update"))
+        .submit(&DeliveryFixture::create_position(1, "update"))
         .unwrap();
     updates.flush_delivery().unwrap();
     provider
@@ -429,7 +437,7 @@ fn should_prioritize_prompt_flush() {
     assert_eq!(queue.queued_slices().len(), 1);
     assert_eq!(
         transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .committed,
@@ -439,7 +447,7 @@ fn should_prioritize_prompt_flush() {
     queue.run_tasks();
     assert_eq!(
         transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .committed,
@@ -453,29 +461,32 @@ fn should_reject_invalid_replacements() {
     let transport = queue.transport(Role::Provider);
 
     transport
-        .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
 
     let updates = tracker.sender().unwrap();
 
     updates
-        .bind_delivery::<Status, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<Status, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
     updates
-        .offer(&Status {
+        .submit(&Status {
             entity_id: 1,
             text: "ok".into(),
         })
         .unwrap();
 
-    let before = transport.delivery_stats::<Snapshots>().unwrap();
+    let before = transport.delivery_stats::<SnapshotStrategy>().unwrap();
     let invalid = Status {
         entity_id: 1,
         text: "".into(),
     };
 
-    assert!(updates.offer(&invalid).is_err());
-    assert_eq!(transport.delivery_stats::<Snapshots>().unwrap(), before);
+    assert!(updates.submit(&invalid).is_err());
+    assert_eq!(
+        transport.delivery_stats::<SnapshotStrategy>().unwrap(),
+        before
+    );
 }
 
 #[test]
@@ -484,13 +495,13 @@ fn should_reset_snapshot_bindings_on_reconnect() {
     let transport = queue.transport(Role::Provider);
 
     transport
-        .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
 
     let updates = tracker.sender().unwrap();
 
     updates
-        .bind_delivery::<Status, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<Status, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
 
     let update = Status {
@@ -499,7 +510,7 @@ fn should_reset_snapshot_bindings_on_reconnect() {
     };
     let previous = tracker.connection().unwrap();
 
-    updates.offer(&update).unwrap();
+    updates.submit(&update).unwrap();
     observer.close(ErrorCode::ClosedChannel);
     queue.deliver();
 
@@ -515,20 +526,20 @@ fn should_reset_snapshot_bindings_on_reconnect() {
     assert_eq!(observer.connection(), Some(previous));
     assert_eq!(
         transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .invalidated,
         1
     );
-    assert!(matches!(updates.offer(&update), Err(Error::Unavailable)));
+    assert!(matches!(updates.submit(&update), Err(Error::Unavailable)));
 
     let updates = tracker.sender().unwrap();
 
     updates
-        .bind_delivery::<Status, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<Status, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
-    assert_eq!(updates.offer(&update).unwrap(), DeliveryStatus::Stored);
+    assert_eq!(updates.submit(&update).unwrap(), DeliveryStatus::Stored);
 }
 
 #[test]
@@ -537,16 +548,16 @@ fn should_release_snapshot_drain() {
     let transport = queue.transport(Role::Client);
 
     transport
-        .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
 
     let updates = observer.sender().unwrap();
 
     updates
-        .bind_delivery::<Position, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
     updates
-        .offer(&DeliveryFixture::create_position(1, "a"))
+        .submit(&DeliveryFixture::create_position(1, "a"))
         .unwrap();
     assert!(Executor::poll(&mut Box::pin(transport.drain())).is_ready());
     queue.stall(Role::Client, 16 << 20);
@@ -576,17 +587,17 @@ fn should_schedule_the_next_snapshot_after_a_drain_waker_panics() {
     let transport = queue.transport(Role::Client);
 
     transport
-        .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
 
     let updates = observer.sender().unwrap();
 
     updates
-        .bind_delivery::<Position, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
     for id in [1, 2] {
         updates
-            .offer(&DeliveryFixture::create_position(id, "a"))
+            .submit(&DeliveryFixture::create_position(id, "a"))
             .unwrap();
     }
 
@@ -621,16 +632,16 @@ fn should_respect_relay_reservations() {
     let transport = queue.transport(Role::Client);
 
     transport
-        .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
 
     let updates = observer.sender().unwrap();
 
     updates
-        .bind_delivery::<Position, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
     updates
-        .offer(&DeliveryFixture::create_position(1, "a"))
+        .submit(&DeliveryFixture::create_position(1, "a"))
         .unwrap();
 
     let mut port = None;
@@ -659,12 +670,12 @@ fn should_respect_relay_reservations() {
     assert!(Executor::poll(&mut relay).is_pending());
     assert_eq!(
         updates
-            .offer(&DeliveryFixture::create_position(1, "b"))
+            .submit(&DeliveryFixture::create_position(1, "b"))
             .unwrap(),
         DeliveryStatus::Replaced
     );
     assert!(matches!(
-        updates.offer(&DeliveryFixture::create_position(2, "c")),
+        updates.submit(&DeliveryFixture::create_position(2, "c")),
         Err(Error::Rejection(ErrorCode::Overload))
     ));
     queue.resume(Role::Client);
@@ -683,12 +694,14 @@ fn should_preserve_committed_snapshot_fragments() {
         update_bytes: 256_000,
     };
 
-    transport.register_strategy(Snapshots::new(limits)).unwrap();
+    transport
+        .register_strategy(SnapshotStrategy::new(limits))
+        .unwrap();
 
     let updates = observer.sender().unwrap();
 
     updates
-        .bind_delivery::<Position, Snapshots>(SnapshotOptions {
+        .bind_delivery::<Position, SnapshotStrategy>(SnapshotOptions {
             limits,
             ..DeliveryFixture::MANUAL
         })
@@ -698,16 +711,16 @@ fn should_preserve_committed_snapshot_fragments() {
 
     queue.defer_completion(Role::Client);
     updates
-        .offer(&DeliveryFixture::create_position(1, &first))
+        .submit(&DeliveryFixture::create_position(1, &first))
         .unwrap();
     updates
-        .offer(&DeliveryFixture::create_position(2, "b"))
+        .submit(&DeliveryFixture::create_position(2, "b"))
         .unwrap();
     updates.flush_delivery().unwrap();
     queue.run_tasks();
     assert_eq!(
         transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .committed,
@@ -715,7 +728,7 @@ fn should_preserve_committed_snapshot_fragments() {
     );
     assert_eq!(
         updates
-            .offer(&DeliveryFixture::create_position(1, "later"))
+            .submit(&DeliveryFixture::create_position(1, "later"))
             .unwrap(),
         DeliveryStatus::Stored
     );
@@ -737,7 +750,7 @@ fn should_preserve_committed_snapshot_fragments() {
     );
     assert_eq!(
         transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .pending_bytes,
@@ -755,28 +768,28 @@ fn should_replace_pending_snapshots() {
 
     assert!(
         updates
-            .bind_delivery::<Position, Snapshots>(DeliveryFixture::MANUAL)
+            .bind_delivery::<Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
             .is_err()
     );
     transport
-        .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
     assert!(
         transport
-            .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+            .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
             .is_err()
     );
     updates
-        .bind_delivery::<Position, Snapshots>(DeliveryFixture::MANUAL)
+        .bind_delivery::<Position, SnapshotStrategy>(DeliveryFixture::MANUAL)
         .unwrap();
     assert_eq!(
         updates
-            .offer(&DeliveryFixture::create_position(1, "a"))
+            .submit(&DeliveryFixture::create_position(1, "a"))
             .unwrap(),
         DeliveryStatus::Stored
     );
     updates
-        .offer(&DeliveryFixture::create_position(2, "b"))
+        .submit(&DeliveryFixture::create_position(2, "b"))
         .unwrap();
     updates.flush_delivery().unwrap();
     queue.stall(Role::Client, 16 << 20);
@@ -784,22 +797,22 @@ fn should_replace_pending_snapshots() {
     assert!(received.borrow().is_empty());
     assert_eq!(
         updates
-            .offer(&DeliveryFixture::create_position(1, "c"))
+            .submit(&DeliveryFixture::create_position(1, "c"))
             .unwrap(),
         DeliveryStatus::Replaced
     );
     queue.resume(Role::Client);
     assert!(
         updates
-            .offer(&DeliveryFixture::create_position(1, &"x".repeat(90)))
+            .submit(&DeliveryFixture::create_position(1, &"x".repeat(90)))
             .is_err()
     );
     updates
-        .offer(&DeliveryFixture::create_position(3, "d"))
+        .submit(&DeliveryFixture::create_position(3, "d"))
         .unwrap();
     assert!(
         updates
-            .offer(&DeliveryFixture::create_position(4, "e"))
+            .submit(&DeliveryFixture::create_position(4, "e"))
             .is_err()
     );
     transport.downgrade().resume_writes();
@@ -807,7 +820,10 @@ fn should_replace_pending_snapshots() {
     assert_eq!(*received.borrow(), ["c", "b"]);
     assert!(duplex_client_strategy::Delivery::<Position>::invalidate(&updates, 3).unwrap());
 
-    let stats = transport.delivery_stats::<Snapshots>().unwrap().unwrap();
+    let stats = transport
+        .delivery_stats::<SnapshotStrategy>()
+        .unwrap()
+        .unwrap();
 
     assert_eq!(
         (
@@ -828,33 +844,33 @@ fn should_expire_blocked_snapshots() {
     let transport = queue.transport(Role::Client);
 
     transport
-        .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+        .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
         .unwrap();
 
     let updates = observer.sender().unwrap();
 
     updates
-        .bind_delivery::<Position, Snapshots>(SnapshotOptions {
+        .bind_delivery::<Position, SnapshotStrategy>(SnapshotOptions {
             interval: Some(Duration::from_millis(40)),
             ..DeliveryFixture::MANUAL
         })
         .unwrap();
     updates
-        .offer(&DeliveryFixture::create_position(1, "one"))
+        .submit(&DeliveryFixture::create_position(1, "one"))
         .unwrap();
     queue.advance(Duration::from_millis(30));
     updates
-        .offer(&DeliveryFixture::create_position(1, "two"))
+        .submit(&DeliveryFixture::create_position(1, "two"))
         .unwrap();
     queue.advance(Duration::from_millis(10));
     queue.deliver();
     assert_eq!(*received.borrow(), ["two"]);
     updates
-        .offer(&DeliveryFixture::create_position(1, "three"))
+        .submit(&DeliveryFixture::create_position(1, "three"))
         .unwrap();
 
     let charge = transport
-        .delivery_stats::<Snapshots>()
+        .delivery_stats::<SnapshotStrategy>()
         .unwrap()
         .unwrap()
         .pending_bytes;
@@ -864,7 +880,7 @@ fn should_expire_blocked_snapshots() {
     queue.deliver();
     assert_eq!(
         transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .expired,
@@ -873,20 +889,20 @@ fn should_expire_blocked_snapshots() {
     queue.stall(Role::Client, (16 << 20) - charge);
     assert_eq!(
         updates
-            .offer(&DeliveryFixture::create_position(1, "three"))
+            .submit(&DeliveryFixture::create_position(1, "three"))
             .unwrap(),
         DeliveryStatus::Stored
     );
     assert!(duplex_client_strategy::Delivery::<Position>::invalidate(&updates, 1).unwrap());
     queue.resume(Role::Client);
     updates
-        .offer(&DeliveryFixture::create_position(1, "four"))
+        .submit(&DeliveryFixture::create_position(1, "four"))
         .unwrap();
     observer.close(ErrorCode::ClosedChannel);
     queue.deliver();
     assert_eq!(
         transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .pending_bytes,
@@ -913,12 +929,14 @@ fn should_admit_a_relay_batch_once() {
             bytes: LIMIT - 1,
         };
 
-        transport.register_strategy(Snapshots::new(limits)).unwrap();
+        transport
+            .register_strategy(SnapshotStrategy::new(limits))
+            .unwrap();
 
         let updates = observer.sender().unwrap();
 
         updates
-            .bind_delivery::<Position, Snapshots>(SnapshotOptions {
+            .bind_delivery::<Position, SnapshotStrategy>(SnapshotOptions {
                 limits,
                 interval: None,
                 max_age: Duration::from_secs(60),
@@ -929,26 +947,26 @@ fn should_admit_a_relay_batch_once() {
 
         for entity_id in 1..=4 {
             updates
-                .offer(&DeliveryFixture::create_position(entity_id, &chunk))
+                .submit(&DeliveryFixture::create_position(entity_id, &chunk))
                 .unwrap();
         }
 
         let used = transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .pending_bytes;
         let overhead = used / 4 - chunk.len();
 
         updates
-            .offer(&DeliveryFixture::create_position(
+            .submit(&DeliveryFixture::create_position(
                 5,
                 &"y".repeat(LIMIT - room - used - overhead),
             ))
             .unwrap();
         assert_eq!(
             transport
-                .delivery_stats::<Snapshots>()
+                .delivery_stats::<SnapshotStrategy>()
                 .unwrap()
                 .unwrap()
                 .pending_bytes,
@@ -1025,7 +1043,7 @@ fn should_admit_a_relay_batch_once() {
         );
         assert_eq!(
             transport
-                .delivery_stats::<Snapshots>()
+                .delivery_stats::<SnapshotStrategy>()
                 .unwrap()
                 .unwrap()
                 .pending_bytes,
@@ -1055,19 +1073,21 @@ fn should_forward_all_slices_after_capacity_returns() {
             bytes: 2048,
         };
 
-        transport.register_strategy(Snapshots::new(limits)).unwrap();
+        transport
+            .register_strategy(SnapshotStrategy::new(limits))
+            .unwrap();
 
         let updates = observer.sender().unwrap();
 
         updates
-            .bind_delivery::<Position, Snapshots>(SnapshotOptions {
+            .bind_delivery::<Position, SnapshotStrategy>(SnapshotOptions {
                 limits,
                 interval: None,
                 max_age: Duration::from_secs(60),
             })
             .unwrap();
         updates
-            .offer(&DeliveryFixture::create_position(1, "manual-v1"))
+            .submit(&DeliveryFixture::create_position(1, "manual-v1"))
             .unwrap();
 
         let mut port = None;
@@ -1121,7 +1141,7 @@ fn should_forward_all_slices_after_capacity_returns() {
         assert!(Executor::poll(&mut Box::pin(sender.flush())).is_pending());
         assert_eq!(
             updates
-                .offer(&DeliveryFixture::create_position(1, "manual-v2"))
+                .submit(&DeliveryFixture::create_position(1, "manual-v2"))
                 .unwrap(),
             DeliveryStatus::Replaced
         );
@@ -1141,7 +1161,7 @@ fn should_forward_all_slices_after_capacity_returns() {
         assert!(completions > 1);
         assert_eq!(
             transport
-                .delivery_stats::<Snapshots>()
+                .delivery_stats::<SnapshotStrategy>()
                 .unwrap()
                 .unwrap()
                 .committed,
@@ -1169,12 +1189,14 @@ fn should_forward_all_slices_after_capacity_returns() {
             bytes: LIMIT - 1,
         };
 
-        transport.register_strategy(Snapshots::new(limits)).unwrap();
+        transport
+            .register_strategy(SnapshotStrategy::new(limits))
+            .unwrap();
 
         let updates = observer.sender().unwrap();
 
         updates
-            .bind_delivery::<Position, Snapshots>(SnapshotOptions {
+            .bind_delivery::<Position, SnapshotStrategy>(SnapshotOptions {
                 limits,
                 interval: None,
                 max_age: Duration::from_secs(60),
@@ -1185,19 +1207,19 @@ fn should_forward_all_slices_after_capacity_returns() {
 
         for entity_id in 1..=4 {
             updates
-                .offer(&DeliveryFixture::create_position(entity_id, &chunk))
+                .submit(&DeliveryFixture::create_position(entity_id, &chunk))
                 .unwrap();
         }
 
         let used = transport
-            .delivery_stats::<Snapshots>()
+            .delivery_stats::<SnapshotStrategy>()
             .unwrap()
             .unwrap()
             .pending_bytes;
         let overhead = used / 4 - chunk.len();
 
         updates
-            .offer(&DeliveryFixture::create_position(
+            .submit(&DeliveryFixture::create_position(
                 5,
                 &"y".repeat(LIMIT - 2 - used - overhead),
             ))

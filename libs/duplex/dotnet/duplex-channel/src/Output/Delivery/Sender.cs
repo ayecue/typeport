@@ -3,7 +3,7 @@ using Typeport.Duplex.Strategy;
 
 namespace Typeport.Duplex.Internal.Channel;
 
-// A connection number can repeat, so the sender keeps the session itself.
+// A connection number can repeat, so the sender stores the session itself.
 internal sealed class DeliverySender : IDeliverySender<Message, MessageType>
 {
     private readonly DeliveryBinding delivery;
@@ -27,7 +27,7 @@ internal sealed class DeliverySender : IDeliverySender<Message, MessageType>
         where TStrategy : class, IDeliveryStrategy<TOptions> =>
         delivery.Bind<TStrategy, TOptions>(session, type, options);
 
-    public DeliveryStatus Offer(Message message) => delivery.Offer(session, message);
+    public DeliveryStatus Submit(Message message) => delivery.Submit(session, message);
 
     public bool Invalidate(MessageType type, uint key) => delivery.Invalidate(session, type, key);
 

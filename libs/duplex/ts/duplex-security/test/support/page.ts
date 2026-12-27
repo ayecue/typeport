@@ -12,6 +12,7 @@ import {
   type Add as IncomingAdd
 } from '../../../duplex-channel/test/calculator.provider.generated.js';
 import { Security, SecurityRole } from '../../src/index.js';
+import type { BrowserFixtureReport, BrowserPortReport } from './reports.js';
 
 const CLIENT_IDENTITY = new Uint8Array(32).fill(1);
 const PROVIDER_IDENTITY = new Uint8Array(32).fill(2);
@@ -67,22 +68,6 @@ class TestPort extends PortDriver {
 
     return super.submit(batch, sequence);
   }
-}
-
-export interface BrowserFixtureReport {
-  readonly hasNodeProcess: boolean;
-  readonly first: string;
-  readonly second: string;
-  readonly third: string;
-  readonly clientBatch: string;
-  readonly providerBatch: string;
-  readonly tamperedOutcome: number;
-  readonly tamperedReady: boolean;
-}
-
-export interface BrowserPortReport {
-  readonly sum: bigint;
-  readonly tamperedCloseReason: number | undefined;
 }
 
 export function runFixtureTrace(clientBatchHex: string, providerBatchHex: string): BrowserFixtureReport {

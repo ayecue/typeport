@@ -22,12 +22,12 @@ pub struct FinishReport {
 
 pub struct Sampler {
     owner: Owner,
-    readers: Readers,
+    registry: ReaderRegistry,
     skipped_ticks: u64,
 }
 
 #[derive(Default)]
-struct Readers {
+struct ReaderRegistry {
     sampler_id: u64,
     last_registration_id: u64,
     sequence: u64,
@@ -39,9 +39,9 @@ impl Sampler {
     pub(super) fn new(owner: Owner, sampler_id: u64) -> Self {
         Self {
             owner,
-            readers: Readers {
+            registry: ReaderRegistry {
                 sampler_id,
-                ..Readers::default()
+                ..ReaderRegistry::default()
             },
             skipped_ticks: 0,
         }
@@ -53,17 +53,17 @@ impl Sampler {
 
     fn allocate_registration_id(&mut self) -> Result<u64, Status> {
         self.owner.check()?;
-        if self.readers.len() >= self.owner.reader_limit() {
+        if self.registry.len() >= self.owner.reader_limit() {
             return Err(Status::Full);
         }
 
         let id = self
-            .readers
+            .registry
             .last_registration_id
             .checked_add(1)
             .ok_or(Status::Full)?;
 
-        self.readers.last_registration_id = id;
+        self.registry.last_registration_id = id;
 
         Ok(id)
     }
@@ -79,7 +79,7 @@ impl Sampler {
 
         let id = self.allocate_registration_id()?;
 
-        self.readers
+        self.registry
             .transports
             .push_back(Registration::new(id, metrics, events));
 
@@ -90,7 +90,7 @@ impl Sampler {
         let metrics = metrics.ok_or(Status::Disabled)?;
         let id = self.allocate_registration_id()?;
 
-        self.readers
+        self.registry
             .channels
             .push_back((id, Instant::now(), metrics));
 
@@ -98,14 +98,14 @@ impl Sampler {
     }
 
     pub fn tick(&mut self, now: Instant) -> Status {
-        if self.readers.len() == 0 {
+        if self.registry.len() == 0 {
             return self
                 .owner
                 .check()
                 .map_or_else(|status| status, |()| Status::Idle);
         }
 
-        let status = self.owner.submit(|| self.readers.capture(now));
+        let status = self.owner.submit(|| self.registry.capture(now));
 
         if status == Status::Skipped {
             self.skipped_ticks = self.skipped_ticks.saturating_add(1);
@@ -116,8 +116,8 @@ impl Sampler {
 
     /// Call after local connections have closed, while the owner can still run.
     pub async fn finish(mut self, deadline: Instant) -> FinishReport {
-        while self.readers.len() != 0 && Instant::now() < deadline {
-            if self.tick(Instant::now()) == Status::Failed || self.readers.len() == 0 {
+        while self.registry.len() != 0 && Instant::now() < deadline {
+            if self.tick(Instant::now()) == Status::Failure || self.registry.len() == 0 {
                 break;
             }
 
@@ -126,9 +126,9 @@ impl Sampler {
 
         FinishReport {
             skipped_ticks: self.skipped_ticks(),
-            remaining_registrations: self.readers.len(),
+            remaining_registrations: self.registry.len(),
             unread_events: self
-                .readers
+                .registry
                 .transports
                 .iter()
                 .map(Registration::unread)
@@ -137,7 +137,7 @@ impl Sampler {
     }
 }
 
-impl Readers {
+impl ReaderRegistry {
     fn len(&self) -> usize {
         self.transports.len() + self.channels.len()
     }
@@ -155,10 +155,10 @@ impl Readers {
 
         for _ in 0..self.transports.len().min(32) {
             let mut registration = self.transports.pop_front().unwrap();
-            let (report, finished) = registration.capture(time);
+            let (report, complete) = registration.capture(time);
 
             batch.transports.push(report);
-            if !finished {
+            if !complete {
                 self.transports.push_back(registration);
             }
         }
@@ -172,7 +172,7 @@ impl Readers {
                 sample_interval: time.saturating_duration_since(previous),
                 metrics: sample,
             });
-            if matches!(sample.state, SampleState::Live | SampleState::Ending) {
+            if matches!(sample.state, SampleState::Live | SampleState::EndTransition) {
                 self.channels.push_back((id, time, reader));
             }
         }

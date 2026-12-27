@@ -2,6 +2,11 @@
 **/dist/
 **/dist-test/
 **/out/
+bench/**/dotnet/bin/
+bench/**/dotnet/obj/
+tests/**/bin/
+tests/**/obj/
+**/BenchmarkDotNet.Artifacts/
 **/*.generated.*
 target/
 libs/duplex/ts/emitter/

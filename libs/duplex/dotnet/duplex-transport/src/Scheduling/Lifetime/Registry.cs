@@ -32,7 +32,7 @@ internal sealed class LifetimeRegistry
             callbacks.RemoveFirst();
             failure.Invoke(node.Value);
         }
-        failure.ThrowIfFailed();
+        failure.ThrowOnFailure();
         return true;
     }
 }

@@ -8,8 +8,8 @@ use tokio::net::TcpStream;
 pub struct ClientStream;
 
 impl RoleAttachment for ClientStream {
-    type Family = StreamFamily;
     type Side = ClientSide;
+    type TransportKind = StreamFamily;
 }
 
 impl ClientStream {
@@ -42,3 +42,7 @@ impl ClientStream {
         StreamDriver::prepare_reserved_stdio(Self, options)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/driver.rs"]
+mod tests;

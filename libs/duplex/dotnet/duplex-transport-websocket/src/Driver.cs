@@ -12,7 +12,7 @@ namespace Typeport.Duplex.Internal.IO.WebSocket;
 /// receiver, a failed submission, a stop of the hub or its owner's disposal.
 /// </summary>
 internal sealed class WebSocketDriver
-    : IQueuingDriver,
+    : IQueuedBytes,
         IReadControl,
         IWriteNotifications,
         IRecordCapacity,

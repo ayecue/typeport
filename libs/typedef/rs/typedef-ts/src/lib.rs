@@ -17,7 +17,7 @@ pub use imports::TsImportTable;
 pub use migration::TsMigrationBuilder;
 pub use runtime::{
     BODY_SYMBOL, FIELD_METADATA_SYMBOL, MEMBER_METADATA_SYMBOL, PATTERN_SYMBOL, TAG_SYMBOL,
-    TYPEDEF_CORE,
+    TYPEDEF_CORE, VALUE_KIND_SYMBOL,
 };
 pub use type_mapper::TsTypeMapper;
 pub use type_mapper::names::TsName;

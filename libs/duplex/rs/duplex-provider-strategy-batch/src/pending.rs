@@ -1,9 +1,9 @@
 use duplex_provider_strategy::{Catalog, Peer, ProviderSide, Session};
 use duplex_strategy::{Encoding, SendContext};
 
-pub(super) struct Pending;
+pub(super) struct PendingPolicy;
 
-impl Pending {
+impl PendingPolicy {
     pub(super) fn encoding<P: Peer<Side = ProviderSide>>(
         context: &SendContext,
     ) -> Option<Encoding> {

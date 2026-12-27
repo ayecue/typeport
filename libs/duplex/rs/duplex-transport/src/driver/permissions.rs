@@ -2,7 +2,7 @@ use duplex_core::{Capabilities, ClientSide, ProviderSide, Role, Side};
 
 /// A role driver supplies one side for its connected adapter.
 pub trait RoleAttachment: 'static {
-    type Family: 'static;
+    type TransportKind: 'static;
     type Side: Side;
 }
 
@@ -11,15 +11,15 @@ mod private {
 }
 
 /// Only a pair of complementary attachments can enable both roles.
-pub trait DriverRoles: private::Descriptor + 'static {
-    type Family: 'static;
+pub trait DriverCapabilities: private::Descriptor + 'static {
+    type TransportKind: 'static;
     const CAPABILITIES: Capabilities;
 }
 
 impl<R: RoleAttachment> private::Descriptor for R {}
 
-impl<R: RoleAttachment> DriverRoles for R {
-    type Family = R::Family;
+impl<R: RoleAttachment> DriverCapabilities for R {
+    type TransportKind = R::TransportKind;
 
     const CAPABILITIES: Capabilities = match R::Side::ROLE {
         Role::Client => Capabilities::CLIENT,
@@ -27,12 +27,12 @@ impl<R: RoleAttachment> DriverRoles for R {
     };
 }
 
-pub struct Mixed<C, P>(C, P);
+pub struct ClientProviderPair<C, P>(C, P);
 
-impl<C, P> Mixed<C, P>
+impl<C, P> ClientProviderPair<C, P>
 where
     C: RoleAttachment<Side = ClientSide>,
-    P: RoleAttachment<Family = C::Family, Side = ProviderSide>,
+    P: RoleAttachment<TransportKind = C::TransportKind, Side = ProviderSide>,
 {
     pub fn new(client: C, provider: P) -> Self {
         Self(client, provider)
@@ -43,14 +43,14 @@ where
     }
 }
 
-impl<C, P> private::Descriptor for Mixed<C, P> {}
+impl<C, P> private::Descriptor for ClientProviderPair<C, P> {}
 
-impl<C, P> DriverRoles for Mixed<C, P>
+impl<C, P> DriverCapabilities for ClientProviderPair<C, P>
 where
     C: RoleAttachment<Side = ClientSide>,
-    P: RoleAttachment<Family = C::Family, Side = ProviderSide>,
+    P: RoleAttachment<TransportKind = C::TransportKind, Side = ProviderSide>,
 {
-    type Family = C::Family;
+    type TransportKind = C::TransportKind;
 
     const CAPABILITIES: Capabilities = C::CAPABILITIES.with(P::CAPABILITIES);
 }

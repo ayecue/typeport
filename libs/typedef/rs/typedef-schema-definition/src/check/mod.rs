@@ -49,9 +49,7 @@ impl<'a> SchemaCheck<'a> {
             self.verify_declaration(declaration)?;
         }
 
-        for declaration in &self.schema.types {
-            self.verify_self_containment(declaration, &mut Vec::new())?;
-        }
+        self.verify_self_containment()?;
 
         self.verify_overlays()
     }

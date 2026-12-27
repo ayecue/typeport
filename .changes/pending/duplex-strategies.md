@@ -42,16 +42,10 @@ dotnet/Typeport.Duplex.Provider.Strategy.Snapshot: none
 dotnet/Typeport.Duplex.Provider.Strategy.Snapshot.Sources: none
 ---
 
-Separate ordered batch planning and optional delivery policy contracts into distinct modules across the Rust, TypeScript, and .NET strategy packages (`duplex-strategy`, `duplex-strategy-batch`, `duplex-strategy-snapshot`), with direct unit tests covering bundles, fragment ranges, share rotation, snapshot admission, limits, selection, and expiry.
+Ordered sends share one batch planner and byte limit per transport. Install the role-specific snapshot package for replaceable notifications. Expired keys accept new values immediately.
 
-Rust clients and providers each use their own typed sender and batch policy. To offer keyed snapshots, import `SnapshotExt` from `duplex-client-strategy-snapshot` or `duplex-provider-strategy-snapshot` for the sending role.
+Custom TypeScript and .NET strategies must pass a commit callback to `submission.store` or `IDeliverySubmission.Store`. Update the handle, deadline and readiness in that callback. A refused replacement leaves the original value intact. A full destination makes the sender wait or returns `Overload`.
 
-TypeScript clients and providers use separate sender contracts and ordered batch policies. Both share one planner and byte budget per transport. For keyed notifications, import `ClientSnapshots` from `@typeport/duplex-client-strategy-snapshot` or `ProviderSnapshots` from `@typeport/duplex-provider-strategy-snapshot`. Ordinary sends need neither snapshot package.
+TypeScript finishes submitting accepted frames if a strategy throws. Deferred selection and deadline errors go to the strategy's registered error handler.
 
-.NET clients and providers use the batch policy of `Typeport.Duplex.Client.Strategy.Batch` or `Typeport.Duplex.Provider.Strategy.Batch`. For keyed notifications, reference `Typeport.Duplex.Client.Strategy.Snapshot` or `Typeport.Duplex.Provider.Strategy.Snapshot`, register `Snapshots` on the transport, then call `ClientSnapshots.Bind` or `ProviderSnapshots.Bind`. For custom keyed strategies, call `GetSession` on the channel after each connection.
-
-Custom TypeScript strategies must use `offer.store(commit, previous?)`. In .NET, `void IOffer.Store(Action<object> commit, object? previous = null)` replaces the method that returned a handle. Move updates to the pending handle, deadline and readiness into `commit(handle)`. Transport invokes it only after the strategy returns and the final capacity check succeeds.
-
-TypeScript Transport finishes writing frames accepted before a strategy throws. Synchronous callers receive the exception. For deferred selection and deadline callbacks, `handleError.invoke(strategy, error)` calls the registered strategy handler. Transport reports unhandled errors to the console so an exception on a later turn cannot interrupt submission.
-
-At the exact expiry boundary, the transport advances due work before offering a key. An already processed deadline cannot repeatedly schedule immediate callbacks or hide another strategy's future deadline. After a successful partial selection, the transport reconsiders an unchanged overdue deadline if that strategy still has frames to send. Drivers that guarantee capacity notifications no longer need fallback polling.
+TypeScript and .NET snapshot selection and expiry preserve replacements made during a callback. Invalidating a key or releasing a binding inside the callback removes its byte charge only once.

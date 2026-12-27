@@ -1,20 +1,20 @@
 import { ErrorCode, HandshakeValue } from '@typeport/duplex-core';
 import { FrameKind, NO_BYTES, type HandshakePayload, type AttemptScope } from '@typeport/duplex-channel/endpoint';
-import type { OpenCandidate, PreparedAck } from '../handshake/candidate.js';
+import type { HandshakeCandidate, PreparedAck } from '../handshake/candidate.js';
 import type { RefusalFactory } from '../listener/refusal.js';
 import { ConnectionIdentity } from '../handshake/identity.js';
-import { OpenDecision, OpenOutcomeKind, type OpenOutcome } from '../handshake/decision.js';
+import { HandshakeDecision, HandshakeOutcomeKind, type HandshakeOutcome } from '../handshake/decision.js';
 
 /**
  * The single attempt to accept an Open. The attempt remains current while its handler decides and while it awaits
  * capacity, so the handler, the codec and the entropy source each run once.
  */
-export class OpenAcceptance {
+export class HandshakeAcceptance {
   readonly #payload: HandshakePayload;
   readonly #refusals: RefusalFactory;
-  #candidate: OpenCandidate | undefined;
+  #candidate: HandshakeCandidate | undefined;
   #attempt: AttemptScope | undefined;
-  #outcome: OpenOutcome | undefined;
+  #outcome: HandshakeOutcome | undefined;
   #preparedAck: PreparedAck | undefined;
 
   constructor(payload: HandshakePayload, refusals: RefusalFactory) {
@@ -22,7 +22,7 @@ export class OpenAcceptance {
     this.#refusals = refusals;
   }
 
-  get candidate(): OpenCandidate | undefined {
+  get candidate(): HandshakeCandidate | undefined {
     return this.#candidate;
   }
 
@@ -35,13 +35,13 @@ export class OpenAcceptance {
     return this.#preparedAck;
   }
 
-  begin(candidate: OpenCandidate): void {
+  begin(candidate: HandshakeCandidate): void {
     this.clear();
     this.#candidate = candidate;
   }
 
   /** The Open ID alone can't identify an attempt, since a peer can reuse it. */
-  isCurrent(candidate: OpenCandidate): boolean {
+  isCurrent(candidate: HandshakeCandidate): boolean {
     return this.#candidate === candidate;
   }
 
@@ -57,13 +57,13 @@ export class OpenAcceptance {
     this.#resumeAcceptance(candidate, attempt);
   }
 
-  applyOutcome(candidate: OpenCandidate, attempt: AttemptScope, outcome: OpenOutcome): void {
+  applyOutcome(candidate: HandshakeCandidate, attempt: AttemptScope, outcome: HandshakeOutcome): void {
     if (!this.isCurrent(candidate)) return;
     this.#outcome = outcome;
     this.#resumeAcceptance(candidate, attempt);
   }
 
-  #resumeAcceptance(candidate: OpenCandidate, attempt: AttemptScope): void {
+  #resumeAcceptance(candidate: HandshakeCandidate, attempt: AttemptScope): void {
     // The driver can end the attempt while it reports its capacity.
     if (attempt.hasCapacity && this.isCurrent(candidate)) {
       const outcome = this.#outcome;
@@ -78,16 +78,16 @@ export class OpenAcceptance {
     attempt.requestCapacity();
   }
 
-  #prepareOutcome(candidate: OpenCandidate, attempt: AttemptScope, outcome: OpenOutcome): void {
+  #prepareOutcome(candidate: HandshakeCandidate, attempt: AttemptScope, outcome: HandshakeOutcome): void {
     let result = outcome;
     let random: Uint8Array = NO_BYTES;
 
-    if (outcome.kind === OpenOutcomeKind.Acceptance) {
+    if (outcome.kind === HandshakeOutcomeKind.Acceptance) {
       try {
         random = attempt.createRandomBytes();
       } catch {
         // A connection ID needs entropy. The refusal ends the attempt, so the peer's next Open starts another one.
-        result = OpenDecision.HANDLER_FAILURE;
+        result = HandshakeDecision.HANDLER_FAILURE;
       }
 
       if (!this.isCurrent(candidate)) return;
@@ -98,14 +98,14 @@ export class OpenAcceptance {
 
     try {
       switch (result.kind) {
-        case OpenOutcomeKind.Failure:
+        case HandshakeOutcomeKind.Failure:
           refusalReason = result.reason;
           break;
-        case OpenOutcomeKind.Denial:
+        case HandshakeOutcomeKind.Denial:
           refusalReason = ErrorCode.Denial;
           payload = this.#payload.encode(HandshakeValue.Refusal, result.refusal);
           break;
-        case OpenOutcomeKind.Acceptance:
+        case HandshakeOutcomeKind.Acceptance:
           payload = this.#payload.encode(HandshakeValue.Ack, result.ack);
       }
     } catch {

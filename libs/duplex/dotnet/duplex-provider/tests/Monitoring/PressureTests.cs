@@ -31,8 +31,8 @@ public class PressureTests : QueuedBytesSetup
         driver.ReadFrames();
         var transport = driver.Transport!;
         var limits = new SnapshotLimits(3, 240, 80);
-        var strategy = transport.RegisterStrategy(new Snapshots(limits));
-        channel.BindDelivery<Snapshots, SnapshotOptions>(
+        var strategy = transport.RegisterStrategy(new SnapshotStrategy(limits));
+        channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(
             Status.MessageType,
             new SnapshotOptions(limits, 100, 40)
         );
@@ -40,10 +40,10 @@ public class PressureTests : QueuedBytesSetup
         Assert.Equal(hasChannelMetrics, channel.TryGetMetrics(out var counts));
         Assert.Equal(hasLog, transport.TryTakeLogReader(out var log));
 
-        channel.OfferDelivery(CreateStatus(1, 1));
+        channel.SubmitDelivery(CreateStatus(1, 1));
         now = 10;
         var fresh = CreateStatus(2, 2);
-        channel.OfferDelivery(fresh);
+        channel.SubmitDelivery(fresh);
         driver.QueuedBytes = MaxBufferedBytes;
         now = 99;
         hub.RunReadyWork();

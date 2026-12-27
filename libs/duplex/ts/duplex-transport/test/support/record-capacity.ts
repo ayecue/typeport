@@ -1,4 +1,4 @@
-import { ErrorCode, Role } from '@typeport/duplex-core';
+import { SecurityLevel, ErrorCode, Role } from '@typeport/duplex-core';
 import {
   Bundle,
   ReceiveOutcomeKind,
@@ -52,7 +52,7 @@ export function createSealer(batchOverhead = OVERHEAD) {
     return record;
   });
   const security: SecurityFactory = {
-    level: 'encrypted',
+    level: SecurityLevel.Encrypted,
     signsBatches: false,
     batchOverhead,
     createSession: () => ({

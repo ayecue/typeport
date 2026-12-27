@@ -2,23 +2,23 @@ using Typeport.Duplex.TestSupport;
 
 namespace Typeport.Duplex.Tests;
 
-public abstract class RefusalSetup
+public enum SecurityKind
 {
-    private protected readonly Hub hub = new();
-    private protected readonly MemoryDriver driver = new();
+    None,
+    Passive,
+    Initiator,
+}
 
-    public enum SecurityKind
-    {
-        None,
-        Passive,
-        Initiator,
-    }
+internal sealed class RefusalSetup
+{
+    internal readonly Hub hub = new();
+    internal readonly MemoryDriver driver = new();
 
-    private protected static RecordSecurity? CreateSecurity(SecurityKind kind) =>
+    internal static RecordSecurity? CreateSecurity(SecurityKind kind) =>
         kind == SecurityKind.None ? null : new RecordSecurity(kind == SecurityKind.Initiator);
 
     /// <summary>The inner exception lets a driver distinguish a refusal from a failure of the security.</summary>
-    private protected void AssertRefusal(Exception? error)
+    internal void AssertRefusal(Exception? error)
     {
         var refusal = Assert.IsType<InvalidOperationException>(error);
         var cause = Assert.IsType<OperationCanceledException>(refusal.InnerException);

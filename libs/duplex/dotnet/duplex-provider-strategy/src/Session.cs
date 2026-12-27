@@ -31,11 +31,11 @@ public sealed class ProviderSession
         sender.Bind<TStrategy, TOptions>(type, options);
     }
 
-    public DeliveryStatus Offer<T>(T message)
+    public DeliveryStatus Submit<T>(T message)
         where T : Message, ISnapshotMessage
     {
         catalog.ValidateNotification(message.GetMessageType());
-        return sender.Offer(message);
+        return sender.Submit(message);
     }
 
     public bool Invalidate(MessageType type, uint key)

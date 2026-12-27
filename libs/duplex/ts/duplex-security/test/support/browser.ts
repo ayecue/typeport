@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { build, type Metafile } from 'esbuild';
 import { chromium, type Browser } from 'playwright';
 
-import type { BrowserFixtureReport, BrowserPortReport } from './page.js';
+import type { BrowserFixtureReport, BrowserPortReport } from './reports.js';
 
 const PAGE = fileURLToPath(new URL('./page.ts', import.meta.url));
 const PLAIN_ENTRY = fileURLToPath(new URL('./plain-entry.ts', import.meta.url));

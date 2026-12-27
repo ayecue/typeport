@@ -40,7 +40,7 @@ public sealed class DownstreamTests
                 }
             )
         );
-        using var driver = new HttpDriver(new HttpOptions(Address, mode), client);
+        using var driver = new HttpDriver(new ClientHttpOptions(Address, mode), client);
         receiver.Hub.Start();
         try
         {
@@ -81,7 +81,10 @@ public sealed class DownstreamTests
             )
         );
         var receiver = new Receiver();
-        using var driver = new HttpDriver(new HttpOptions(Address, HttpMode.LongPoll), client);
+        using var driver = new HttpDriver(
+            new ClientHttpOptions(Address, HttpMode.LongPoll),
+            client
+        );
         driver.Start(receiver);
         driver.Submit([9], 0);
         var failure = await receiver.Failure.Task.WaitAsync(

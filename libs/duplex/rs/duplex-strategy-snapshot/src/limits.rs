@@ -39,3 +39,7 @@ impl SnapshotLimits {
             && options.interval.is_none_or(|period| !period.is_zero())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/limits.rs"]
+mod tests;

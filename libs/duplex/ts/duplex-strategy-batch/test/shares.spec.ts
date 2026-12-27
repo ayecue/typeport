@@ -3,7 +3,7 @@ import { BATCH_BYTES, Flush, MIN_FRAGMENT_BYTES } from './support/flush.js';
 import { MetadataOutbox } from './support/outbox.js';
 
 describe('shares', () => {
-  it('should_round_each_share_down', () => {
+  it('should round each share down', () => {
     const share = Math.floor(BATCH_BYTES / 3);
     const names = ['a', 'b', 'c'];
     const flush = new Flush(
@@ -20,7 +20,7 @@ describe('shares', () => {
     expect(flush.commitNext()).toEqual(names.map((name) => [name, 0, share]));
   });
 
-  it('should_send_a_first_frame_that_exceeds_its_share', () => {
+  it('should send a first frame that exceeds its share', () => {
     const size = MIN_FRAGMENT_BYTES - 1;
     const names = [...'abcdefgh'];
     const flush = new Flush(
@@ -38,7 +38,7 @@ describe('shares', () => {
     expect(flush.commitNext()).toEqual(names.map((name) => [name, 0, size]));
   });
 
-  it('should_reuse_the_slices_of_earlier_batches', () => {
+  it('should reuse the slices of earlier batches', () => {
     const flush = new Flush(MetadataOutbox.withFrames('a', [[1, 10]]));
     const { slices } = flush.planner;
 
@@ -50,7 +50,7 @@ describe('shares', () => {
     expect(slices).toHaveLength(0);
   });
 
-  it('should_write_a_single_run_of_up_to_a_batch_directly', () => {
+  it('should write a single run of up to a batch directly', () => {
     const { planner } = new Flush();
 
     expect(planner.canWriteDirectly(MetadataOutbox.withFrames('a', [[1, BATCH_BYTES]]))).toBe(true);
@@ -65,7 +65,7 @@ describe('shares', () => {
     ).toBe(false);
   });
 
-  it('should_wait_for_another_batch_after_a_full_one', () => {
+  it('should wait for another batch after a full one', () => {
     const { planner } = new Flush();
 
     expect(planner.targetBytes).toBe(BATCH_BYTES);

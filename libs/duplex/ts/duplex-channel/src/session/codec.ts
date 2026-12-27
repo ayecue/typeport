@@ -13,7 +13,7 @@ const REQUIREMENTS: Readonly<Record<ValueRequirement, Requirement>> = {
 };
 
 export class CodecErrorConverter {
-  /** Returns an error that isn't a codec error unchanged, so that it keeps its classification. */
+  /** Returns an error that isn't a codec error unchanged, so that it retains its classification. */
   static convertError(error: unknown): unknown {
     if (error instanceof ValidationError)
       return ChannelError.createInvalid(

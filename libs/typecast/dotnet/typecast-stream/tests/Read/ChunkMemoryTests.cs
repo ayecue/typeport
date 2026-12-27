@@ -1,15 +1,11 @@
 using Typeport.Typecast.Stream.Read;
 using Typeport.Typecast.Stream.Tests.Support;
+using static Typeport.Typecast.Stream.Tests.Support.ChunkAssemblerFixture;
 
 namespace Typeport.Typecast.Stream.Tests.Read;
 
 public class ChunkMemoryTests
 {
-    private const int ChunkLength = 4096;
-
-    /// <summary>Covers array headers and the delegate of a call.</summary>
-    private const int Overhead = 512;
-
     [Theory]
     [InlineData(1 << 20)]
     [InlineData(int.MaxValue)]
@@ -18,12 +14,12 @@ public class ChunkMemoryTests
         var assembler = new ChunkAssembler();
         byte[] chunk = [1, 2, 3, 4, 5];
 
-        var allocated = AllocationMeter.Measure(
+        var allocation = AllocationMeter.Measure(
             assembler,
             () => assembler.Add(chunk, false, _ => limit)
         );
 
-        Assert.InRange(allocated, 0, Overhead);
+        Assert.InRange(allocation, 0, Overhead);
         Assert.Equal([1, 2, 3, 4, 5, 6], assembler.Add([6], true, _ => null).Bytes);
     }
 
@@ -33,24 +29,24 @@ public class ChunkMemoryTests
         var assembler = new ChunkAssembler();
         var chunks = Enumerable.Range(0, ChunkLength).Select(index => new[] { (byte)index });
         var record = chunks.SelectMany(chunk => chunk).ToArray();
-        var pending = chunks.ToArray();
+        var inputChunks = chunks.ToArray();
         byte[]? bytes = null;
 
-        var allocated = AllocationMeter.Measure(
+        var allocation = AllocationMeter.Measure(
             assembler,
             () =>
             {
-                for (var index = 0; index < pending.Length; index++)
+                for (var index = 0; index < inputChunks.Length; index++)
                 {
                     bytes = assembler
-                        .Add(pending[index], index == pending.Length - 1, _ => int.MaxValue)
+                        .Add(inputChunks[index], index == inputChunks.Length - 1, _ => int.MaxValue)
                         .Bytes;
                 }
             }
         );
 
         Assert.Equal(record, bytes!);
-        Assert.InRange(allocated, record.Length, record.Length * 4);
+        Assert.InRange(allocation, record.Length, record.Length * 4);
     }
 
     [Theory]
@@ -63,7 +59,7 @@ public class ChunkMemoryTests
         var assembler = new ChunkAssembler();
         var chunk = new byte[ChunkLength];
 
-        var allocated = AllocationMeter.Measure(
+        var allocation = AllocationMeter.Measure(
             assembler,
             () =>
             {
@@ -74,8 +70,8 @@ public class ChunkMemoryTests
             }
         );
 
-        var received = ChunkLength * count;
-        Assert.InRange(allocated, received, received * 2 + Overhead);
+        var inputBytes = ChunkLength * count;
+        Assert.InRange(allocation, inputBytes, inputBytes * 2 + Overhead);
     }
 
     [Theory]
@@ -108,7 +104,7 @@ public class ChunkMemoryTests
         var limit = ChunkLength * 4 + 1;
         byte[]? bytes = null;
 
-        var allocated = AllocationMeter.Measure(
+        var allocation = AllocationMeter.Measure(
             assembler,
             () =>
             {
@@ -122,7 +118,7 @@ public class ChunkMemoryTests
 
         var expected = ChunkLength * 2 + limit;
         Assert.Equal([.. new byte[ChunkLength * 4], 9], bytes!);
-        Assert.InRange(allocated, expected, expected + Overhead);
+        Assert.InRange(allocation, expected, expected + Overhead);
     }
 
     [Fact]
@@ -132,7 +128,7 @@ public class ChunkMemoryTests
         var chunk = new byte[ChunkLength];
         byte[]? bytes = null;
 
-        var allocated = AllocationMeter.Measure(
+        var allocation = AllocationMeter.Measure(
             assembler,
             () =>
             {
@@ -144,7 +140,7 @@ public class ChunkMemoryTests
 
         var expected = ChunkLength * 2 + ChunkLength * 2 + 1;
         Assert.Equal([.. new byte[ChunkLength * 2], 9], bytes!);
-        Assert.InRange(allocated, expected, expected + Overhead);
+        Assert.InRange(allocation, expected, expected + Overhead);
     }
 
     [Theory]
@@ -156,13 +152,13 @@ public class ChunkMemoryTests
         var chunk = new byte[ChunkLength];
         ChunkOutcomeKind? kind = null;
 
-        var allocated = AllocationMeter.Measure(
+        var allocation = AllocationMeter.Measure(
             assembler,
             () => kind = assembler.Add(chunk, false, _ => limit).Kind
         );
 
         Assert.Equal(ChunkOutcomeKind.Refusal, kind);
-        Assert.InRange(allocated, 0, Overhead);
+        Assert.InRange(allocation, 0, Overhead);
         Assert.Equal(ChunkOutcomeKind.Refusal, assembler.Add([1], true, _ => 1).Kind);
         Assert.Equal([2], assembler.Add([2], true, _ => 1).Bytes);
     }
@@ -171,7 +167,7 @@ public class ChunkMemoryTests
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(int.MaxValue)]
-    public void should_keep_the_record_when_the_caller_reuses_its_chunk(int limit)
+    public void should_retain_the_record_when_the_caller_reuses_its_chunk(int limit)
     {
         var assembler = new ChunkAssembler();
         byte[] chunk = [1];

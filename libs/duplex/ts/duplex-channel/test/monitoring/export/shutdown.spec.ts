@@ -10,10 +10,10 @@ import { ExportSetup } from '../../support/export.js';
 describe('stopping a sampler and its sink', () => {
   afterEach(restoreMocksAndTimers);
 
-  it('should_submit_one_final_sample_for_a_live_transport_and_channel', async () => {
+  it('should submit one final sample for a live transport and channel', async () => {
     const setup = new ExportSetup();
     const sampler = setup.createSampler();
-    const transport = ExportSetup.createTransport({ metrics: collectTransportMetrics, logging: createEventLog() });
+    const transport = ExportSetup.createTransport({ metrics: collectTransportMetrics, logger: createEventLog() });
 
     sampler.registerTransport(transport);
     sampler.registerChannel(new UserChannel(transport, NO_CHECKS));
@@ -31,7 +31,7 @@ describe('stopping a sampler and its sink', () => {
     expect(transport.endReason).toBeUndefined();
   });
 
-  it('should_rotate_final_samples_in_bounded_groups_without_repeating_any', async () => {
+  it('should rotate final samples in bounded groups without repeating any', async () => {
     const setup = new ExportSetup();
     const sampler = setup.createSampler({ maxTransportsPerTick: 2 });
 
@@ -44,7 +44,7 @@ describe('stopping a sampler and its sink', () => {
     expect(localIds).toEqual([[1, 2], [3, 4], [5]]);
   });
 
-  it('should_drain_remaining_events_without_repeating_metrics', async () => {
+  it('should drain remaining events without repeating metrics', async () => {
     const setup = new ExportSetup();
     const sampler = setup.createSampler();
     const metrics = getTransportMetrics(ExportSetup.createTransport());
@@ -59,7 +59,7 @@ describe('stopping a sampler and its sink', () => {
     expect(samples.map((sample) => sample.metrics !== undefined)).toEqual([true, false, false]);
   });
 
-  it('should_bound_the_turns_for_a_log_that_never_empties_and_report_its_events', async () => {
+  it('should bound the turns for a log that never empties and report its events', async () => {
     const { log, reader } = ExportSetup.createLog(8, 8);
     const setup = new ExportSetup();
     const sampler = setup.createSampler({
@@ -78,7 +78,7 @@ describe('stopping a sampler and its sink', () => {
     expect(report).toMatchObject({ drained: false, batchesSubmitted: 2, omittedSamples: 0, omittedEvents: 4 });
   });
 
-  it('should_omit_only_what_was_not_submitted_before_the_deadline', async () => {
+  it('should omit only what was not submitted before the deadline', async () => {
     const setup = new ExportSetup();
     const sampler = setup.createSampler({ maxTransportsPerTick: 1 });
 
@@ -98,7 +98,7 @@ describe('stopping a sampler and its sink', () => {
     expect(sampler.sampleNow()).toBe(false);
   });
 
-  it('should_stop_emitting_queued_batches_at_the_deadline', async () => {
+  it('should stop emitting queued batches at the deadline', async () => {
     let now = 0;
     let emitted = 0;
 

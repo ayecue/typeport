@@ -31,11 +31,11 @@ internal sealed class ChannelRecorder : IChannelObserver
             return sample;
         access.Owner.Verify();
         // Another thread passes the check once the channel has closed and was collected.
-        if (final is ChannelMetrics ended)
-            return ended;
+        if (final is ChannelMetrics finalMetrics)
+            return finalMetrics;
         if (snapshot != null)
             return Create(
-                access.Owner.IsAlive ? ChannelPhase.Ending : ChannelPhase.Detached,
+                access.Owner.IsAlive ? ChannelPhase.EndTransition : ChannelPhase.Detached,
                 snapshot
             );
         return access.Read(isDetailed) is { } occupancy
@@ -73,7 +73,7 @@ internal sealed class ChannelRecorder : IChannelObserver
             counters.AddOverloadClose();
     }
 
-    public void FinishClose() => final = Create(ChannelPhase.Ended, snapshot);
+    public void FinishClose() => final = Create(ChannelPhase.End, snapshot);
 
     private ChannelMetrics Create(ChannelPhase phase, ChannelGauges? gauges) =>
         new ChannelMetrics(phase, counters, gauges, closeReason);

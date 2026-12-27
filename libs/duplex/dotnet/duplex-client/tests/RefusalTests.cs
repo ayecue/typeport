@@ -5,7 +5,7 @@ using Typeport.Duplex.TestSupport.Login.Client;
 
 namespace Typeport.Duplex.Tests;
 
-public class RefusalTests : ClientSetup
+public class RefusalTests
 {
     [Theory]
     [InlineData(new byte[] { 1 }, Denial.WrongToken)]
@@ -17,36 +17,41 @@ public class RefusalTests : ClientSetup
         Denial? expected
     )
     {
-        var channel = CreateMember();
-        hub.RunReadyWork();
-        driver.ReadFrames();
+        var fixture = new ClientSetup();
+        var channel = fixture.CreateMember();
+        fixture.hub.RunReadyWork();
+        fixture.driver.ReadFrames();
 
-        Receive(
+        fixture.Receive(
             Login.Definition,
             new Control(FrameKind.Refuse) { Reason = ErrorCode.Denial, Payload = payload }
         );
-        hub.RunReadyWork();
+        fixture.hub.RunReadyWork();
 
         Assert.Equal(expected, channel.Denial);
-        Assert.Equal(["close:Denial"], events);
+        Assert.Equal(["close:Denial"], fixture.events);
         Assert.Null(channel.VersionRefusal);
-        Assert.Empty(driver.ReadFrames());
+        Assert.Empty(fixture.driver.ReadFrames());
     }
 
     [Fact]
     public void should_stop_a_blocked_open_when_refused()
     {
-        var channel = CreateUser();
-        driver.QueuedBytes = FullQueue;
-        hub.RunReadyWork();
+        var fixture = new ClientSetup();
+        var channel = fixture.CreateUser();
+        fixture.driver.QueuedBytes = ClientSetup.FullQueue;
+        fixture.hub.RunReadyWork();
 
-        Receive(Calculation.Definition, new Control(FrameKind.Refuse) { Reason = ErrorCode.Busy });
-        driver.QueuedBytes = 0;
-        now += RetryMilliseconds;
-        hub.RunReadyWork();
+        fixture.Receive(
+            Calculation.Definition,
+            new Control(FrameKind.Refuse) { Reason = ErrorCode.Busy }
+        );
+        fixture.driver.QueuedBytes = 0;
+        fixture.now += ClientSetup.RetryMilliseconds;
+        fixture.hub.RunReadyWork();
 
         Assert.Equal(ErrorCode.Busy, channel.CloseReason);
-        Assert.Empty(driver.SentBatches);
+        Assert.Empty(fixture.driver.SentBatches);
     }
 
     [Theory]
@@ -81,10 +86,11 @@ public class RefusalTests : ClientSetup
         string text
     )
     {
-        var channel = CreateUser();
-        hub.RunReadyWork();
+        var fixture = new ClientSetup();
+        var channel = fixture.CreateUser();
+        fixture.hub.RunReadyWork();
 
-        Receive(
+        fixture.Receive(
             Calculation.Definition,
             new Control(FrameKind.Refuse)
             {
@@ -104,10 +110,11 @@ public class RefusalTests : ClientSetup
     [Fact]
     public void should_compare_core_versions_if_their_majors_differ()
     {
-        var channel = CreateUser();
-        hub.RunReadyWork();
+        var fixture = new ClientSetup();
+        var channel = fixture.CreateUser();
+        fixture.hub.RunReadyWork();
 
-        Receive(
+        fixture.Receive(
             Calculation.Definition,
             new Control(FrameKind.Refuse)
             {

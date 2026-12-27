@@ -7,99 +7,113 @@ using static Typeport.Duplex.Tests.MetricSetup;
 
 namespace Typeport.Duplex.Tests.Monitoring;
 
-public class DecisionTests() : DecisionSetup(MonitorSetup.Options)
+public class DecisionTests
 {
     [Fact]
     public void should_separate_the_decision_from_its_unsent_reply()
     {
-        var decision = new TaskCompletionSource<OpenDecision<Session, Denial>>();
-        var service = CreateService(new DecisionRouter { OnOpen = (_, _) => new(decision.Task) });
-        Assert.Equal(OpeningState.Listening, ReadState(service));
+        var fixture = new DecisionSetup(MonitorSetup.Options);
+        var decision = new TaskCompletionSource<HandshakeDecision<Session, Denial>>();
+        var service = fixture.CreateService(
+            new DecisionRouter { OnHandshake = (_, _) => new(decision.Task) }
+        );
+        Assert.Equal(HandshakeState.Idle, ReadState(service));
 
-        transport.Receive(EncodeOpen());
-        Assert.Equal(OpeningState.WaitingForDecision, ReadState(service));
-        driver.QueuedBytes = FullQueue;
-        decision.SetResult(acceptance);
-        hub.RunReadyWork();
-        Assert.Equal(OpeningState.WaitingForOutput, ReadState(service));
-        driver.QueuedBytes = 0;
-        now += FallbackMilliseconds;
-        hub.RunReadyWork();
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
+        Assert.Equal(HandshakeState.Validating, ReadState(service));
+        fixture.driver.QueuedBytes = FullQueue;
+        decision.SetResult(DecisionSetup.acceptance);
+        fixture.hub.RunReadyWork();
+        Assert.Equal(HandshakeState.Processing, ReadState(service));
+        fixture.driver.QueuedBytes = 0;
+        fixture.now += FallbackMilliseconds;
+        fixture.hub.RunReadyWork();
 
-        Assert.Equal(OpeningState.Active, ReadState(service));
+        Assert.Equal(HandshakeState.Success, ReadState(service));
     }
 
     [Fact]
     public void should_not_report_a_reply_in_preparation_as_waiting_for_output()
     {
-        var service = CreateService(new DecisionRouter { OnOpen = (_, _) => new(acceptance) });
-        var states = new List<OpeningState>();
-        driver.OnCapacity = () => states.Add(ReadState(service));
-        driver.OnRandom = () =>
+        var fixture = new DecisionSetup(MonitorSetup.Options);
+        var service = fixture.CreateService(
+            new DecisionRouter { OnHandshake = (_, _) => new(DecisionSetup.acceptance) }
+        );
+        var states = new List<HandshakeState>();
+        fixture.driver.OnCapacity = () => states.Add(ReadState(service));
+        fixture.driver.OnRandom = () =>
         {
             states.Add(ReadState(service));
-            driver.OnCapacity = () => states.Add(ReadState(service));
+            fixture.driver.OnCapacity = () => states.Add(ReadState(service));
         };
 
-        transport.Receive(EncodeOpen());
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
 
-        Assert.Equal(Enumerable.Repeat(OpeningState.WaitingForDecision, 3), states);
-        Assert.Equal(OpeningState.Active, ReadState(service));
+        Assert.Equal(Enumerable.Repeat(HandshakeState.Validating, 3), states);
+        Assert.Equal(HandshakeState.Success, ReadState(service));
     }
 
     [Fact]
     public void should_report_a_reply_that_resumes_as_waiting_for_output()
     {
-        var service = CreateService(new DecisionRouter { OnOpen = (_, _) => new(acceptance) });
-        driver.QueuedBytes = FullQueue;
-        transport.Receive(EncodeOpen());
-        driver.QueuedBytes = 0;
-        driver.OnRandom = () => service.Close();
+        var fixture = new DecisionSetup(MonitorSetup.Options);
+        var service = fixture.CreateService(
+            new DecisionRouter { OnHandshake = (_, _) => new(DecisionSetup.acceptance) }
+        );
+        fixture.driver.QueuedBytes = FullQueue;
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
+        fixture.driver.QueuedBytes = 0;
+        fixture.driver.OnRandom = () => service.Close();
 
-        now += FallbackMilliseconds;
-        hub.RunReadyWork();
+        fixture.now += FallbackMilliseconds;
+        fixture.hub.RunReadyWork();
 
-        var entry = Assert.Single(MonitorSetup.TakeEvents(transport));
-        Assert.Equal(LogEventKind.ChannelClosed, entry.Kind);
-        Assert.Equal(OpeningState.WaitingForOutput, entry.OpeningState);
+        var entry = Assert.Single(MonitorSetup.TakeEvents(fixture.transport));
+        Assert.Equal(LogEventKind.ChannelClosure, entry.Kind);
+        Assert.Equal(HandshakeState.Processing, entry.HandshakeState);
     }
 
     [Theory]
-    [InlineData(0, OpeningState.WaitingForDecision)]
-    [InlineData(FullQueue, OpeningState.WaitingForOutput)]
+    [InlineData(0, HandshakeState.Validating)]
+    [InlineData(FullQueue, HandshakeState.Processing)]
     public void should_report_whether_a_refusal_waited_for_output(
         long queuedBytes,
-        OpeningState expected
+        HandshakeState expected
     )
     {
-        CreateService(
+        var fixture = new DecisionSetup(MonitorSetup.Options);
+        fixture.CreateService(
             new DecisionRouter
             {
-                OnOpen = (_, _) => new(OpenDecision<Session, Denial>.Refuse(Denial.WrongToken)),
+                OnHandshake = (_, _) =>
+                    new(HandshakeDecision<Session, Denial>.Refuse(Denial.WrongToken)),
             }
         );
-        driver.QueuedBytes = queuedBytes;
-        transport.Receive(EncodeOpen());
-        driver.QueuedBytes = 0;
-        now += FallbackMilliseconds;
-        hub.RunReadyWork();
+        fixture.driver.QueuedBytes = queuedBytes;
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
+        fixture.driver.QueuedBytes = 0;
+        fixture.now += FallbackMilliseconds;
+        fixture.hub.RunReadyWork();
 
-        var entry = Assert.Single(MonitorSetup.TakeEvents(transport));
-        Assert.Equal(LogEventKind.HandshakeRefused, entry.Kind);
-        Assert.Equal(expected, entry.OpeningState);
+        var entry = Assert.Single(MonitorSetup.TakeEvents(fixture.transport));
+        Assert.Equal(LogEventKind.HandshakeRefusal, entry.Kind);
+        Assert.Equal(expected, entry.HandshakeState);
     }
 
     [Fact]
-    public void should_report_an_accepted_client_without_a_reply_as_a_failed_opening()
+    public void should_report_an_accepted_client_without_a_reply_as_a_failed_handshake()
     {
-        CreateService(new DecisionRouter { OnOpen = (_, _) => new(acceptance) });
-        driver.OnRandom = () => throw new InvalidOperationException("secret");
+        var fixture = new DecisionSetup(MonitorSetup.Options);
+        fixture.CreateService(
+            new DecisionRouter { OnHandshake = (_, _) => new(DecisionSetup.acceptance) }
+        );
+        fixture.driver.OnRandom = () => throw new InvalidOperationException("secret");
 
-        transport.Receive(EncodeOpen());
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
 
-        Assert.Empty(TakeFrames());
-        var entry = Assert.Single(MonitorSetup.TakeEvents(transport));
-        Assert.Equal(LogEventKind.OpeningFailed, entry.Kind);
+        Assert.Empty(fixture.TakeFrames());
+        var entry = Assert.Single(MonitorSetup.TakeEvents(fixture.transport));
+        Assert.Equal(LogEventKind.HandshakeFailure, entry.Kind);
         Assert.Equal(Role.Provider, entry.Role);
         Assert.Null(entry.Reason);
     }
@@ -110,43 +124,51 @@ public class DecisionTests() : DecisionSetup(MonitorSetup.Options)
     [InlineData(ErrorCode.MalformedMessage)]
     public void should_report_each_refused_client_once(ErrorCode reason)
     {
-        var service = CreateService(
+        var fixture = new DecisionSetup(MonitorSetup.Options);
+        var service = fixture.CreateService(
             new DecisionRouter
             {
-                OnOpen = (_, _) =>
+                OnHandshake = (_, _) =>
                     reason == ErrorCode.Denial
-                        ? new(OpenDecision<Session, Denial>.Refuse(Denial.WrongToken))
+                        ? new(HandshakeDecision<Session, Denial>.Refuse(Denial.WrongToken))
                         : throw new ApplicationException("secret"),
             }
         );
 
-        transport.Receive(EncodeOpen(0, reason == ErrorCode.MalformedMessage ? "05" : null));
-        hub.RunReadyWork();
+        fixture.transport.Receive(
+            DecisionSetup.EncodeOpen(0, reason == ErrorCode.MalformedMessage ? "05" : null)
+        );
+        fixture.hub.RunReadyWork();
 
-        var entry = Assert.Single(MonitorSetup.TakeEvents(transport));
-        Assert.Equal(LogEventKind.HandshakeRefused, entry.Kind);
+        var entry = Assert.Single(MonitorSetup.TakeEvents(fixture.transport));
+        Assert.Equal(LogEventKind.HandshakeRefusal, entry.Kind);
         Assert.Equal(LogSeverity.Warning, entry.Severity);
         Assert.Equal(reason, entry.Reason);
         Assert.Equal(Role.Provider, entry.Role);
         Assert.Null(entry.Session);
         Assert.Equal(0, MonitorSetup.ReadDetailed(service).Counters.SessionsStarted);
-        Assert.Equal(OpeningState.Listening, ReadState(service));
+        Assert.Equal(HandshakeState.Idle, ReadState(service));
     }
 
     [Fact]
     public void should_not_report_busy_replies_replays_or_incompatible_probes()
     {
-        var service = CreateService(new DecisionRouter { OnOpen = (_, _) => new(acceptance) });
-        transport.Receive(EncodeControl(new Control(FrameKind.Open) { Id = 9 }));
-        transport.Receive(EncodeOpen(3));
+        var fixture = new DecisionSetup(MonitorSetup.Options);
+        var service = fixture.CreateService(
+            new DecisionRouter { OnHandshake = (_, _) => new(DecisionSetup.acceptance) }
+        );
+        fixture.transport.Receive(
+            DecisionSetup.EncodeControl(new Control(FrameKind.Open) { Id = 9 })
+        );
+        fixture.transport.Receive(DecisionSetup.EncodeOpen(3));
 
-        transport.Receive(EncodeOpen(3));
-        transport.Receive(EncodeOpen(4));
-        hub.RunReadyWork();
+        fixture.transport.Receive(DecisionSetup.EncodeOpen(3));
+        fixture.transport.Receive(DecisionSetup.EncodeOpen(4));
+        fixture.hub.RunReadyWork();
 
         Assert.Equal(
-            LogEventKind.SessionActivated,
-            Assert.Single(MonitorSetup.TakeEvents(transport)).Kind
+            LogEventKind.SessionActivation,
+            Assert.Single(MonitorSetup.TakeEvents(fixture.transport)).Kind
         );
         Assert.Equal(1, MonitorSetup.ReadDetailed(service).Counters.SessionsStarted);
     }
@@ -154,16 +176,19 @@ public class DecisionTests() : DecisionSetup(MonitorSetup.Options)
     [Fact]
     public void should_not_report_a_refusal_for_a_decision_the_close_cancels()
     {
-        var decision = new TaskCompletionSource<OpenDecision<Session, Denial>>();
-        var service = CreateService(new DecisionRouter { OnOpen = (_, _) => new(decision.Task) });
-        transport.Receive(EncodeOpen());
+        var fixture = new DecisionSetup(MonitorSetup.Options);
+        var decision = new TaskCompletionSource<HandshakeDecision<Session, Denial>>();
+        var service = fixture.CreateService(
+            new DecisionRouter { OnHandshake = (_, _) => new(decision.Task) }
+        );
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
 
         service.Close();
-        decision.SetResult(OpenDecision<Session, Denial>.Refuse(Denial.WrongToken));
-        hub.RunReadyWork();
+        decision.SetResult(HandshakeDecision<Session, Denial>.Refuse(Denial.WrongToken));
+        fixture.hub.RunReadyWork();
 
-        var entry = Assert.Single(MonitorSetup.TakeEvents(transport));
-        Assert.Equal(LogEventKind.ChannelClosed, entry.Kind);
-        Assert.Equal(OpeningState.WaitingForDecision, entry.OpeningState);
+        var entry = Assert.Single(MonitorSetup.TakeEvents(fixture.transport));
+        Assert.Equal(LogEventKind.ChannelClosure, entry.Kind);
+        Assert.Equal(HandshakeState.Validating, entry.HandshakeState);
     }
 }

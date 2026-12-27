@@ -13,6 +13,10 @@ use typecast_binary_layout_cs::{BinaryCodec, BinaryStatementBuilder};
 use typedef_cs::{CsCode, CsDeclarationBuilder, CsNamespaceTable};
 use typedef_schema::MinorVersionTable;
 
+#[cfg(test)]
+#[path = "tests/lib.rs"]
+mod tests;
+
 pub struct Module<'a> {
     major: MinorVersionTable<'a, Definition>,
     role: Role,

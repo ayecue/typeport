@@ -3,8 +3,10 @@ using Typeport.Duplex.TestSupport.Calculator.Provider;
 
 namespace Typeport.Duplex.TestSupport;
 
-internal sealed class CalculatorHandlers(ScenarioSettings settings, JsonArray receivedMessages)
-    : CalculatorRouter
+internal sealed class CalculatorScenarioRouter(
+    ScenarioSettings settings,
+    JsonArray receivedMessages
+) : CalculatorRouter
 {
     public override void HandleLog(Log message)
     {

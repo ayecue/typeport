@@ -1,3 +1,4 @@
+import { HandshakeState } from '@typeport/duplex-transport';
 import type { ConnectionInit, PayloadCodec } from '@typeport/duplex-channel';
 import { ErrorCode, HandshakeValue, Role, type Protocol } from '@typeport/duplex-core';
 import {
@@ -8,17 +9,17 @@ import {
   type HandshakeControl,
   type HandshakeInput,
   type OpenControl,
-  type OpeningScope,
+  type HandshakeScope,
   type SessionDefinition,
   type SessionScope
 } from '@typeport/duplex-channel/endpoint';
-import { OpenAcceptance } from '../connection/acceptance.js';
+import { HandshakeAcceptance } from '../connection/acceptance.js';
 import { ProviderInit } from '../connection/init.js';
-import type { OpenCandidate } from '../handshake/candidate.js';
-import type { OpenHandlerChain } from '../handshake/chain.js';
-import { OpenDecision, type OpenOutcome } from '../handshake/decision.js';
+import type { HandshakeCandidate } from '../handshake/candidate.js';
+import type { HandshakeHandlerChain } from '../handshake/chain.js';
+import { HandshakeDecision, type HandshakeOutcome } from '../handshake/decision.js';
 import { Negotiation } from '../handshake/negotiation.js';
-import { DeferredOpen } from './deferred.js';
+import { DeferredOpen } from './deferral.js';
 import { RefusalFactory } from './refusal.js';
 import { AckReplay } from './replay.js';
 import type { Migration } from '../migration/step.js';
@@ -26,13 +27,13 @@ import { MigrationTable } from '../migration/table.js';
 
 export class ProviderListener implements ConnectionRole {
   readonly role = Role.Provider;
-  readonly openingState = 'listening';
+  readonly handshakeState = HandshakeState.Idle;
   readonly #hasHandshake: boolean;
   readonly #payload: HandshakePayload;
   readonly #negotiation: Negotiation;
   readonly #refusals: RefusalFactory;
-  readonly #openHandlers: OpenHandlerChain;
-  readonly #acceptance: OpenAcceptance;
+  readonly #handshakeHandlers: HandshakeHandlerChain;
+  readonly #acceptance: HandshakeAcceptance;
   readonly #replay = new AckReplay();
   readonly #deferredOpen = new DeferredOpen();
   readonly #init = new ProviderInit();
@@ -40,7 +41,7 @@ export class ProviderListener implements ConnectionRole {
   constructor(
     protocol: Protocol,
     codec: PayloadCodec,
-    openHandlers: OpenHandlerChain,
+    handshakeHandlers: HandshakeHandlerChain,
     migrations: readonly Migration[] = []
   ) {
     const { version, versions } = protocol;
@@ -50,8 +51,8 @@ export class ProviderListener implements ConnectionRole {
     this.#payload = new HandshakePayload(protocol.handshake, codec);
     this.#negotiation = new Negotiation(new VersionTable(version, versions), table);
     this.#refusals = new RefusalFactory(version, table.getReachableMajors(version.major));
-    this.#openHandlers = openHandlers;
-    this.#acceptance = new OpenAcceptance(this.#payload, this.#refusals);
+    this.#handshakeHandlers = handshakeHandlers;
+    this.#acceptance = new HandshakeAcceptance(this.#payload, this.#refusals);
   }
 
   get hasPendingOutput(): boolean {
@@ -62,7 +63,7 @@ export class ProviderListener implements ConnectionRole {
     return this.#init.createInitialState();
   }
 
-  start(scope: OpeningScope): void {
+  start(scope: HandshakeScope): void {
     if (this.#acceptance.candidate !== undefined) return;
     this.#init.start(scope);
   }
@@ -100,7 +101,7 @@ export class ProviderListener implements ConnectionRole {
     this.#deferredOpen.clear();
   }
 
-  #handleOpen(open: OpenControl, scope: OpeningScope | SessionScope): void {
+  #handleOpen(open: OpenControl, scope: HandshakeScope | SessionScope): void {
     const acceptance = this.#acceptance;
 
     // A repeated Open ID belongs to an attempt in progress, and each attempt must have a single outcome.
@@ -141,7 +142,7 @@ export class ProviderListener implements ConnectionRole {
     this.#beginAttempt(open, candidate, value, scope);
   }
 
-  #refuseInvalid(scope: OpeningScope | SessionScope, id: number, reason: ErrorCode): void {
+  #refuseInvalid(scope: HandshakeScope | SessionScope, id: number, reason: ErrorCode): void {
     this.#init.deferListen(scope);
     scope.postControl(this.#refusals.createRefuse(id, reason));
     if (!this.#init.isWaiting(scope) || scope.pendingControl !== undefined) return;
@@ -161,7 +162,7 @@ export class ProviderListener implements ConnectionRole {
     scope.postControl(ack);
   }
 
-  #beginAttempt(open: OpenControl, candidate: OpenCandidate, value: unknown, scope: OpeningScope): void {
+  #beginAttempt(open: OpenControl, candidate: HandshakeCandidate, value: unknown, scope: HandshakeScope): void {
     const acceptance = this.#acceptance;
     const attempt = scope.beginAttempt(open);
 
@@ -176,20 +177,20 @@ export class ProviderListener implements ConnectionRole {
     if (scope.pendingControl?.kind === FrameKind.Listen) scope.cancelControl();
     if (!acceptance.isCurrent(candidate)) return;
     if (!this.#hasHandshake) {
-      acceptance.applyOutcome(candidate, attempt, OpenDecision.ACCEPTANCE);
+      acceptance.applyOutcome(candidate, attempt, HandshakeDecision.ACCEPTANCE);
 
       return;
     }
 
-    const completion = attempt.createCompletion<OpenOutcome>((outcome) =>
+    const completion = attempt.createCompletion<HandshakeOutcome>((outcome) =>
       acceptance.applyOutcome(candidate, attempt, outcome)
     );
 
     if (completion === undefined) return;
-    OpenDecision.complete(this.#openHandlers.routeOpen(value), completion);
+    HandshakeDecision.complete(this.#handshakeHandlers.routeHandshake(value), completion);
   }
 
-  static #isRefusing(open: OpenControl, { pendingControl }: OpeningScope | SessionScope): boolean {
+  static #isRefusing(open: OpenControl, { pendingControl }: HandshakeScope | SessionScope): boolean {
     return pendingControl?.kind === FrameKind.Refuse && pendingControl.id === open.id;
   }
 }

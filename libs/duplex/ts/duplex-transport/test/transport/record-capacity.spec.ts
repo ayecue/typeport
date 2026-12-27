@@ -1,7 +1,8 @@
+import { SchedulerOperation } from '../support/scheduler.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ErrorCode } from '@typeport/duplex-core';
-import { MAX_BUFFERED_BYTES } from '@typeport/duplex-strategy';
+import { DeliveryStatus, MAX_BUFFERED_BYTES } from '@typeport/duplex-strategy';
 import { handleError } from '@typeport/handle-error';
 import { Bundle, Submission, Transport, type RecordCapacity } from '../../src/index.js';
 import { Egress } from '../../src/output/batch/egress.js';
@@ -25,7 +26,7 @@ describe('egress with a record capacity', () => {
     return { egress, sent, flush };
   }
 
-  it('should_accept_a_record_of_exactly_the_available_size', () => {
+  it('should accept a record of exactly the available size', () => {
     const reference = createOutput();
 
     write(reference.egress, CONNECTED, new Uint8Array(100));
@@ -48,7 +49,7 @@ describe('egress with a record capacity', () => {
     expect(egress.hasDeferredRecord).toBe(false);
   });
 
-  it('should_send_a_record_over_the_limit_so_the_driver_can_reject_it', () => {
+  it('should send a record over the limit so the driver can reject it', () => {
     const { egress, sent, flush } = createOutput();
 
     write(egress, ROUTE, new Uint8Array(100));
@@ -56,7 +57,7 @@ describe('egress with a record capacity', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it('should_keep_the_wire_unchanged_when_each_record_waits', () => {
+  it('should keep the wire unchanged when each record waits', () => {
     const fill = (egress: Egress) => {
       const connections = [1, 2, 3].map((connection) => ({ ...ROUTE, connection }));
 
@@ -81,7 +82,7 @@ describe('egress with a record capacity', () => {
     expect(sent).toEqual(reference.sent);
   });
 
-  it('should_not_enlarge_a_deferred_record_with_later_writes', () => {
+  it('should not enlarge a deferred record with later writes', () => {
     const { egress, sent, flush } = createOutput();
 
     write(egress, CONNECTED, Uint8Array.of(1));
@@ -95,7 +96,7 @@ describe('egress with a record capacity', () => {
     expect(egress.isEmpty).toBe(true);
   });
 
-  it('should_discard_a_deferred_record_on_clear', () => {
+  it('should discard a deferred record on clear', () => {
     const { egress, sent, flush } = createOutput();
 
     write(egress, CONNECTED, Uint8Array.of(1));
@@ -109,7 +110,7 @@ describe('egress with a record capacity', () => {
 });
 
 describe('a transport whose driver bounds records', () => {
-  it('should_wait_for_a_notification_without_a_timer_or_a_submission', () => {
+  it('should wait for a notification without a timer or a submission', () => {
     const { driver, scheduler, transport, writer, send, takeValues } = createWriter();
 
     driver.capacity = FULL;
@@ -130,7 +131,7 @@ describe('a transport whose driver bounds records', () => {
     expect(transport.endReason).toBeUndefined();
   });
 
-  it('should_retry_with_one_timer_if_the_driver_does_not_notify', () => {
+  it('should retry with one timer if the driver does not notify', () => {
     const { driver, scheduler, send, takeValues } = createWriter();
 
     driver.capacity = FULL;
@@ -149,7 +150,7 @@ describe('a transport whose driver bounds records', () => {
     expect(scheduler.timerCount).toBe(0);
   });
 
-  it('should_keep_the_timer_when_a_capacity_request_is_cancelled', () => {
+  it('should keep the timer when a capacity request is cancelled', () => {
     const { driver, scheduler, writer, send, takeValues } = createWriter();
 
     driver.capacity = FULL;
@@ -164,13 +165,13 @@ describe('a transport whose driver bounds records', () => {
     expect(takeValues()).toEqual([1]);
   });
 
-  it('should_schedule_the_timer_again_after_scheduling_it_failed', () => {
+  it('should schedule the timer again after scheduling it failed', () => {
     const { driver, scheduler, writer, send, takeValues } = createWriter();
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
 
     driver.capacity = FULL;
     send(1);
-    scheduler.failsNext = 'scheduleTimeout';
+    scheduler.failsNext = SchedulerOperation.Timeout;
     scheduler.drainDeferred();
     expect(reportedErrors).toEqual([scheduler.failure]);
     expect(scheduler.timerCount).toBe(0);
@@ -182,7 +183,7 @@ describe('a transport whose driver bounds records', () => {
     expect(takeValues()).toEqual([1]);
   });
 
-  it('should_end_with_overload_if_a_record_can_never_fit', () => {
+  it('should end with overload if a record can never fit', () => {
     const { driver, scheduler, transport, send } = createWriter();
 
     driver.capacity = { available: 50, limit: 50 };
@@ -192,7 +193,7 @@ describe('a transport whose driver bounds records', () => {
     expect(scheduler.timerCount).toBe(0);
   });
 
-  it('should_reject_new_writes_once_the_waiting_output_is_full', () => {
+  it('should reject new writes once the waiting output is full', () => {
     const { driver, scheduler, transport, writer, send } = createWriter();
 
     driver.capacity = FULL;
@@ -205,7 +206,7 @@ describe('a transport whose driver bounds records', () => {
     expect(driver.postedBatches).toEqual([]);
   });
 
-  it('should_keep_a_drain_pending_until_the_waiting_record_is_sent', async () => {
+  it('should keep a drain pending until the waiting record is sent', async () => {
     const { driver, scheduler, transport, send } = createWriter();
     const finish = vi.fn();
 
@@ -224,7 +225,7 @@ describe('a transport whose driver bounds records', () => {
     expect(finish).toHaveBeenCalledOnce();
   });
 
-  it('should_cancel_the_wait_when_the_transport_ends', () => {
+  it('should cancel the wait when the transport ends', () => {
     const { driver, scheduler, writer, send } = createWriter();
 
     driver.capacity = FULL;
@@ -238,7 +239,7 @@ describe('a transport whose driver bounds records', () => {
     expect(driver.postedBatches).toEqual([]);
   });
 
-  it('should_keep_the_order_when_submit_writes_and_flushes_again', () => {
+  it('should keep the order when submit writes and flushes again', () => {
     const { driver, scheduler, writer, send, takeValues } = createWriter();
     const submit = driver.submit.bind(driver);
 
@@ -264,7 +265,7 @@ describe('a transport whose driver bounds records', () => {
 });
 
 describe('sealed records', () => {
-  it('should_seal_once_and_only_after_the_sealed_record_fits', () => {
+  it('should seal once and only after the sealed record fits', () => {
     const reference = createSealer();
     const plain = createWriter(reference.security);
 
@@ -291,7 +292,7 @@ describe('sealed records', () => {
     expect(transport.endReason).toBeUndefined();
   });
 
-  it.each([-1, 0.5, NaN, Infinity, undefined])('should_fail_closed_on_an_invalid_overhead (%s)', (overhead) => {
+  it.each([-1, 0.5, NaN, Infinity, undefined])('should fail closed on an invalid overhead (%s)', (overhead) => {
     const { security } = createSealer();
     const owner = Transport.prepare(new MemoryDriver(), {
       security: { ...security, batchOverhead: overhead as number }
@@ -321,16 +322,16 @@ describe('deliveries with a record capacity', () => {
 
     const frame = batches[0]!.slice(-pendingBytes);
 
-    return { ...output, strategy, offer: () => output.writer.offerDelivery(PROVIDER_ROUTE, 1, 1, frame) };
+    return { ...output, strategy, submit: () => output.writer.submitDelivery(PROVIDER_ROUTE, 1, 1, frame) };
   }
 
-  it('should_wait_for_a_submission_started_during_the_writability_check', () => {
-    const { driver, writer, scheduler, strategy, offer, send, takeValues } = createDelivery();
+  it('should wait for a submission started during the writability check', () => {
+    const { driver, writer, scheduler, strategy, submit, send, takeValues } = createDelivery();
 
     send(1);
-    offer();
+    submit();
 
-    const submit = vi.spyOn(driver, 'submit').mockImplementationOnce((batch) => {
+    const submitRecord = vi.spyOn(driver, 'submit').mockImplementationOnce((batch) => {
       driver.postedBatches.push(batch);
 
       return Submission.PENDING;
@@ -345,25 +346,25 @@ describe('deliveries with a record capacity', () => {
     expect(takeValues()).toEqual([1]);
     expect(strategy.isReady).toBe(true);
 
-    writer.completeWrite(submit.mock.calls[0]![1]);
+    writer.completeWrite(submitRecord.mock.calls[0]![1]);
     scheduler.drainDeferred();
     expect(takeValues()).toEqual([9]);
     expect(strategy.getStats()).toBe(1);
     expect(writer.isIdle).toBe(true);
   });
 
-  it('should_keep_a_selected_delivery_until_it_fits', () => {
-    const { driver, scheduler, writer, strategy, offer, send, takeValues } = createDelivery();
+  it('should keep a selected delivery until it fits', () => {
+    const { driver, scheduler, writer, strategy, submit, send, takeValues } = createDelivery();
 
     driver.capacity = FULL;
     driver.notifies = true;
-    expect(offer()).toBe('stored');
+    expect(submit()).toBe(DeliveryStatus.Stored);
     scheduler.drainDeferred();
     expect(driver.postedBatches).toEqual([]);
     expect([strategy.getStats(), writer.pendingStrategyBytes]).toEqual([1, 0]);
     expect(writer.orderedBytes).toBeGreaterThan(0);
     send(1);
-    offer();
+    submit();
     scheduler.drainDeferred();
     expect(strategy.getStats()).toBe(1);
 
@@ -375,8 +376,8 @@ describe('deliveries with a record capacity', () => {
     expect([writer.isIdle, scheduler.timerCount]).toEqual([true, 0]);
   });
 
-  it('should_charge_ordered_bytes_committed_during_a_delivery_capacity_check', () => {
-    const { driver, writer, offer, send, scheduler, takeValues } = createDelivery();
+  it('should charge ordered bytes committed during a delivery capacity check', () => {
+    const { driver, writer, submit, send, scheduler, takeValues } = createDelivery();
 
     const read = vi.spyOn(driver, 'getQueuedBytes').mockImplementationOnce(() => {
       send(1);
@@ -388,38 +389,38 @@ describe('deliveries with a record capacity', () => {
       return driverBytes;
     });
 
-    expect(offer).toThrow(expect.objectContaining({ code: ErrorCode.Overload }));
+    expect(submit).toThrow(expect.objectContaining({ code: ErrorCode.Overload }));
     expect(writer.pendingStrategyBytes).toBe(0);
     read.mockRestore();
     scheduler.drainDeferred();
     expect(takeValues()).toEqual([1]);
   });
 
-  it('should_respect_a_build_slot_acquired_during_a_delivery_capacity_check', () => {
-    const { driver, writer, offer, scheduler, takeValues } = createDelivery();
+  it('should respect a build slot acquired during a delivery capacity check', () => {
+    const { driver, writer, submit, scheduler, takeValues } = createDelivery();
 
     vi.spyOn(driver, 'getQueuedBytes').mockImplementationOnce(() => {
       expect(writer.tryAcquireBuildSlot()).toBe(true);
 
       return 0;
     });
-    expect(offer).toThrow(expect.objectContaining({ code: ErrorCode.Overload }));
+    expect(submit).toThrow(expect.objectContaining({ code: ErrorCode.Overload }));
     writer.releaseBuildSlot();
     scheduler.drainDeferred();
     expect([writer.pendingStrategyBytes, takeValues()]).toEqual([0, []]);
-    expect(offer()).toBe('stored');
+    expect(submit()).toBe(DeliveryStatus.Stored);
     scheduler.drainDeferred();
     expect(takeValues()).toEqual([9]);
   });
 
-  it('should_send_a_waiting_ordered_record_before_a_later_delivery', () => {
-    const { driver, scheduler, writer, strategy, offer, send, takeValues } = createDelivery();
+  it('should send a waiting ordered record before a later delivery', () => {
+    const { driver, scheduler, writer, strategy, submit, send, takeValues } = createDelivery();
 
     driver.capacity = FULL;
     driver.notifies = true;
     send(1);
     scheduler.drainDeferred();
-    offer();
+    submit();
     scheduler.drainDeferred();
     expect(strategy.getStats()).toBe(0);
     driver.capacity = FREE;
@@ -429,11 +430,11 @@ describe('deliveries with a record capacity', () => {
     expect(writer.isIdle).toBe(true);
   });
 
-  it('should_leave_a_delivery_in_its_strategy_if_reading_the_capacity_throws', () => {
-    const { driver, scheduler, writer, strategy, offer, takeValues } = createDelivery();
+  it('should leave a delivery in its strategy if reading the capacity throws', () => {
+    const { driver, scheduler, writer, strategy, submit, takeValues } = createDelivery();
     const failure = new Error('capacity failed');
 
-    offer();
+    submit();
     vi.spyOn(driver, 'recordCapacity', 'get').mockImplementationOnce(() => {
       throw failure;
     });
@@ -445,9 +446,9 @@ describe('deliveries with a record capacity', () => {
   });
 
   it.each(['defer', 'stream', 'fallback'] as const)(
-    'should_finish_committed_output_and_report_a_scheduled_selection_failure_once (%s)',
+    'should finish committed output and report a scheduled selection failure once (%s)',
     async (source) => {
-      const { driver, writer, scheduler, transport, offer, strategy, takeValues } = createDelivery();
+      const { driver, writer, scheduler, transport, submit, strategy, takeValues } = createDelivery();
       const failure = new Error('selection failed after committing');
       const report = vi.fn(() => true);
       const select = strategy.select.bind(strategy);
@@ -459,7 +460,7 @@ describe('deliveries with a record capacity', () => {
       });
       if (source === 'fallback') {
         captureReportedErrors(scheduler.failure);
-        scheduler.failsNext = 'defer';
+        scheduler.failsNext = SchedulerOperation.Defer;
       }
 
       if (source === 'stream') {
@@ -468,7 +469,7 @@ describe('deliveries with a record capacity', () => {
         writer.commit(true);
       }
 
-      offer();
+      submit();
       driver.capacity = FULL;
       driver.notifies = true;
       await Promise.resolve();
@@ -492,8 +493,8 @@ describe('deliveries with a record capacity', () => {
     }
   );
 
-  it('should_propagate_an_inline_selection_error_to_the_caller', () => {
-    const { scheduler, strategy, offer } = createDelivery();
+  it('should propagate an inline selection error to the caller', () => {
+    const { scheduler, strategy, submit } = createDelivery();
     const failure = new Error('selection failed');
     const report = vi.fn(() => true);
 
@@ -502,7 +503,7 @@ describe('deliveries with a record capacity', () => {
     vi.spyOn(strategy, 'select').mockImplementationOnce(() => {
       throw failure;
     });
-    expect(offer).toThrow(failure);
+    expect(submit).toThrow(failure);
     expect(report).not.toHaveBeenCalled();
   });
 });

@@ -1,8 +1,8 @@
 import type { IMessage, MessageSegment, AnyMessage } from '@typeport/duplex-core';
 
-/** Resolves the message types that a session uses on the wire, and converts their values. */
+/** Resolves the remote message types that a session uses, and converts their values. */
 export interface MessageCatalog {
-  /** Whether the types on the wire are the local ones. */
+  /** Whether the remote types are the local ones. */
   readonly isNative: boolean;
   selectMessages(localMessages: readonly (readonly IMessage[])[]): readonly (readonly IMessage[])[];
   getLocalType(remoteType: IMessage): IMessage;

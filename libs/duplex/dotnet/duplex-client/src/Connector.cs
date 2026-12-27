@@ -4,14 +4,14 @@ using Typeport.Duplex.Integration;
 
 namespace Typeport.Duplex.Internal.Client;
 
-internal sealed class ClientConnector : IEndpointEvents
+internal sealed class ClientConnector : IEndpointHandler
 {
     private readonly ProtocolDefinition protocol;
     private readonly AckVerification verification;
     private object? payload;
     private HandshakeMessage? open;
     private HealthCheck? health;
-    private OpenRetry? retry;
+    private HandshakeRetry? retry;
 
     public ClientConnector(ProtocolDefinition protocol, object? payload)
     {
@@ -25,8 +25,8 @@ internal sealed class ClientConnector : IEndpointEvents
     public VersionRefusal? VersionRefusal { get; private set; }
     public event Action<ActiveConnection>? OnAck;
     public bool Reopens => false;
-    public OpeningState OpeningState =>
-        retry?.IsWaiting == true ? OpeningState.WaitingForOutput : OpeningState.Opening;
+    public HandshakeState HandshakeState =>
+        retry?.IsWaiting == true ? HandshakeState.Processing : HandshakeState.InFlight;
 
     public void Prepare(EndpointPreparation preparation)
     {
@@ -37,7 +37,7 @@ internal sealed class ClientConnector : IEndpointEvents
 
     public void Start(EndpointTurn turn)
     {
-        retry = new OpenRetry(turn.Begin(open!), health);
+        retry = new HandshakeRetry(turn.Begin(open!), health);
         open = null;
         retry.Send();
     }

@@ -1,21 +1,15 @@
 # Duplex HTTP provider
 
-On a Tokio local executor, call `HttpServer::<M>::bind(address, options, configure).await`.
-Choose `LongPoll`, `EventStream`, or `ByteStream` for `M`. The first POST creates one provider
-transport. `configure` receives `&Transport<HttpDriver<M>>` before startup and returns
-`Result<H, E>`. Return the application handles in `H` to keep them alive for the session.
-An error aborts preparation and returns HTTP 503. Dropping the server stops the listener and
-disconnects its sessions.
+On a Tokio `LocalSet`, bind the [client’s mode](https://github.com/ayecue/typeport/blob/main/libs/duplex/rs/duplex-client-driver-http/README.md):
 
-`bind_with_options` also accepts transport options. With the `security` feature,
-`bind_with_security` takes a fresh Duplex security configuration factory before `configure`.
-The listener serves HTTP/1.1 over TCP. Terminate HTTPS at the host or reverse proxy.
+```rust
+let server = HttpServer::<ByteStream>::bind(address, options, |transport| {
+    Provider::<Calculator, _>::new(transport, ChannelOptions::default()).listen()
+}).await?;
+```
 
-`max_backlog` limits retained binary records, including framing. Handing off a response reduces
-outstanding bytes. The writer waits for the peer to acknowledge retained records when the next
-record needs more space. A record larger than the entire limit ends the session with `Overload`.
-HTTP completion is untracked; relays and drain are unavailable.
+The first POST runs this callback before the transport starts. Register handlers before `listen()`. Return channel handles to keep them alive for the session. An error yields HTTP 503. Dropping `server` closes the listener and all sessions.
 
-Pausing reads stops delivery of incoming batches. Empty acknowledgement POSTs and long polls
-can still complete. If a paused POST prevents the next acknowledgement, the provider can finish
-the current event or binary stream so the next GET carries the updated cursor.
+Terminate HTTPS upstream of the HTTP/1.1 listener. `bind_with_options` accepts transport options. With `security`, `bind_with_security` also takes a per-session security factory.
+
+`max_backlog` counts framed records until the [client acknowledges them](https://github.com/ayecue/typeport/blob/main/docs/duplex-flow-control.md#http-receive-cursor). Writes wait for space. A single record over the limit ends the session with `Overload`. If paused reads block a POST, the server can end the stream so the next GET acknowledges progress. HTTP supports neither relays nor `drain()`.

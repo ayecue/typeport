@@ -1,6 +1,6 @@
 use duplex_channel::{ChannelOccupancy, Health};
 use duplex_core::{ErrorCode, Role};
-use duplex_transport::{Busy, OpeningState};
+use duplex_transport::{Busy, HandshakeState};
 
 use super::counter::Counter;
 
@@ -9,20 +9,20 @@ pub enum SampleState {
     #[default]
     Live,
     /// Gauges are frozen at entry to teardown.
-    Ending,
+    EndTransition,
     /// Counters are final; gauges still describe entry to teardown.
-    Ended,
+    End,
     Detached,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChannelGauges {
-    pub opening_state: Result<OpeningState, Busy>,
+    pub handshake_state: Result<HandshakeState, Busy>,
     pub health: Health,
     pub preconnection_messages: Result<usize, Busy>,
     pub outbound_requests: Result<usize, Busy>,
     pub inbound_requests: Result<usize, Busy>,
-    pub waiting_for_credit: Option<Result<usize, Busy>>,
+    pub awaiting_credit: Option<Result<usize, Busy>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,12 +82,16 @@ impl ChannelMetrics {
 impl ChannelGauges {
     pub(crate) fn new(occupancy: ChannelOccupancy, health: Health) -> Self {
         Self {
-            opening_state: occupancy.opening_state,
+            handshake_state: occupancy.handshake_state,
             health,
             preconnection_messages: occupancy.preconnection_messages,
             outbound_requests: occupancy.outbound_requests,
             inbound_requests: occupancy.inbound_requests,
-            waiting_for_credit: occupancy.waiting_for_credit,
+            awaiting_credit: occupancy.awaiting_credit,
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/snapshot.rs"]
+mod tests;

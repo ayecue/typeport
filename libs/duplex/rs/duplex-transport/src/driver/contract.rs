@@ -27,7 +27,7 @@ pub trait Driver: 'static {
     /// Tracked drivers return `Complete` for synchronous success. After returning `Pending`,
     /// call `WeakTransport::complete_write(sequence)` once or disconnect. The sequence is local
     /// to the transport. Untracked drivers return `Untracked` on handoff. Either mode
-    /// can return `Failed(reason)` to end the transport without attributing a write.
+    /// can return `Submission::Failure(reason)` to end the transport without attributing a write.
     fn submit(&self, batch: OutboundRecord, sequence: u64) -> Submission;
 
     /// After returning false, notify the transport with `WeakTransport::resume_writes` when writable.

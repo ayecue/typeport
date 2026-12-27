@@ -5,8 +5,8 @@ use typedef_test_support::GeneratedFixture;
 
 use crate::support::minor_history::MinorHistory;
 use crate::support::minors::{
-    Note, Point, Report, Sample, Shape, Side, create_minor_0_sample, create_minor_1_sample,
-    create_point, decode_at, encode_at,
+    MINOR_0_TEXT, MINOR_1_TEXT, Note, Point, Report, Sample, Shape, Side, create_minor_0_sample,
+    create_minor_1_sample, create_point, decode_at, encode_at,
 };
 
 #[test]
@@ -26,14 +26,10 @@ fn should_keep_the_fixture_the_history_recorder_writes() {
 
         assert!(
             std::fs::read(fixture.join(file)).ok() == Some(contents),
-            "tests/fixtures/minors/{file} is out of date; run `UPDATE_FIXTURES=1 cargo nextest run -p typecast-termbase`"
+            "tests/typecast/fixtures/minors/{file} is out of date; run `UPDATE_FIXTURES=1 cargo nextest run -p typecast-termbase`"
         );
     }
 }
-
-const MINOR_0_TEXT: &str = "2,0,1,-2,1,3,4,1,1,0,4,0,1,1,5,6|a~tb";
-const MINOR_1_TEXT: &str =
-    "3,0,1,-2,-9,5,1,3,4,7,2,2,0,0,1,16384,2,0,4,0,0,5,9,0,0,1,4,1,5,6,7,0,1,3|a~tbotherhot";
 
 #[test]
 fn should_write_only_the_items_of_the_writers_minor() {
@@ -134,9 +130,8 @@ fn should_match_the_csharp_fixtures() {
     for (minor, text) in fixtures {
         GeneratedFixture::with_path(
             "minors",
-            Path::new(env!("TYPECAST")).join(format!(
-                "dotnet/typecast-termbase/tests/Fixtures/Minors.{minor}.termbase"
-            )),
+            Path::new(env!("TYPEPORT_TESTS"))
+                .join(format!("typecast/termbase/Minors.{minor}.termbase")),
             "UPDATE_FIXTURES",
             "typecast-termbase",
         )

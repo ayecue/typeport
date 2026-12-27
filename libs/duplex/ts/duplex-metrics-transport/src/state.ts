@@ -1,13 +1,13 @@
 import type { ErrorCode } from '@typeport/duplex-core';
-import type { FailureCategory } from '@typeport/duplex-transport';
+import { FailureCategory } from '@typeport/duplex-transport';
 import type { TransportGauges, TransportObserver } from '@typeport/duplex-transport/observation';
-import type { TransportMetrics, SampleState } from './snapshot.js';
+import { type TransportMetrics, SampleState } from './snapshot.js';
 
 export class TransportMetricsState implements TransportObserver {
   readonly #transport: string;
   readonly #tracksCompletion: boolean;
   readonly #reportsSubmissionFailures: boolean;
-  #state: SampleState = 'live';
+  #state: SampleState = SampleState.Live;
   #endReason: ErrorCode | undefined;
   #failureCategory: FailureCategory | undefined;
   #isSaturated = false;
@@ -36,77 +36,77 @@ export class TransportMetricsState implements TransportObserver {
   }
 
   observeDriverBytes(bytes: number): void {
-    if (this.#state !== 'live') return;
+    if (this.#state !== SampleState.Live) return;
     this.#driverBytesLastObserved = bytes;
   }
 
-  recordReceived(bytes: number): void {
-    if (this.#state === 'ended') return;
+  recordReceival(bytes: number): void {
+    if (this.#state === SampleState.End) return;
     this.#recordsReceived = this.#increment(this.#recordsReceived);
     this.#bytesReceived = this.#add(this.#bytesReceived, bytes);
   }
 
-  recordSubmitted(bytes: number): void {
-    if (this.#state === 'ended') return;
+  recordSubmit(bytes: number): void {
+    if (this.#state === SampleState.End) return;
     this.#recordsSubmitted = this.#increment(this.#recordsSubmitted);
     this.#bytesSubmitted = this.#add(this.#bytesSubmitted, bytes);
   }
 
-  recordCompleted(): void {
-    if (!this.#tracksCompletion || this.#state === 'ended') return;
+  recordCompletion(): void {
+    if (!this.#tracksCompletion || this.#state === SampleState.End) return;
     this.#recordsCompleted = this.#increment(this.#recordsCompleted);
   }
 
   recordSubmissionFailure(): void {
-    if (!this.#reportsSubmissionFailures || this.#state === 'ended') return;
+    if (!this.#reportsSubmissionFailures || this.#state === SampleState.End) return;
     this.#submissionFailures = this.#increment(this.#submissionFailures);
   }
 
   recordInvalidBatch(): void {
-    if (this.#state === 'ended') return;
+    if (this.#state === SampleState.End) return;
     this.#invalidBatches = this.#increment(this.#invalidBatches);
   }
 
   recordMalformedSlice(): void {
-    if (this.#state === 'ended') return;
+    if (this.#state === SampleState.End) return;
     this.#malformedSlices = this.#increment(this.#malformedSlices);
   }
 
   recordUnroutedSlice(): void {
-    if (this.#state === 'ended') return;
+    if (this.#state === SampleState.End) return;
     this.#unroutedSlices = this.#increment(this.#unroutedSlices);
   }
 
   recordCapacityRequest(): void {
-    if (this.#state === 'ended') return;
+    if (this.#state === SampleState.End) return;
     this.#capacityRequests = this.#increment(this.#capacityRequests);
   }
 
   recordReadPause(): void {
-    if (this.#state === 'ended') return;
+    if (this.#state === SampleState.End) return;
     this.#readPauses = this.#increment(this.#readPauses);
   }
 
   beginEnd(reason: ErrorCode, failureCategory: FailureCategory | undefined, gauges: TransportGauges): void {
-    if (this.#state !== 'live') return;
-    this.#state = 'ending';
+    if (this.#state !== SampleState.Live) return;
+    this.#state = SampleState.EndTransition;
     this.#endReason = reason;
     this.#failureCategory = failureCategory;
     this.#teardownGauges = gauges;
-    if (failureCategory !== 'write' || !gauges.submittedRecordPending) return;
+    if (failureCategory !== FailureCategory.Write || !gauges.submittedRecordPending) return;
     this.recordSubmissionFailure();
   }
 
   finishEnd(): void {
-    if (this.#state !== 'ending') return;
-    this.#state = 'ended';
+    if (this.#state !== SampleState.EndTransition) return;
+    this.#state = SampleState.End;
   }
 
   createSnapshot(liveGauges: TransportGauges | undefined): TransportMetrics {
-    const isFinalizing = this.#state === 'ending' || this.#state === 'ended';
+    const isFinalizing = this.#state === SampleState.EndTransition || this.#state === SampleState.End;
     let state: SampleState = this.#state;
 
-    if (!isFinalizing) state = liveGauges === undefined ? 'detached' : 'live';
+    if (!isFinalizing) state = liveGauges === undefined ? SampleState.Detached : SampleState.Live;
 
     const gauges = isFinalizing ? this.#teardownGauges : liveGauges;
 

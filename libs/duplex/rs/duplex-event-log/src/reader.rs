@@ -28,7 +28,7 @@ impl LogReader {
     }
 
     pub fn lost_events(&self) -> u64 {
-        self.0.lost.get()
+        self.0.eviction_count.get()
     }
 
     pub fn unread_events(&self) -> usize {

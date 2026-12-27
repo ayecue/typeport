@@ -7,6 +7,10 @@ use super::Generator;
 use crate::BindingError;
 use crate::migration::{MigrationBuilder, Side};
 
+#[cfg(test)]
+#[path = "tests/migration.rs"]
+mod tests;
+
 impl<'a> Generator<'a> {
     pub fn generate_migration(
         &self,

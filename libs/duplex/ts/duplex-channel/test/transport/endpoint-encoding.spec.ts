@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { BinaryWriter } from '@typeport/typecast-binary';
 import { FrameKind } from '@typeport/duplex-core/wire';
-import { NO_LIMIT, type WritePermit } from '@typeport/duplex-transport/endpoint';
+import { FrameEncoder, NO_LIMIT, type WritePermit } from '@typeport/duplex-transport/endpoint';
 import { Bundle, ChannelError, ChannelErrorKind } from '@typeport/duplex-transport';
 import { ErrorCode, Role } from '@typeport/duplex-core';
 
@@ -12,7 +13,81 @@ import { createEndpointTransport } from '../support/endpoint.js';
 import { RetainingCodec, writeLog } from '../support/transport/encoding.js';
 
 describe('endpoint encoding', () => {
-  it('should_isolate_committed_and_pending_bytes_from_a_retained_codec_writer', () => {
+  it.each([0, 1, 30, 31, 62, 63, 127, 128, 16383, 16384])(
+    'should accept exactly one frame with a %i byte body',
+    (length) => {
+      const { attach } = createEndpointTransport();
+      const writer = attach(Role.Provider).writer;
+      const source = new BinaryWriter();
+      const encoder = new FrameEncoder(source);
+
+      encoder.writeRawFrame(FrameKind.ResponseItem, new Uint8Array(length));
+
+      const bytes = source.getBytes();
+
+      for (const malformed of [bytes.subarray(0, -1), Uint8Array.of(...bytes, 0)]) {
+        const invalid = writer.begin(CONNECTION, Bundle.COMMON, 0, NO_LIMIT);
+
+        invalid.encoder.appendFrame(malformed);
+        expect(() => invalid.commit()).toThrow(TypeError);
+      }
+
+      const complete = writer.begin(CONNECTION, Bundle.COMMON, 0, NO_LIMIT);
+
+      complete.encoder.appendFrame(bytes);
+      expect(complete.commitWith(() => {})).toBe(true);
+    }
+  );
+
+  it('should reject a truncated length even when the writer still contains the original header', () => {
+    const { attach, driver } = createEndpointTransport();
+    const writer = attach(Role.Client).writer;
+    const codec = new RetainingCodec();
+    const permit = writer.begin(CONNECTION, Bundle.COMMON, 0, NO_LIMIT);
+
+    writeLog(permit, 'original', codec);
+    codec.writer!.truncate(1);
+    expect(() => permit.commit()).toThrow(TypeError);
+    expect(writer.hasCapacity).toBe(true);
+    writer.flushAll();
+    expect(driver.take()).toEqual([]);
+  });
+
+  it('should preserve a replacement write when a retained buffer revokes the permit during view creation', () => {
+    const { attach, driver } = createEndpointTransport();
+    const writer = attach(Role.Client).writer;
+    const codec = new RetainingCodec();
+    const first = writer.begin(CONNECTION, Bundle.COMMON, 0, NO_LIMIT);
+    let replacement: WritePermit;
+
+    writeLog(first, 'x'.repeat(40), codec);
+
+    const source = codec.writer!;
+    const size = source.size;
+    const capacity = source.getBytes().buffer.byteLength;
+
+    // At full capacity getBytes returns the writer's own array, which the codec can retain.
+    source.writeRaw(new Uint8Array(capacity - size));
+
+    const bytes = source.getBytes();
+    const subarray = bytes.subarray.bind(bytes);
+
+    source.truncate(size);
+    bytes.subarray = (start, end) => {
+      first.discard();
+      replacement = writer.begin(CONNECTION, Bundle.COMMON, 0, NO_LIMIT);
+      writeLog(replacement, 'current');
+
+      return subarray(start, end);
+    };
+
+    expect(() => first.commit()).toThrow(expect.objectContaining({ kind: ChannelErrorKind.Unavailable }));
+    replacement!.commit();
+    writer.flushAll();
+    expect(driver.take()).toEqual([createBatch(Role.Client, CONNECTION, logFrame('current'))]);
+  });
+
+  it('should isolate committed and pending bytes from a retained codec writer', () => {
     const { attach, driver } = createEndpointTransport();
     const first = attach(Role.Client).writer;
     const other = attach(Role.Client, CHANNEL + 1).writer;
@@ -41,7 +116,7 @@ describe('endpoint encoding', () => {
     ]);
   });
 
-  it('should_revoke_an_encoding_permit_before_the_codec_reuses_its_route', () => {
+  it('should revoke an encoding permit before the codec reuses its route', () => {
     const { attach, driver, scheduler } = createEndpointTransport();
     const original = attach(Role.Client);
     const stale = original.writer.begin(CONNECTION, Bundle.COMMON, 0, NO_LIMIT);
@@ -77,7 +152,7 @@ describe('endpoint encoding', () => {
     expect(driver.take()).toEqual([createBatch(Role.Client, CONNECTION, logFrame('current'))]);
   });
 
-  it('should_preserve_prior_frames_and_the_original_error_when_a_codec_throws', () => {
+  it('should preserve prior frames and the original error when a codec throws', () => {
     const { driver, scheduler, transport } = createEndpointTransport();
     const codec = new CallbackCodec();
     const user = new UserChannel(transport, { ...NO_CHECKS, codec });
@@ -101,7 +176,7 @@ describe('endpoint encoding', () => {
     expect(driver.take()).toEqual([createBatch(Role.Client, CONNECTION, logFrame('before'), logFrame('after'))]);
   });
 
-  it('should_roll_back_an_oversized_frame_without_publishing_a_transition_or_retrying', () => {
+  it('should roll back an oversized frame without publishing a transition or retrying', () => {
     const { attach, driver, scheduler } = createEndpointTransport();
     const writer = attach(Role.Client).writer;
     const oversized = writer.begin(CONNECTION, Bundle.COMMON, 0, 1);

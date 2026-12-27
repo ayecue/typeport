@@ -13,12 +13,12 @@ internal sealed class Sequence(long deadline = long.MaxValue) : IDeliveryStrateg
 
     public int Bind(object binding, int limit) => limit;
 
-    public void Offer(IOffer offer)
+    public void Submit(IDeliverySubmission submission)
     {
-        offer.Store(handle =>
+        submission.Store(handle =>
         {
-            frames.Enqueue((handle, offer.Now));
-            Deadline = offer.Now;
+            frames.Enqueue((handle, submission.Now));
+            Deadline = submission.Now;
         });
     }
 

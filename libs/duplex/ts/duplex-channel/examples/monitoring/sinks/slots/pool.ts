@@ -47,11 +47,11 @@ export class SlotPool {
     if (requestLifetime === undefined || this.#hasSlot(ownerId)) return undefined;
 
     const now = this.#clock();
-    const freeSlots = this.maxSlots - this.#slotOwners.size;
+    const unreservedSlots = this.maxSlots - this.#slotOwners.size;
 
     this.#removeExpiredRequests(now);
-    if (freeSlots <= (isFinal ? 0 : this.#countEarlierRequests(ownerId))) {
-      // Renewing a request keeps its place.
+    if (unreservedSlots <= (isFinal ? 0 : this.#countEarlierRequests(ownerId))) {
+      // Renewing a request retains its place.
       this.#requests.set(ownerId, now + requestLifetime);
 
       return undefined;
@@ -82,8 +82,8 @@ export class SlotPool {
   #countEarlierRequests(ownerId: number): number {
     let count = 0;
 
-    for (const waitingOwner of this.#requests.keys()) {
-      if (waitingOwner === ownerId) break;
+    for (const queuedOwnerId of this.#requests.keys()) {
+      if (queuedOwnerId === ownerId) break;
       count++;
     }
 

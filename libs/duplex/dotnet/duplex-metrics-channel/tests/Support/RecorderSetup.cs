@@ -23,5 +23,5 @@ internal sealed class RecorderSetup : IObservedChannel, IGaugeSource<ChannelOccu
     }
 
     public ChannelOccupancy ReadGauges(bool isDetailed) =>
-        new(OpeningState.Active, 1, 2, 3, isDetailed ? 4 : null);
+        new(HandshakeState.Success, 1, 2, 3, isDetailed ? 4 : null);
 }

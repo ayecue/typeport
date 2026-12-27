@@ -115,7 +115,7 @@ impl CsFixture {
         };
 
         CsGenerator
-            .generate_wire_schema(&module, &options, "Codecs.g.cs")
+            .generate_definitions_and_codecs(&module, &options, "Codecs.g.cs")
             .expect("the wire definitions and codecs generate")
     }
 }

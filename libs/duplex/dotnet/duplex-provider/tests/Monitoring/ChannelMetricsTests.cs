@@ -21,14 +21,14 @@ public class ChannelMetricsTests
 
         var listening = provider.ReadChannel();
         Assert.Equal(ChannelPhase.Active, listening.Phase);
-        Assert.Equal(OpeningState.Listening, listening.Gauges!.Value.OpeningState);
+        Assert.Equal(HandshakeState.Idle, listening.Gauges!.Value.HandshakeState);
         Assert.Equal(1, listening.Counters.SessionsStarted);
         Assert.Equal(1, listening.Counters.SessionsEnded);
 
         provider.Open();
 
         var active = provider.ReadChannel();
-        Assert.Equal(OpeningState.Active, active.Gauges!.Value.OpeningState);
+        Assert.Equal(HandshakeState.Success, active.Gauges!.Value.HandshakeState);
         Assert.Equal(2, active.Counters.SessionsStarted);
         Assert.Equal(1, active.Counters.SessionsEnded);
     }
@@ -43,7 +43,7 @@ public class ChannelMetricsTests
         provider.Channel.Close(ErrorCode.Overload);
 
         var final = provider.ReadChannel();
-        Assert.Equal(ChannelPhase.Ended, final.Phase);
+        Assert.Equal(ChannelPhase.End, final.Phase);
         Assert.Equal(ErrorCode.Overload, final.CloseReason);
         Assert.Equal(2, final.Gauges!.Value.PreconnectionMessages);
         Assert.Equal(1, final.Counters.OverloadCloses);
@@ -59,13 +59,13 @@ public class ChannelMetricsTests
         provider.Driver.QueuedBytes = FullQueue;
 
         provider.Channel.Close();
-        Assert.Equal(ChannelPhase.Ending, provider.ReadChannel().Phase);
+        Assert.Equal(ChannelPhase.EndTransition, provider.ReadChannel().Phase);
         provider.Driver.QueuedBytes = 0;
         provider.Advance(10);
 
         var final = provider.ReadChannel();
-        Assert.Equal(ChannelPhase.Ended, final.Phase);
-        Assert.Equal(OpeningState.Active, final.Gauges!.Value.OpeningState);
+        Assert.Equal(ChannelPhase.End, final.Phase);
+        Assert.Equal(HandshakeState.Success, final.Gauges!.Value.HandshakeState);
         Assert.Equal(1, final.Counters.SessionsEnded);
     }
 
@@ -80,10 +80,10 @@ public class ChannelMetricsTests
         provider.Transport.Disconnect();
 
         var final = provider.ReadChannel();
-        Assert.Equal(ChannelPhase.Ended, final.Phase);
+        Assert.Equal(ChannelPhase.End, final.Phase);
         Assert.Equal(ErrorCode.Denial, final.CloseReason);
         Assert.Equal(1, final.Counters.SessionsEnded);
-        Assert.Single(provider.ReadLog(), entry => entry.Kind == LogEventKind.ChannelClosed);
+        Assert.Single(provider.ReadLog(), entry => entry.Kind == LogEventKind.ChannelClosure);
     }
 
     [Fact]
@@ -140,9 +140,9 @@ public class ChannelMetricsTests
         Assert.Equal(Health.Healthy, provider.ReadChannel().Gauges!.Value.Health);
         Assert.Equal(
             [
-                LogEventKind.SessionActivated,
-                LogEventKind.HealthDegraded,
-                LogEventKind.HealthRecovered,
+                LogEventKind.SessionActivation,
+                LogEventKind.HealthDegradation,
+                LogEventKind.HealthRecovery,
             ],
             provider.ReadLog().Select(entry => entry.Kind)
         );
@@ -165,9 +165,9 @@ public class ChannelMetricsTests
 
         var entries = provider.ReadLog();
         Assert.Equal(ErrorCode.Timeout, entries[^2].Reason);
-        Assert.Equal(LogEventKind.SessionActivated, entries[^1].Kind);
+        Assert.Equal(LogEventKind.SessionActivation, entries[^1].Kind);
         Assert.Equal(2, entries[^1].Session);
-        Assert.DoesNotContain(entries, entry => entry.Kind == LogEventKind.HealthRecovered);
+        Assert.DoesNotContain(entries, entry => entry.Kind == LogEventKind.HealthRecovery);
     }
 
     [Fact]

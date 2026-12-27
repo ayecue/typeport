@@ -1,7 +1,9 @@
 use duplex_core::ErrorCode;
 #[cfg(feature = "security")]
 use duplex_transport::Security;
-use duplex_transport::{Driver, DriverRoles, PreparedTransport, Transport, TransportOptions};
+use duplex_transport::{
+    Driver, DriverCapabilities, PreparedTransport, Transport, TransportOptions,
+};
 use duplex_transport_websocket::{
     MessageLimits, WebSocketConnection, WebSocketDriver, WebSocketFamily,
 };
@@ -67,7 +69,7 @@ impl ProviderConnection {
         owner: PreparedTransport<WebSocketDriver<R>>,
         configure: impl FnOnce(&Transport<WebSocketDriver<R>>) -> Result<H, E>,
     ) where
-        R: DriverRoles<Family = WebSocketFamily>,
+        R: DriverCapabilities<TransportKind = WebSocketFamily>,
     {
         let Ok(_handles) = configure(owner.transport()) else {
             return;
@@ -77,7 +79,7 @@ impl ProviderConnection {
         };
         let connection = ServerTransport(transport);
 
-        connection.0.driver().disconnect_event().await;
+        connection.0.driver().await_disconnect().await;
     }
 }
 

@@ -1,22 +1,14 @@
 # Duplex HTTP client
 
-Create `HttpDriver::<M>::new(HttpOptions::new(url))?` and pass the driver to
-`Transport::prepare(driver, transport_options)`. Register clients through `owner.transport()`
-before calling `owner.start()?`. Use `LongPoll`, `EventStream`, or `ByteStream` for `M`.
-HTTP supports client attachments and reverse protocol traffic. Completion is untracked;
-relays and drain are unavailable.
+Match the provider’s downstream mode: `ByteStream`, `EventStream` or `LongPoll`. For the [calculator client](https://github.com/ayecue/typeport/blob/main/libs/duplex/README.md#startup-order):
 
-Native applications use a Tokio local executor, Hyper and rustls. The client checks HTTPS
-certificates against WebPKI roots and optional DER certificates in `additional_roots`.
-Wasm uses global Fetch, Web Streams and AbortController. The host validates HTTPS.
-Duplex record security is independently available through `security`.
+```rust
+let driver = HttpDriver::<ByteStream>::new(HttpOptions::new(url))?;
+let owner = Transport::prepare(driver, TransportOptions::default());
+let user = Client::<User, _>::new(owner.transport(), ChannelOptions::default()).connect()?;
+let transport = owner.start()?;
+```
 
-The client serializes POSTs. A pending application POST holds write capacity until its response
-finishes. On a one-way stream the client can also acknowledge downstream progress with an empty
-POST after initialization. An interrupted POST ends the transport without replay.
+Native clients run on a Tokio `LocalSet`. Extend the WebPKI roots with DER certificates in `HttpOptions::additional_roots`. Wasm needs Fetch, Web Streams and AbortController; the host verifies HTTPS. Enable `security` for Duplex record protection.
 
-When an event or binary stream ends cleanly after advancing the cursor, the client opens a new
-GET with the same transport ID and the last contiguous sequence. This lets the provider reclaim
-space even while a POST waits for reads to resume. A GET that ends cleanly without advancing
-the cursor ends the transport, including when it contained only heartbeats or duplicates.
-A truncated record is a framing error.
+The client serializes POSTs and can acknowledge incoming records with an empty POST. Each application POST holds write capacity until its response completes. An interrupted POST ends the transport without replay. After clean EOF, a streaming GET resumes only if the [receive cursor](https://github.com/ayecue/typeport/blob/main/docs/duplex-flow-control.md#http-receive-cursor) advanced. HTTP writes are untracked, so `drain()` and relays are unavailable.

@@ -27,7 +27,7 @@ public sealed class EndpointTurn
         return !expired && policy.Revision == revision && policy.IsIdle;
     }
 
-    public OpeningAttempt Begin(HandshakeMessage request)
+    public HandshakeAttempt Begin(HandshakeMessage request)
     {
         if (
             !IsCurrent()
@@ -37,7 +37,7 @@ public sealed class EndpointTurn
             || request.Kind != FrameKind.Open
         )
             throw new InvalidOperationException("No matching client startup");
-        return policy.Begin(new OpeningAttempt(policy, request));
+        return policy.Begin(new HandshakeAttempt(policy, request));
     }
 
     public ControlResult TryListen()

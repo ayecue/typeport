@@ -12,7 +12,7 @@ use crate::{ErrorCode, FailureCategory};
 impl<D: Driver> TransportState<D> {
     pub(crate) fn pause_reads(&self) {
         if !self.input.is_paused() {
-            self.record(|| TransportFact::ReadsPaused);
+            self.record(|| TransportFact::ReadPause);
         }
 
         self.input.pause_reads(&self.driver);
@@ -27,14 +27,14 @@ impl<D: Driver> TransportState<D> {
     }
 
     pub(crate) fn receive(&self, batch: Record) {
-        if self.reason().is_some() || self.startup.get() == Startup::Prepared {
+        if self.reason().is_some() || self.startup.get() == Startup::Ready {
             return;
         }
 
         self.record(|| TransportFact::Received(batch.as_slice().len()));
 
         #[cfg(feature = "security")]
-        let opened = self.security.open_inbound(batch);
+        let inbound_security = self.security.open_inbound(batch);
 
         #[cfg(feature = "security")]
         if self.reason().is_some() {
@@ -42,7 +42,7 @@ impl<D: Driver> TransportState<D> {
         }
 
         #[cfg(feature = "security")]
-        let batch = match opened {
+        let batch = match inbound_security {
             InboundSecurity::Batch(batch) => batch,
             InboundSecurity::Handshake(reply) => {
                 if let Some(reply) = reply {

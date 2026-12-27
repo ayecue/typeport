@@ -3,7 +3,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use duplex_strategy::{
-    Admission, BindingId, Delivery, DeliveryError, FrameId, Offer, Selection, Strategy,
+    BindingId, Delivery, DeliveryError, DeliverySubmission, FrameId, FrameStorage, Selection,
+    Strategy,
 };
 
 #[derive(Default)]
@@ -27,7 +28,11 @@ impl Strategy for ManualExpiry {
 }
 
 impl Delivery for ManualExpiry {
-    fn offer(&mut self, _: Offer, capacity: &mut dyn Admission) -> Result<(), DeliveryError> {
+    fn submit(
+        &mut self,
+        _: DeliverySubmission,
+        capacity: &mut dyn FrameStorage,
+    ) -> Result<(), DeliveryError> {
         self.pending = Some(capacity.store(self.pending)?);
 
         Ok(())
@@ -123,12 +128,16 @@ impl Delivery for FirstValue {
         self.deadline
     }
 
-    fn offer(&mut self, offer: Offer, capacity: &mut dyn Admission) -> Result<(), DeliveryError> {
+    fn submit(
+        &mut self,
+        submission: DeliverySubmission,
+        capacity: &mut dyn FrameStorage,
+    ) -> Result<(), DeliveryError> {
         if self.candidate.is_some() {
             return Err(DeliveryError::Overload);
         }
 
-        self.candidate = Some((offer.binding, offer.key, capacity.store(None)?));
+        self.candidate = Some((submission.binding, submission.key, capacity.store(None)?));
 
         Ok(())
     }
@@ -179,7 +188,11 @@ impl Strategy for ForeignReplacement {
 }
 
 impl Delivery for ForeignReplacement {
-    fn offer(&mut self, _: Offer, capacity: &mut dyn Admission) -> Result<(), DeliveryError> {
+    fn submit(
+        &mut self,
+        _: DeliverySubmission,
+        capacity: &mut dyn FrameStorage,
+    ) -> Result<(), DeliveryError> {
         capacity.store(Some(self.0))?;
 
         Ok(())
@@ -210,7 +223,7 @@ pub struct ReentrantStrategy {
     on_stats: Option<Box<dyn Fn()>>,
     on_invalidate: Option<StrategyHook>,
     on_bind: Option<StrategyHook>,
-    on_offer: Option<StrategyHook>,
+    on_submit: Option<StrategyHook>,
     on_select: Option<StrategyHook>,
     on_release: Option<StrategyHook>,
     accept_on_select: bool,
@@ -250,8 +263,8 @@ impl ReentrantStrategy {
         self
     }
 
-    pub fn with_offer(mut self, hook: impl FnMut() + 'static) -> Self {
-        self.on_offer = Some(Box::new(hook));
+    pub fn with_submit(mut self, hook: impl FnMut() + 'static) -> Self {
+        self.on_submit = Some(Box::new(hook));
 
         self
     }
@@ -300,12 +313,16 @@ impl Strategy for ReentrantStrategy {
 }
 
 impl Delivery for ReentrantStrategy {
-    fn offer(&mut self, offer: Offer, capacity: &mut dyn Admission) -> Result<(), DeliveryError> {
+    fn submit(
+        &mut self,
+        submission: DeliverySubmission,
+        capacity: &mut dyn FrameStorage,
+    ) -> Result<(), DeliveryError> {
         let id = capacity.store(None)?;
 
-        self.candidate = Some((offer.binding, offer.key, id));
+        self.candidate = Some((submission.binding, submission.key, id));
         self.ready = true;
-        if let Some(hook) = &mut self.on_offer {
+        if let Some(hook) = &mut self.on_submit {
             hook();
         }
 

@@ -11,8 +11,9 @@ fn should_generate_the_termbase_codec_of_the_fixtures() {
         CsOptions::default().with_namespace("Typeport.Typecast.Termbase.Tests.{Name}Schema");
 
     for fixture in ["scene", "minors"] {
-        let folder = Path::new(env!("TYPECAST"))
-            .join(format!("rs/typecast-termbase/tests/fixtures/{fixture}"));
+        let folder = Path::new(env!("TYPEPORT_TESTS"))
+            .join("typecast/fixtures")
+            .join(fixture);
         let history = SchemaLibrary::new([folder.clone()])
             .load::<Schema>(&folder)
             .expect("the fixture loads");

@@ -11,6 +11,7 @@ use crate::channel::output::{ChannelOutput, FlushOutcome};
 use crate::keys::{EntryId, WriteWaiterKey};
 
 impl ChannelOutput {
+    #[inline]
     pub(in crate::channel) fn poll_write_capacity<P: Peer, D: Driver>(
         &self,
         exchange: &ExchangeContext<'_, P, D>,

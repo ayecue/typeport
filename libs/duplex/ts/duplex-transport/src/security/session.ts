@@ -1,16 +1,28 @@
-import { ErrorCode, type SecurityLevel } from '@typeport/duplex-core';
+import { FailureCategory } from '../monitoring/events.js';
+import { ErrorCode, SecurityLevel } from '@typeport/duplex-core';
 import type { RecordCapacity } from '../driver/contract.js';
 
 import { ReceiveOutcomeKind, type ReceiveOutcome, type RecordSecurity, type SecurityFactory } from './contract.js';
 
-const SECURITY_LEVEL_ORDER: readonly (SecurityLevel | undefined)[] = [undefined, 'encrypted', 'authenticated'];
-const FAILURE: ReceiveOutcome = { kind: ReceiveOutcomeKind.Failure };
+const SECURITY_LEVEL_ORDER: readonly (SecurityLevel | undefined)[] = [
+  undefined,
+  SecurityLevel.Encrypted,
+  SecurityLevel.Authenticated
+];
+const DEFAULT_FAILURE: ReceiveOutcome = { kind: ReceiveOutcomeKind.Failure };
 
-export type HandshakeStart = { readonly ok: true; readonly message: Uint8Array | undefined } | { readonly ok: false };
+export enum HandshakeStartKind {
+  Success,
+  Failure
+}
+
+export type HandshakeStart =
+  | { readonly kind: HandshakeStartKind.Success; readonly message: Uint8Array | undefined }
+  | { readonly kind: HandshakeStartKind.Failure };
 
 export class TransportSecurity {
   static readonly NONE = new TransportSecurity(undefined, undefined, false, 0, false);
-  static readonly FAILED = new TransportSecurity(undefined, undefined, false, 0, true);
+  static readonly FAILURE = new TransportSecurity(undefined, undefined, false, 0, true);
 
   readonly #factory: SecurityFactory | undefined;
   #session: RecordSecurity | undefined;
@@ -38,13 +50,16 @@ export class TransportSecurity {
     try {
       const { level, signsBatches, batchOverhead } = factory;
 
-      if ((level !== 'encrypted' && level !== 'authenticated') || typeof signsBatches !== 'boolean')
-        return TransportSecurity.FAILED;
-      if (!Number.isSafeInteger(batchOverhead) || batchOverhead < 0) return TransportSecurity.FAILED;
+      if (
+        (level !== SecurityLevel.Encrypted && level !== SecurityLevel.Authenticated) ||
+        typeof signsBatches !== 'boolean'
+      )
+        return TransportSecurity.FAILURE;
+      if (!Number.isSafeInteger(batchOverhead) || batchOverhead < 0) return TransportSecurity.FAILURE;
 
       return new TransportSecurity(factory, level, signsBatches, batchOverhead);
     } catch {
-      return TransportSecurity.FAILED;
+      return TransportSecurity.FAILURE;
     }
   }
 
@@ -56,7 +71,7 @@ export class TransportSecurity {
     return this.#hasFailed || this.#factory !== undefined;
   }
 
-  canSend(disconnect: (reason: ErrorCode, category: 'security') => void): boolean {
+  canSend(disconnect: (reason: ErrorCode, category: FailureCategory.Security) => void): boolean {
     if (this.#hasFailed) return false;
     if (this.#session === undefined) return this.#factory === undefined;
     try {
@@ -68,7 +83,7 @@ export class TransportSecurity {
     }
 
     this.#hasFailed = true;
-    disconnect(ErrorCode.Insecure, 'security');
+    disconnect(ErrorCode.Insecure, FailureCategory.Security);
 
     return false;
   }
@@ -91,38 +106,38 @@ export class TransportSecurity {
   }
 
   startHandshake(): HandshakeStart {
-    if (this.#hasFailed) return { ok: false };
-    if (this.#factory === undefined) return { ok: true, message: undefined };
+    if (this.#hasFailed) return { kind: HandshakeStartKind.Failure };
+    if (this.#factory === undefined) return { kind: HandshakeStartKind.Success, message: undefined };
     try {
       const session = this.#factory.createSession();
 
       if (!TransportSecurity.#isRecordSecurity(session)) {
         this.#hasFailed = true;
 
-        return { ok: false };
+        return { kind: HandshakeStartKind.Failure };
       }
 
       this.#session = session;
 
       const message = session.startHandshake();
 
-      if (message === undefined || message instanceof Uint8Array) return { ok: true, message };
+      if (message === undefined || message instanceof Uint8Array) return { kind: HandshakeStartKind.Success, message };
     } catch {
       // Fail closed below.
     }
 
     this.#hasFailed = true;
 
-    return { ok: false };
+    return { kind: HandshakeStartKind.Failure };
   }
 
   seal(batch: Uint8Array): Uint8Array | undefined {
     if (this.#hasFailed) return undefined;
     if (this.#session === undefined) return this.#factory === undefined ? batch : undefined;
     try {
-      const sealed = this.#session.seal(batch);
+      const sealResult = this.#session.seal(batch);
 
-      if (sealed instanceof Uint8Array) return sealed;
+      if (sealResult instanceof Uint8Array) return sealResult;
     } catch {
       // Fail closed below.
     }
@@ -133,7 +148,7 @@ export class TransportSecurity {
   }
 
   unseal(bytes: Uint8Array): ReceiveOutcome {
-    if (this.#hasFailed || this.#session === undefined) return FAILURE;
+    if (this.#hasFailed || this.#session === undefined) return DEFAULT_FAILURE;
     try {
       const outcome = this.#session.unseal(bytes);
 
@@ -148,7 +163,7 @@ export class TransportSecurity {
 
     this.#hasFailed = true;
 
-    return FAILURE;
+    return DEFAULT_FAILURE;
   }
 
   static #isRecordSecurity(value: unknown): value is RecordSecurity {

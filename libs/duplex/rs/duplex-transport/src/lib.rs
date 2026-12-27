@@ -1,6 +1,7 @@
 pub(crate) use duplex_core::{ErrorCode, Role, Version, definition};
 pub(crate) use duplex_strategy_batch::BatchPlanner as DefaultPlanner;
 
+pub mod codec;
 mod dispatch;
 mod driver;
 /// Integration contract for channels and relays.
@@ -18,11 +19,10 @@ mod output;
 mod security;
 mod state;
 mod weak;
-pub mod wire;
 
 pub use driver::{
-    CompletionMode, DEFAULT_STREAM_WINDOW, Driver, DriverRoles, Mixed, PreparedTransport,
-    RecordCapacity, RoleAttachment, StartError, Submission, TimerOf,
+    ClientProviderPair, CompletionMode, DEFAULT_STREAM_WINDOW, Driver, DriverCapabilities,
+    PreparedTransport, RecordCapacity, RoleAttachment, StartError, Submission, TimerOf,
 };
 #[cfg(feature = "scheduler")]
 pub use duplex_scheduler::Scheduler;

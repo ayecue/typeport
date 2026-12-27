@@ -1,3 +1,4 @@
+import { Downstream } from '@typeport/duplex-transport-http';
 import { describe, expect, it, vi } from 'vitest';
 import { ChannelError, type Transport } from '@typeport/duplex-transport';
 import { ErrorCode } from '@typeport/duplex-core';
@@ -10,7 +11,7 @@ import { calculate } from './support/client.js';
 import { DOWNSTREAMS } from './support/server.js';
 
 describe.each(DOWNSTREAMS)('the calculator over HTTP, downstream by %s', (downstream) => {
-  it('should_support_replies_failures_bidirectional_streams_and_notifications', async () => {
+  it('should support replies failures bidirectional streams and notifications', async () => {
     const { user, notes } = await calculate(downstream);
 
     expect(await Promise.all([1n, 2n, 3n].map((a) => user.send(new Add({ a, b: 1n }))))).toEqual([2n, 3n, 4n]);
@@ -34,7 +35,7 @@ describe.each(DOWNSTREAMS)('the calculator over HTTP, downstream by %s', (downst
     await vi.waitFor(() => expect(notes).toEqual(['halfway']));
   });
 
-  it('should_deliver_beyond_backlog_capacity_without_overload', async () => {
+  it('should deliver beyond backlog capacity without overload', async () => {
     const { user, transport, notes } = await calculate(downstream, { maxBacklog: 64 * 1024 });
     const text = 'x'.repeat(20_000);
 
@@ -44,7 +45,7 @@ describe.each(DOWNSTREAMS)('the calculator over HTTP, downstream by %s', (downst
     expect(transport.endReason).toBeUndefined();
   });
 
-  it('should_defer_a_record_until_the_previous_record_is_acknowledged', async () => {
+  it('should defer a record until the previous record is acknowledged', async () => {
     let channel!: CalculatorChannel;
     const { user, transport, notes } = await calculate(downstream, {
       maxBacklog: 1024,
@@ -63,7 +64,7 @@ describe.each(DOWNSTREAMS)('the calculator over HTTP, downstream by %s', (downst
     expect(transport.endReason).toBeUndefined();
   });
 
-  it('should_acknowledge_downstream_records_while_a_data_post_waits_for_reads', async () => {
+  it('should acknowledge downstream records while a data post waits for reads', async () => {
     let provider!: Transport;
     let channel!: CalculatorChannel;
     let pending = false;
@@ -93,7 +94,7 @@ describe.each(DOWNSTREAMS)('the calculator over HTTP, downstream by %s', (downst
 
     expect(await user.send(new Add({ a: 1n, b: 2n }))).toBe(3n);
     await vi.waitFor(() => expect(pending).toBe(false));
-    provider.pauseReading();
+    provider.pause();
     user.send(new Log({ text: 'client message' }));
     await vi.waitFor(() => expect(pending).toBe(true));
 
@@ -107,13 +108,13 @@ describe.each(DOWNSTREAMS)('the calculator over HTTP, downstream by %s', (downst
 
     expect(pending).toBe(true);
     expect(overlappingPosts).toBe(false);
-    provider.resumeReading();
+    provider.resume();
     await vi.waitFor(() => expect(notes).toEqual([...expected, 'client message']));
     expect(transport.endReason).toBeUndefined();
     expect(provider.endReason).toBeUndefined();
   });
 
-  it('should_serve_a_noise_encrypted_transport', async () => {
+  it('should serve a noise encrypted transport', async () => {
     const identity = new Uint8Array(32).fill(7);
     const { user } = await calculate(
       downstream,
@@ -129,7 +130,7 @@ describe.each(DOWNSTREAMS)('the calculator over HTTP, downstream by %s', (downst
     expect(await user.send(new Add({ a: 20n, b: 22n }))).toBe(42n);
   });
 
-  it('should_notify_the_client_of_provider_close', async () => {
+  it('should notify the client of provider close', async () => {
     let channel!: CalculatorChannel;
     const { user } = await calculate(downstream, {
       configure: (transport) => {
@@ -142,7 +143,7 @@ describe.each(DOWNSTREAMS)('the calculator over HTTP, downstream by %s', (downst
     await vi.waitFor(() => expect(user.closeReason).toBe(ErrorCode.Cancellation));
   });
 
-  it('should_notify_the_provider_on_last_channel_close_and_reuse_the_transport', async () => {
+  it('should notify the provider on last channel close and reuse the transport', async () => {
     let channel!: CalculatorChannel;
     const { server, user, transport } = await calculate(downstream, {
       configure: (created) => serveCalculator(created, (served) => (channel = served))
@@ -159,7 +160,7 @@ describe.each(DOWNSTREAMS)('the calculator over HTTP, downstream by %s', (downst
     expect(server.size).toBe(1);
   });
 
-  it('should_end_both_transports_on_server_close', async () => {
+  it('should end both transports on server close', async () => {
     const transports: Transport[] = [];
     const { server, user, transport } = await calculate(downstream, {
       configure: (created) => {
@@ -177,9 +178,9 @@ describe.each(DOWNSTREAMS)('the calculator over HTTP, downstream by %s', (downst
 });
 
 describe('the calculator over HTTP, downstream by long polls', () => {
-  it('should_return_each_response_in_its_request_post', async () => {
+  it('should return each response in its request post', async () => {
     const methods: string[] = [];
-    const { user } = await calculate('long-poll', {}, {}, (input, init) => {
+    const { user } = await calculate(Downstream.LongPoll, {}, {}, (input, init) => {
       methods.push(init?.method ?? 'GET');
 
       return fetch(input, init);

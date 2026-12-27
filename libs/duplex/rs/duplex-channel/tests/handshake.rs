@@ -406,7 +406,7 @@ fn should_distinguish_a_stale_commit_from_one_that_waits_for_capacity() {
     use crate::support::lifecycle::{LifecycleDriver, MAX_BUFFERED_BYTES};
 
     for (is_full, closes, expected) in [
-        (false, false, Commit::Installed),
+        (false, false, Commit::Valid),
         (true, false, Commit::WaitForCapacity),
         (false, true, Commit::Stale),
         (true, true, Commit::Stale),
@@ -437,9 +437,6 @@ fn should_distinguish_a_stale_commit_from_one_that_waits_for_capacity() {
 
         driver.open_calculator(7);
         assert_eq!(*outcomes.borrow(), [expected]);
-        assert_eq!(
-            channel.connection().is_some(),
-            expected == Commit::Installed
-        );
+        assert_eq!(channel.connection().is_some(), expected == Commit::Valid);
     }
 }

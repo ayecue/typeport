@@ -1,8 +1,8 @@
 import { ErrorCode, type Role } from '@typeport/duplex-core';
-import type { FailureCategory, OpeningState } from '@typeport/duplex-transport';
+import type { FailureCategory, HandshakeState } from '@typeport/duplex-transport';
 import type { TransportEventSink, RouteEventSink } from '@typeport/duplex-transport/observation';
-import type { LogConfiguration, LogLevel } from './factory.js';
-import type { LogEvent, LogEventKind, EndDetails } from './event.js';
+import type { LogConfiguration } from './factory.js';
+import { type LogEvent, LogEventKind, LogLevel, type TransportEnd } from './event.js';
 
 interface EventSlot {
   sequence: number;
@@ -12,7 +12,7 @@ interface EventSlot {
   channel: string | undefined;
   role: Role | undefined;
   sessionSequence: number | undefined;
-  openingState: OpeningState | undefined;
+  handshakeState: HandshakeState | undefined;
   reason: ErrorCode | undefined;
   failureCategory: FailureCategory | undefined;
   coreMajor: number | undefined;
@@ -34,7 +34,7 @@ export class EventLog implements TransportEventSink {
   #lostEvents = 0;
   #isSaturated = false;
   #isEnded = false;
-  #endDetails: EndDetails | undefined;
+  #endDetails: TransportEnd | undefined;
 
   constructor(configuration: LogConfiguration, transport: string) {
     this.#transport = transport;
@@ -46,13 +46,13 @@ export class EventLog implements TransportEventSink {
   static #createEmptySlot(): EventSlot {
     return {
       sequence: 0,
-      level: 'warning',
-      kind: 'transportError',
+      level: LogLevel.Warning,
+      kind: LogEventKind.TransportError,
       transport: undefined,
       channel: undefined,
       role: undefined,
       sessionSequence: undefined,
-      openingState: undefined,
+      handshakeState: undefined,
       reason: undefined,
       failureCategory: undefined,
       coreMajor: undefined,
@@ -86,7 +86,7 @@ export class EventLog implements TransportEventSink {
     return this.#isEnded;
   }
 
-  get endDetails(): EndDetails | undefined {
+  get endDetails(): TransportEnd | undefined {
     return this.#endDetails;
   }
 
@@ -99,24 +99,24 @@ export class EventLog implements TransportEventSink {
 
     const { reason, failureCategory } = this.#endDetails;
     const isNormal = reason === ErrorCode.ClosedChannel && failureCategory === undefined;
-    const level: LogLevel = isNormal ? 'information' : 'warning';
-    const kind: LogEventKind = isNormal ? 'transportEnded' : 'transportError';
+    const level: LogLevel = isNormal ? LogLevel.Information : LogLevel.Warning;
+    const kind: LogEventKind = isNormal ? LogEventKind.TransportEnd : LogEventKind.TransportError;
 
     this.#append(level, kind, this.#transport, undefined, undefined, undefined, undefined, reason, failureCategory);
     this.#isEnded = true;
   }
 
   createRoute(channel: string, role: Role): RouteEventSink {
-    // Wire connection IDs can repeat. The registration owns the sequence even when activation events are filtered.
+    // Transport connection IDs can repeat. The registration owns the sequence even when activation events are filtered.
     let sequence = 0;
 
     return {
-      recordSessionActivated: (coreMajor, coreMinor, protocolMajor, protocolMinor) => {
+      recordSessionActivation: (coreMajor, coreMinor, protocolMajor, protocolMinor) => {
         if (this.#isEnded) return;
         sequence = this.#increment(sequence);
         this.#append(
-          'information',
-          'sessionActivated',
+          LogLevel.Information,
+          LogEventKind.SessionActivation,
           undefined,
           channel,
           role,
@@ -130,26 +130,71 @@ export class EventLog implements TransportEventSink {
           protocolMinor
         );
       },
-      recordSessionEnded: (reason) => {
-        this.#append('information', 'sessionEnded', undefined, channel, role, sequence, undefined, reason);
+      recordSessionEnd: (reason) => {
+        this.#append(
+          LogLevel.Information,
+          LogEventKind.SessionEnd,
+          undefined,
+          channel,
+          role,
+          sequence,
+          undefined,
+          reason
+        );
       },
-      recordChannelClosed: (reason, isLocalOverload) => {
-        const level = isLocalOverload ? 'warning' : 'information';
-        const kind = isLocalOverload ? 'channelClosedForOverload' : 'channelClosed';
+      recordChannelClosure: (reason, isLocalOverload) => {
+        const level = isLocalOverload ? LogLevel.Warning : LogLevel.Information;
+        const kind = isLocalOverload ? LogEventKind.ChannelClosureForOverload : LogEventKind.ChannelClosure;
 
         this.#append(level, kind, undefined, channel, role, sequence, undefined, reason);
       },
-      recordOpeningFailed: (state, reason) => {
-        this.#append('warning', 'openingFailed', undefined, channel, role, undefined, state, reason);
+      recordHandshakeFailure: (state, reason) => {
+        this.#append(
+          LogLevel.Warning,
+          LogEventKind.HandshakeFailure,
+          undefined,
+          channel,
+          role,
+          undefined,
+          state,
+          reason
+        );
       },
-      recordHandshakeRefused: (state, reason) => {
-        this.#append('warning', 'handshakeRefused', undefined, channel, role, undefined, state, reason);
+      recordHandshakeRefusal: (state, reason) => {
+        this.#append(
+          LogLevel.Warning,
+          LogEventKind.HandshakeRefusal,
+          undefined,
+          channel,
+          role,
+          undefined,
+          state,
+          reason
+        );
       },
-      recordHealthUnhealthy: () => {
-        this.#append('warning', 'healthUnhealthy', undefined, channel, role, sequence, undefined, undefined);
+      recordHealthDegradation: () => {
+        this.#append(
+          LogLevel.Warning,
+          LogEventKind.HealthDegradation,
+          undefined,
+          channel,
+          role,
+          sequence,
+          undefined,
+          undefined
+        );
       },
-      recordHealthRecovered: () => {
-        this.#append('information', 'healthRecovered', undefined, channel, role, sequence, undefined, undefined);
+      recordHealthRecovery: () => {
+        this.#append(
+          LogLevel.Information,
+          LogEventKind.HealthRecovery,
+          undefined,
+          channel,
+          role,
+          sequence,
+          undefined,
+          undefined
+        );
       }
     };
   }
@@ -177,7 +222,7 @@ export class EventLog implements TransportEventSink {
   }
 
   #accepts(level: LogLevel): boolean {
-    return this.#level === 'information' || level === 'warning';
+    return this.#level === LogLevel.Information || level === LogLevel.Warning;
   }
 
   #append(
@@ -187,7 +232,7 @@ export class EventLog implements TransportEventSink {
     channel: string | undefined,
     role: Role | undefined,
     sessionSequence: number | undefined,
-    openingState: OpeningState | undefined,
+    handshakeState: HandshakeState | undefined,
     reason: ErrorCode | undefined,
     failureCategory?: FailureCategory,
     coreMajor?: number,
@@ -214,7 +259,7 @@ export class EventLog implements TransportEventSink {
     slot.channel = channel;
     slot.role = role;
     slot.sessionSequence = sessionSequence;
-    slot.openingState = openingState;
+    slot.handshakeState = handshakeState;
     slot.reason = reason;
     slot.failureCategory = failureCategory;
     slot.coreMajor = coreMajor;
@@ -243,7 +288,7 @@ export class EventLog implements TransportEventSink {
       channel: slot.channel,
       role: slot.role,
       sessionSequence: slot.sessionSequence,
-      openingState: slot.openingState,
+      handshakeState: slot.handshakeState,
       reason: slot.reason,
       failureCategory: slot.failureCategory,
       coreVersion: slot.coreMajor === undefined ? undefined : { major: slot.coreMajor, minor: slot.coreMinor! },

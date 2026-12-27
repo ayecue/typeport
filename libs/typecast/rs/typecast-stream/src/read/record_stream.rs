@@ -137,12 +137,12 @@ impl<S: Envelope> RecordStream<S> {
                 }
             };
 
-            let keep_reading = receive(Record::new(
+            let should_continue = receive(Record::new(
                 Rc::clone(&self.buffer),
                 self.start + span.start..self.start + span.end,
             ));
             self.start += span.next;
-            if !keep_reading {
+            if !should_continue {
                 return Ok(false);
             }
             previous_len = 0;

@@ -10,10 +10,10 @@ public abstract class BindingSetup
     private protected static readonly SnapshotOptions Options = new(Limits, 100);
 
     private protected readonly TrackingPair pair = new();
-    private protected readonly Snapshots strategy;
+    private protected readonly SnapshotStrategy strategy;
 
     private protected BindingSetup() =>
-        strategy = pair.Transports.Local.RegisterStrategy(new Snapshots(Limits));
+        strategy = pair.Transports.Local.RegisterStrategy(new SnapshotStrategy(Limits));
 
     private protected ObserverChannel Connect(bool skipValidation = false)
     {

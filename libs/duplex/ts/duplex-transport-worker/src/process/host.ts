@@ -126,6 +126,6 @@ export class ProcessHost {
 
     cleanup.run(() => this.#owner.dispose());
     cleanup.run(() => this.#monitor.kill());
-    cleanup.throwIfFailed();
+    cleanup.throwOnFailure();
   }
 }

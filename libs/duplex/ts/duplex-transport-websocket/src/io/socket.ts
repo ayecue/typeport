@@ -1,4 +1,4 @@
-interface SocketEvents {
+interface SocketEventMap {
   open: unknown;
   message: { readonly data: unknown };
   error: { readonly error?: unknown };
@@ -11,8 +11,8 @@ export interface WebSocketLike {
   binaryType: string;
   send(batch: Uint8Array<ArrayBuffer>): void;
   close(code?: number): void;
-  addEventListener<K extends keyof SocketEvents>(type: K, callback: (event: SocketEvents[K]) => void): void;
-  removeEventListener<K extends keyof SocketEvents>(type: K, callback: (event: SocketEvents[K]) => void): void;
+  addEventListener<K extends keyof SocketEventMap>(type: K, callback: (event: SocketEventMap[K]) => void): void;
+  removeEventListener<K extends keyof SocketEventMap>(type: K, callback: (event: SocketEventMap[K]) => void): void;
 }
 
 export interface WebSocketFactory {

@@ -3,7 +3,7 @@ import { collectChannelMetrics } from '@typeport/duplex-metrics-channel';
 import { createEventLog } from '@typeport/duplex-event-log';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { RegistrationHandle } from '../../../examples/monitoring/sampler/registration.js';
+import { RegistrationStatus, type RegistrationHandle } from '../../../examples/monitoring/sampler/registration.js';
 import { NodeWorkerExportSink } from '../../../examples/monitoring/sinks/worker/sink.js';
 import type { LogReader } from '@typeport/duplex-event-log';
 import { UserChannel } from '../../calculator.client.generated.js';
@@ -12,7 +12,7 @@ import { Collector } from '../../../../test/support/collector.mjs';
 import { ExportSetup } from '../../support/export.js';
 
 describe('releasing readers once their sink is unavailable', () => {
-  it('should_release_every_registration_on_the_next_tick_and_keep_its_final_counts', async () => {
+  it('should release every registration on the next tick and keep its final counts', async () => {
     const setup = new ExportSetup();
     const stopTimer = vi.fn();
     let tick = (): void => {};
@@ -24,7 +24,7 @@ describe('releasing readers once their sink is unavailable', () => {
         return stopTimer;
       }
     });
-    const transport = ExportSetup.createTransport({ metrics: collectTransportMetrics, logging: createEventLog() });
+    const transport = ExportSetup.createTransport({ metrics: collectTransportMetrics, logger: createEventLog() });
     const { log, reader } = ExportSetup.createLog(20);
     const handles = [
       sampler.registerTransport(transport),
@@ -33,7 +33,11 @@ describe('releasing readers once their sink is unavailable', () => {
     ];
 
     tick();
-    expect(handles.map((handle) => handle.status)).toEqual(['registered', 'registered', 'registered']);
+    expect(handles.map((handle) => handle.status)).toEqual([
+      RegistrationStatus.Registered,
+      RegistrationStatus.Registered,
+      RegistrationStatus.Registered
+    ]);
     setup.sink.failSink();
     tick();
 
@@ -42,17 +46,25 @@ describe('releasing readers once their sink is unavailable', () => {
     expect(sampler.getStatistics()).toEqual({ registeredTransports: 0, registeredChannels: 0, ...counts });
     expect(sampler.hasActiveTimer).toBe(false);
     expect(stopTimer).toHaveBeenCalledOnce();
-    expect(handles.map((handle) => handle.status)).toEqual(['disabled', 'disabled', 'disabled']);
-    expect(sampler.registerTransport(ExportSetup.createTransport()).status).toBe('disabled');
+    expect(handles.map((handle) => handle.status)).toEqual([
+      RegistrationStatus.Disabled,
+      RegistrationStatus.Disabled,
+      RegistrationStatus.Disabled
+    ]);
+    expect(sampler.registerTransport(ExportSetup.createTransport()).status).toBe(RegistrationStatus.Disabled);
 
     ExportSetup.recordEvents(log, 5);
     tick();
     for (const handle of handles) handle.unregister();
     expect(await sampler.stop()).toEqual({ drained: false, ...counts });
-    expect(handles.map((handle) => handle.status)).toEqual(['disabled', 'disabled', 'disabled']);
+    expect(handles.map((handle) => handle.status)).toEqual([
+      RegistrationStatus.Disabled,
+      RegistrationStatus.Disabled,
+      RegistrationStatus.Disabled
+    ]);
   });
 
-  it('should_release_every_registration_after_the_worker_was_terminated', async () => {
+  it('should release every registration after the worker was terminated', async () => {
     const sink = new NodeWorkerExportSink({ simulateDelayMs: 60_000 });
 
     try {
@@ -63,7 +75,7 @@ describe('releasing readers once their sink is unavailable', () => {
       expect(sampler.hasActiveTimer).toBe(true);
       await sink.terminateNow();
       await vi.waitFor(() => expect(sampler.hasActiveTimer).toBe(false));
-      expect(handle.status).toBe('disabled');
+      expect(handle.status).toBe(RegistrationStatus.Disabled);
       expect(sampler.getStatistics().registeredTransports).toBe(0);
       expect(sink.getStatistics()).toMatchObject({ isFailed: true, exportFailures: 1, discardedBatches: 1 });
       expect(await sampler.stop()).toMatchObject({ drained: false, omittedSamples: 1, omittedEvents: 4 });
@@ -72,7 +84,7 @@ describe('releasing readers once their sink is unavailable', () => {
     }
   });
 
-  it('should_release_every_registration_after_the_sink_stopped', async () => {
+  it('should release every registration after the sink stopped', async () => {
     const setup = new ExportSetup();
     const sampler = setup.createSampler();
 
@@ -83,9 +95,9 @@ describe('releasing readers once their sink is unavailable', () => {
   });
 
   it.each([
-    ['disabled', true],
-    ['retired', false]
-  ])('should_collect_the_reader_of_a_%s_registration_whose_handle_is_kept', async (status, failsSink) => {
+    [RegistrationStatus.Disabled, true],
+    [RegistrationStatus.Retired, false]
+  ])('should collect the reader of a %s registration whose handle is kept', async (status, failsSink) => {
     const collector = new Collector();
     const setup = new ExportSetup();
     const sampler = setup.createSampler();

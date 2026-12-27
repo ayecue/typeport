@@ -54,7 +54,7 @@ export class EndpointRegistration {
     return this.#dispatch;
   }
 
-  get writer(): EndpointOutput {
+  get writer(): EndpointOutput & Pick<EndpointWriter, 'tryWriteSegment'> {
     return this.#output;
   }
 

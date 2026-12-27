@@ -1,7 +1,7 @@
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering::SeqCst;
 
-const FREE: usize = 0;
+const UNREGISTERED: usize = 0;
 const IDLE: usize = 1;
 const REQUESTED: usize = 2;
 const IN_FLIGHT: usize = 3;
@@ -16,7 +16,7 @@ impl Slot {
     }
 
     pub fn register(&self) -> bool {
-        self.transition(FREE, IDLE)
+        self.transition(UNREGISTERED, IDLE)
     }
 
     pub fn request(&self) -> bool {
@@ -26,13 +26,13 @@ impl Slot {
     // Either the registration or the sink can release its last reference first.
     pub fn retire(&self) {
         if !self.transition(IN_FLIGHT, RETIRING) {
-            self.0.store(FREE, SeqCst);
+            self.0.store(UNREGISTERED, SeqCst);
         }
     }
 
     pub fn release(&self) {
         if !self.transition(IN_FLIGHT, IDLE) {
-            self.0.store(FREE, SeqCst);
+            self.0.store(UNREGISTERED, SeqCst);
         }
     }
 }
@@ -48,7 +48,7 @@ impl Rotation {
         &mut self,
         owners: &[Slot],
         slot: usize,
-        deferred: &mut Option<(u64, usize)>,
+        prior_request: &mut Option<(u64, usize)>,
     ) -> bool {
         for offset in 0..owners.len() {
             let index = (self.next + offset) % owners.len();
@@ -67,7 +67,7 @@ impl Rotation {
 
             // Give each earlier requester a chance to tick. A second attempt
             // in the same turn expires its request if it never claimed credit.
-            if deferred.replace((self.turn, index)) != Some((self.turn, index)) {
+            if prior_request.replace((self.turn, index)) != Some((self.turn, index)) {
                 return false;
             }
 

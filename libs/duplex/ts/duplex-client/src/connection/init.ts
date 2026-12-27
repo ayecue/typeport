@@ -1,18 +1,18 @@
 import { ConnectionStateKind, type ConnectionInit } from '@typeport/duplex-channel';
-import type { OpeningScope } from '@typeport/duplex-channel/endpoint';
+import type { HandshakeScope } from '@typeport/duplex-channel/endpoint';
 import { ErrorCode } from '@typeport/duplex-core';
-import type { OpenRequest } from '../handshake/request.js';
-import { OpenRetry } from '../handshake/retry.js';
-import { OpenFailure } from './failure.js';
+import type { HandshakeRequest } from '../handshake/request.js';
+import { HandshakeRetry } from '../handshake/retry.js';
+import { HandshakeFailure } from './failure.js';
 
 export class ClientInit {
-  readonly #request: OpenRequest;
-  readonly #retry: OpenRetry;
-  #hasOpened = false;
+  readonly #request: HandshakeRequest;
+  readonly #retry: HandshakeRetry;
+  #hasStartedHandshake = false;
 
-  constructor(request: OpenRequest, closeThreshold: number | undefined) {
+  constructor(request: HandshakeRequest, closeThreshold: number | undefined) {
     this.#request = request;
-    this.#retry = new OpenRetry(closeThreshold);
+    this.#retry = new HandshakeRetry(closeThreshold);
   }
 
   get id(): number {
@@ -23,20 +23,20 @@ export class ClientInit {
     return { kind: ConnectionStateKind.Init, id: this.#request.id, reason: undefined };
   }
 
-  start(scope: OpeningScope): void {
-    if (this.#hasOpened) return;
+  start(scope: HandshakeScope): void {
+    if (this.#hasStartedHandshake) return;
     this.#retry.reset();
     this.postOpen(scope);
   }
 
-  postOpen(scope: OpeningScope): void {
-    this.#hasOpened = true;
+  postOpen(scope: HandshakeScope): void {
+    this.#hasStartedHandshake = true;
     scope.postControl(this.#request.control);
   }
 
-  handleHealthCheck(scope: OpeningScope): void {
+  handleHealthCheck(scope: HandshakeScope): void {
     if (!this.#retry.isEnabled) return;
     if (this.#retry.recordCheck()) this.postOpen(scope);
-    else scope.close(OpenFailure.create(ErrorCode.Timeout));
+    else scope.close(HandshakeFailure.create(ErrorCode.Timeout));
   }
 }

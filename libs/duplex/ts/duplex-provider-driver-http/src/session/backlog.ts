@@ -14,24 +14,24 @@ export class Backlog {
   #start = 0;
   #end = 0;
   #handoffOffset = 0;
-  /** End offsets of the records after `#acknowledged`, from `#first`. */
+  /** End offsets of the records after `#ackdIdx`, from `#first`. */
   #ends: number[] = [];
   #first = 0;
-  #acknowledged: bigint;
+  #ackdIdx: bigint;
   #lastHandoff: bigint;
 
-  constructor(limit: number, acknowledged = 0n) {
+  constructor(limit: number, initialSequence = 0n) {
     this.#limit = limit;
-    this.#acknowledged = acknowledged;
-    this.#lastHandoff = acknowledged;
+    this.#ackdIdx = initialSequence;
+    this.#lastHandoff = initialSequence;
   }
 
   get lastSequence(): bigint {
-    return this.#acknowledged + BigInt(this.#recordCount);
+    return this.#ackdIdx + BigInt(this.#recordCount);
   }
 
-  get lastAcknowledged(): bigint {
-    return this.#acknowledged;
+  get lastAckdIdx(): bigint {
+    return this.#ackdIdx;
   }
 
   get hasRetainedRecords(): boolean {
@@ -84,16 +84,16 @@ export class Backlog {
     return true;
   }
 
-  /** Returns true if this released records. */
+  /** Returns true if this count records. */
   acknowledge(sequence: bigint): boolean {
     this.recordHandoff(sequence);
 
     const index = this.#findIndex(sequence);
-    const released = index - this.#first;
+    const count = index - this.#first;
 
-    if (released <= 0) return false;
+    if (count <= 0) return false;
     this.#start = this.#ends[index - 1]!;
-    this.#acknowledged += BigInt(released);
+    this.#ackdIdx += BigInt(count);
     this.#first = index;
     if (this.#recordCount === 0) {
       this.#ends = [];
@@ -133,25 +133,25 @@ export class Backlog {
 
   /** Index of the first record after `sequence`. */
   #findIndex(sequence: bigint): number {
-    if (sequence <= this.#acknowledged) return this.#first;
+    if (sequence <= this.#ackdIdx) return this.#first;
     if (sequence >= this.lastSequence) return this.#ends.length;
 
-    return this.#first + Number(sequence - this.#acknowledged);
+    return this.#first + Number(sequence - this.#ackdIdx);
   }
 
   #reserve(length: number): void {
     if (this.#end - this.#base + length <= this.#bytes.byteLength) return;
 
-    const retained = this.#bytes.subarray(this.#start - this.#base, this.#end - this.#base);
-    const required = retained.byteLength + length;
+    const retainedSlice = this.#bytes.subarray(this.#start - this.#base, this.#end - this.#base);
+    const requiredBytes = retainedSlice.byteLength + length;
 
-    // Moving at most half of the buffer keeps the copies linear in the bytes pushed.
-    if (required * 2 <= this.#bytes.byteLength)
+    // Moving at most half of the buffer makes the copies linear in the bytes pushed.
+    if (requiredBytes * 2 <= this.#bytes.byteLength)
       this.#bytes.copyWithin(0, this.#start - this.#base, this.#end - this.#base);
     else {
-      const bytes = new Uint8Array(Math.max(MIN_ALLOCATION, Math.min(this.#limit, required * 2), required));
+      const bytes = new Uint8Array(Math.max(MIN_ALLOCATION, Math.min(this.#limit, requiredBytes * 2), requiredBytes));
 
-      bytes.set(retained);
+      bytes.set(retainedSlice);
       this.#bytes = bytes;
     }
 

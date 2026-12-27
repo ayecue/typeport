@@ -29,7 +29,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('a response that precedes its request', () => {
-  it.each(earlyFrames())('should_ignore_it_while_the_request_is_queued ($name)', async ({ frame }) => {
+  it.each(earlyFrames())('should ignore it while the request is queued ($name)', async ({ frame }) => {
     const driver = new MemoryDriver();
     const user = new client.UserChannel(startTransport(driver), OPTIONS);
     const sum = user.send(createAdd());
@@ -54,7 +54,7 @@ describe('a response that precedes its request', () => {
     driver.disconnect();
   });
 
-  it.each(earlyFrames())('should_ignore_it_while_the_request_is_encoded ($name)', async ({ frame }) => {
+  it.each(earlyFrames())('should ignore it while the request is encoded ($name)', async ({ frame }) => {
     const codec = new CallbackCodec();
     const { driver, user } = await createConnectedClient({ ...OPTIONS, codec });
 
@@ -69,7 +69,7 @@ describe('a response that precedes its request', () => {
     driver.disconnect();
   });
 
-  it('should_ignore_fragments_of_an_oversized_item', async () => {
+  it('should ignore fragments of an oversized item', async () => {
     const codec = new CallbackCodec();
     const { driver, user } = await createConnectedClient({ ...OPTIONS, codec });
     const item = encodeFrame({ kind: FrameKind.ResponseItem, id: 0, body: OVERSIZED_BODY });
@@ -85,7 +85,7 @@ describe('a response that precedes its request', () => {
     driver.disconnect();
   });
 
-  it('should_still_cancel_a_request_after_an_oversized_item', async () => {
+  it('should still cancel a request after an oversized item', async () => {
     const { driver, user } = await createConnectedClient(OPTIONS);
     const sum = user.send(createAdd());
 
@@ -101,7 +101,7 @@ describe('a response that precedes its request', () => {
 
 describe('a response that arrives while its request is submitted', () => {
   it.each([{ isQueued: false }, { isQueued: true }])(
-    'should_complete_the_request (queued: $isQueued)',
+    'should complete the request (queued: $isQueued)',
     async ({ isQueued }) => {
       const driver = new MemoryDriver();
       const transport = startTransport(driver);
@@ -134,7 +134,7 @@ describe('a response that arrives while its request is submitted', () => {
   );
 
   it.each([{ queuedCount: 0 }, { queuedCount: 3 }])(
-    'should_grant_credit_after_the_first_item (behind $queuedCount notifications)',
+    'should grant credit after the first item (behind $queuedCount notifications)',
     async ({ queuedCount }) => {
       const { driver, transport, scheduler, user } = await createConnectedClient();
       let now = 0;

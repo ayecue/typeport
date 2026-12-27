@@ -13,7 +13,7 @@ internal sealed class ChannelLifecycle : ISessionView, IGaugeSource<ChannelOccup
     private readonly NotificationSender sender;
     private readonly CapacityRetry retry;
     private readonly FragmentReceiver fragments;
-    private readonly ChannelEvents events;
+    private readonly ChannelEventSource events;
     private readonly FinalClose finalClose;
     private readonly SessionRetirement retirement;
     private EndpointPolicy policy = null!;
@@ -29,7 +29,7 @@ internal sealed class ChannelLifecycle : ISessionView, IGaugeSource<ChannelOccup
         NotificationSender sender,
         CapacityRetry retry,
         FragmentReceiver fragments,
-        ChannelEvents events,
+        ChannelEventSource events,
         IChannelObserverFactory? observer
     )
     {
@@ -68,15 +68,15 @@ internal sealed class ChannelLifecycle : ISessionView, IGaugeSource<ChannelOccup
 
     ChannelOccupancy IGaugeSource<ChannelOccupancy>.ReadGauges(bool isDetailed) =>
         new ChannelOccupancy(
-            GetOpeningState(),
+            GetHandshakeState(),
             sender.QueuedCount,
             sender.Store.CallCount,
             sender.Store.RequestCount,
-            isDetailed ? sender.Store.CountWaitingStreams() : null
+            isDetailed ? sender.Store.CountStreamsAwaitingCredit() : null
         );
 
-    public OpeningState GetOpeningState() =>
-        active != null ? OpeningState.Active : policy.Events.OpeningState;
+    public HandshakeState GetHandshakeState() =>
+        active != null ? HandshakeState.Success : policy.Events.HandshakeState;
 
     public Health GetHealth() => health.GetHealth(active);
 
@@ -134,7 +134,7 @@ internal sealed class ChannelLifecycle : ISessionView, IGaugeSource<ChannelOccup
         failure.Invoke(() => sender.DrainQueue(this, session));
         if (IsCurrent(session))
             failure.Invoke(() => new SessionActivation(this, session).Notify(policy.Events));
-        failure.ThrowIfFailed();
+        failure.ThrowOnFailure();
     }
 
     public void RunHealthCheck()
@@ -210,7 +210,7 @@ internal sealed class ChannelLifecycle : ISessionView, IGaugeSource<ChannelOccup
             EndSession(reason, false);
         });
         // Cancellation callbacks can deliver input or close the channel, so the end is already queued.
-        session.Exchanges.StopWriting(reason);
+        session.Exchanges.Stop(reason);
         ResumeDispatch();
     }
 
@@ -237,7 +237,7 @@ internal sealed class ChannelLifecycle : ISessionView, IGaugeSource<ChannelOccup
             return;
         }
         CloseReason = reason;
-        Monitor?.BeginClose(reason, GetOpeningState(), isLocal, isRequested);
+        Monitor?.BeginClose(reason, GetHandshakeState(), isLocal, isRequested);
         health.Dispose();
         if (IsReleasing())
         {
@@ -247,7 +247,7 @@ internal sealed class ChannelLifecycle : ISessionView, IGaugeSource<ChannelOccup
         var failure = new CallbackFailure();
         failure.Invoke(() => Retire(reason, false));
         failure.Invoke(() => finalClose.Send(connection));
-        failure.ThrowIfFailed();
+        failure.ThrowOnFailure();
     }
 
     private void EndSession(ErrorCode reason, bool notifyRemote)

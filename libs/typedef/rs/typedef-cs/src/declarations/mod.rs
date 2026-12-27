@@ -98,7 +98,7 @@ impl<'r, 's> CsDeclarationBuilder<'r, 's> {
         self.write_declaration(code, declaration, None);
     }
 
-    pub fn write_wire_types(
+    pub fn write_types_and_codecs(
         &self,
         definitions: &mut CsCode,
         codecs: &mut CsCode,

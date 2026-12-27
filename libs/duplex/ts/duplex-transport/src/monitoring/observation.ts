@@ -9,5 +9,12 @@ export function defineObservation<S extends string, C>(scope: S, create: C): Obs
 }
 
 export { ObservationFactory } from './factory.js';
-export type * from './events.js';
+export * from './events.js';
 export type * from './transport.js';
+
+export enum SampleState {
+  Live,
+  EndTransition,
+  End,
+  Detached
+}

@@ -1,4 +1,4 @@
-use duplex_strategy::{DeliveryStatus, Offer};
+use duplex_strategy::{DeliveryStatus, DeliverySubmission};
 
 use super::DeliverySchedule;
 use super::checkout::Checkout;
@@ -7,34 +7,41 @@ use crate::error::Error;
 use crate::frame::Route;
 
 impl<D: Driver> DeliverySchedule<D> {
-    pub(in crate::output) fn offer(
+    pub(in crate::output) fn submit(
         &self,
         route: Route,
         message: u32,
-        offer: Offer,
+        submission: DeliverySubmission,
         bytes: Vec<u8>,
         measure_output_bytes: impl Fn() -> usize,
     ) -> Result<DeliveryStatus, Error> {
         let mut checkout = Checkout::begin(self).ok_or(Error::Unavailable)?;
 
-        checkout.advance_all(offer.now);
+        checkout.advance_all(submission.now);
         checkout.drain_pending_releases();
         if checkout.is_aborted() {
             return Err(Error::Unavailable);
         }
 
-        let (binding, id, previous) =
-            checkout
-                .registry_mut()
-                .offer_prepare(route, message, offer, &measure_output_bytes)?;
+        let (binding, id, previous) = checkout.registry_mut().prepare_submission(
+            route,
+            message,
+            submission,
+            &measure_output_bytes,
+        )?;
 
         if checkout.is_route_retired(route) {
             return Err(Error::Unavailable);
         }
 
-        let status = checkout
-            .registry_mut()
-            .offer_commit(binding, route, offer.key, id, previous, bytes);
+        let status = checkout.registry_mut().commit_submission(
+            binding,
+            route,
+            submission.key,
+            id,
+            previous,
+            bytes,
+        );
 
         Ok(status)
     }

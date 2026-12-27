@@ -9,7 +9,7 @@ import * as client from '../calculator.client.generated.js';
 import { CHANNEL, MemoryDriver, NO_CHECKS, restoreMocksAndTimers, zeroRandomValues } from '../support/channel.js';
 import { encodeBody } from '../support/frames.js';
 import { captureReportedErrors } from '../../../duplex-transport/test/support/reported-errors.js';
-import { FailingScheduler } from '../../../duplex-transport/test/support/scheduler.js';
+import { SchedulerOperation, FailingScheduler } from '../../../duplex-transport/test/support/scheduler.js';
 import { createClient, createMember, MEMBER_CHANNEL } from '../support/transport/scheduling-failure.js';
 
 beforeEach(zeroRandomValues);
@@ -17,11 +17,11 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('a flush whose scheduling fails', () => {
-  it('should_flush_a_single_committed_write_after_the_scheduler_throws', async () => {
+  it('should flush a single committed write after the scheduler throws', async () => {
     const { driver, scheduler, user } = createClient();
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
 
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     user.send(new client.Log({ text: 'only' }));
     expect(reportedErrors).toEqual([scheduler.failure]);
     expect(driver.take()).toHaveLength(0);
@@ -31,11 +31,11 @@ describe('a flush whose scheduling fails', () => {
     driver.disconnect();
   });
 
-  it('should_send_the_waiting_output_in_order_with_the_next_write', () => {
+  it('should send the waiting output in order with the next write', () => {
     const { driver, scheduler, user } = createClient();
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
 
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     user.send(new client.Log({ text: 'first' }));
     expect(reportedErrors).toEqual([scheduler.failure]);
     expect(scheduler.deferredTasks).toHaveLength(0);
@@ -54,7 +54,7 @@ describe('a flush whose scheduling fails', () => {
     driver.disconnect();
   });
 
-  it('should_flush_a_committed_write_after_a_cleared_stream_callback_runs', async () => {
+  it('should flush a committed write after a cleared stream callback runs', async () => {
     const driver = new MemoryDriver();
     const streamFlushes: (() => void)[] = [];
 
@@ -71,7 +71,7 @@ describe('a flush whose scheduling fails', () => {
     driver.resumeWrites();
     expect(driver.take()).toHaveLength(1);
 
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     user.send(new client.Log({ text: 'later' }));
     expect(reportedErrors).toEqual([scheduler.failure]);
     streamFlushes.shift()!();
@@ -82,7 +82,7 @@ describe('a flush whose scheduling fails', () => {
     driver.disconnect();
   });
 
-  it('should_flush_at_once_when_the_driver_fails_to_defer_a_stream_flush', () => {
+  it('should flush at once when the driver fails to defer a stream flush', () => {
     const driver = new MemoryDriver();
     const streamFlushes: (() => void)[] = [];
     const failure = new Error('stream flush failed');
@@ -119,6 +119,27 @@ describe('a flush whose scheduling fails', () => {
   });
 });
 
+describe('request deadlines', () => {
+  it('should keep an earlier deadline scheduled while reading the clock', () => {
+    const scheduler = new FailingScheduler();
+    const flows = new IncomingFlowTable(1);
+    const timer = new DeadlineTimer(scheduler, flows);
+    const passes = vi.spyOn(flows, 'listFlows');
+
+    vi.spyOn(scheduler, 'getTime').mockImplementationOnce(() => {
+      timer.scheduleDeadline(50);
+
+      return scheduler.now;
+    });
+    timer.scheduleDeadline(100);
+    scheduler.advanceTime(49);
+    expect(passes).not.toHaveBeenCalled();
+    scheduler.advanceTime(1);
+    expect(passes).toHaveBeenCalledOnce();
+    expect(scheduler.timerCount).toBe(0);
+  });
+});
+
 describe.each(['request', 'delivery'])('%s deadlines', (kind) => {
   function createTimer(scheduler: FailingScheduler, onDeadline: () => void) {
     if (kind === 'request') {
@@ -139,14 +160,14 @@ describe.each(['request', 'delivery'])('%s deadlines', (kind) => {
     return (at: number) => clock.schedule(at, at - scheduler.now);
   }
 
-  it('should_schedule_the_same_deadline_after_a_failed_registration', () => {
+  it('should schedule the same deadline after a failed registration', () => {
     const scheduler = new FailingScheduler();
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
     const onDeadline = vi.fn();
     const schedule = createTimer(scheduler, onDeadline);
 
     scheduler.prepareFailure = (task) => scheduler.deferredTasks.push(task);
-    scheduler.failsNext = 'scheduleTimeout';
+    scheduler.failsNext = SchedulerOperation.Timeout;
     schedule(5);
     expect(reportedErrors).toEqual([scheduler.failure]);
     schedule(5);
@@ -157,7 +178,7 @@ describe.each(['request', 'delivery'])('%s deadlines', (kind) => {
     expect(onDeadline).toHaveBeenCalledOnce();
   });
 
-  it('should_preserve_the_replacement_deadline_when_an_inline_callback_throws', () => {
+  it('should preserve the replacement deadline when an inline callback throws', () => {
     const { reportedErrors } = captureReportedErrors();
     const scheduler = new FailingScheduler();
     const failure = new Error('deadline handler failed');
@@ -168,7 +189,7 @@ describe.each(['request', 'delivery'])('%s deadlines', (kind) => {
       throw failure;
     });
 
-    scheduler.failsNext = 'scheduleTimeout';
+    scheduler.failsNext = SchedulerOperation.Timeout;
     scheduler.prepareFailure = (task) => task();
     expect(() => schedule(0)).toThrow(failure);
     expect(reportedErrors).toEqual([]);
@@ -180,12 +201,12 @@ describe.each(['request', 'delivery'])('%s deadlines', (kind) => {
 });
 
 describe('a capacity request whose scheduling fails', () => {
-  it('should_schedule_the_retry_again_with_the_next_request', () => {
+  it('should schedule the retry again with the next request', () => {
     const { driver, scheduler, transport, user } = createClient();
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
 
     driver.queuedBytes = MAX_BUFFERED_BYTES;
-    scheduler.failsNext = 'scheduleTimeout';
+    scheduler.failsNext = SchedulerOperation.Timeout;
 
     const first = createMember(transport);
 
@@ -202,7 +223,7 @@ describe('a capacity request whose scheduling fails', () => {
     driver.disconnect();
   });
 
-  it('should_resume_the_siblings_of_an_endpoint_whose_flush_is_not_scheduled', () => {
+  it('should resume the siblings of an endpoint whose flush is not scheduled', () => {
     const driver = new MemoryDriver();
     const scheduler = new FailingScheduler();
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
@@ -214,7 +235,7 @@ describe('a capacity request whose scheduling fails', () => {
     scheduler.drainDeferred();
     expect(driver.take()).toHaveLength(0);
     driver.queuedBytes = 0;
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     driver.resumeWrites();
     scheduler.drainDeferred();
     expect(reportedErrors).toEqual([scheduler.failure]);

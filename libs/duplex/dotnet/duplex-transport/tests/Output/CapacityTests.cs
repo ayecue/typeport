@@ -191,7 +191,7 @@ public class CapacityTests
     {
         var output = new SubmissionSetup();
         output.Sender.Start();
-        var strategy = output.OfferDelivery();
+        var strategy = output.SubmitDelivery();
         output.OnCapacity = () =>
         {
             output.Disconnect(ErrorCode.ConnectionLoss, null);
@@ -212,7 +212,7 @@ public class CapacityTests
     {
         var output = new SubmissionSetup { Capacity = new(0, 100) };
         output.Sender.Start();
-        var strategy = output.OfferDelivery();
+        var strategy = output.SubmitDelivery();
         if (throws)
         {
             strategy.Failure = new InvalidOperationException();

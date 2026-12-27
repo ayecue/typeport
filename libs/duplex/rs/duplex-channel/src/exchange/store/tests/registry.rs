@@ -142,6 +142,59 @@ fn should_preserve_queue_count_after_dispatch() {
 }
 
 #[test]
+fn should_refresh_the_paused_response_timeout_on_request_activity() {
+    use std::task::{Context, Waker};
+
+    use crate::exchange::OutputHandle;
+
+    let store = ExchangeStore::default();
+    let streams = StreamPair::create(1, Some(ReceiveWindow::new(4, None)), Some(0));
+    let ready = InboundState::Ready {
+        connection: ConnectionId::FIRST,
+        body: Body::from_chunk(Vec::new()),
+        deadline: Some(Duration::from_secs(10)),
+    };
+    let entry = Entry::new(1, Flow::Inbound(ready), streams);
+    let Arrival::New(id) = store.accept_request(7, 4, entry) else {
+        panic!("expected new inbound entry");
+    };
+
+    store
+        .begin_dispatch(id, 4, |_| Some(((), 2)))
+        .unwrap()
+        .unwrap();
+
+    let mut context = Context::from_waker(Waker::noop());
+
+    assert!(
+        store
+            .streams()
+            .poll_output(id, &mut context, OutputHandle::poll_available)
+            .is_pending()
+    );
+    store
+        .deadlines()
+        .pause_timeout(id, || Some(Duration::from_secs(8)));
+    store
+        .streams()
+        .record_activity(id, Duration::from_secs(9), Duration::from_secs(10))
+        .unwrap();
+    assert_eq!(store.deadlines().next_deadline(), None);
+    store.streams().grant_credit(false, 7, 1, |grant| {
+        assert_eq!(
+            store
+                .deadlines()
+                .resume_timeout(grant, || Some(Duration::from_secs(30))),
+            Some(Duration::from_secs(40))
+        );
+    });
+    assert_eq!(
+        store.deadlines().next_deadline(),
+        Some(Duration::from_secs(40))
+    );
+}
+
+#[test]
 fn should_preserve_inbound_item_count_when_input_closes_before_push() {
     let store = ExchangeStore::default();
     let streams = StreamPair::create(1, Some(ReceiveWindow::new(4, None)), None);
@@ -172,13 +225,16 @@ fn should_preserve_inbound_item_count_when_input_closes_before_push() {
     assert_eq!(
         store
             .streams()
-            .inbound_stream_target(7, |_| None)
+            .inbound_stream_target(7, |_, _| Ok(()))
             .map(|(_, _, _, count)| count),
         Some(1)
     );
 
     store.handles().release_input(id);
-    assert_eq!(store.streams().inbound_stream_target(7, |_| None), None);
+    assert_eq!(
+        store.streams().inbound_stream_target(7, |_, _| Ok(())),
+        None
+    );
 
     assert!(!store.streams().push_inbound_stream_event(
         id,
@@ -195,17 +251,17 @@ fn should_preserve_inbound_item_count_when_input_closes_before_push() {
 
 #[test]
 fn should_report_busy_occupancy_during_a_conflicting_exchange_borrow() {
-    use duplex_transport::{Busy, OpeningState};
+    use duplex_transport::{Busy, HandshakeState};
 
     use crate::ChannelOccupancy;
 
     let store = ExchangeStore::default();
     let mut occupancy = ChannelOccupancy {
-        opening_state: Ok(OpeningState::Active),
+        handshake_state: Ok(HandshakeState::Success),
         preconnection_messages: Err(Busy),
         outbound_requests: Err(Busy),
         inbound_requests: Err(Busy),
-        waiting_for_credit: Some(Err(Busy)),
+        awaiting_credit: Some(Err(Busy)),
     };
     let before = occupancy;
     let borrow = store.inner.borrow_mut();
@@ -215,5 +271,5 @@ fn should_report_busy_occupancy_during_a_conflicting_exchange_borrow() {
     drop(borrow);
     store.sample(&mut occupancy);
     assert_eq!(occupancy.outbound_requests, Ok(0));
-    assert_eq!(occupancy.waiting_for_credit, Some(Ok(0)));
+    assert_eq!(occupancy.awaiting_credit, Some(Ok(0)));
 }

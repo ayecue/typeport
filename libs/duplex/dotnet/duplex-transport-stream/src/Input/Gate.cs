@@ -24,11 +24,11 @@ internal sealed class InputGate : IRecordQuota
     /// Blocks the reader thread before a read that adds to <paramref name="unreadBytes"/>. An empty gate accepts it, so
     /// a record of any length can complete. Returns false once the gate is closed.
     /// </summary>
-    public bool WaitForSpace(int unreadBytes)
+    public bool AwaitQuota(int unreadBytes)
     {
         lock (syncRoot)
         {
-            while (!isClosed && (isPaused || !HasSpace(unreadBytes + 1)))
+            while (!isClosed && (isPaused || !FitsQuota(unreadBytes + 1)))
                 Monitor.Wait(syncRoot);
             return !isClosed;
         }
@@ -42,7 +42,7 @@ internal sealed class InputGate : IRecordQuota
     {
         lock (syncRoot)
         {
-            while (!isClosed && (isPaused || !HasSpace(length)))
+            while (!isClosed && (isPaused || !FitsQuota(length)))
                 Monitor.Wait(syncRoot);
             if (isClosed)
                 return false;
@@ -80,6 +80,6 @@ internal sealed class InputGate : IRecordQuota
         }
     }
 
-    private bool HasSpace(int length) =>
+    private bool FitsQuota(int length) =>
         recordCount == 0 || (recordCount < MaxRecords && byteCount + length <= MaxBytes);
 }

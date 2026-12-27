@@ -20,3 +20,7 @@ pub trait OrderedFrames {
             .then_some(bundle)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/frames.rs"]
+mod tests;

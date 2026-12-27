@@ -7,7 +7,7 @@ public class FriendAccessTests
     [Fact]
     public void should_list_an_implemented_method_without_a_call()
     {
-        var references = CoreInternals.FindReferences(typeof(ScheduledTransport).Assembly);
+        var references = CoreReferenceCheck.FindReferences(typeof(ScheduledTransport).Assembly);
         Assert.Contains(
             "Typeport.Duplex.Internal.Scheduler.IScheduledTransport: Boolean HasWork()",
             references

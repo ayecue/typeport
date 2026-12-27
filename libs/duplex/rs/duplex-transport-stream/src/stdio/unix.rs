@@ -127,3 +127,7 @@ impl Drop for SavedFlags {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/unix.rs"]
+mod tests;

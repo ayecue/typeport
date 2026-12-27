@@ -1,28 +1,25 @@
 use std::path::Path;
 
 use typedef_schema::{Schema, SchemaLibrary};
-use typedef_test_support::{DECLARATION_RENAMES, GeneratedFixture};
+use typedef_test_support::DECLARATION_RENAMES;
 use typeport_generator_core::{DefinitionGenerator, ModuleName, SchemaModule};
 use typeport_generator_rs::{RsGenerator, RsOptions};
 
+use crate::support::BinaryFixture;
 use crate::support::nested::NestedFixture;
 
 #[test]
 fn should_split_declarations_into_pure_definitions_and_standalone_binary_codecs() {
-    for (name, renames) in [("declarations", DECLARATION_RENAMES), ("strings", &[])] {
-        let fixture = GeneratedFixture::with_path(
-            name,
-            Path::new(env!("TYPECAST")).join(format!(
-                "rs/typecast-binary/tests/support/{name}.generated.rs"
-            )),
-            "UPDATE_RS",
-            "typecast-binary-rs",
-        );
+    for (name, renames, declaration) in [
+        ("declarations", DECLARATION_RENAMES, "Scale"),
+        ("strings", &[], "TextSample"),
+    ] {
+        let fixture = BinaryFixture::create(name);
         let schema = fixture.read_schema(renames);
         let module = SchemaModule::from_schema(
             ModuleName::new(name),
             &schema,
-            format!("libs/typedef/fixtures/{name}.schema"),
+            format!("tests/typedef/fixtures/{name}.schema"),
         );
 
         let pure = RsGenerator
@@ -40,14 +37,23 @@ fn should_split_declarations_into_pure_definitions_and_standalone_binary_codecs(
 
         assert!(codec.text.contains("typecast_core::GENERATED_CODE_1_0"));
         assert!(codec.text.contains("typecast_binary::GENERATED_CODE_1_0"));
-        assert!(codec.text.contains("crate::definition::"));
-        assert!(codec.text.contains("Codec"));
+        assert!(
+            codec
+                .text
+                .contains(&format!("crate::definition::{declaration}"))
+        );
+        assert!(
+            codec
+                .text
+                .contains(&format!("pub struct {declaration}Codec;"))
+        );
+        assert!(pure.text.contains(&format!("pub struct {declaration} {{")));
     }
 }
 
 #[test]
 fn should_preserve_minor_fills_and_guards_in_standalone_binary_codecs() {
-    let folder = Path::new(env!("TYPEDEF")).join("fixtures/fill");
+    let folder = Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures/fill");
     let history = SchemaLibrary::new([folder.parent().expect("a fixture root").to_owned()])
         .load::<Schema>(&folder)
         .expect("the fill fixture loads");
@@ -69,9 +75,10 @@ fn should_preserve_minor_fills_and_guards_in_standalone_binary_codecs() {
         .expect("standalone fill codec generates");
 
     assert!(!pure.text.contains("typecast_binary"));
-    assert!(codec.text.contains("writer.minor()"));
-    assert!(codec.text.contains("reader.minor()"));
-    assert!(codec.text.contains("crate::fill_types::"));
+    assert!(codec.text.contains("if writer.minor() >= 1 {"));
+    assert!(codec.text.contains("if reader.minor() >= 1 {"));
+    assert!(codec.text.contains("crate::fill_types::Level::Low => 1,"));
+    assert!(codec.text.contains("LevelCodec::decode(reader)?"));
 }
 
 #[test]

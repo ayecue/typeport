@@ -23,7 +23,7 @@ impl TeardownFixture {
     pub fn create_configurations() -> [TransportOptions; 2] {
         let options = TransportOptions::new()
             .with_metrics()
-            .with_logging(duplex_event_log::LogLevel::Information, 16)
+            .with_logger(duplex_event_log::LogLevel::Information, 16)
             .unwrap();
 
         [TransportOptions::new(), options]
@@ -76,11 +76,11 @@ impl TeardownFixture {
             use duplex_core::ErrorCode;
             use duplex_metrics_transport::SampleState;
 
-            assert_eq!(reader.read().state, SampleState::Ended);
+            assert_eq!(reader.read().state, SampleState::End);
 
             let sample = second.metrics().unwrap().read();
 
-            assert_eq!(sample.state, duplex_metrics_channel::SampleState::Ended);
+            assert_eq!(sample.state, duplex_metrics_channel::SampleState::End);
             assert_eq!(sample.close_reason, Some(ErrorCode::ConnectionLoss));
             assert_eq!((sample.sessions_started, sample.sessions_ended), (1, 1));
             assert_eq!(sample.overload_closes, 0);
@@ -91,7 +91,7 @@ impl TeardownFixture {
             use duplex_transport::EventKind;
 
             let events = reader.read(16);
-            let closed = EventKind::ChannelClosed(ErrorCode::ConnectionLoss);
+            let closed = EventKind::ChannelClosure(ErrorCode::ConnectionLoss);
 
             assert_eq!(
                 events.iter().filter(|event| event.kind == closed).count(),
@@ -99,7 +99,7 @@ impl TeardownFixture {
             );
             assert_eq!(
                 events.last().unwrap().kind,
-                EventKind::TransportEnded(transport.end_details().unwrap())
+                EventKind::TransportEnd(transport.end_details().unwrap())
             );
         }
     }

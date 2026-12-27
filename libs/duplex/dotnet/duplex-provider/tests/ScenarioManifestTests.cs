@@ -28,7 +28,7 @@ public class ScenarioManifestTests
     [Fact]
     public void should_support_every_scenario_but_the_migrations()
     {
-        Assert.Equal(46, ClientScenarios.Names.Length);
+        Assert.Equal(46, ClientScenarioCatalog.Names.Length);
         Assert.Equal(49, ProviderScenarios.Names.Length);
         Assert.Equal(6, SecurityScenarios.Names.Length);
         Assert.Equal(89, ScenarioManifest.Unsecured.Count());
@@ -42,7 +42,7 @@ public class ScenarioManifestTests
         var file = Scenario.Load(name);
         var requirements = file["requires"]!.AsArray().Select(item => (string)item!).ToArray();
 
-        Assert.Equal((string?)file["peer"] == "client", ClientScenarios.Names.Contains(name));
+        Assert.Equal((string?)file["peer"] == "client", ClientScenarioCatalog.Names.Contains(name));
         Assert.Equal(requirements.Contains("security"), SecurityScenarios.Names.Contains(name));
         Assert.DoesNotContain(ScenarioExclusions.Requirement, requirements);
     }

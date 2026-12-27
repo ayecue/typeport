@@ -44,7 +44,7 @@ import {
 import { decode, encode, encodeHex, decodeHex, encodeSlices, TestAliasTable, writeToHex } from './support/frames.js';
 
 describe('defaults', () => {
-  it('should_apply_struct_field_defaults', () => {
+  it('should apply struct field defaults', () => {
     const defaults = new DefaultLayout({ offset: 5 });
 
     expect([defaults.precision, defaults.greeting, defaults.signal, defaults.ratio, defaults.offset]).toEqual([
@@ -57,7 +57,7 @@ describe('defaults', () => {
     expect([defaults.note, defaults.initial, defaults.loud, defaults.level]).toEqual([null, 'a', true, 7]);
   });
 
-  it('should_default_fields_omitted_by_older_minor_versions', () => {
+  it('should default fields omitted by older minor versions', () => {
     const writer = new BinaryWriter();
 
     writer.minor = 0;
@@ -72,7 +72,7 @@ describe('defaults', () => {
     expect([read.level, read.precision]).toEqual([7, 4]);
   });
 
-  it('should_match_rust_encoding_of_minor_0_defaults', () => {
+  it('should match rust encoding of minor 0 defaults', () => {
     const writer = new BinaryWriter();
 
     writer.minor = 0;
@@ -82,21 +82,21 @@ describe('defaults', () => {
 });
 
 describe('binary layouts', () => {
-  it.each(layouts)('should_match_the_rust_binary_layout_for_%s', (name, value, layout) => {
+  it.each(layouts)('should match the rust binary layout for %s', (name, value, layout) => {
     const bytes = writeToHex((writer) => value.write(writer));
 
     expect(bytes).toBe(fixtures[name]);
     expect(read(layout, bytes)).toEqual(value);
   });
 
-  it('should_match_rust_message_body_encoding', () => {
+  it('should match rust message body encoding', () => {
     const encodedBodies = Object.entries(bodies).map(([name, body]) => [name, body()]);
 
     for (const [name, body] of encodedBodies) expect(body, name).toBe(fixtures[name!]);
   });
 
-  it('should_validate_binary_fixtures_against_the_schema', () => {
-    const schema = JSON.parse(readFileSync(join(inject('duplex'), 'schema/binary.schema.json'), 'utf8'));
+  it('should validate binary fixtures against the schema', () => {
+    const schema = JSON.parse(readFileSync(join(inject('tests'), 'schema/binary.schema.json'), 'utf8'));
     const validate = new Ajv2020().compile(schema);
     const valid = validate(fixtures);
 
@@ -104,21 +104,21 @@ describe('binary layouts', () => {
     expect(valid).toBe(true);
   });
 
-  it('should_reject_unpaired_surrogates_during_encoding', () => {
+  it('should reject unpaired surrogates during encoding', () => {
     const writer = new BinaryWriter();
     const writeText = () => writer.writeString('a\ud800b');
 
     expect(writeText).toThrow(TypeError);
   });
 
-  it('should_reject_invalid_utf8_during_decoding', () => {
+  it('should reject invalid UTF-8 during decoding', () => {
     const reader = new BinaryReader(decodeHex(fixtures[MALFORMED_TEXT_BODY]!));
     const readLog = () => client.Log.read(reader);
 
     expect(readLog).toThrow();
   });
 
-  it('should_cover_every_binary_fixture', () => {
+  it('should cover every binary fixture', () => {
     const coveredFixtures = [
       ...layouts.map(([name]) => name),
       DEFAULTS_OF_MINOR_0,
@@ -134,7 +134,7 @@ describe('binary layouts', () => {
     expect(coveredFixtures).toEqual(Object.keys(fixtures).sort());
   });
 
-  it('should_decode_present_absent_and_null_optional_fields', () => {
+  it('should decode present absent and null optional fields', () => {
     const notes = ['progressBody', 'progressAbsentBody', 'progressNullBody'].map(
       (name) => read(provider.Progress, fixtures[name]!).note
     );
@@ -142,7 +142,7 @@ describe('binary layouts', () => {
     expect(notes).toEqual(['almost', undefined, null]);
   });
 
-  it('should_reject_the_double_underscore_proto_record_key', () => {
+  it('should reject the double underscore proto record key', () => {
     const counts: Record<string, number> = {};
 
     Object.defineProperty(counts, '__proto__', { value: 7, enumerable: true, writable: true, configurable: true });
@@ -164,13 +164,13 @@ describe('binary layouts', () => {
     expect(readProgress).toThrow('a record key is `__proto__`');
   });
 
-  it('should_reject_unused_field_flags', () => {
+  it('should reject unused field flags', () => {
     const readExample = () => read(Example, '020000');
 
     expect(readExample).toThrow('invalid flags');
   });
 
-  it('should_reject_unknown_variant_and_member_indices', () => {
+  it('should reject unknown variant and member indices', () => {
     const readVariant = () => read(Shape, '03');
     const readMember = () => read({ read: (reader) => Phase.read(reader) }, '03');
 
@@ -178,7 +178,7 @@ describe('binary layouts', () => {
     expect(readMember).toThrow('no member 3 of `Phase`');
   });
 
-  it('should_encode_declared_member_values_and_reject_unknown_values', () => {
+  it('should encode declared member values and reject unknown values', () => {
     const bytes = writeToHex((writer) => Signal.write(writer, Signal.Kill));
     const readUnknownMember = () => read({ read: (reader) => Signal.read(reader) }, '03');
 
@@ -186,7 +186,7 @@ describe('binary layouts', () => {
     expect(readUnknownMember).toThrow('no member 3 of `Signal`');
   });
 
-  it('should_match_rust_64_bit_integer_round_trips', () => {
+  it('should match rust 64 bit integer round trips', () => {
     const extremes: [string, (writer: BinaryWriter) => void, (reader: BinaryReader) => bigint, bigint][] = [
       [
         'ffffffffffffffffff01',
@@ -215,7 +215,7 @@ describe('binary layouts', () => {
     }
   });
 
-  it('should_round_trip_64_bit_integers_across_the_safe_integer_boundary', () => {
+  it('should round trip 64 bit integers across the safe integer boundary', () => {
     const zigzag = (value: bigint) => (value < 0n ? -value * 2n - 1n : value * 2n);
     const encodeVaruint = (value: bigint) => {
       let hex = '';
@@ -239,7 +239,7 @@ describe('binary layouts', () => {
     expect(() => new BinaryWriter().writeI64(5 as unknown as bigint)).toThrow(RangeError);
   });
 
-  it('should_reject_integers_outside_their_type_range', () => {
+  it('should reject integers outside their type range', () => {
     const writer = new BinaryWriter();
 
     expect(() => writer.writeU16(65_536)).toThrow(RangeError);
@@ -249,7 +249,7 @@ describe('binary layouts', () => {
     expect(() => read({ read: (reader) => reader.readU64() }, 'ffffffffffffffffff02')).toThrow(RangeError);
   });
 
-  it('should_zigzag_encode_signed_integers', () => {
+  it('should zigzag encode signed integers', () => {
     const values = [-1n, 1n, -64n, 64n, -(2n ** 52n) - 3n].map((value) =>
       writeToHex((writer) => writer.writeI64(value))
     );
@@ -258,12 +258,12 @@ describe('binary layouts', () => {
     expect(read({ read: (reader) => reader.readI64() }, values[4]!)).toBe(-(2n ** 52n) - 3n);
   });
 
-  it('should_reject_characters_with_multiple_code_points', () => {
+  it('should reject characters with multiple code points', () => {
     expect(() => new BinaryWriter().writeChar('ab')).toThrow(RangeError);
     expect(() => new BinaryWriter().writeChar('\ud800')).toThrow(RangeError);
   });
 
-  it('should_encode_multibyte_length_prefixes', () => {
+  it('should encode multibyte length prefixes', () => {
     const writer = new BinaryWriter();
 
     writer.writeByte(0);
@@ -282,7 +282,7 @@ describe('binary batches', () => {
 
   afterEach(restoreMocksAndTimers);
 
-  it('should_match_the_rust_notification_batch', async () => {
+  it('should match the rust notification batch', async () => {
     const { driver, user } = await createConnectedClient();
 
     user.send(new client.Log({ text: 'adding' }));
@@ -290,7 +290,7 @@ describe('binary batches', () => {
     expect(driver.postedBatches.map((postedBatch) => encodeHex(postedBatch as Uint8Array))).toEqual([fixtures[BATCH]]);
   });
 
-  it('should_match_rust_connection_aliasing_on_the_next_batch', async () => {
+  it('should match rust connection aliasing on the next batch', async () => {
     const { driver, user } = await createConnectedClient();
 
     user.send(new client.Log({ text: 'adding' }));
@@ -301,7 +301,7 @@ describe('binary batches', () => {
     expect(driver.postedBatches.map((postedBatch) => encodeHex(postedBatch))).toEqual([fixtures[ALIASED_BATCH]]);
   });
 
-  it('should_resolve_connection_aliases_announced_by_rust_batches', async () => {
+  it('should resolve connection aliases announced by rust batches', async () => {
     const { driver, calculator } = await createConnectedProvider();
     const logger = new Logger();
 
@@ -312,14 +312,14 @@ describe('binary batches', () => {
     expect(logger.loggedTexts).toEqual(['adding', 'adding']);
   });
 
-  it('should_decode_frames_from_a_rust_batch', () => {
+  it('should decode frames from a rust batch', () => {
     const batch = decode(decodeHex(fixtures[BATCH]!));
 
     expect(batch.from).toBe(Role.Client);
     expect(batch.frames).toEqual([{ kind: 0, typeId: 0, id: undefined, body: fixtures.logBody }]);
   });
 
-  it('should_match_the_rust_route_announcement_and_alias_bytes', () => {
+  it('should match the rust route announcement and alias bytes', () => {
     const aliases = new TestAliasTable();
     const bytes = decodeHex(`8000${fixtures.logBody}`);
     const route = { channel: client.Calculation.channelId, from: Role.Client, connection: CONNECTION };
@@ -337,13 +337,13 @@ describe('binary batches', () => {
     expect(aliases.read(reference)).toEqual(original);
   });
 
-  it('should_encode_the_rust_open_batch_without_an_alias', () => {
+  it('should encode the rust open batch without an alias', () => {
     const bytes = decodeHex(fixtures[OPEN_BATCH]!);
 
     expect(encode(decode(bytes))).toEqual(bytes);
   });
 
-  it('should_match_the_rust_request_failure_and_close_batch', async () => {
+  it('should match the rust request failure and close batch', async () => {
     const { scheduler, driver, calculator } = await createConnectedProvider();
 
     vi.spyOn(scheduler, 'defer').mockImplementation(() => undefined);
@@ -362,7 +362,7 @@ describe('binary batches', () => {
     expect(driver.postedBatches.map((postedBatch) => encodeHex(postedBatch))).toEqual([fixtures[FAILURE_BATCH]]);
   });
 
-  it('should_match_the_rust_open_batch', async () => {
+  it('should match the rust open batch', async () => {
     const driver = new MemoryDriver();
 
     new member.MemberChannel(startTransport(driver), {
@@ -373,7 +373,7 @@ describe('binary batches', () => {
     expect(driver.postedBatches.map((postedBatch) => encodeHex(postedBatch))).toEqual([fixtures[OPEN_BATCH]]);
   });
 
-  it('should_decode_request_failures_and_close_from_a_rust_batch', async () => {
+  it('should decode request failures and close from a rust batch', async () => {
     const { driver, user } = await createConnectedClient();
     const declinedResponse = user.send(new client.Divide({ dividend: 1n, divisor: 2n }));
     const unhandledResponse = user.send(new client.Add({ a: 1n, b: 2n }));

@@ -1,14 +1,14 @@
 import type { Health } from '../session/health.js';
 import type { ErrorCode, Role } from '@typeport/duplex-core';
-import type { OpeningState } from '@typeport/duplex-transport';
+import type { HandshakeState } from '@typeport/duplex-transport';
 import type { ObservationFactory } from '@typeport/duplex-transport/observation';
 
 export interface ChannelGauges {
-  readonly openingState: OpeningState;
+  readonly handshakeState: HandshakeState;
   readonly preconnectionMessages: number;
   readonly outboundRequests: number;
   readonly inboundRequests: number;
-  readonly waitingForCredit: number | undefined;
+  readonly awaitingCredit: number | undefined;
 }
 
 export interface ChannelGaugeSource {
@@ -16,8 +16,8 @@ export interface ChannelGaugeSource {
 }
 
 export interface ChannelObserver {
-  recordSessionStarted(): void;
-  recordSessionEnded(): void;
+  recordSessionStart(): void;
+  recordSessionEnd(): void;
   recordHealth(health: Health): void;
   recordOverloadReturn(): void;
   recordOverloadClose(): void;

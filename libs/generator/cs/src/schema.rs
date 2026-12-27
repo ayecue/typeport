@@ -17,15 +17,21 @@ pub(crate) struct CsSchemaModule<'m, 'a> {
 }
 
 impl CsSchemaModule<'_, '_> {
-    pub(crate) fn generate_wire(&self) -> Result<(String, String), GenerationError> {
+    fn create_binary_layout(&self) -> Result<BinaryLayout<'_>, GenerationError> {
+        BinaryLayout::at_revision(
+            self.module.schema,
+            self.module.additions,
+            self.module.encoding_revision.unwrap_or_default(),
+        )
+        .map_err(|error| GenerationError::Definition(error.to_string()))
+    }
+
+    pub(crate) fn generate_definitions_and_codecs(
+        &self,
+    ) -> Result<(String, String), GenerationError> {
         let module = self.module;
         let namespace = self.options.create_namespace(&module.module.name);
-        let layout = BinaryLayout::at_revision(
-            module.schema,
-            module.additions,
-            module.encoding_revision.unwrap_or_default(),
-        )
-        .map_err(|error| GenerationError::Definition(error.to_string()))?;
+        let layout = self.create_binary_layout()?;
         let statements = BinaryStatementBuilder::new(&Binary, &layout);
         let binary = BinaryCodec::new(&statements);
         let declarations = CsDeclarationBuilder::new(module.schema).with_codec(&binary);
@@ -43,7 +49,7 @@ impl CsSchemaModule<'_, '_> {
         statements.requirements().generate_patterns(&mut codecs);
         declarations.write_constants(&mut definitions);
         declarations
-            .write_wire_types(&mut definitions, &mut codecs, &mut names)
+            .write_types_and_codecs(&mut definitions, &mut codecs, &mut names)
             .map_err(GenerationError::Definition)?;
 
         Ok((definitions.into_text(), codecs.into_text()))
@@ -57,7 +63,9 @@ impl CsSchemaModule<'_, '_> {
             module.codecs.contains("termbase"),
         );
         let requirement_table = RequirementTable::new(module.schema);
-        let layout = has_binary.then(|| BinaryLayout::new(module.schema, module.additions));
+        let layout = has_binary
+            .then(|| self.create_binary_layout())
+            .transpose()?;
         let binary_statements = layout
             .as_ref()
             .map(|layout| BinaryStatementBuilder::new(&Binary, layout));

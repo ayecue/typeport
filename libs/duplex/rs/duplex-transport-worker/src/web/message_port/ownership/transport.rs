@@ -1,18 +1,18 @@
 use duplex_core::ErrorCode;
-use duplex_transport::{DriverRoles, PreparedTransport, StartError, Transport};
+use duplex_transport::{DriverCapabilities, PreparedTransport, StartError, Transport};
 
 use super::OwnedPort;
 use crate::{PostMessageDriver, TransportSetup, WorkerFamily};
 
 /// Ends its transport when dropped, even if the application retains a clone.
-pub(in crate::web) struct TransportOwner<R: DriverRoles<Family = WorkerFamily>> {
+pub(in crate::web) struct TransportOwner<R: DriverCapabilities<TransportKind = WorkerFamily>> {
     transport: Transport<PostMessageDriver<R>>,
     prepared: Option<PreparedTransport<PostMessageDriver<R>>>,
     // Dropped last: the transport posts its final messages to the port.
     _port: OwnedPort,
 }
 
-impl<R: DriverRoles<Family = WorkerFamily>> TransportOwner<R> {
+impl<R: DriverCapabilities<TransportKind = WorkerFamily>> TransportOwner<R> {
     pub(in crate::web) fn prepare(
         mut port: OwnedPort,
         attachment: R,
@@ -40,7 +40,7 @@ impl<R: DriverRoles<Family = WorkerFamily>> TransportOwner<R> {
     }
 }
 
-impl<R: DriverRoles<Family = WorkerFamily>> Drop for TransportOwner<R> {
+impl<R: DriverCapabilities<TransportKind = WorkerFamily>> Drop for TransportOwner<R> {
     fn drop(&mut self) {
         // An unstarted owner revokes its registrations without output.
         self.prepared.take();

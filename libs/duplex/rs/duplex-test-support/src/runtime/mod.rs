@@ -5,3 +5,7 @@ mod scheduler;
 mod tasks;
 pub use scheduler::ManualScheduler;
 pub use tasks::TaskQueue;
+
+#[cfg(test)]
+#[path = "tests/mod.rs"]
+mod tests;

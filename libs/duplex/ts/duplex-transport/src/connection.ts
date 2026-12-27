@@ -8,7 +8,7 @@ import type { Driver } from './driver/contract.js';
 import { WriteCompletion } from './driver/submission.js';
 import { ChannelError } from './errors/channel.js';
 import { Hub } from './hub/runtime.js';
-import type { FailureCategory, EventLogFactory, TransportEventSink } from './monitoring/events.js';
+import { FailureCategory, type EventLogFactory, type TransportEventSink } from './monitoring/events.js';
 import { ObservationFactory } from './monitoring/factory.js';
 import type {
   TransportObserver,
@@ -25,14 +25,14 @@ import { EndpointTable, type Endpoint, type EndpointLifetime } from './endpoint/
 import { BatchRouter } from './input/router.js';
 import { TransportWriter } from './output/writer.js';
 import { TransportReceiver } from './input/receiver.js';
-import { TransportSecurity } from './security/session.js';
+import { HandshakeStartKind, TransportSecurity } from './security/session.js';
 
 const MAX_CHANNEL_ID = 0xffff_ffff;
 
 enum Startup {
-  Prepared,
-  Starting,
-  Negotiating,
+  Ready,
+  InFlight,
+  SecurityHandshake,
   Active
 }
 
@@ -51,7 +51,7 @@ export interface TransportOptions {
   readonly security?: SecurityFactory;
   readonly scheduler?: Scheduler;
   readonly metrics?: TransportMetricsFactory;
-  readonly logging?: EventLogFactory;
+  readonly logger?: EventLogFactory;
 }
 
 export class Transport {
@@ -70,7 +70,7 @@ export class Transport {
   readonly #gaugeSource: TransportGaugeSource | undefined;
   readonly #log: TransportEventSink | undefined;
   #endReason: ErrorCode | undefined;
-  #startup = Startup.Prepared;
+  #startup = Startup.Ready;
   #checkingSecurity = false;
 
   static prepare(driver: Driver, options: TransportOptions = {}): PreparedTransport {
@@ -99,7 +99,7 @@ export class Transport {
         createRandomBytes: () => driver.createRandomBytes()
       });
 
-      const createLog = ObservationFactory.resolve('events', options.logging);
+      const createLog = ObservationFactory.resolve('events', options.logger);
       const hub = Hub.current;
       const scheduler = options.scheduler ?? new RuntimeScheduler();
       const security = TransportSecurity.create(options.security);
@@ -109,7 +109,11 @@ export class Transport {
       const reportsSubmissionFailures =
         (createMetrics !== undefined || createLog !== undefined) && driver.reportsSubmissionFailures;
       const end = (reason: ErrorCode, category?: FailureCategory, isEndOfStream?: boolean): void =>
-        this.#end(reason, category === 'write' && !reportsSubmissionFailures ? undefined : category, isEndOfStream);
+        this.#end(
+          reason,
+          category === FailureCategory.Write && !reportsSubmissionFailures ? undefined : category,
+          isEndOfStream
+        );
       const log = createLog?.(this, this.#profile.transport);
 
       if (createMetrics !== undefined) {
@@ -159,7 +163,7 @@ export class Transport {
       );
       ContextRegistry.register({
         transport: this,
-        isStarted: () => this.#startup !== Startup.Prepared && this.#endReason === undefined,
+        isStarted: () => this.#startup !== Startup.Ready && this.#endReason === undefined,
         scheduler,
         writer: this.#writer,
         dispatch: this.#dispatch,
@@ -190,9 +194,9 @@ export class Transport {
   }
 
   #start(): void {
-    if (this.#startup !== Startup.Prepared || this.#endReason !== undefined)
+    if (this.#startup !== Startup.Ready || this.#endReason !== undefined)
       throw new TypeError('The transport has already started or ended');
-    this.#startup = Startup.Starting;
+    this.#startup = Startup.InFlight;
     try {
       this.#beginInput();
     } catch (error) {
@@ -204,12 +208,12 @@ export class Transport {
   #beginInput(): void {
     const { hasFailed, hasSecureSession } = this.#security;
 
-    if (hasFailed) return this.#end(ErrorCode.Insecure, 'security');
+    if (hasFailed) return this.#end(ErrorCode.Insecure, FailureCategory.Security);
 
     const handshake = hasSecureSession ? this.#security.startHandshake() : undefined;
 
-    if (handshake !== undefined && !handshake.ok) {
-      this.#end(ErrorCode.Insecure, 'security');
+    if (handshake !== undefined && handshake.kind === HandshakeStartKind.Failure) {
+      this.#end(ErrorCode.Insecure, FailureCategory.Security);
 
       return;
     }
@@ -223,12 +227,16 @@ export class Transport {
     if (!hasSecureSession) this.#driver.setIdle?.(this.#endpoints.size === 0);
     if (this.#endReason !== undefined) return;
     if (handshake?.message !== undefined) this.#writer.submitHandshake(handshake.message);
-    this.#startup = Startup.Negotiating;
+    this.#startup = Startup.SecurityHandshake;
     this.#advanceStartup();
   }
 
   #advanceStartup(): void {
-    if (this.#startup !== Startup.Negotiating || this.#endReason !== undefined || this.#writer.hasPendingHandshake)
+    if (
+      this.#startup !== Startup.SecurityHandshake ||
+      this.#endReason !== undefined ||
+      this.#writer.hasPendingHandshake
+    )
       return;
     if (this.#checkingSecurity) return;
     this.#checkingSecurity = true;
@@ -285,11 +293,11 @@ export class Transport {
     return this.#writer.drain(signal);
   }
 
-  pauseReading(): void {
+  pause(): void {
     this.#receiver.pause();
   }
 
-  resumeReading(): void {
+  resume(): void {
     this.#receiver.resume();
   }
 
@@ -304,7 +312,7 @@ export class Transport {
         reservation.publish();
       },
       reject: (onStart) => {
-        if (this.#startup === Startup.Prepared) return reservation.reject(onStart);
+        if (this.#startup === Startup.Ready) return reservation.reject(onStart);
         onStart();
       },
       start: () => {
@@ -362,7 +370,7 @@ export class Transport {
   }
 
   #detachIfIdle(): void {
-    if (this.#startup === Startup.Prepared) return;
+    if (this.#startup === Startup.Ready) return;
     // The final Close may still require an acknowledgement for the preceding batch.
     if (
       this.#endReason !== undefined ||

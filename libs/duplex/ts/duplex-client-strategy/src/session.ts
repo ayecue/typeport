@@ -25,8 +25,8 @@ export class ClientSession<T extends KeyedType> implements DeliverySender<T> {
     this.#sender.bind(type, strategy, options);
   }
 
-  offer(message: InstanceType<T>): DeliveryStatus {
-    return this.#sender.offer(message);
+  submit(message: InstanceType<T>): DeliveryStatus {
+    return this.#sender.submit(message);
   }
 
   invalidate(type: T, key: number): boolean {

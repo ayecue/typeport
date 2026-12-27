@@ -3,7 +3,7 @@ namespace Typeport.Duplex.Tests;
 /// <summary>Defers its decision until <see cref="Complete"/> and registers the callbacks for its cancellation.</summary>
 internal sealed class PendingRouter(params Action[] callbacks) : ProviderRouter
 {
-    private readonly TaskCompletionSource<OpeningDecision> decision = new();
+    private readonly TaskCompletionSource<HandshakeValidationOutcome> decision = new();
 
     public object? Open { get; private set; }
 
@@ -13,7 +13,7 @@ internal sealed class PendingRouter(params Action[] callbacks) : ProviderRouter
 
     public override void Notify(Message message) { }
 
-    public override ValueTask<OpeningDecision> DecideAsync(
+    public override ValueTask<HandshakeValidationOutcome> ValidateAsync(
         object? open,
         CancellationToken cancellation
     )
@@ -26,5 +26,5 @@ internal sealed class PendingRouter(params Action[] callbacks) : ProviderRouter
         return new(decision.Task);
     }
 
-    public void Complete(OpeningDecision result) => decision.SetResult(result);
+    public void Complete(HandshakeValidationOutcome result) => decision.SetResult(result);
 }

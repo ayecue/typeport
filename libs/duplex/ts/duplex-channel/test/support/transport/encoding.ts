@@ -1,9 +1,10 @@
-import type { AnyMessage } from '@typeport/duplex-core';
+import { MessageSegment, type AnyMessage } from '@typeport/duplex-core';
 import type { BinaryWriter } from '@typeport/typecast-binary';
 
-import type { WritePermit } from '@typeport/duplex-transport/endpoint';
+import { FrameEncoder, NO_LIMIT, type WritePermit } from '@typeport/duplex-transport/endpoint';
 import { BinaryPayloadCodec } from '../../../src/index.js';
 import { Log } from '../../calculator.client.generated.js';
+import { Count } from '../../calculator.provider.generated.js';
 
 export class RetainingCodec extends BinaryPayloadCodec {
   writer?: BinaryWriter;
@@ -16,4 +17,22 @@ export class RetainingCodec extends BinaryPayloadCodec {
 
 export function writeLog(permit: WritePermit, text: string, codec = BinaryPayloadCodec.INSTANCE): void {
   permit.encoder.writeMessage(Log.id, undefined, codec, new Log({ text }));
+}
+
+export function writeItem(source: BinaryWriter, value: number, limit = NO_LIMIT): boolean {
+  FrameEncoder.writeSegmentTo(source, limit, MessageSegment.ResponseItem, 0, BinaryPayloadCodec.INSTANCE, Count, value);
+
+  return true;
+}
+
+export function interruptFrameCopy(writer: BinaryWriter, interrupt: () => void): void {
+  const getBytes = writer.getBytes.bind(writer);
+
+  // A larger frame needs a view of the codec's writer before publication.
+  writer.writeRaw(new Uint8Array(40));
+  writer.getBytes = () => {
+    interrupt();
+
+    return getBytes();
+  };
 }

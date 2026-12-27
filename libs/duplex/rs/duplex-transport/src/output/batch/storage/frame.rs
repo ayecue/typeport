@@ -5,6 +5,7 @@ use super::BatchStorage;
 use crate::definition::ErrorCode;
 use crate::error::Error;
 use crate::frame::{FrameEncoder, Route};
+use crate::output::batch::outbox::Outbox;
 
 impl BatchStorage {
     pub(in crate::output) fn is_encoding(&self) -> bool {
@@ -35,15 +36,31 @@ impl BatchStorage {
         }
     }
 
+    /// Record the outer frame's offsets before restoring the buffer, which inserts any nested writes.
     #[inline]
-    pub(in crate::output::batch) fn commit_frame(
+    pub(in crate::output::batch) fn finish_frame(
+        &mut self,
+        index: usize,
+        route: Route,
+        bundle: Bundle,
+        writer: Box<BinaryWriter>,
+        start: usize,
+        last: usize,
+    ) {
+        self.encoder_depth -= 1;
+        self.commit_frame(index, route, bundle, writer.len() - start, last - start)
+            .restore_frame(writer, start);
+    }
+
+    #[inline]
+    fn commit_frame(
         &mut self,
         index: usize,
         route: Route,
         bundle: Bundle,
         length: usize,
         last: usize,
-    ) {
+    ) -> &mut Outbox {
         let outbox = &mut self.outboxes[index];
 
         if !outbox.is_ready() {
@@ -53,6 +70,8 @@ impl BatchStorage {
 
         outbox.append_frame(route.connection, bundle, length, last);
         self.pending_bytes += length;
+
+        outbox
     }
 
     pub(in crate::output) fn encode(

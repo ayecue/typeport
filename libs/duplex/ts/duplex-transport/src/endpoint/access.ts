@@ -20,7 +20,10 @@ export type FragmentMarkAccess = Pick<EndpointDispatch, 'reserveMark' | 'release
 
 export type DeliveryAccess = Pick<
   EndpointWriter,
-  'bindDelivery' | 'getDeliveryLimit' | 'offerDelivery' | 'invalidateDelivery' | 'flushDelivery'
+  'bindDelivery' | 'getDeliveryLimit' | 'submitDelivery' | 'invalidateDelivery' | 'flushDelivery'
 >;
 
-export type EndpointOutput = Omit<EndpointWriter, 'revoke'>;
+export type EndpointOutput = CapacityAccess &
+  FrameWriter &
+  DeliveryAccess &
+  Pick<EndpointWriter, 'flushAll' | 'requestPromptFlush' | 'checkDrain'>;

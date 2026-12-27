@@ -60,3 +60,7 @@ impl MessageLimits {
             .max_frame_size(Some(self.max_batch))
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "tests/message.rs"]
+mod tests;

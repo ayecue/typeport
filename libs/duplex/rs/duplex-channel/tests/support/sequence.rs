@@ -2,13 +2,24 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use duplex_strategy::{
-    Admission, BindingId, Delivery, DeliveryError, FrameId, Offer, Selection, Strategy,
+    BindingId, Delivery, DeliveryError, DeliverySubmission, FrameId, FrameStorage, Selection,
+    Strategy,
 };
 
 #[derive(Default)]
 pub struct Sequence {
     frames: VecDeque<(FrameId, Duration)>,
     deadline: Option<Duration>,
+    on_accept: Option<Box<dyn FnMut(usize)>>,
+}
+
+impl Sequence {
+    pub fn on_accept(callback: impl FnMut(usize) + 'static) -> Self {
+        Self {
+            on_accept: Some(Box::new(callback)),
+            ..Self::default()
+        }
+    }
 }
 
 impl Strategy for Sequence {
@@ -25,9 +36,14 @@ impl Strategy for Sequence {
 }
 
 impl Delivery for Sequence {
-    fn offer(&mut self, offer: Offer, capacity: &mut dyn Admission) -> Result<(), DeliveryError> {
-        self.frames.push_back((capacity.store(None)?, offer.now));
-        self.deadline = Some(offer.now);
+    fn submit(
+        &mut self,
+        submission: DeliverySubmission,
+        capacity: &mut dyn FrameStorage,
+    ) -> Result<(), DeliveryError> {
+        self.frames
+            .push_back((capacity.store(None)?, submission.now));
+        self.deadline = Some(submission.now);
 
         Ok(())
     }
@@ -45,11 +61,17 @@ impl Delivery for Sequence {
     }
 
     fn select(&mut self, include: &mut dyn FnMut(FrameId) -> Selection) {
-        if let Some(&(id, _)) = self.frames.front()
+        while let Some(&(id, _)) = self.frames.front()
             && include(id) == Selection::Accepted
         {
             self.frames.pop_front();
             self.deadline = self.frames.front().map(|&(_, now)| now);
+
+            let Some(callback) = &mut self.on_accept else {
+                break;
+            };
+
+            callback(self.frames.len());
         }
     }
 

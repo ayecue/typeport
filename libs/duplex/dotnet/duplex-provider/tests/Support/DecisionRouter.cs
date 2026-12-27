@@ -7,17 +7,17 @@ internal sealed class DecisionRouter : ServiceRouter
     public required Func<
         Credentials,
         CancellationToken,
-        ValueTask<OpenDecision<Session, Denial>>
-    > OnOpen { get; init; }
+        ValueTask<HandshakeDecision<Session, Denial>>
+    > OnHandshake { get; init; }
 
     public int OpenCount { get; private set; }
 
-    public override ValueTask<OpenDecision<Session, Denial>> HandleOpen(
+    public override ValueTask<HandshakeDecision<Session, Denial>> HandleHandshake(
         Credentials open,
         CancellationToken cancellation
     )
     {
         OpenCount++;
-        return OnOpen(open, cancellation);
+        return OnHandshake(open, cancellation);
     }
 }

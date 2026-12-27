@@ -11,11 +11,11 @@ export const PEER_CLOSE = Object.freeze({ kind: FrameKind.Close, reason: ErrorCo
 export const FAILURE = Object.freeze({ kind: ConnectionStateKind.Failure, reason: ErrorCode.MalformedMessage });
 
 export function recordEvents(
-  calculator: Pick<CalculatorChannel, 'subscribeOpen' | 'subscribeAck' | 'subscribeClose'>
+  calculator: Pick<CalculatorChannel, 'subscribeHandshake' | 'subscribeAck' | 'subscribeClose'>
 ): string[] {
   const events: string[] = [];
 
-  calculator.subscribeOpen(() => events.push('open'));
+  calculator.subscribeHandshake(() => events.push('handshake'));
   calculator.subscribeAck(() => events.push('ack'));
   calculator.subscribeClose(({ reason }) => events.push(`close:${ErrorCode[reason]}`));
 

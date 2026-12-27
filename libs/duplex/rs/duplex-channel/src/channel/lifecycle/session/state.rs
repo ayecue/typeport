@@ -76,15 +76,15 @@ impl<D: Driver> SessionLifecycle<D> {
     }
 
     /// The ID of the `Open` whose decision is pending.
-    pub(in crate::channel) fn claimed_id(&self) -> Option<u32> {
-        self.connection.borrow().claimed_id()
+    pub(in crate::channel) fn client_request_id(&self) -> Option<u32> {
+        self.connection.borrow().client_request_id()
     }
 
     pub(in crate::channel) fn claim(&self, id: u32) -> u64 {
         let epoch = self.connection.borrow_mut().claim(id);
 
         if let Some(monitor) = &self.monitor {
-            monitor.set_phase(duplex_transport::OpeningState::AwaitingDecision);
+            monitor.set_phase(duplex_transport::HandshakeState::Validating);
         }
 
         epoch
@@ -128,7 +128,7 @@ impl<D: Driver> SessionLifecycle<D> {
         self.connection.borrow().reason()
     }
 
-    pub(in crate::channel) fn opening_failed(&self) -> bool {
+    pub(in crate::channel) fn did_handshake_fail(&self) -> bool {
         matches!(
             self.connection.borrow().state(),
             ConnectionState::Failure(_)

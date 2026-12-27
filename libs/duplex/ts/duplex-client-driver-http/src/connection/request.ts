@@ -34,11 +34,11 @@ export class RequestClient {
   }
 
   post(
-    received: bigint,
+    cursor: bigint,
     body: Uint8Array<ArrayBuffer>,
     read: (body: ReadableStream<Uint8Array> | undefined, response: Response) => Promise<void>
   ): Promise<void> {
-    const headers = { ...this.#createHeaders(received), 'content-type': BATCHES_CONTENT_TYPE };
+    const headers = { ...this.#createHeaders(cursor), 'content-type': BATCHES_CONTENT_TYPE };
 
     return this.#send(this.#settings.postUrl, { method: 'POST', headers, body }, (response) => {
       this.#readTransportId(response);
@@ -48,11 +48,11 @@ export class RequestClient {
   }
 
   get(
-    received: bigint,
+    cursor: bigint,
     read: (body: ReadableStream<Uint8Array> | undefined, response: Response) => Promise<void>
   ): Promise<void> {
     // Chrome bypasses the CORS preflight cache for a no-store POST, so only GETs disable caching.
-    const init: RequestInit = { headers: this.#createHeaders(received), cache: 'no-store' };
+    const init: RequestInit = { headers: this.#createHeaders(cursor), cache: 'no-store' };
 
     return this.#send(this.#settings.downstreamUrl, init, (response) =>
       read(RequestClient.#getBody(response), response)
@@ -64,7 +64,7 @@ export class RequestClient {
 
     signal.throwIfAborted();
 
-    // Fetch can keep listeners on its signal, so the signal of the connection must not collect them.
+    // Fetch can retain listeners on its signal, so the signal of the connection must not collect them.
     const request = new AbortController();
     const abort = (): void => request.abort(signal.reason);
 
@@ -84,8 +84,8 @@ export class RequestClient {
     }
   }
 
-  #createHeaders(received: bigint): Record<string, string> {
-    const headers: Record<string, string> = { [RECEIVED_HEADER]: String(received) };
+  #createHeaders(cursor: bigint): Record<string, string> {
+    const headers: Record<string, string> = { [RECEIVED_HEADER]: String(cursor) };
 
     if (this.#transportId !== undefined) headers[TRANSPORT_HEADER] = this.#transportId;
 

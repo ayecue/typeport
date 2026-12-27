@@ -1,15 +1,11 @@
 using Typeport.Typecast.Stream.Read;
 using Typeport.Typecast.Stream.Tests.Support;
+using static Typeport.Typecast.Stream.Tests.Support.ChunkAssemblerFixture;
 
 namespace Typeport.Typecast.Stream.Tests.Read;
 
 public class ChunkSpanTests
 {
-    private const int ChunkLength = 4096;
-
-    /// <summary>Covers array headers and the delegate of a call.</summary>
-    private const int Overhead = 512;
-
     [Theory]
     [InlineData(int.MaxValue)]
     [InlineData(400)]
@@ -55,12 +51,12 @@ public class ChunkSpanTests
         var assembler = new ChunkAssembler();
         var input = new byte[ChunkLength + 1];
 
-        var allocated = AllocationMeter.Measure(
+        var allocation = AllocationMeter.Measure(
             assembler,
             () => assembler.Add(input.AsSpan(1), true, () => int.MaxValue)
         );
 
-        Assert.InRange(allocated, ChunkLength, ChunkLength + Overhead);
+        Assert.InRange(allocation, ChunkLength, ChunkLength + Overhead);
     }
 
     [Fact]

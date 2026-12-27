@@ -6,15 +6,15 @@ using Typeport.Duplex.TestSupport.Tracking.Provider;
 
 namespace Typeport.Duplex.Tests;
 
-public abstract class BindingSetup : TransportSetup
+internal class BindingSetup : TransportSetup
 {
-    private protected readonly CallbackCodec codec = new();
-    private protected readonly TrackerChannel channel;
-    private protected readonly SnapshotOptions options;
-    private protected readonly Snapshots strategy;
-    private protected readonly byte[] close;
+    internal readonly CallbackCodec codec = new();
+    internal readonly TrackerChannel channel;
+    internal readonly SnapshotOptions options;
+    internal readonly SnapshotStrategy strategy;
+    internal readonly byte[] close;
 
-    private protected BindingSetup()
+    internal BindingSetup()
     {
         channel = new TrackerChannel(
             transport,
@@ -27,8 +27,8 @@ public abstract class BindingSetup : TransportSetup
         driver.ReadFrames();
         var limits = new SnapshotLimits(3, 240, 80);
         options = new SnapshotOptions(limits, 100);
-        strategy = transport.RegisterStrategy(new Snapshots(limits));
-        channel.BindDelivery<Snapshots, SnapshotOptions>(Status.MessageType, options);
+        strategy = transport.RegisterStrategy(new SnapshotStrategy(limits));
+        channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(Status.MessageType, options);
         close = TestFrames.Encode(
             Tracking.Definition.ChannelId,
             Role.Client,

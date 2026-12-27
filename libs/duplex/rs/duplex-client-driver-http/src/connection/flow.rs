@@ -50,12 +50,12 @@ impl Flow {
 
     pub(crate) fn submit(&self, mut batch: OutboundRecord) -> Submission {
         if !self.active.get() {
-            return Submission::Failed(ErrorCode::ConnectionLoss);
+            return Submission::Failure(ErrorCode::ConnectionLoss);
         }
 
         if !self.is_writable() || Records::enclose(&mut batch).is_err() || batch.len() > self.limit
         {
-            return Submission::Failed(ErrorCode::Overload);
+            return Submission::Failure(ErrorCode::Overload);
         }
 
         self.bytes.set(batch.len());
@@ -71,7 +71,7 @@ impl Flow {
         }
     }
 
-    pub(super) async fn next_post(&self, acknowledged: Option<u64>) -> Result<Vec<u8>, ErrorCode> {
+    pub(super) async fn next_post(&self, ackd_idx: Option<u64>) -> Result<Vec<u8>, ErrorCode> {
         poll_fn(|cx| {
             if !self.active.get() {
                 return Poll::Ready(Err(ErrorCode::ConnectionLoss));
@@ -82,7 +82,7 @@ impl Flow {
             }
 
             // A one-way stream may not produce any upstream Duplex traffic.
-            if acknowledged.is_some_and(|last| last < self.cursor.sequence()) {
+            if ackd_idx.is_some_and(|last| last < self.cursor.sequence()) {
                 return Poll::Ready(Ok(Vec::new()));
             }
 

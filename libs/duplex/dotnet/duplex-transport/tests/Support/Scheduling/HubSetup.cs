@@ -1,12 +1,12 @@
 namespace Typeport.Duplex.Tests;
 
-public abstract class HubSetup
+internal sealed class HubSetup
 {
-    private protected static readonly TimeSpan Unlimited = TimeSpan.MaxValue;
+    internal static readonly TimeSpan Unlimited = TimeSpan.MaxValue;
 
-    private protected long now;
-    private protected long timestamp;
-    private protected readonly Hub hub;
+    internal long now;
+    internal long timestamp;
+    internal readonly Hub hub;
 
-    private protected HubSetup() => hub = new Hub(() => now, () => timestamp);
+    internal HubSetup() => hub = new Hub(() => now, () => timestamp);
 }

@@ -6,7 +6,7 @@ use crate::frame::{BatchReader, FrameReader, Route};
 use crate::output::batch::test_support::{ANY_SIZE, BatchFixture, FRAGMENT, OTHER, ROUTE};
 
 #[test]
-fn should_defer_complete_frames_that_exceed_the_batch_limit() {
+fn should_not_fragment_frames_across_batches() {
     let mut fixture = BatchFixture::default();
     let frame = vec![7; 1000];
 

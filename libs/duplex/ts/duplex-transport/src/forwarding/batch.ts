@@ -12,8 +12,14 @@ import type { InboundSlice } from '../endpoint/table.js';
 import type { InboundAliasTable } from '../input/aliases.js';
 import type { TransportWriter } from '../output/writer.js';
 
+export enum RelayActivityKind {
+  Route,
+  Ack,
+  Close
+}
+
 export interface RelayActivity {
-  readonly kind: 'route' | 'ack' | 'close';
+  readonly kind: RelayActivityKind;
   readonly connection: number;
 }
 
@@ -83,7 +89,7 @@ export class ForwardBatch {
     bytes: Uint8Array,
     slice: Slice
   ): void {
-    if (connection !== undefined) events.push({ kind: 'route', connection });
+    if (connection !== undefined) events.push({ kind: RelayActivityKind.Route, connection });
 
     const reader = new FrameReader(bytes, slice.start, slice.end);
 
@@ -91,11 +97,12 @@ export class ForwardBatch {
       for (let frame = reader.readNextRaw(); frame !== undefined; frame = reader.readNextRaw()) {
         const id = from === Role.Provider ? reader.tryReadAckConnection(frame) : undefined;
 
-        if (id !== undefined && id !== 0) events.push({ kind: 'ack', connection: id });
-        else if (frame.kind === FrameKind.Close && connection !== undefined) events.push({ kind: 'close', connection });
+        if (id !== undefined && id !== 0) events.push({ kind: RelayActivityKind.Ack, connection: id });
+        else if (frame.kind === FrameKind.Close && connection !== undefined)
+          events.push({ kind: RelayActivityKind.Close, connection });
       }
     } catch {
-      // A network slice can end in a truncated frame. Leave its rejection to the receiving channel.
+      // A network slice can end in a truncated frame. Defer its rejection to the receiving channel.
     }
   }
 

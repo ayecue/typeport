@@ -12,21 +12,21 @@ const ALLOWED_HEADERS = 'duplex-transport, duplex-received, content-type';
 export class Reply {
   readonly #settings: HttpSettings;
   readonly #response: ServerResponse;
-  readonly #closed = new AbortController();
+  readonly #closeController = new AbortController();
 
   constructor(settings: HttpSettings, response: ServerResponse) {
     this.#settings = settings;
     this.#response = response;
     // A response without a listener would throw write errors of a closed connection.
-    response.on('error', () => this.#closed.abort());
-    response.once('close', () => this.#closed.abort());
+    response.on('error', () => this.#closeController.abort());
+    response.once('close', () => this.#closeController.abort());
     if (!response.destroyed) return;
-    this.#closed.abort();
+    this.#closeController.abort();
   }
 
   /** Aborts once the connection closes or the response is complete. */
-  get closed(): AbortSignal {
-    return this.#closed.signal;
+  get closeSignal(): AbortSignal {
+    return this.#closeController.signal;
   }
 
   get wasDelivered(): boolean {

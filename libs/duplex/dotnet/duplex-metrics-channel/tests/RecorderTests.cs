@@ -69,23 +69,23 @@ public class RecorderTests
         var setup = new RecorderSetup();
         setup.Observer.BeginClose(reason, isLocal, setup.ReadGauges(true));
         setup.Observer.RecordSessionEnd();
-        Assert.Equal(ChannelPhase.Ending, setup.Reader.Read().Phase);
+        Assert.Equal(ChannelPhase.EndTransition, setup.Reader.Read().Phase);
 
         setup.Observer.FinishClose();
 
         var final = setup.Reader.Read();
-        Assert.Equal(ChannelPhase.Ended, final.Phase);
+        Assert.Equal(ChannelPhase.End, final.Phase);
         Assert.Equal(reason, final.CloseReason);
         Assert.Equal(expected, final.Counters.OverloadCloses);
         Assert.Equal(1, final.Counters.SessionsEnded);
-        Assert.Equal(4, final.Gauges!.Value.WaitingForCredit);
+        Assert.Equal(4, final.Gauges!.Value.AwaitingCredit);
     }
 
     [Fact]
     public void should_scan_requests_only_for_a_detailed_read()
     {
         var setup = new RecorderSetup();
-        Assert.Null(setup.Reader.Read().Gauges!.Value.WaitingForCredit);
-        Assert.Equal(4, setup.Reader.ReadDetailed().Gauges!.Value.WaitingForCredit);
+        Assert.Null(setup.Reader.Read().Gauges!.Value.AwaitingCredit);
+        Assert.Equal(4, setup.Reader.ReadDetailed().Gauges!.Value.AwaitingCredit);
     }
 }

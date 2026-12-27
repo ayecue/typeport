@@ -2,13 +2,13 @@ import { PassThrough, Writable } from 'node:stream';
 
 import { describe, expect, it, vi } from 'vitest';
 import { ErrorCode } from '@typeport/duplex-core';
-import { Submission } from '@typeport/duplex-transport';
+import { FailureCategory, Submission } from '@typeport/duplex-transport';
 import { RecordStream } from '@typeport/typecast-stream';
 
 import { createProviderDriver as createDriver, encode, stubReceiver } from './support/stream-driver.js';
 
 describe('Stream records', () => {
-  it('should_split_a_varuint_and_body_across_reads', () => {
+  it('should split a varuint and body across reads', () => {
     const input = new PassThrough();
     const receiver = stubReceiver();
     const driver = createDriver(input);
@@ -20,7 +20,7 @@ describe('Stream records', () => {
     driver.dispose();
   });
 
-  it.each([[0x80], [2, 1]])('should_reject_a_truncated_record_at_eof_%s', (...bytes) => {
+  it.each([[0x80], [2, 1]])('should reject a truncated record at EOF %s', (...bytes) => {
     const input = new PassThrough();
     const handleEndOfStream = vi.fn();
     const handleDisconnect = vi.fn();
@@ -31,11 +31,11 @@ describe('Stream records', () => {
     input.emit('end');
     input.emit('close');
     expect(handleEndOfStream).not.toHaveBeenCalled();
-    expect(handleDisconnect).toHaveBeenCalledExactlyOnceWith(undefined, 'framing');
+    expect(handleDisconnect).toHaveBeenCalledExactlyOnceWith(undefined, FailureCategory.Framing);
     driver.dispose();
   });
 
-  it('should_drain_a_paused_tail_before_reporting_eof', () => {
+  it('should drain a paused tail before reporting EOF', () => {
     const input = new PassThrough();
     const driver = createDriver(input);
     const events: number[] = [];
@@ -59,7 +59,7 @@ describe('Stream records', () => {
     driver.dispose();
   });
 
-  it('should_stop_inside_a_coalesced_read_and_reject_duplicate_readers', () => {
+  it('should stop inside a coalesced read and reject duplicate readers', () => {
     const input = new PassThrough();
     const driver = createDriver(input);
     const receive = vi.fn(() => driver.dispose());
@@ -72,7 +72,7 @@ describe('Stream records', () => {
     expect(() => driver.open(stubReceiver())).toThrow();
   });
 
-  it('should_release_borrowed_streams_after_disconnect_and_ignore_stale_unsubscriptions', () => {
+  it('should release borrowed streams after disconnect and ignore stale unsubscriptions', () => {
     const input = new PassThrough();
     const output = new PassThrough();
     const first = createDriver(input, output);
@@ -92,7 +92,7 @@ describe('Stream records', () => {
     second.dispose();
   });
 
-  it('should_balance_a_pause_when_the_caller_still_consumes_borrowed_input', () => {
+  it('should balance a pause when the caller still consumes borrowed input', () => {
     const input = new PassThrough();
     const consume = vi.fn();
     const driver = createDriver(input);
@@ -107,7 +107,7 @@ describe('Stream records', () => {
     input.destroy();
   });
 
-  it('should_preserve_receiver_errors', () => {
+  it('should preserve receiver errors', () => {
     const input = new PassThrough();
     const driver = createDriver(input);
     const error = new Error('receiver failed');
@@ -124,7 +124,7 @@ describe('Stream records', () => {
     driver.dispose();
   });
 
-  it('should_refuse_without_retrying_when_full_and_separate_drain_from_completion', () => {
+  it('should refuse without retrying when full and separate drain from completion', () => {
     const written: number[][] = [];
     let finish!: () => void;
     const output = new Writable({
@@ -155,7 +155,7 @@ describe('Stream records', () => {
     driver.dispose();
   });
 
-  it('should_wait_for_drain_even_when_the_callback_completes_first', () => {
+  it('should wait for drain even when the callback completes first', () => {
     const output = new PassThrough();
     const driver = createDriver(new PassThrough(), output);
     const resumeWrites = vi.fn();
@@ -180,7 +180,7 @@ describe('Stream records', () => {
     expect(driver.isWritable).toBe(false);
   });
 
-  it('should_reject_a_record_above_the_hard_limit_without_writing_a_prefix', () => {
+  it('should reject a record above the hard limit without writing a prefix', () => {
     const output = new PassThrough();
     const write = vi.spyOn(output, 'write');
     const driver = createDriver(new PassThrough(), output);
@@ -193,7 +193,7 @@ describe('Stream records', () => {
     driver.dispose();
   });
 
-  it('should_discard_inline_success_if_the_write_then_throws', () => {
+  it('should discard inline success if the write then throws', () => {
     const output = new PassThrough();
     const driver = createDriver(new PassThrough(), output);
     const completeWrite = vi.fn();
@@ -203,13 +203,15 @@ describe('Stream records', () => {
       throw new Error('failed after callback');
     }) as typeof output.write;
     driver.open({ ...stubReceiver(), completeWrite });
-    expect(driver.submit(Uint8Array.of(1), 1)).toEqual(Submission.fail(ErrorCode.ConnectionLoss, 'write'));
+    expect(driver.submit(Uint8Array.of(1), 1)).toEqual(
+      Submission.fail(ErrorCode.ConnectionLoss, FailureCategory.Write)
+    );
     expect(completeWrite).not.toHaveBeenCalled();
     driver.dispose();
     expect(output.listenerCount('error')).toBe(0);
   });
 
-  it('should_ignore_duplicate_and_late_receipts', () => {
+  it('should ignore duplicate and late receipts', () => {
     const output = new PassThrough();
     const driver = createDriver(new PassThrough(), output);
     const completeWrite = vi.fn();

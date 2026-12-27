@@ -1,7 +1,7 @@
 {
   "name": "@typeport/duplex-provider",
   "version": "1.0.0",
-  "description": "Provider channels for duplex protocols: listening, negotiation, acceptance, opening handlers and protocol migrations over @typeport/duplex-core",
+  "description": "Provider channels for duplex protocols: listening, negotiation, acceptance, handshake handlers and protocol migrations over @typeport/duplex-core",
   "license": "MIT",
   "repository": {
     "type": "git",

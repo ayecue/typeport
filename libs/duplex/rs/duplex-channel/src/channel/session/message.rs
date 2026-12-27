@@ -63,18 +63,20 @@ impl<'a> MessageWrite<'a> {
     ) -> Result<(), Error> {
         frames.set_limit(self.description.body_limit);
         if let Some(codec) = self.codec {
-            return self.write_converted(codec, frames, id, body);
+            return self.write_with_codec(codec, frames, id, body);
         }
 
         frames.write_message(self.description.message, id, |writer| match body {
             MessageWriteBody::Value(value) => value.encode_into(writer),
-            MessageWriteBody::PendingBody(pending, newest) => pending.write_body(writer, newest),
+            MessageWriteBody::PendingBody(pending_body, newest) => {
+                pending_body.write_body(writer, newest)
+            }
         })
     }
 
     #[cold]
     #[inline(never)]
-    fn write_converted(
+    fn write_with_codec(
         &self,
         codec: &dyn SessionCodec,
         frames: &mut FrameEncoder<'_>,
@@ -88,7 +90,7 @@ impl<'a> MessageWrite<'a> {
 
                 &chunk
             }
-            MessageWriteBody::PendingBody(pending, _) => &pending.body,
+            MessageWriteBody::PendingBody(pending_body, _) => &pending_body.body,
         };
         let (type_id, body) = codec.encode_message(self.description.message, bytes, self.minor)?;
 

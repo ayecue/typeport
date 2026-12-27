@@ -1,0 +1,19 @@
+[package]
+name = "call"
+edition = "2024"
+publish = false
+
+[dependencies]
+sample-client = { path = "../client" }
+sample-provider = { path = "../provider" }
+duplex-channel.workspace = true
+duplex-client.workspace = true
+duplex-client-driver-worker = { workspace = true, features = ["local"] }
+duplex-opentelemetry.workspace = true
+duplex-provider.workspace = true
+duplex-provider-driver-worker = { workspace = true, features = ["local"] }
+duplex-scheduler = { workspace = true, features = ["tokio"] }
+duplex-transport.workspace = true
+opentelemetry = { version = "0.33", default-features = false, features = ["trace"] }
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["testing"] }
+tokio = { version = "1", features = ["rt", "time"] }

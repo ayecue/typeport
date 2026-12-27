@@ -27,7 +27,7 @@ internal sealed class Handshake
 {
     private const byte IdentityFlag = 0b01;
     private const byte SignsBatchesFlag = 0b10;
-    private const int EncryptedKeyLength = NoiseLengths.Key + NoiseLengths.Tag;
+    private const int EncryptedKeyLength = Noise.KeyLength + Noise.TagLength;
     private static readonly int IdentityLength = 1 + Ed25519.PublicKeySize + Ed25519.SignatureSize;
 
     private static readonly byte[] IdentityContext = Encoding.ASCII.GetBytes("duplex identity");
@@ -79,7 +79,7 @@ internal sealed class Handshake
     private bool TryReadFirst(byte[] message, out byte[]? reply)
     {
         reply = null;
-        if (!TryReadEphemeral(message) || state.DecryptAndHash(message[NoiseLengths.Key..]) == null)
+        if (!TryReadEphemeral(message) || state.DecryptAndHash(message[Noise.KeyLength..]) == null)
         {
             return false;
         }
@@ -106,7 +106,7 @@ internal sealed class Handshake
         if (
             !TryReadEphemeral(message)
             || !TryMixAgreement(ephemeral, remoteEphemeral)
-            || !TryReadPeer(message[NoiseLengths.Key..], out var remote)
+            || !TryReadPeer(message[Noise.KeyLength..], out var remote)
         )
         {
             return false;
@@ -135,11 +135,11 @@ internal sealed class Handshake
 
     private bool TryReadEphemeral(byte[] message)
     {
-        if (message.Length < NoiseLengths.Key)
+        if (message.Length < Noise.KeyLength)
         {
             return false;
         }
-        remoteEphemeral = message[..NoiseLengths.Key];
+        remoteEphemeral = message[..Noise.KeyLength];
         state.MixHash(remoteEphemeral);
         return true;
     }
@@ -187,16 +187,16 @@ internal sealed class Handshake
         {
             return false;
         }
-        var signed = Bytes.Concat(IdentityContext, signedHash);
+        var signedBytes = Bytes.Concat(IdentityContext, signedHash);
         if (
             !Ed25519.Verify(
                 payload,
                 1 + Ed25519.PublicKeySize,
                 payload,
                 1,
-                signed,
+                signedBytes,
                 0,
-                signed.Length
+                signedBytes.Length
             )
         )
         {
@@ -220,7 +220,7 @@ internal sealed class Handshake
 
     private bool TryMixAgreement(KeyPair key, byte[] publicKey)
     {
-        var agreement = key.Agree(publicKey);
+        var agreement = key.ComputeSharedSecret(publicKey);
         if (agreement == null)
         {
             return false;

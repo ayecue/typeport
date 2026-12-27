@@ -1,388 +1,172 @@
-# duplex
+# Duplex
 
-Versioned protocols between a client and a provider: a `model.protocol` declares a protocol's peers, messages, streams
-and types ([docs/protocols.md](../../docs/protocols.md)), generators write its bindings ([docs/generation.md](../../docs/generation.md)), and the runtime carries its
-channels over any transport in batches of binary frames ([SPEC.md](SPEC.md)).
+Duplex carries typed messages, requests and streams over a shared connection. [Define a protocol](../../docs/protocols.md), [generate bindings](../../docs/generation.md) for each local role, then attach its channels to a transport.
 
-## Channel roles and drivers
+[Rust](#rust) · [TypeScript](ts/README.md) · [.NET](dotnet/README.md) · [Flow control](../../docs/duplex-flow-control.md) · [Specification](SPEC.md)
 
-The client sends `Open` and the provider accepts or refuses it. The driver determines which roles can attach:
+## Connections and limits
 
-| Transport                  | Rust                | TypeScript          | .NET                |
-| -------------------------- | ------------------- | ------------------- | ------------------- |
-| TCP and other byte streams | Client and provider | Client and provider | Client and provider |
-| Worker ports               | Client and provider | Client and provider | Client and provider |
-| HTTP and WebSocket         | Client and provider | Client and provider | Client and provider |
+The client sends `Open`. The provider accepts with `Ack` or refuses. Either peer can initiate the messages its protocol declares. A client channel serves one connection; create another to reconnect. A provider can listen again after a session ends.
 
-The Rust TCP examples connect a socket and attach a [client](rs/duplex-client-driver-stream/examples/tcp-user.rs), or accept
-one and attach [providers](rs/duplex-provider-driver-stream/examples/tcp-provider.rs). In the [Node TCP example](ts/duplex-channel/bench/tcp.ts#L27-L33),
-the connecting socket runs `CalculatorChannel` from the generated provider bindings and the accepted socket runs
-`UserChannel` from the client bindings. Their base classes come from
-[`@typeport/duplex-provider`](ts/duplex-provider/src/channel.ts) and [`@typeport/duplex-client`](ts/duplex-client/src/channel.ts).
-The [protocol](fixtures/calculator/model.protocol#L5-L40) determines which messages each peer can send.
+Negotiation selects the client's major and the older minor. Rust and TypeScript providers can serve older majors through [migrations](../../docs/protocols.md#migrations). A message introduced after the selected minor is dropped for notifications and fails with `UnsupportedVersion` for requests.
 
-## Delivery
+| Per-channel limit | Default | Rust `limits` | TypeScript `limits` | .NET `ChannelOptions` |
+|---|---:|---|---|---|
+| Before `Ack` | 2,048 | `queued_items` | `queuedItems` | `MaxQueue` |
+| Pending calls | 16,384 | `pending_items` | `pendingItems` | `MaxPending` |
+| Incoming messages | 16,384 | `incoming_items` | `readyItems` | `MaxIncoming` |
+| Active responses | 8,192 | `active_responses` | `activeResponses` | `MaxActive` |
 
-Use ordinary sends for transactions and events. A prompt send requests an earlier flush
-of ordered traffic. Use snapshots only for independent updates such as the current
-position of an entity. Declare the key on the notification:
+Channel options override the protocol flavour, then driver and core defaults. The default frame limit is 64 MiB. [Client-sent messages](../../docs/protocols.md#requirements-and-limits) also default to a 64 KiB definition limit. Providers validate incoming client values even when the sender disables validation. Invalid requests receive `Invalid` with a `Violation`; invalid notifications are dropped.
 
-```text
-message Position { id: u32, x: f32, y: f32 } snapshot by id
-```
+Configure [health checks](SPEC.md#health-checks) on both peers. Defaults: check every 5 seconds, mark unhealthy after the third missed check and close with `Timeout` after the fourth. Incoming activity resets the count.
 
-Generated bindings read the key from the message. An ordinary send of `Position`
-still delivers every value. See [protocol compatibility](../../docs/protocols.md#snapshot-notifications).
+## Rust
 
-| Operation | Rust | TypeScript | .NET |
-|---|---|---|---|
-| Send with an early flush | `send_prompt` | `sendPrompt` | `SendPrompt` |
-| Register a strategy on the transport | `sender.register_snapshots(limits)` | `registerStrategy(new Snapshots(limits))` | `var snapshots = transport.RegisterStrategy(new Snapshots(limits))` |
-| Bind an outgoing notification after connection | `let offers = sender.bind_snapshot::<Position>(options)?` | `bindDelivery(Position, Snapshots, options)` | `BindDelivery<Snapshots, SnapshotOptions>(Position.MessageType, options)` |
-| Offer a value | `offers.offer(&position)` | `offerDelivery(position)` | `OfferDelivery(position)` |
-| Mark the channel's pending keys for delivery | `offers.flush()` | `flushDelivery()` | `FlushDelivery()` |
-| Remove a pending value | `offers.invalidate(id)` | `invalidateDelivery(Position, id)` | `InvalidateDelivery(Position.MessageType, id)` |
-| Read strategy counters | `transport.delivery_stats::<Snapshots>()` | `getDeliveryStats(Snapshots)` | `snapshots.GetStats()` |
+Use the [generated module's dependencies](../../docs/generation.md#rust), `duplex-client` or `duplex-provider`, and a [driver for that role](#driver-features).
 
-Transport depends on the delivery contracts and ordered planner. To use the snapshot policy,
-add `duplex-client-strategy-snapshot` or `duplex-provider-strategy-snapshot` in Rust,
-`@typeport/duplex-client-strategy-snapshot` or `@typeport/duplex-provider-strategy-snapshot` in TypeScript, or
-`Typeport.Duplex.Client.Strategy.Snapshot` or `Typeport.Duplex.Provider.Strategy.Snapshot` in .NET. For example, with a
-connected TypeScript provider channel:
+### Startup order
 
-```ts
-import { ProviderSnapshots, Snapshots } from '@typeport/duplex-provider-strategy-snapshot';
+1. Prepare one transport per connection. Keep its `PreparedTransport` owner.
+2. Register handlers, hooks and migrations. Attach initial channels and relays to `owner.transport()`.
+3. Call `owner.start()?` to enable I/O. Dropping an unstarted owner closes attached channels with `ClosedChannel`. Additional channels can attach after startup.
 
-const limits = { keys: 256, bytes: 128 * 1024, updateBytes: 512 };
-transport.registerStrategy(new Snapshots(limits));
-
-const positions = ProviderSnapshots.bind(channel, Position, { limits, maxAge: 200, interval: 50 });
-
-positions.offer(new Position({ id: entity.id, x: entity.x, y: entity.y }));
-```
-
-The binding also has `invalidate(id)` and `flush()`, and belongs to the current connection. The channel methods in the
-table do the same for any registered strategy.
-
-In Rust, import `SnapshotExt` from the crate of the sending role. `channel.sender()` returns a `ClientSender` or
-`ProviderSender` for the current connection:
+With the calculator major 1 bindings, a TCP provider can handle `Add` directly:
 
 ```rust
-use duplex_client_strategy_snapshot::{SnapshotExt, SnapshotLimits, SnapshotOptions};
+use duplex_channel::ChannelOptions;
+use duplex_provider::Provider;
+use duplex_provider_driver_stream::{ProviderStream, StreamOptions};
 
-let limits = SnapshotLimits { keys: 256, bytes: 128 * 1024, update_bytes: 512 };
-let sender = channel.sender()?;
-sender.register_snapshots(limits)?;
-let offers = sender.bind_snapshot::<Position>(SnapshotOptions {
-    limits,
-    interval: Some(Duration::from_millis(50)),
-    max_age: Duration::from_millis(200),
-})?;
-offers.offer(&Position { id: entity.id, x: entity.x, y: entity.y })?;
-```
-
-`sender()` fails with `Unavailable` until the channel is connected. A sender and its offers belong to that
-connection. Once it ends, their operations return an error, even if a later connection reuses its ID. Call
-`channel.sender()` again and bind again after each reconnect. Only notifications that the local peer sends and that are
-declared `snapshot by` can be bound; other types do not compile. A sender or `Offers` keeps the channel open like a
-`Channel` clone, so drop it when it is no longer needed.
-
-Register each strategy once on a transport with a persistent driver. Rebind on every connection.
-Rust and TypeScript require a session without protocol migration. Rust snapshot encoding requires
-a `BinaryWriter` codec. Supply positive limits at both levels; each binding must fit
-the transport limits. `updateBytes` includes the frame header. `bytes` must be below
-16 MiB. Durations are milliseconds in TypeScript and .NET and `Duration` in Rust.
-Omit the interval for manual flushing. See [snapshot semantics](SPEC.md#keyed-snapshots)
-for replacement, expiry, congestion and shutdown behavior.
-
-If a game sends both positions and large ordered messages each frame, offer independent
-positions first. Both use the same transport budget. An ordered message admitted just
-below 16 MiB can use all the space that became available, leaving no room for a new
-position on every frame. Once the writer starts selecting an eligible position, later
-ordered messages cannot move ahead of it. Invalidate the key before sending an ordered
-event that depends on the position or removes the entity.
-
-### Custom delivery strategies
-
-Register one instance per strategy type per transport. A connected channel can bind
-each `snapshot by` notification to one of those strategies. The strategy receives
-metadata and handles; the writer retains the encoded frames. Ordered sends, requests
-and streams always use the ordered planner. See the [strategy contract](../../docs/duplex-flow-control.md#strategy-contract)
-and the first-value examples in [Rust](rs/duplex-channel/tests/support/strategy.rs),
-[TypeScript](ts/duplex-transport/test/support/first-value.ts) and [.NET](dotnet/duplex-provider/tests/Support/FirstValue.cs).
-
-In Rust, call `register_strategy(strategy)` on the transport, channel or sender. Bind and offer through the sender, with
-the `Sender` and `Delivery` traits of `duplex-client-strategy` or `duplex-provider-strategy` in scope:
-
-```rust
-use duplex_client_strategy::{Delivery, Sender};
-
-let sender = channel.sender()?;
-sender.register_strategy(FirstValue::default())?;
-sender.bind_delivery::<Position, FirstValue>(max_frame_bytes)?;
-sender.offer(&position)?;
-sender.flush_delivery()?;
-```
-
-## Rust crates (`rs/`)
-
-| Crate | Contents |
-|---|---|
-| [`duplex-protocol`](rs/duplex-protocol) | The parser, checks, versions and generation plan of protocol definitions |
-| [`duplex-core`](rs/duplex-core) | Protocol, peer and message descriptors, versions, error codes, capabilities and wire values; no runtime |
-| [`duplex-transport`](rs/duplex-transport) | Hubs, `Transport`, the `Driver` contract, framing, dispatch, bounded output and security |
-| [`duplex-channel`](rs/duplex-channel) | The shared `Channel`: sessions, routing, exchanges, streams and health checks; `HandlerThread` behind the `handler` feature |
-| [`duplex-client`](rs/duplex-client) | `Client` builder, `ClientChannel` and `ClientSender`: `Open` retries, `Ack` verification, and refusal classification |
-| [`duplex-provider`](rs/duplex-provider) | `Provider` builder, `ProviderChannel` and `ProviderSender`: version negotiation, `PendingConnection` handshake decisions, and major-version `Migration` registration |
-| [`duplex-client-driver-stream`](rs/duplex-client-driver-stream), [`duplex-provider-driver-stream`](rs/duplex-provider-driver-stream) | Byte streams: TCP, standard input and output, and custom streams |
-| [`duplex-client-driver-http`](rs/duplex-client-driver-http), [`duplex-provider-driver-http`](rs/duplex-provider-driver-http) | HTTP: a client for Tokio and browsers (Fetch), and a Tokio server |
-| [`duplex-client-driver-websocket`](rs/duplex-client-driver-websocket), [`duplex-provider-driver-websocket`](rs/duplex-provider-driver-websocket) | WebSocket: a client for Tokio and browsers, and a Tokio server |
-| [`duplex-client-driver-worker`](rs/duplex-client-driver-worker), [`duplex-provider-driver-worker`](rs/duplex-provider-driver-worker) | Workers: child processes, WebAssembly workers, native ports, and transport pairs on one thread |
-| [`duplex-transport-stream`](rs/duplex-transport-stream), [`duplex-transport-http`](rs/duplex-transport-http), [`duplex-transport-websocket`](rs/duplex-transport-websocket), [`duplex-transport-worker`](rs/duplex-transport-worker) | What the two role drivers of a transport share; applications depend on the role drivers |
-| [`duplex-relay`](rs/duplex-relay), [`duplex-local-messaging`](rs/duplex-local-messaging) | `Relay`, which forwards a channel's batches without decoding messages, and the `Port` pairs it forwards to |
-| [`duplex-strategy`](rs/duplex-strategy) | Ordered frame views and delivery policy contracts |
-| [`duplex-strategy-batch`](rs/duplex-strategy-batch), [`duplex-strategy-snapshot`](rs/duplex-strategy-snapshot) | The ordered planner (bundle order, channel shares and fragment ranges), and the replacement, expiry and flush policy for keyed updates |
-| [`duplex-client-strategy`](rs/duplex-client-strategy), [`duplex-provider-strategy`](rs/duplex-provider-strategy) | The typed sender contract of each role for custom strategies |
-| [`duplex-client-strategy-batch`](rs/duplex-client-strategy-batch), [`duplex-provider-strategy-batch`](rs/duplex-provider-strategy-batch) | Bundle and urgency of ordinary and prompt sends; included in the role crates |
-| [`duplex-client-strategy-snapshot`](rs/duplex-client-strategy-snapshot), [`duplex-provider-strategy-snapshot`](rs/duplex-provider-strategy-snapshot) | Optional typed offers for keyed updates |
-| [`duplex-event-log`](rs/duplex-event-log), [`duplex-metrics-transport`](rs/duplex-metrics-transport), [`duplex-metrics-channel`](rs/duplex-metrics-channel) | Optional [monitoring](#monitoring) |
-| [`duplex-rs`](rs/duplex-rs), [`duplex-ts`](rs/duplex-ts), [`duplex-cs`](rs/duplex-cs) | The Rust, TypeScript and C# bindings of a protocol |
-| [`duplex-scheduler`](rs/duplex-scheduler) | Clocks, sleeps, deferred callbacks and timers for Tokio, browsers and manual test runtimes |
-| [`duplex-tokio`](rs/duplex-tokio) | What the Tokio drivers share: `WorkerPool` (worker-thread hubs), read backpressure, and `LocalThread`/`LocalCaller`, which run closures from any thread on a thread whose `LocalSet` owns `!Send` state such as a transport |
-| [`duplex-provider-tokio`](rs/duplex-provider-tokio) | Accept retries and the dispatch of accepted TCP sockets to a `WorkerPool` |
-| [`duplex-test-support`](rs/duplex-test-support) | Test helpers, published for the tests of other projects: an in-memory driver, a manual clock and scheduler, a frame codec, generated-file checks (`OutputFolder`, `UPDATE_TS`, `UPDATE_CS`, `UPDATE_RS`, `UPDATE_GREYSCRIPT`) and the fixture protocols; the helpers that read fixture files work inside this repository alone |
-
-### Role builders
-
-Construct a `duplex_client::Client` or `duplex_provider::Provider` on a `Transport`, then register routers and migrations
-before attaching. `connect` and `open` return a `ClientChannel` or a `ConnectError`; `listen` returns a `ProviderChannel` or
-a `ListenError`. Both channel types dereference to the shared `duplex_channel::Channel`:
-
-```rust
 let owner = ProviderStream::prepare_tcp(socket, StreamOptions::default())?;
-let mut provider = duplex_provider::Provider::<Calculator, _>::new(owner.transport(), ChannelOptions::default());
-let sender = provider.weak_channel();
-ConfirmedDivision(sender).attach(&mut provider);
-Upgrade.attach(&mut provider);
+let provider = Provider::<Calculator, _>::new(owner.transport(), ChannelOptions::default());
+provider.handle(|add: Add, response, _| {
+    response.respond(add.a + add.b);
+});
 let calculator = provider.listen()?;
 let transport = owner.start()?;
 ```
 
+On the client, attachment succeeds before the handshake. Calls made during the handshake wait for `Ack`.
+
 ```rust
+use duplex_channel::ChannelOptions;
+use duplex_client::Client;
+use duplex_client_driver_stream::{ClientStream, StreamOptions};
+
 let owner = ClientStream::connect(address, StreamOptions::default()).await?;
-let mut client = duplex_client::Client::<User, _>::new(owner.transport(), ChannelOptions::default());
-user_router.attach(&mut client);
-let user = client.connect()?;
+let user = Client::<User, _>::new(owner.transport(), ChannelOptions::default()).connect()?;
 let transport = owner.start()?;
+let sum = user.send(&Add { a: 20, b: 22 })?.await?;
 ```
 
-- `Client::connect(self)` opens protocols with `Open = ()` (including `Ack`-only handshakes); `Client::open(self, &value)`
-  encodes a declared opening payload before attachment.
-- `Provider::handle_connect` is available only on protocols implementing `DeclaredHandshake`. `Provider::migrate`
-  registers consecutive major conversions in any order; `listen()` validates the chain before attaching.
-- Call `builder.weak_channel()` when a router sends back on its own channel and upgrade the `WeakChannel` inside
-  handlers so the endpoint keeps no strong reference to itself. Dropping an unused builder creates no endpoint.
-- A channel does not expose its transport or driver. Keep the `Transport` that `start()` returns for `driver()`,
-  `delivery_stats()` and `close_all()`. `Channel::drain()` and `Channel::queued_bytes()` cover the transport and all of
-  its channels.
-- Dropping the last `Channel` clone initiates `Close` (`ClosedChannel`) while the transport retains the endpoint until
-  that `Close` commits or the transport ends. Exchange handles, timers and drivers hold `Weak` references; each handle
-  releases only its own share on drop (dropping an unused responder rejects with `DroppedMessage`, and dropping a waiting
-  write releases its waker and grant). See [Rust borrows and drops](../../docs/duplex-flow-control.md#rust-borrows-and-drops)
-  for internal borrow, unwind and teardown rules.
-
-### Startup order
-
-1. **Prepare.** The driver crate returns a `PreparedTransport`, which reads and submits nothing yet. For an HTTP client, pass
-   `HttpDriver::new(options)?` to `Transport::prepare(driver, TransportOptions::default())`.
-2. **Register.** Attach every initial client, provider and relay to `owner.transport()`. A successful `connect`, `open` or
-   `listen` means that the channel is attached; the handshake follows after the start.
-3. **Start.** `owner.start()?` installs the driver's input and returns the running `Transport`. Dropping the owner before
-   this ends the transport and its channels with `ClosedChannel`.
-
-Channels can also be added to a running transport. Servers (`Server::serve_tcp`, `HttpServer::bind`,
-`WebSocketServer::serve_tcp`) take a callback for step 2, start the transport when it returns and retain its result until
-the connection ends.
-
-A driver's type sets the roles its transport accepts. `cargo build` rejects a channel of another role; `cargo check` does
-not report it. To run both roles on one connection, pass `Mixed::new(ClientStream, ProviderStream)` to `StreamDriver::prepare_tcp`. Use `ClientWebSocket` and
-`ProviderWebSocket` for WebSocket, `ClientWorker` and `ProviderWorker` for ports, and `ClientProcess` and
-`ProviderProcess` for child processes. HTTP connections carry one role.
-
-### Process and browser workers
-
-Both worker driver crates export the same `process` module. Choose the crate by the **local channel role**, and the
-feature by the **side of the process**: `host` starts the child, `child` is the child. Either side can be the client.
-Here the host is the client:
-
-```rust
-use duplex_client_driver_worker::process::{ClientProcess, Command};
-
-let process = Command::new("calculator").prepare(ClientProcess)?;
-let user = Client::<User, _>::new(process.transport(), ChannelOptions::default()).connect()?;
-let process = process.start()?;
-```
-
-`prepare` starts the child, but its transport stays idle until `start`. The child registers its channels in the callback
-of `serve`, which then starts the transport and runs the returned future:
-
-```rust
-use duplex_provider_driver_worker::process::{ProviderProcess, Worker};
-
-fn main() -> ExitCode {
-    Worker::new().serve(ProviderProcess, |transport| {
-        let mut provider = Provider::<Calculator, _>::new(transport, ChannelOptions::default());
-        CalculatorRouter.attach(&mut provider);
-        provider.listen().map(|calculator| async move {
-            calculator.close_event().await;
-            Ok(())
-        })
-    })
-}
-```
-
-In browsers, `WorkerHost::connect` registers the host's channels in its callback, transfers the ports and starts the
-transport. In the worker, call `WorkerBootstrap::accept` or `listen` during module initialization. Its callback claims
-every port with `claim_main` or `claim_channel` and registers the channels; the ports start after it returns.
+- Use `connect()` for `Open = ()`, including an `ack`-only handshake. Otherwise use `open(&payload)`. Providers use `handle_connect` for declared handshakes. `migrate` accepts consecutive major conversions in any order; `listen()` checks the chain.
+- For a handler that calls back on its channel, capture `builder.weak_channel()` and upgrade it inside the handler. See the [provider](rs/duplex-provider-driver-stream/examples/tcp-provider.rs) and [client](rs/duplex-client-driver-stream/examples/tcp-user.rs) examples.
+- Server callbacks register channels before startup. Return handles to keep them alive. Keep the running `Transport` for `driver()`, `delivery_stats()` and `close_all()`. `Channel::drain()` covers all channels. `Channel::queued_bytes()` counts only bytes queued by the shared driver.
+- Dropping the last channel handle starts a graceful `Close`. Dropping an unused responder rejects with `DroppedMessage`. Keep polling a waiting write or drop it to release its reserved turn. For streams, `send_all` waits for credit and capacity.
 
 ### Driver features
 
-No driver enables a feature by default: a program enables the side or the transport it uses. The features of the two
-worker crates are the same.
+Choose `duplex-client-driver-` or `duplex-provider-driver-` plus the suffix below. Drivers enable no features by default. `security` enables [Noise](SPEC.md#security) on every driver.
 
-| Crate | Feature | Contents |
-|---|---|---|
-| `duplex-client-driver-stream`, `duplex-provider-driver-stream` | `stdio` | `prepare_stdio`, and `prepare_reserved_stdio`, which points the process's standard output at standard error so that stray prints can't break the transport |
-| `duplex-client-driver-worker`, `duplex-provider-driver-worker` | `host` | The side that starts a child process: `process::{Command, Process, ProcessThread}` |
-| | `child` | The side that is the child process: `process::{Worker, PanicPolicy}` |
-| | `local` | `MemoryPair`: two transports on one thread, without Tokio |
-| | `port` | `PortDriver` and `prepare_port`, for a `duplex-local-messaging` port on Tokio |
-| | `web` | `PostMessageDriver` and `prepare_message_port`, for a `postMessage` port in WebAssembly |
-| | `worker` | Worker startup in WebAssembly: `WorkerHost`, `WorkerBootstrap`, `WorkerScope`, `WorkerListener`, `EventLoop`; includes `web` |
-| Every client and provider driver | `security` | Noise-secured transports |
-| `duplex-channel` | `handler` | `HandlerThread`, which runs blocking handlers on their own thread |
+| Suffix | Setup |
+|---|---|
+| `stream` | TCP and custom byte streams. Enable `stdio` for `prepare_stdio` or `prepare_reserved_stdio` (redirects ordinary stdout to stderr). |
+| `http` | [Client](rs/duplex-client-driver-http/) and [provider](rs/duplex-provider-driver-http/): match `LongPoll`, `EventStream` or `ByteStream`. See the [receive cursor rule](../../docs/duplex-flow-control.md#http-receive-cursor). |
+| `websocket` | [Tokio or browser client](rs/duplex-client-driver-websocket/) and [Tokio provider](rs/duplex-provider-driver-websocket/). |
+| `worker` | `local` for `MemoryPair`, `port` for Tokio ports, `web` for WebAssembly message ports, `worker` for worker startup including `web`. |
+| `worker` processes | `host` starts the process; `child` serves it. Either side can be the client. |
 
-TCP, HTTP and WebSocket need no feature.
+Use `cargo build` to catch incompatible driver roles; `cargo check` skips this check. For both roles on TCP pass `ClientProviderPair::new(ClientStream, ProviderStream)` to `StreamDriver::prepare_tcp`. Use the corresponding WebSocket, worker or process attachments for those transports. HTTP has one role. For blocking handlers enable `handler` on `duplex-channel` and use `HandlerThread`.
 
-On clean EOF between records, `StreamDriver` calls `WeakTransport::handle_end_of_stream()`. The transport stops
-accepting traffic immediately. A local channel that already received a matching `Close` dispatches earlier complete
-notifications and replies on ordinary hub turns. Keep polling the runtime until
-`transport.driver().disconnect_event()` resolves.
-Report a truncated record or a read error as a disconnect instead.
+For child processes, `Command::new(program).prepare(ClientProcess)?` starts the child. Attach channels before `start()`. The child registers its channels in `Worker::new().serve(ProviderProcess, setup)`. For [WebAssembly workers](rs/duplex-transport-worker/README.md#worker-startup), install `WorkerBootstrap::accept` or `listen` at module initialization and claim every transferred port during setup.
 
 ### Relay ports and writer completion
 
-`duplex_relay::Relay` forwards a channel between a transport and a `duplex_local_messaging::Port`. Pass the local role to
-`Relay::spawn_channel(&transport, channel, role, spawn)` or `Relay::try_spawn_channel(&transport, channel, role, spawn)`;
-the relay derives the remote role from it. For a typed peer, `Relay::spawn::<P>(&transport, spawn)` uses the peer's channel
-and local role, and also checks the protocol's capabilities and security. The other end of the port can run channels
-through `ClientWorker::prepare_port` or `ProviderWorker::prepare_port`.
+`duplex_relay::Relay::try_spawn::<P>(&transport, spawn)` checks the peer's role, capabilities and security before passing a port to `spawn`. For an untyped route use `try_spawn_channel(&transport, channel_id, local_role, spawn)`. Poll the relay future through shutdown. Attach the other end with `ClientWorker::prepare_port` or `ProviderWorker::prepare_port`.
 
-The `try_` functions check the transport before calling `spawn` and return a `RelayError`: `Disconnected(reason)`,
-`UntrackedDriver`, `UnsupportedRole`, `MissingCapabilities`, `Insecure` or `DuplicateEndpoint`. A `Relay` is a future: poll
-it while the transport runs and during shutdown. Use `transport.drain().await` before stopping the runtime if pending
-writes must finish.
-
-When bridging two ports, run one forwarding loop per direction:
+Run one loop per direction when bridging ports:
 
 ```rust
-while let Some(batch) = source.receive_pending().await {
+while let Some(batch) = source.take_pending().await {
     destination.send(batch.bytes()).await?;
     destination.flush().await?;
     batch.acknowledge();
 }
 ```
 
-`receive()` acknowledges immediately and is intended for final consumers. A bridge
-that acknowledges before `flush()` lets the source send another batch while the
-destination is still writing.
+`receive()` acknowledges immediately and suits a final consumer. Dropping an unacknowledged batch closes that direction. A full destination pauses the relay. Only tracked drivers support relays and `transport.drain().await`. Keep the transport alive through drain. At clean stream EOF let the runtime run until `transport.driver().await_disconnect()` resolves.
 
-Under congestion, a sender waits or gets `Overload`, and a relay pauses its source until the destination has written the
-batch. Neither stores a backlog of refused writes. `Channel::send` returns `Overload`, stream writers such as `send_all`
-wait, and `PortSender::send` waits for the previous batch's acknowledgement.
+Custom [drivers](rs/duplex-transport/src/driver/contract.rs) install `WeakTransport` in `start` and declare `COMPLETION`. Follow the [submission contract](SPEC.md#driver-completion). Call `resume_writes()` for capacity and `complete_write(sequence)` for a pending record. Drivers reporting every write failure set `REPORTS_WRITE_FAILURES` and call `fail_write` with the current sequence and `FailureCategory::Write` or `Flush`. Only `Write` increments `submission_failures`.
 
-Custom Rust drivers implement `duplex_transport::Driver`. `start(&self, receiver: WeakTransport<Self>)` installs the input
-once the driver can accept a synchronous reply. `submit(&self, batch: OutboundRecord, sequence: u64) -> Submission` takes
-one record, and `const COMPLETION: CompletionMode` declares how it completes:
+## Delivery
 
-- `CompletionMode::Tracked` drivers (`StreamDriver`, `PortDriver`, `MemoryDriver`, `PostMessageDriver`, the native
-  `WebSocketDriver`) return `Submission::Complete` for synchronous completion or `Submission::Pending` and later call
-  `WeakTransport::complete_write(sequence)` once with the matching transport-local sequence number (or disconnect). Only
-  tracked drivers support `Transport::drain()` and relays.
-- `CompletionMode::Untracked` drivers (`HttpDriver`, the browser `WebSocketDriver`) return `Submission::Untracked` on handoff.
-- In either mode, `Submission::Failed(code)` ends the transport with that reason. Use it for overload, a closed
-  driver or a failed queue handoff. None of these identifies a failed write.
-- Tracked drivers that can identify failed writes set `const REPORTS_WRITE_FAILURES: bool = true`. Call
-  `WeakTransport::fail_write(sequence, FailureCategory::Write)` during `submit` or after returning `Pending`.
-  This ends the transport with `ConnectionLoss`; a subsequent return value or disconnect has no effect.
-  Use `FailureCategory::Flush` for a flush error and `handle_disconnect()` for peer closure. Only an explicit
-  `Write` report for the current sequence increments `submission_failures`.
-- `PortDriver` aborts its read and write tasks on drop and upgrades a `WeakTransport` on write completion so dropping
-  the last transport owner terminates unacknowledged port writes cleanly.
+Ordinary sends preserve every accepted event in order. `send_prompt`, `sendPrompt` and `SendPrompt` request an earlier flush. When full, a producer waits or gets `Overload`; Duplex keeps no refused writes for retry. [Flow control](../../docs/duplex-flow-control.md) covers the shared 16 MiB threshold.
 
-See the [completion contract](SPEC.md#driver-completion) for sequencing and disconnect rules.
+Use snapshots for independent values such as the latest position per entity. Declare `snapshot by` on a required `u32` key without a default, as in [Tracking](../../tests/duplex/fixtures/tracking/model.protocol). Only explicit submissions replace pending values. The receiver gets ordinary notifications.
 
-### Monitoring
+Register one strategy per type on a persistent transport. Bind an outgoing notification after `Ack` and rebind after every reconnect. The negotiated minor must include the notification. Migrated sessions cannot bind snapshots. Rust requires a `BinaryWriter` codec.
 
-After the transport ends, `transport.end_reason()` returns the error code. `transport.end_details()` also
-includes the failure category when available. Both return `None` while the transport is running.
+These client examples use `Tracking`'s `Position`. For a provider use `duplex-provider-strategy-snapshot`, `@typeport/duplex-provider-strategy-snapshot` or `Typeport.Duplex.Provider.Strategy.Snapshot` and a notification it sends.
 
-To collect metrics or events, import the options and reader traits from the corresponding crate:
+```rust
+use duplex_client_strategy_snapshot::{SnapshotExt, SnapshotLimits, SnapshotOptions};
+use std::time::Duration;
 
-| Crate | Enable | Read |
-|---|---|---|
-| `duplex-event-log` | `TransportOptions::new().with_logging(level, capacity)?` | `transport.take_log_reader()` |
-| `duplex-metrics-transport` | `TransportOptions::new().with_metrics()` | `transport.metrics()` |
-| `duplex-metrics-channel` | `ChannelOptions::default().with_metrics()` | `channel.metrics()` |
-
-`LogReader::end_details()` and `TransportMetrics::end_details` retain the same transport details.
-`ChannelMetrics::close_reason` records why the individual channel closed.
-
-## TypeScript packages (`ts/`)
-
-Install `@typeport/duplex-core`, `@typeport/duplex-transport` and `@typeport/duplex-channel` with the roles the
-application uses: `@typeport/duplex-client`, `@typeport/duplex-provider` or both. Each role has its own stream, HTTP,
-WebSocket and worker driver, such as `@typeport/duplex-client-driver-stream`. Security, relays, snapshots, metrics and
-the event log are optional packages. See [ts/README.md](ts/README.md).
-
-## .NET projects (`dotnet/`)
-
-Reference `Typeport.Duplex.Client`, `Typeport.Duplex.Provider` or both. They share `Typeport.Duplex.Channel`,
-`Typeport.Duplex.Transport` and `Typeport.Duplex.Core`. Each role has its own stream, HTTP, WebSocket and worker driver,
-such as `Typeport.Duplex.Client.Driver.Stream`. Security, snapshots, metrics and the event log are optional packages. Every
-library also has a `.Sources` package for projects that compile it into their own assembly, such as Unity plugins. See
-[dotnet/README.md](dotnet/README.md).
-
-## Definitions and conformance
-
-| Folder | Contents |
-|---|---|
-| [`core/`](core) | The schema of batches and frames, which every runtime generates its frame types from |
-| [`fixtures/`](fixtures) | Conformance protocols and schemas, [binary encodings](fixtures/binary.json) and [batch traces](fixtures/batches.json) |
-| [`scenarios/`](scenarios) | Executable channel scenarios that the Rust, TypeScript and C# runners replay |
-| [`schema/`](schema) | JSON schemas of `binary.json` and the scenario files |
-
-Each turn in `batches.json` sends zero-filled notifications, then flushes once. The channel number
-is also the message type. A zero connection means no alias. Each expected batch lists hexadecimal
-segments and counts of zero bytes in wire order. All three runtimes replay `common`; Rust and
-TypeScript also replay `bundles`.
-
-[Delivery turns](fixtures/delivery.json) use a three-key manual binding. Offer each
-`[key, value]` pair in order, send any `prompt` event, request `flush` if set, then
-offer `afterFlush` pairs before running the scheduler. `expected` lists the values
-received in that turn. A new key offered after a flush waits for the next flush.
-
-## Tests and generated files
-
-From the repository root:
-
-```sh
-cargo nextest run -p duplex-core -p duplex-transport -p duplex-channel -p duplex-client -p duplex-provider
-pnpm --filter '@typeport/duplex-*' test
-dotnet test --project libs/duplex/dotnet/duplex-core/tests/Typeport.Duplex.Core.Tests.csproj
-dotnet test --project libs/duplex/dotnet/duplex-transport/tests/Typeport.Duplex.Transport.Tests.csproj
-dotnet test --project libs/duplex/dotnet/duplex-channel/tests/Typeport.Duplex.Channel.Tests.csproj
-dotnet test --project libs/duplex/dotnet/duplex-client/tests/Typeport.Duplex.Client.Tests.csproj
-dotnet test --project libs/duplex/dotnet/duplex-provider/tests/Typeport.Duplex.Provider.Tests.csproj
-make generate
+let sender = observer.sender()?;
+let limits = SnapshotLimits { keys: 256, bytes: 131072, update_bytes: 512 };
+sender.register_snapshots(limits)?;
+let positions = sender.bind_snapshot::<Position>(SnapshotOptions {
+    limits,
+    interval: Some(Duration::from_millis(50)),
+    max_age: Duration::from_millis(200),
+})?;
+positions.submit(&Position { entity_id: 7, text: "moving".into() })?;
 ```
+
+`sender()` returns `Unavailable` before connection. Senders and snapshot bindings retain a channel handle and belong to one session, even when a later session reuses its numeric ID.
+
+```ts
+import { ClientSnapshotBinder, SnapshotStrategy } from '@typeport/duplex-client-strategy-snapshot';
+
+const limits = { keys: 256, bytes: 131072, updateBytes: 512 };
+transport.registerStrategy(new SnapshotStrategy(limits));
+const positions = ClientSnapshotBinder.bind(observer, Position, { limits, interval: 50, maxAge: 200 });
+positions.submit(new Position({ entityId: 7, text: 'moving' }));
+```
+
+```csharp
+using Typeport.Duplex.Client.Strategy.Snapshot;
+using Typeport.Duplex.Strategy;
+
+var limits = new SnapshotLimits(256, 131072, 512);
+var snapshots = transport.RegisterStrategy(new SnapshotStrategy(limits));
+var positions = ClientSnapshotBinder.Bind<Position>(
+    observer, Position.MessageType, new SnapshotOptions(limits, maxAge: 200, interval: 50));
+positions.Submit(new Position(7, "moving"));
+```
+
+- Use positive limits. Binding limits must fit transport limits; the per-update size includes framing and must fit the byte limit, which must be below 16 MiB. TypeScript and .NET use milliseconds.
+- Omit the interval for manual delivery. `flush()` (`Flush()` in C#) marks all current keys on the channel eligible. Replacing a key preserves its position and eligibility and refreshes its expiry. A refused submission leaves the previous unexpired value intact.
+- Invalidate a pending key with `invalidate(id)` or `Invalidate(id)` before a dependent event or entity removal. Once selected, the frame is ordered. See [snapshot ordering and expiry](SPEC.md#keyed-snapshots).
+
+### Custom delivery strategies
+
+Implement the [strategy contract](../../docs/duplex-flow-control.md#strategy-contract). For example, the first-value policies in [Rust](rs/duplex-channel/tests/support/strategy.rs), [TypeScript](ts/duplex-transport/test/support/first-value.ts) and [.NET](dotnet/duplex-provider/tests/Support/FirstValue.cs) use handles to select stored frames. Rust extensions use `Sender` and `Delivery` from `duplex-client-strategy` or `duplex-provider-strategy`:
+
+```rust
+sender.register_strategy(FirstValue::default())?;
+sender.bind_delivery::<Position, FirstValue>(max_frame_bytes)?;
+sender.submit(&position)?;
+sender.flush_delivery()?;
+```
+
+## Monitoring
+
+Rust exposes `transport.end_reason()` and `end_details()` after shutdown. Optional crates `duplex-event-log`, `duplex-metrics-transport` and `duplex-metrics-channel` collect events and counters. For tracing and metrics use [OpenTelemetry](../../docs/monitoring.md): `duplex-opentelemetry`, `@typeport/duplex-opentelemetry` or `Typeport.Duplex.OpenTelemetry`. The application supplies the parent context. The wire format stays unchanged.
+
+## Conformance
+
+The [wire schema](core/), [scenarios](../../tests/duplex/scenarios/) and [JSON schemas](../../tests/duplex/schema/) accompany the [shared fixtures](../../tests/duplex/fixtures/). All runtimes check binary values and common batch traces. Rust and TypeScript also check bundle traces. [Delivery traces](../../tests/duplex/fixtures/delivery.json) submit values, send any prompt event, optionally flush, then submit `afterFlush` values before running the scheduler. New keys after a flush wait for the next one.
+
+From the repository root, `make generate` updates checked-in bindings. `make test-rust`, `make test-ts` and `make test-cs` run the workspace suites. See [benchmarks](../../bench/README.md).

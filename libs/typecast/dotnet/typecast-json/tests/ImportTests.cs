@@ -10,7 +10,7 @@ namespace Typeport.Typecast.Json.Tests;
 public class ImportTests
 {
     [Fact]
-    public void ShouldUseTheClassesOfTheImportedSchema()
+    public void should_use_the_classes_of_the_imported_schema()
     {
         var screen = new Screen(new Limits(80, 4), Level.Info, 3);
         var text = JsonText.Write(ScreenCodec.Write, screen);
@@ -27,7 +27,7 @@ public class ImportTests
     }
 
     [Fact]
-    public void ShouldWriteTheFieldsOfAFlattenedImportedStructBesideItsOwn()
+    public void should_write_the_fields_of_a_flattened_imported_struct_beside_its_own()
     {
         var terminal = TerminalCodec.Read(JsonReader.Parse("{\"name\":\"t\",\"textPerLine\":40}"));
 
@@ -39,7 +39,7 @@ public class ImportTests
     }
 
     [Fact]
-    public void ShouldValidateAnImportedTypeAsItsSchemaDeclaresItAlsoUnderAnAlias()
+    public void should_validate_an_imported_type_as_its_schema_declares_it_also_under_an_alias()
     {
         Assert.Throws<JsonValidationException>(() =>
             PanelCodec.Read(JsonReader.Parse("{\"limits\":{\"textPerLine\":0}}", validates: true))

@@ -2,8 +2,8 @@ using Typeport.Duplex.TestSupport;
 
 namespace Typeport.Duplex.Tests;
 
-public abstract class ReadPressureSetup
+internal sealed class ReadPressureSetup
 {
-    private protected readonly ControlledDriver driver = new();
-    private protected readonly Hub hub = TransportSetup.CreateHub(() => 0);
+    internal readonly ControlledDriver driver = new();
+    internal readonly Hub hub = TransportSetup.CreateHub(() => 0);
 }

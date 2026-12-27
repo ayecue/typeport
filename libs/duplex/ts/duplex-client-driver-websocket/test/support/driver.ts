@@ -33,7 +33,7 @@ export function createDriver(maxPendingBytes = 10) {
   return { driver, socket };
 }
 
-export function setUp(maxPendingBytes = 10) {
+export function createDriverFixture(maxPendingBytes = 10) {
   const { driver, socket } = createDriver(maxPendingBytes);
   const receiver = {
     receive: vi.fn<Receiver['receive']>(),

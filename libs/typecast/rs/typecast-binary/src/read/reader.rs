@@ -172,7 +172,7 @@ impl<'a> BinaryReader<'a> {
         decode: impl Fn([u8; N]) -> T,
     ) -> Result<Vec<T>, Error> {
         let (chunks, _) = self.bytes[self.position..].as_chunks::<N>();
-        // As with repeated read_array calls, leave any partial item unread.
+        // As with repeated read_array calls, skip any partial item.
         self.position += length.min(chunks.len()) * N;
         let items = chunks
             .get(..length)

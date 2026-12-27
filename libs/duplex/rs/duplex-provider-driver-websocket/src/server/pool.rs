@@ -1,6 +1,6 @@
 use duplex_provider_tokio::Server;
 use duplex_tokio::WorkerPool;
-use duplex_transport::{DriverRoles, PreparedTransport, Transport, TransportOptions};
+use duplex_transport::{DriverCapabilities, PreparedTransport, Transport, TransportOptions};
 use duplex_transport_websocket::{WebSocketConnection, WebSocketDriver, WebSocketFamily};
 use tokio::net::TcpListener;
 
@@ -38,7 +38,7 @@ impl WebSocketServer {
     }
 
     /// `prepare` runs once per connection on its worker, so each can own a fresh security session.
-    /// It also selects the roles, such as `Mixed`.
+    /// It also selects the roles, such as `ClientProviderPair`.
     pub async fn serve_tcp_with_preparation<R, P, F, H, E>(
         pool: &WorkerPool,
         listener: TcpListener,
@@ -46,7 +46,7 @@ impl WebSocketServer {
         prepare: P,
         configure: F,
     ) where
-        R: DriverRoles<Family = WebSocketFamily>,
+        R: DriverCapabilities<TransportKind = WebSocketFamily>,
         P: Fn(WebSocketConnection) -> PreparedTransport<WebSocketDriver<R>>
             + Clone
             + Send

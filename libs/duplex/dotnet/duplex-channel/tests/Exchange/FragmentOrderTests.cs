@@ -3,14 +3,15 @@ using Typeport.Duplex.TestSupport.Calculator.Provider;
 
 namespace Typeport.Duplex.Tests.Exchange;
 
-public class FragmentOrderTests : FragmentOrderSetup
+public class FragmentOrderTests
 {
     [Fact]
     public void should_append_all_released_messages_before_a_pause_can_deliver_more()
     {
+        var fixture = new FragmentOrderSetup();
         var driver = new ControlledDriver();
-        var transport = new Transport(hub, driver);
-        Open(transport);
+        var transport = new Transport(fixture.hub, driver);
+        fixture.Open(transport);
         var frame = FragmentSetup.EncodeFrame(encoder =>
             encoder.WriteMessage(
                 Log.MessageType.Id,
@@ -18,20 +19,23 @@ public class FragmentOrderTests : FragmentOrderSetup
                 writer => LogCodec.Write(writer, new Log("first"))
             )
         );
-        driver.OnPause = () => transport.Receive(EncodeLogs(1, "last"));
+        driver.OnPause = () => transport.Receive(FragmentOrderSetup.EncodeLogs(1, "last"));
         transport.Receive(FragmentSetup.EncodeFragment(frame, 0, 5));
-        transport.Receive(EncodeLogs(5000, "earlier"));
-        hub.RunReadyWork();
+        transport.Receive(FragmentOrderSetup.EncodeLogs(5000, "earlier"));
+        fixture.hub.RunReadyWork();
         Assert.Empty(driver.Events);
-        Assert.Empty(handlers.Events);
+        Assert.Empty(fixture.handlers.Events);
 
         transport.Receive(FragmentSetup.EncodeFragment(frame, 5, frame.Length));
-        hub.RunReadyWork();
+        fixture.hub.RunReadyWork();
         Assert.Equal(["pause", "resume"], driver.Events);
-        Assert.Equal(5002, handlers.Events.Count);
-        Assert.Equal("first", handlers.Events[0]);
-        Assert.Equal("last", handlers.Events[^1]);
-        Assert.All(handlers.Events.GetRange(1, 5000), value => Assert.Equal("earlier", value));
+        Assert.Equal(5002, fixture.handlers.Events.Count);
+        Assert.Equal("first", fixture.handlers.Events[0]);
+        Assert.Equal("last", fixture.handlers.Events[^1]);
+        Assert.All(
+            fixture.handlers.Events.GetRange(1, 5000),
+            value => Assert.Equal("earlier", value)
+        );
     }
 
     [Theory]
@@ -39,9 +43,10 @@ public class FragmentOrderTests : FragmentOrderSetup
     [InlineData(false)]
     public void should_enforce_the_shared_incoming_limit_without_read_control(bool behindFragment)
     {
+        var fixture = new FragmentOrderSetup();
         var driver = new MemoryDriver();
-        var transport = new Transport(hub, driver);
-        var channel = Open(transport);
+        var transport = new Transport(fixture.hub, driver);
+        var channel = fixture.Open(transport);
         driver.SentBatches.Clear();
         var mark = behindFragment ? transport.Order.Reserve() : null;
         transport.Receive(
@@ -70,7 +75,7 @@ public class FragmentOrderTests : FragmentOrderSetup
                 }
             )
         );
-        hub.RunReadyWork();
+        fixture.hub.RunReadyWork();
         var reader = new TestFrames.Reader();
         var frames = driver
             .SentBatches.SelectMany(reader.Read)
@@ -79,17 +84,17 @@ public class FragmentOrderTests : FragmentOrderSetup
         Assert.StartsWith("Failure(id 1, Overload", frames[0]);
         if (mark != null)
         {
-            Assert.Empty(handlers.Events);
+            Assert.Empty(fixture.handlers.Events);
             Assert.Single(frames);
             transport.Order.Release(mark);
-            hub.RunReadyWork();
+            fixture.hub.RunReadyWork();
         }
         Assert.Null(channel.CloseReason);
-        Assert.Equal(16_384, handlers.Events.Count);
-        Assert.Equal("add", handlers.Events[^1]);
-        transport.Receive(EncodeLogs(1, "after"));
-        hub.RunReadyWork();
-        Assert.Equal("after", handlers.Events[^1]);
+        Assert.Equal(16_384, fixture.handlers.Events.Count);
+        Assert.Equal("add", fixture.handlers.Events[^1]);
+        transport.Receive(FragmentOrderSetup.EncodeLogs(1, "after"));
+        fixture.hub.RunReadyWork();
+        Assert.Equal("after", fixture.handlers.Events[^1]);
     }
 
     [Theory]
@@ -99,14 +104,15 @@ public class FragmentOrderTests : FragmentOrderSetup
         bool behindFragment
     )
     {
-        var transport = new Transport(hub, new MemoryDriver());
-        var channel = Open(transport);
+        var fixture = new FragmentOrderSetup();
+        var transport = new Transport(fixture.hub, new MemoryDriver());
+        var channel = fixture.Open(transport);
         var mark = behindFragment ? transport.Order.Reserve() : null;
-        transport.Receive(EncodeLogs(16_385, "excess"));
+        transport.Receive(FragmentOrderSetup.EncodeLogs(16_385, "excess"));
         Assert.Equal(ErrorCode.Overload, channel.CloseReason);
         if (mark != null)
             transport.Order.Release(mark);
-        hub.RunReadyWork();
-        Assert.Empty(handlers.Events);
+        fixture.hub.RunReadyWork();
+        Assert.Empty(fixture.handlers.Events);
     }
 }

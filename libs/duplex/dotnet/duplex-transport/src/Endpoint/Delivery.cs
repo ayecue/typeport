@@ -68,10 +68,10 @@ public sealed partial class EndpointRoute
 
         public int Limit => binding.Limit;
 
-        public DeliveryStatus Offer(uint key, byte[] frame)
+        public DeliveryStatus Submit(uint key, byte[] frame)
         {
             route.VerifyDelivery();
-            return route.transport.Writer.OfferDelivery(binding, type, key, frame);
+            return route.transport.Writer.SubmitDelivery(binding, type, key, frame);
         }
     }
 }

@@ -57,15 +57,15 @@ public class LifetimeTests
             () =>
             {
                 order.Add("first");
-                Assert.True(HubScheduling.PostCleanup(hub, () => order.Add("cleanup")));
+                Assert.True(HubScheduler.PostCleanup(hub, () => order.Add("cleanup")));
                 throw failure;
             }
         );
         var second = new HubShutdownRegistration(hub, () => order.Add("second"));
         Assert.True(first.TryRegister());
         Assert.True(second.TryRegister());
-        Assert.True(HubScheduling.TryPost(hub, () => order.Add("discarded")));
-        Assert.True(HubScheduling.TryPost(hub, () => order.Add("awaited"), isAwaited: true));
+        Assert.True(HubScheduler.TryPost(hub, () => order.Add("discarded")));
+        Assert.True(HubScheduler.TryPost(hub, () => order.Add("awaited"), isAwaited: true));
 
         var error = await Assert.ThrowsAsync<ApplicationException>(() =>
             hub.StopAsync(() => order.Add("final"))

@@ -8,6 +8,10 @@ pub use duplex_transport_worker::process::*;
 pub struct ClientProcess;
 
 impl RoleAttachment for ClientProcess {
-    type Family = StreamFamily;
     type Side = ClientSide;
+    type TransportKind = StreamFamily;
 }
+
+#[cfg(test)]
+#[path = "tests/process.rs"]
+mod tests;

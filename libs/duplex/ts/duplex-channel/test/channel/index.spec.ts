@@ -45,7 +45,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('the batches', () => {
-  it('should_batch_writes_at_the_end_of_each_task', async () => {
+  it('should batch writes at the end of each task', async () => {
     const { driver, user } = await createConnectedClient();
 
     user.send(new client.Log({ text: 'a' }));
@@ -58,14 +58,14 @@ describe('the batches', () => {
     expect(driver.take()).toEqual([createBatch(Role.Client, CONNECTION, logFrame('a'), logFrame('b'))]);
   });
 
-  it('should_post_full_batches_immediately', async () => {
+  it('should post full batches immediately', async () => {
     const { driver, user } = await createConnectedClient();
 
     user.send(new client.Log({ text: 'x'.repeat(70_000) }));
     expect(driver.take()).toHaveLength(1);
   });
 
-  it('should_split_large_messages_into_bounded_batches', async () => {
+  it('should split large messages into bounded batches', async () => {
     const link = new MemoryLink();
     const calculator = new provider.CalculatorChannel(link.providerTransport, NO_CHECKS);
     const user = new client.UserChannel(link.clientTransport, NO_CHECKS);
@@ -85,7 +85,7 @@ describe('the batches', () => {
     expect(link.deliveredBatches.every((batch) => batch.length <= 64 * 1024 + 16)).toBe(true);
   });
 
-  it('should_reject_oversized_messages_without_sending', async () => {
+  it('should reject oversized messages without sending', async () => {
     const { driver, user } = await createConnectedClient({ ...NO_CHECKS, maxMessage: 1024 });
     const sendLog = () => user.send(new client.Log({ text: 'x'.repeat(2048) }));
 
@@ -94,7 +94,7 @@ describe('the batches', () => {
     expect(driver.take()).toEqual([]);
   });
 
-  it('should_reject_messages_when_the_driver_exhausts_transport_capacity', async () => {
+  it('should reject messages when the driver exhausts transport capacity', async () => {
     const { driver, user } = await createConnectedClient(NO_CHECKS);
 
     driver.queuedBytes = 16 * 1024 * 1024;
@@ -106,7 +106,7 @@ describe('the batches', () => {
     expect(driver.take()).toEqual([]);
   });
 
-  it('should_reject_timed_out_requests_and_abort_the_handler', async () => {
+  it('should reject timed out requests and abort the handler', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
 
     const link = new MemoryLink();
@@ -143,7 +143,7 @@ describe('the batches', () => {
     expect(signal?.aborted).toBe(true);
   });
 
-  it('should_flush_ping_and_close_immediately_on_close', async () => {
+  it('should flush ping and close immediately on close', async () => {
     const { driver, user } = await createConnectedClient(HEALTH_CHECK);
 
     user.runHealthCheck();
@@ -160,7 +160,7 @@ describe('the batches', () => {
 });
 
 describe('Channel', () => {
-  it('should_respond_to_client_requests', async () => {
+  it('should respond to client requests', async () => {
     const { user, calculator } = createPair();
 
     calculator.use(new Divider());
@@ -170,7 +170,7 @@ describe('Channel', () => {
     expect(quotient).toEqual(new client.Quotient.WithRemainder({ value: 2n, remainder: 1n }));
   });
 
-  it('should_respond_to_provider_requests', async () => {
+  it('should respond to provider requests', async () => {
     const { user, calculator } = createPair();
 
     user.use(new Confirmer());
@@ -180,7 +180,7 @@ describe('Channel', () => {
     await expect(confirmation).resolves.toBe(true);
   });
 
-  it('should_route_notifications_as_message_instances', async () => {
+  it('should route notifications as message instances', async () => {
     const { user, calculator } = createPair();
     const loggedMessage = waitForLog(calculator);
 
@@ -192,7 +192,7 @@ describe('Channel', () => {
     expect(message.text).toBe('hello');
   });
 
-  it('should_instantiate_nested_message_types', async () => {
+  it('should instantiate nested message types', async () => {
     const { user, calculator } = createPair();
     const progressMessage = waitForProgress(user);
 
@@ -208,21 +208,21 @@ describe('Channel', () => {
     expect(message.note).toBe('almost');
   });
 
-  it('should_run_routers_in_order_and_return_the_next_reply', async () => {
+  it('should run routers in order and return the next reply', async () => {
     const { user } = createRoutedPair();
     const addition = user.send(new client.Add({ a: 1n, b: 2n }));
 
     await expect(addition).resolves.toBe(6n);
   });
 
-  it('should_forward_unhandled_messages_to_the_next_router', async () => {
+  it('should forward unhandled messages to the next router', async () => {
     const { user } = createRoutedPair();
     const quotient = user.send(new client.Divide({ dividend: 6n, divisor: 3n }));
 
     await expect(quotient).resolves.toEqual(new client.Quotient.Exact({ value: 2n }));
   });
 
-  it('should_stop_at_the_first_router_handling_a_notification', async () => {
+  it('should stop at the first router handling a notification', async () => {
     const { user, logger } = createRoutedPair();
     const loggedMessage = logger.waitForNext();
 
@@ -231,7 +231,7 @@ describe('Channel', () => {
     expect(logger.loggedTexts).toEqual(['adding']);
   });
 
-  it('should_reject_requests_when_the_router_throws', async () => {
+  it('should reject requests when the router throws', async () => {
     const { user, calculator } = createPair();
 
     calculator.use(new Failer());
@@ -241,7 +241,7 @@ describe('Channel', () => {
     await expect(addition).rejects.toEqual(ChannelError.reject(ErrorCode.HandlerFailure));
   });
 
-  it.each([false, true])('should_return_the_handler_violation_to_the_caller (async: %s)', async (deferred) => {
+  it.each([false, true])('should return the handler violation to the caller (async: %s)', async (deferred) => {
     const { user, calculator } = createPair();
     const violation = new Violation({ path: [0, 2], requirement: Requirement.Limit });
 
@@ -262,7 +262,7 @@ describe('Channel', () => {
     });
   });
 
-  it('should_settle_requests_after_an_unencodable_handler_rejection', async () => {
+  it('should settle requests after an unencodable handler rejection', async () => {
     const { user, calculator } = createPair();
     const violation = new Violation({ path: [0], requirement: Requirement.Limit });
 
@@ -295,7 +295,7 @@ describe('Channel', () => {
     ]);
   });
 
-  it('should_propagate_declared_router_failures', async () => {
+  it('should propagate declared router failures', async () => {
     const { user, calculator } = createPair();
 
     calculator.use(new Failer());
@@ -305,14 +305,14 @@ describe('Channel', () => {
     await expect(quotient).rejects.toEqual(ChannelError.fail(client.DivisionFailure.ByZero));
   });
 
-  it('should_reject_unhandled_requests', async () => {
+  it('should reject unhandled requests', async () => {
     const { user } = createPair();
     const addition = user.send(new client.Add({ a: 1n, b: 2n }));
 
     await expect(addition).rejects.toEqual(ChannelError.reject(ErrorCode.UnhandledMessage));
   });
 
-  it('should_reject_requests_when_reply_encoding_fails', async () => {
+  it('should reject requests when reply encoding fails', async () => {
     const { user, calculator } = createPair();
 
     calculator.use(new InvalidAdder());
@@ -322,7 +322,7 @@ describe('Channel', () => {
     await expect(addition).rejects.toEqual(ChannelError.reject(ErrorCode.MalformedMessage));
   });
 
-  it('should_discard_requests_that_fail_to_encode', async () => {
+  it('should discard requests that fail to encode', async () => {
     const { driver, user } = await createConnectedClient();
     const addition = user.send(new client.Add({ a: 2n ** 64n, b: 0n }));
 
@@ -332,7 +332,7 @@ describe('Channel', () => {
     expect(driver.take()).toEqual([createBatch(Role.Client, CONNECTION, logFrame('after'))]);
   });
 
-  it('should_run_the_health_check_on_a_timer_of_the_scheduler', async () => {
+  it('should run the health check on a timer of the scheduler', async () => {
     const { transport, scheduler } = createMemoryTransport();
     const interval = vi.spyOn(scheduler, 'scheduleInterval');
     const user = new client.UserChannel(transport, HEALTH_CHECK);
@@ -342,7 +342,7 @@ describe('Channel', () => {
     expect(interval).toHaveBeenCalledWith(HEALTH_CHECK.healthCheck.interval, expect.any(Function));
   });
 
-  it('should_accept_request_bursts_within_default_limits', async () => {
+  it('should accept request bursts within default limits', async () => {
     const BURST = 8192;
     const { user, calculator } = createPair();
     const releases: (() => void)[] = [];
@@ -362,7 +362,7 @@ describe('Channel', () => {
     for (const release of releases) release();
     expect(await Promise.all(sums)).toEqual(Array.from({ length: BURST }, (_, a) => BigInt(a + 1)));
   });
-  it('should_handle_bursts_above_the_concurrency_limit_with_fast_handlers', async () => {
+  it('should handle bursts above the concurrency limit with fast handlers', async () => {
     const BURST = 10_000;
     const { user, calculator } = createPair();
 
@@ -382,7 +382,7 @@ describe('Channel', () => {
 });
 
 describe('health checks', () => {
-  it('should_notify_only_active_listeners_of_health_changes', async () => {
+  it('should notify only active listeners of health changes', async () => {
     const { driver, user, healthReports, removedHealthReports } = await createWatchedClient();
 
     pongEach(driver, 10);
@@ -396,7 +396,7 @@ describe('health checks', () => {
 });
 
 describe('cancelling', () => {
-  it('should_abort_the_handler_on_request_cancellation', async () => {
+  it('should abort the handler on request cancellation', async () => {
     const { user, calculator } = createPair();
     const delayer = new Delayer();
 
@@ -416,7 +416,7 @@ describe('cancelling', () => {
     expect(delayedRequest!.signal.aborted).toBe(true);
   });
 
-  it('should_suppress_replies_after_sender_cancellation', async () => {
+  it('should suppress replies after sender cancellation', async () => {
     const { driver, calculator } = await createConnectedProvider();
     let sendResult: Promise<void> | undefined;
 
@@ -455,7 +455,7 @@ describe('cancelling', () => {
     expect(kinds).toEqual([FrameKind.Failure]);
   });
 
-  it('should_skip_requests_aborted_before_send', async () => {
+  it('should skip requests aborted before send', async () => {
     const driver = new MemoryDriver();
     const user = new client.UserChannel(startTransport(driver), NO_CHECKS);
     const controller = new AbortController();
@@ -473,7 +473,7 @@ describe('cancelling', () => {
 });
 
 describe('queued messages', () => {
-  it('should_preserve_message_values_queued_before_connection', async () => {
+  it('should preserve message values queued before connection', async () => {
     const driver = new MemoryDriver();
     const user = new client.UserChannel(startTransport(driver), NO_CHECKS);
     const fields = { text: 'as sent' };

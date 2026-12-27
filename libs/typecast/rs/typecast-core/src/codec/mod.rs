@@ -43,7 +43,7 @@ pub trait Codec: Sized + 'static {
 
     fn verify_end(reader: &Self::Reader<'_>) -> Result<(), Self::Error>;
 
-    /// Text codecs keep their native representation.
+    /// Text codecs retain their native representation.
     fn write_with_layout<T>(
         writer: &mut Self::Writer,
         _: &'static StringLayout,
@@ -83,8 +83,10 @@ pub trait Encode<C: Codec> {
     /// receives an empty buffer even when nested in a generated value.
     fn encode_append(&self, mut output: Append<'_>) -> Result<(), C::Error> {
         let mut writer = C::create_writer(Vec::new(), output.minor());
+
         C::write_with_layout(&mut writer, output.layout(), |writer| self.encode(writer))?;
         output.write_raw(&C::into_bytes(writer));
+
         Ok(())
     }
 

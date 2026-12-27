@@ -6,8 +6,10 @@ use typeport_generator_ts::{TsGenerator, TsOptions};
 
 #[test]
 fn should_resolve_versioned_fields_and_fills_against_the_definition_module() {
-    let history = VersionHistory::<Schema>::load(&Path::new(env!("TYPEDEF")).join("fixtures/fill"))
-        .expect("the fill schema loads");
+    let history = VersionHistory::<Schema>::load(
+        &Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures/fill"),
+    )
+    .expect("the fill schema loads");
     let version = history.latest().expect("the fill schema has a version");
     let module = SchemaModule::new(
         ModuleName::new("fill"),

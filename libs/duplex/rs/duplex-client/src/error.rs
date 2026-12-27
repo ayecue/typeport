@@ -5,6 +5,6 @@ use duplex_transport::Error;
 pub enum ConnectError {
     #[error(transparent)]
     Attach(#[from] AttachError),
-    #[error("the opening payload could not be encoded: {0}")]
+    #[error("the handshake payload could not be encoded: {0}")]
     OpenPayload(Error),
 }

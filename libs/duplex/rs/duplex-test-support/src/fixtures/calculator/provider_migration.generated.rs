@@ -60,8 +60,8 @@ pub trait CalculationMigration1: 'static {
         value: super::calculator_v2_provider::Quotient,
     ) -> Result<super::calculator_provider::Quotient, ErrorCode> {
         MigrationFailure::convert(|| {
-            let converted = self.down_quotient(value)?;
-            Ok(converted)
+            let result = self.down_quotient(value)?;
+            Ok(result)
         })
     }
     /// # Errors
@@ -72,8 +72,8 @@ pub trait CalculationMigration1: 'static {
         value: super::calculator_v2_provider::DivisionFailure,
     ) -> Result<super::calculator_provider::DivisionFailure, ErrorCode> {
         MigrationFailure::convert(|| {
-            let converted = self.down_division_failure(value)?;
-            Ok(converted)
+            let result = self.down_division_failure(value)?;
+            Ok(result)
         })
     }
     /// # Errors
@@ -105,8 +105,8 @@ pub trait CalculationMigration1: 'static {
         value: super::calculator_v2_provider::Phase,
     ) -> Result<super::calculator_provider::Phase, ErrorCode> {
         MigrationFailure::convert(|| {
-            let converted = self.down_phase(value)?;
-            Ok(converted)
+            let result = self.down_phase(value)?;
+            Ok(result)
         })
     }
     /// # Errors

@@ -4,7 +4,7 @@ import { ChunkAssembler, ChunkOutcomeKind } from '../../src/index.js';
 import { addAll } from '../support/chunks.js';
 
 describe('ChunkAssembler', () => {
-  it('should_bound_storage_by_received_bytes_and_accept_a_short_final_chunk', () => {
+  it('should bound storage by received bytes and accept a short final chunk', () => {
     const assembler = new ChunkAssembler();
     const chunk = new Uint8Array(4096);
     const limit = (): number => 8 * 1024 * 1024;

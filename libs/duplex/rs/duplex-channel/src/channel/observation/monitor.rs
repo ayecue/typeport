@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use duplex_core::{ErrorCode, Role, Version};
 use duplex_transport::endpoint::Teardown;
-use duplex_transport::{EventKind, GaugeSource, OpeningState, RouteEvents};
+use duplex_transport::{EventKind, GaugeSource, HandshakeState, RouteEvents};
 
 use super::{ChannelFact, ChannelObserver, ChannelObserverFactory, ChannelOccupancy};
 use crate::Health;
@@ -12,7 +12,7 @@ use crate::Health;
 pub(in crate::channel) struct ChannelMonitor {
     pub(in crate::channel) observer: Option<Rc<dyn ChannelObserver>>,
     events: Option<Box<dyn RouteEvents>>,
-    phase: Cell<OpeningState>,
+    phase: Cell<HandshakeState>,
 }
 
 impl ChannelMonitor {
@@ -30,24 +30,24 @@ impl ChannelMonitor {
             observer: factory.map(|factory| factory.create(channel, role)),
             events,
             phase: Cell::new(if role == Role::Provider {
-                OpeningState::Listening
+                HandshakeState::Idle
             } else {
-                OpeningState::Opening
+                HandshakeState::InFlight
             }),
         })
     }
 
-    pub(in crate::channel) fn set_phase(&self, phase: OpeningState) {
+    pub(in crate::channel) fn set_phase(&self, phase: HandshakeState) {
         self.phase.set(phase);
     }
 
     pub(in crate::channel) fn wait_for_output(&self) {
-        if self.phase.get() == OpeningState::AwaitingDecision {
-            self.phase.set(OpeningState::AwaitingOutput);
+        if self.phase.get() == HandshakeState::Validating {
+            self.phase.set(HandshakeState::Processing);
         }
     }
 
-    pub(in crate::channel) fn phase(&self) -> OpeningState {
+    pub(in crate::channel) fn phase(&self) -> HandshakeState {
         self.phase.get()
     }
 
@@ -60,17 +60,17 @@ impl ChannelMonitor {
     }
 
     pub(in crate::channel) fn activate(&self, core: Version, protocol: Version) {
-        self.phase.set(OpeningState::Active);
+        self.phase.set(HandshakeState::Success);
         if let Some(observer) = &self.observer {
             observer.publish(ChannelFact::Activated);
         }
 
-        self.record_event(|| EventKind::SessionActivated { core, protocol });
+        self.record_event(|| EventKind::SessionActivation { core, protocol });
     }
 
     pub(in crate::channel) fn refuse(&self, reason: ErrorCode) {
-        self.record_event(|| EventKind::HandshakeRefused(reason));
-        self.phase.set(OpeningState::Listening);
+        self.record_event(|| EventKind::HandshakeRefusal(reason));
+        self.phase.set(HandshakeState::Idle);
     }
 
     pub(in crate::channel) fn publish_health(&self, health: Health) {
@@ -79,8 +79,8 @@ impl ChannelMonitor {
         }
 
         self.record_event(|| match health {
-            Health::Healthy => EventKind::Recovered,
-            Health::Unhealthy => EventKind::Unhealthy,
+            Health::Healthy => EventKind::HealthRecovery,
+            Health::Unhealthy => EventKind::HealthDegradation,
         });
     }
 
@@ -89,7 +89,7 @@ impl ChannelMonitor {
         source: &impl GaugeSource<ChannelOccupancy>,
         reason: ErrorCode,
         final_close: bool,
-        opening_failed: impl FnOnce() -> bool,
+        has_handshake_failure: impl FnOnce() -> bool,
         teardown: &mut Teardown,
     ) -> Option<Finalization<'_>> {
         let guard = if final_close && let Some(observer) = &self.observer {
@@ -104,26 +104,26 @@ impl ChannelMonitor {
             None
         };
 
-        if self.phase() == OpeningState::Active {
+        if self.phase() == HandshakeState::Success {
             if let Some(observer) = &self.observer {
                 teardown.run(|| observer.publish(ChannelFact::Retired));
             }
 
-            teardown.run(|| self.record_event(|| EventKind::SessionEnded(reason)));
+            teardown.run(|| self.record_event(|| EventKind::SessionEnd(reason)));
         }
 
         if final_close {
             teardown.run(|| {
                 self.record_event(|| {
-                    if opening_failed() {
-                        EventKind::OpeningFailed(reason)
+                    if has_handshake_failure() {
+                        EventKind::HandshakeFailure(reason)
                     } else {
-                        EventKind::ChannelClosed(reason)
+                        EventKind::ChannelClosure(reason)
                     }
                 });
             });
         } else {
-            self.phase.set(OpeningState::Listening);
+            self.phase.set(HandshakeState::Idle);
         }
 
         guard

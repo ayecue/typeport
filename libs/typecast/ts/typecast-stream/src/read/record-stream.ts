@@ -13,7 +13,7 @@ export class RecordStream {
   #end = 0;
   #payload: Uint8Array | undefined;
   #reusablePayload: Uint8Array | undefined;
-  #received = 0;
+  #receivedBytes = 0;
 
   constructor(envelope: Envelope, maxRecordBytes = RecordStream.DEFAULT_MAX_RECORD_BYTES) {
     this.#envelope = envelope;
@@ -67,21 +67,21 @@ export class RecordStream {
     const payload = this.#payload;
 
     if (payload !== undefined) {
-      const remaining = payload.length - this.#received;
+      const remainingBytes = payload.length - this.#receivedBytes;
 
-      if (bytes.length < remaining) {
-        payload.set(bytes, this.#received);
-        this.#received += bytes.length;
+      if (bytes.length < remainingBytes) {
+        payload.set(bytes, this.#receivedBytes);
+        this.#receivedBytes += bytes.length;
 
         return;
       }
 
-      payload.set(bytes.subarray(0, remaining), this.#received);
+      payload.set(bytes.subarray(0, remainingBytes), this.#receivedBytes);
       this.#payload = undefined;
       if (receiveReusable === undefined || payload.length > MAX_REUSABLE_PAYLOAD_BYTES) receive(payload);
       else if (receiveReusable(payload) === true) this.#reusablePayload = payload;
-      if (remaining === bytes.length) return;
-      bytes = bytes.subarray(remaining);
+      if (remainingBytes === bytes.length) return;
+      bytes = bytes.subarray(remainingBytes);
       if (isPaused?.()) {
         this.#append(bytes);
 
@@ -151,16 +151,16 @@ export class RecordStream {
     if (header === undefined) return false;
 
     const length = header.end - header.start;
-    const received = end - header.start;
+    const availableBytes = end - header.start;
 
-    // Keep growing with the input until at least half a large payload has
+    // Continue growing with the input until at least half a large payload has
     // arrived. A header must not trigger a large allocation by itself.
-    if (length > Math.max(INITIAL_CAPACITY, received * 2)) return false;
+    if (length > Math.max(INITIAL_CAPACITY, availableBytes * 2)) return false;
 
     this.#payload = this.#reusablePayload?.length === length ? this.#reusablePayload : new Uint8Array(length);
     this.#reusablePayload = undefined;
     this.#payload.set(bytes.subarray(header.start, end));
-    this.#received = received;
+    this.#receivedBytes = availableBytes;
 
     return true;
   }

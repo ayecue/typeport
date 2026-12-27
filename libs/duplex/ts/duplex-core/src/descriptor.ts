@@ -5,7 +5,10 @@ import type { TransportFlavour } from './protocol/flavour.js';
 import type { IMessage, Message } from './protocol/message.js';
 import type { VersionInfo, VersionNumber } from './protocol/version.js';
 
-export type SecurityLevel = 'encrypted' | 'authenticated';
+export enum SecurityLevel {
+  Encrypted,
+  Authenticated
+}
 
 export interface Protocol {
   readonly channel: string;

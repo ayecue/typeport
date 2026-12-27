@@ -3,11 +3,11 @@ using Typeport.Duplex.Strategy;
 
 namespace Typeport.Duplex.Internal.Client.Batches;
 
-internal sealed class ClientPending
+internal sealed class PendingClient
 {
     private readonly VersionNumber version;
 
-    public ClientPending(VersionNumber version) => this.version = version;
+    public PendingClient(VersionNumber version) => this.version = version;
 
     public PendingEncoding Select(MessageType type, SendSession session)
     {

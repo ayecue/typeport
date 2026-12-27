@@ -1,5 +1,5 @@
 import { ErrorCode } from '@typeport/duplex-core';
-import { BATCH_RECEIVED, PortRecordCodec } from '@typeport/duplex-local-messaging';
+import { BATCH_RECEIVE_TAG, PortRecordCodec } from '@typeport/duplex-local-messaging';
 import { handleError } from '@typeport/handle-error';
 
 /** Only the receipt for the outstanding post can release the shared transport reader. */
@@ -46,7 +46,7 @@ export class RelayPort {
 
   acknowledge(): void {
     try {
-      this.#local.postMessage(BATCH_RECEIVED);
+      this.#local.postMessage(BATCH_RECEIVE_TAG);
     } catch {
       this.#close(ErrorCode.ConnectionLoss);
     }
@@ -54,7 +54,7 @@ export class RelayPort {
 
   #receive(data: unknown): void {
     if (this.#closed) return;
-    if (data === BATCH_RECEIVED) {
+    if (data === BATCH_RECEIVE_TAG) {
       if (this.#posting) this.#received = true;
       else this.#complete();
 

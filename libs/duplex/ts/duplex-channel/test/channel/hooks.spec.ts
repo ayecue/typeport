@@ -9,7 +9,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('the hooks of a channel', () => {
-  it('should_run_close_hooks_after_channel_cleanup', async () => {
+  it('should run close hooks after channel cleanup', async () => {
     const transport = startTransport(new MemoryDriver());
     const user = new client.UserChannel(transport, NO_CHECKS);
 

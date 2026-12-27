@@ -20,3 +20,7 @@ impl VersionTable {
             .map_or(VersionStatus::Current, |version| version.status)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/table.rs"]
+mod tests;

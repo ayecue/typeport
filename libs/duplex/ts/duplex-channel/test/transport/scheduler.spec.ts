@@ -22,7 +22,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('Scheduler extraction', () => {
-  it('should_distinguish_deferred_continuation_from_next_turn_task_on_runtime_scheduler', async () => {
+  it('should distinguish deferred continuation from next turn task on runtime scheduler', async () => {
     const scheduler = new RuntimeScheduler();
     const order: string[] = [];
 
@@ -37,7 +37,7 @@ describe('Scheduler extraction', () => {
     expect(order).toEqual(['microtask', 'next-turn']);
   });
 
-  it('should_release_message_channel_ports_and_fallback_when_globals_are_absent', async () => {
+  it('should release message channel ports and fallback when globals are absent', async () => {
     const scheduler = new RuntimeScheduler();
     const closed: string[] = [];
     const OriginalMessageChannel = globalThis.MessageChannel;
@@ -79,7 +79,7 @@ describe('Scheduler extraction', () => {
     }
   });
 
-  it('should_use_injected_test_schedulers_for_continuations_timers_and_clock', async () => {
+  it('should use injected test schedulers for continuations timers and clock', async () => {
     const driver = new MemoryDriver();
     const scheduler = new DeferredScheduler();
     const interval = vi.spyOn(scheduler, 'scheduleInterval');
@@ -112,7 +112,7 @@ describe('Scheduler extraction', () => {
     expect(ran).toEqual(['microtask', 'task']);
   });
 
-  it('should_preserve_driver_stream_flush_capability_alongside_custom_scheduler', () => {
+  it('should preserve driver stream flush capability alongside custom scheduler', () => {
     const driver = new MemoryDriver();
     const streamFlushes: (() => void)[] = [];
 
@@ -142,7 +142,7 @@ describe('Scheduler extraction', () => {
     driver.disconnect();
   });
 
-  it('should_separate_continuations_after_turn_flushes_next_turn_cycles_and_manual_timers', () => {
+  it('should separate continuations after turn flushes next turn cycles and manual timers', () => {
     const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
     const setIntervalSpy = vi.spyOn(globalThis, 'setInterval');
     const driver = new MemoryDriver();

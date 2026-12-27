@@ -47,9 +47,9 @@ public class ReaderLifetimeTests
         var closed = channel.Read();
         Assert.Equal(ChannelPhase.Active, active.Phase);
         Assert.Equal(0, active.Counters.SessionsEnded);
-        Assert.Equal(TransportPhase.Ended, ended.Phase);
+        Assert.Equal(TransportPhase.End, ended.Phase);
         Assert.Equal(FailureCategory.Read, ended.Failure);
-        Assert.Equal(ChannelPhase.Ended, closed.Phase);
+        Assert.Equal(ChannelPhase.End, closed.Phase);
         Assert.Equal(1, closed.Counters.SessionsEnded);
         Assert.Null(
             RecordOnThread(() =>

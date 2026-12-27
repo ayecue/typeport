@@ -74,7 +74,7 @@ impl<P: Peer, D: Driver> ChannelEndpoint<P, D> {
                     self,
                     *reason,
                     *final_close,
-                    || self.lifecycle.opening_failed(),
+                    || self.lifecycle.did_handshake_fail(),
                     &mut teardown,
                 )
             } else {

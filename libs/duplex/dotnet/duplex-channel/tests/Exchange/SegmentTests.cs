@@ -3,7 +3,7 @@ using Typeport.Duplex.TestSupport.Calculator.Client;
 
 namespace Typeport.Duplex.Tests.Exchange;
 
-public class SegmentTests : SegmentSetup
+public class SegmentTests
 {
     [Theory]
     [InlineData(new byte[] { 1 })]
@@ -16,24 +16,25 @@ public class SegmentTests : SegmentSetup
         byte[] payload
     )
     {
-        var first = CallAdd();
-        var second = CallAdd();
-        var third = CallAdd();
-        Receive(
+        var fixture = new SegmentSetup();
+        var first = fixture.CallAdd();
+        var second = fixture.CallAdd();
+        var third = fixture.CallAdd();
+        fixture.Receive(
             (writer, frames) =>
             {
-                WriteResult(frames, 0);
+                SegmentSetup.WriteResult(frames, 0);
                 TestFrames.WriteRawFrame(writer, frames, (uint)FrameKind.Failure, payload);
-                WriteResult(frames, 2);
+                SegmentSetup.WriteResult(frames, 2);
             }
         );
         Assert.True(first.IsCompletedSuccessfully);
         Assert.All(new[] { second, third }, call => Assert.False(call.IsCompleted));
-        Receive(
+        fixture.Receive(
             (_, frames) =>
             {
-                WriteResult(frames, 1);
-                WriteResult(frames, 2);
+                SegmentSetup.WriteResult(frames, 1);
+                SegmentSetup.WriteResult(frames, 2);
             }
         );
         Assert.All(new[] { second, third }, call => Assert.True(call.IsCompletedSuccessfully));
@@ -44,16 +45,17 @@ public class SegmentTests : SegmentSetup
     [Fact]
     public async Task should_settle_a_malformed_declared_failure_without_stopping_the_slice()
     {
-        var call = peers.UserChannel.DivideAsync(
+        var fixture = new SegmentSetup();
+        var call = fixture.peers.UserChannel.DivideAsync(
             new Divide(1, 0),
             TestContext.Current.CancellationToken
         );
-        var next = CallAdd();
-        Receive(
+        var next = fixture.CallAdd();
+        fixture.Receive(
             (writer, frames) =>
             {
                 TestFrames.WriteRawFrame(writer, frames, (uint)FrameKind.Failure, [0, 0]);
-                WriteResult(frames, 1);
+                SegmentSetup.WriteResult(frames, 1);
             }
         );
         Assert.True(next.IsCompletedSuccessfully);
@@ -62,7 +64,7 @@ public class SegmentTests : SegmentSetup
             ErrorCode.MalformedMessage,
             (await Assert.ThrowsAsync<ChannelException>(() => call)).Code
         );
-        Assert.DoesNotContain("Cancel(id 0)", peers.Caller.Frames);
+        Assert.DoesNotContain("Cancel(id 0)", fixture.peers.Caller.Frames);
     }
 
     [Theory]
@@ -75,9 +77,10 @@ public class SegmentTests : SegmentSetup
         ErrorCode expected
     )
     {
-        var call = CallAdd();
-        var next = CallAdd();
-        Receive(
+        var fixture = new SegmentSetup();
+        var call = fixture.CallAdd();
+        var next = fixture.CallAdd();
+        fixture.Receive(
             (writer, frames) =>
             {
                 byte[] payload =
@@ -85,7 +88,7 @@ public class SegmentTests : SegmentSetup
                         ? [0, (byte)code, 0, (byte)Requirement.Limit, .. new byte[padding]]
                         : [0, (byte)code, .. new byte[padding]];
                 TestFrames.WriteRawFrame(writer, frames, (uint)FrameKind.Failure, payload);
-                WriteResult(frames, 1);
+                SegmentSetup.WriteResult(frames, 1);
             }
         );
         Assert.True(next.IsCompletedSuccessfully);
@@ -94,7 +97,7 @@ public class SegmentTests : SegmentSetup
         Assert.Equal(expected, error.Code);
         if (expected == ErrorCode.Invalid)
             Assert.Equal(Requirement.Limit, error.Violation?.Requirement);
-        Assert.DoesNotContain("Cancel(id 0)", peers.Caller.Frames);
+        Assert.DoesNotContain("Cancel(id 0)", fixture.peers.Caller.Frames);
     }
 
     [Theory]
@@ -109,8 +112,9 @@ public class SegmentTests : SegmentSetup
         int size
     )
     {
-        var call = CallAdd();
-        Receive(
+        var fixture = new SegmentSetup();
+        var call = fixture.CallAdd();
+        fixture.Receive(
             (writer, frames) =>
             {
                 frames.WriteMessage(
@@ -122,7 +126,7 @@ public class SegmentTests : SegmentSetup
             },
             Role.Client
         );
-        if (size > MaxMessage)
+        if (size > SegmentSetup.MaxMessage)
         {
             Assert.True(call.IsFaulted);
             Assert.Equal(
@@ -140,19 +144,22 @@ public class SegmentTests : SegmentSetup
     [InlineData(FrameKind.ResponseItem)]
     public async Task should_ignore_empty_markers_for_an_undeclared_response_stream(FrameKind kind)
     {
+        var fixture = new SegmentSetup();
         using var cancellation = new CancellationTokenSource();
-        var call = peers.UserChannel.AddAsync(new Add(1, 2), cancellation.Token);
-        Receive((writer, frames) => TestFrames.WriteRawFrame(writer, frames, (uint)kind, [0]));
+        var call = fixture.peers.UserChannel.AddAsync(new Add(1, 2), cancellation.Token);
+        fixture.Receive(
+            (writer, frames) => TestFrames.WriteRawFrame(writer, frames, (uint)kind, [0])
+        );
         Assert.False(call.IsCompleted);
-        Assert.DoesNotContain("Cancel(id 0)", peers.Caller.Frames);
-        var order = peers.Caller.Transport.Order;
+        Assert.DoesNotContain("Cancel(id 0)", fixture.peers.Caller.Frames);
+        var order = fixture.peers.Caller.Transport.Order;
         var mark = order.Reserve();
-        Receive((_, frames) => WriteResult(frames, 0));
+        fixture.Receive((_, frames) => SegmentSetup.WriteResult(frames, 0));
         cancellation.Cancel();
         Assert.False(call.IsCompleted);
         order.Release(mark);
-        peers.Hub.RunReadyWork();
-        Assert.DoesNotContain("Cancel(id 0)", peers.Caller.Frames);
+        fixture.peers.Hub.RunReadyWork();
+        Assert.DoesNotContain("Cancel(id 0)", fixture.peers.Caller.Frames);
         Assert.True(call.IsCompletedSuccessfully);
         Assert.Equal(3, await call);
     }
@@ -168,12 +175,13 @@ public class SegmentTests : SegmentSetup
         ErrorCode expected
     )
     {
-        var call = CallAdd();
-        Receive(
+        var fixture = new SegmentSetup();
+        var call = fixture.CallAdd();
+        fixture.Receive(
             (writer, frames) =>
                 TestFrames.WriteRawFrame(writer, frames, (uint)kind, new byte[size + 1])
         );
-        Assert.Contains("Cancel(id 0)", peers.Caller.Frames);
+        Assert.Contains("Cancel(id 0)", fixture.peers.Caller.Frames);
         Assert.True(call.IsFaulted);
         Assert.Equal(expected, (await Assert.ThrowsAsync<ChannelException>(() => call)).Code);
     }
@@ -185,28 +193,39 @@ public class SegmentTests : SegmentSetup
         FrameKind kind
     )
     {
-        using var count = peers.UserChannel.Count(
+        var fixture = new SegmentSetup();
+        using var count = fixture.peers.UserChannel.Count(
             new Count(1),
             TestContext.Current.CancellationToken
         );
-        peers.Hub.RunReadyWork();
-        peers.Caller.Frames.Clear();
-        var order = peers.Caller.Transport.Order;
+        fixture.peers.Hub.RunReadyWork();
+        fixture.peers.Caller.Frames.Clear();
+        var order = fixture.peers.Caller.Transport.Order;
         var mark = order.Reserve();
-        Receive(
+        fixture.Receive(
             (writer, frames) =>
             {
-                TestFrames.WriteRawFrame(writer, frames, (uint)kind, new byte[MaxMessage + 2]);
-                TestFrames.WriteRawFrame(writer, frames, (uint)kind, new byte[MaxMessage + 2]);
+                TestFrames.WriteRawFrame(
+                    writer,
+                    frames,
+                    (uint)kind,
+                    new byte[SegmentSetup.MaxMessage + 2]
+                );
+                TestFrames.WriteRawFrame(
+                    writer,
+                    frames,
+                    (uint)kind,
+                    new byte[SegmentSetup.MaxMessage + 2]
+                );
             }
         );
         Assert.True(count.Result.IsFaulted);
-        Assert.Equal(["Cancel(id 0)"], peers.Caller.Frames);
+        Assert.Equal(["Cancel(id 0)"], fixture.peers.Caller.Frames);
         var error = await Assert.ThrowsAsync<ChannelException>(() => count.Result);
         Assert.Equal(ErrorCode.Overload, error.Code);
         order.Release(mark);
-        peers.Hub.RunReadyWork();
-        Assert.Equal(["Cancel(id 0)"], peers.Caller.Frames);
+        fixture.peers.Hub.RunReadyWork();
+        Assert.Equal(["Cancel(id 0)"], fixture.peers.Caller.Frames);
     }
 
     [Theory]
@@ -214,28 +233,29 @@ public class SegmentTests : SegmentSetup
     [InlineData(FrameKind.Failure)]
     public async Task should_ignore_oversized_items_after_a_pending_terminal(FrameKind kind)
     {
-        var call = CallAdd();
-        var order = peers.Caller.Transport.Order;
+        var fixture = new SegmentSetup();
+        var call = fixture.CallAdd();
+        var order = fixture.peers.Caller.Transport.Order;
         var mark = order.Reserve();
-        Receive(
+        fixture.Receive(
             (writer, frames) =>
             {
-                var payload = new byte[MaxMessage + 2];
+                var payload = new byte[SegmentSetup.MaxMessage + 2];
                 payload[1] = (byte)ErrorCode.Timeout;
                 TestFrames.WriteRawFrame(writer, frames, (uint)kind, payload);
                 TestFrames.WriteRawFrame(writer, frames, (uint)FrameKind.ResponseItem, payload);
             }
         );
         Assert.False(call.IsCompleted);
-        Assert.DoesNotContain("Cancel(id 0)", peers.Caller.Frames);
+        Assert.DoesNotContain("Cancel(id 0)", fixture.peers.Caller.Frames);
         order.Release(mark);
-        peers.Hub.RunReadyWork();
+        fixture.peers.Hub.RunReadyWork();
         Assert.True(call.IsFaulted);
         Assert.Equal(
             ErrorCode.Overload,
             (await Assert.ThrowsAsync<ChannelException>(() => call)).Code
         );
-        Assert.DoesNotContain("Cancel(id 0)", peers.Caller.Frames);
+        Assert.DoesNotContain("Cancel(id 0)", fixture.peers.Caller.Frames);
     }
 
     [Theory]
@@ -244,11 +264,12 @@ public class SegmentTests : SegmentSetup
     [InlineData(FrameKind.ResponseEnd)]
     public async Task should_require_one_start_before_stream_items_and_success(FrameKind kind)
     {
-        using var count = peers.UserChannel.Count(
+        var fixture = new SegmentSetup();
+        using var count = fixture.peers.UserChannel.Count(
             new Count(1),
             TestContext.Current.CancellationToken
         );
-        Receive(
+        fixture.Receive(
             (writer, frames) =>
             {
                 if (kind == FrameKind.ResponseStart)
@@ -260,7 +281,10 @@ public class SegmentTests : SegmentSetup
                 TestFrames.WriteRawFrame(writer, frames, (uint)kind, [0, (byte)Phase.Active]);
             }
         );
-        Assert.Equal(kind != FrameKind.ResponseEnd, peers.Caller.Frames.Contains("Cancel(id 0)"));
+        Assert.Equal(
+            kind != FrameKind.ResponseEnd,
+            fixture.peers.Caller.Frames.Contains("Cancel(id 0)")
+        );
         Assert.True(count.Result.IsFaulted);
         Assert.Equal(
             ErrorCode.MalformedMessage,

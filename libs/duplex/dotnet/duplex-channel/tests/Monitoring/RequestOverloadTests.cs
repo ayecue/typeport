@@ -6,77 +6,91 @@ using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 
 namespace Typeport.Duplex.Tests.Monitoring;
 
-public class RequestOverloadTests : RequestOverloadSetup
+public class RequestOverloadTests
 {
     [Fact]
     public async Task should_count_a_request_above_the_local_limit()
     {
-        handlers.OnAdd = _ => new(new TaskCompletionSource<long>().Task);
-        var peers = Connect(new() { WithoutHealthCheck = true, MaxPending = 1 });
+        var fixture = new RequestOverloadSetup();
+        fixture.handlers.OnAdd = _ => new(new TaskCompletionSource<long>().Task);
+        var peers = fixture.Connect(new() { WithoutHealthCheck = true, MaxPending = 1 });
         _ = peers.UserChannel.AddAsync(new Add(1, 2), Token);
 
         await AssertOverload(peers.UserChannel.AddAsync(new Add(1, 2), Token));
 
-        AssertCounts(peers, client: 1, provider: 0);
+        RequestOverloadSetup.AssertCounts(peers, client: 1, provider: 0);
     }
 
     [Fact]
     public async Task should_not_count_a_rejection_by_the_peer()
     {
-        handlers.OnAdd = _ => new(new TaskCompletionSource<long>().Task);
-        var peers = Connect(new() { WithoutHealthCheck = true, MaxActive = 1 });
+        var fixture = new RequestOverloadSetup();
+        fixture.handlers.OnAdd = _ => new(new TaskCompletionSource<long>().Task);
+        var peers = fixture.Connect(new() { WithoutHealthCheck = true, MaxActive = 1 });
         _ = peers.UserChannel.AddAsync(new Add(1, 2), Token);
         var refused = peers.UserChannel.AddAsync(new Add(1, 2), Token);
         peers.Hub.RunReadyWork();
 
         await AssertOverload(refused);
 
-        AssertCounts(peers, client: 0, provider: 0);
+        RequestOverloadSetup.AssertCounts(peers, client: 0, provider: 0);
     }
 
     [Fact]
     public async Task should_count_a_failed_stream_write_once()
     {
-        var peers = Connect(new() { WithoutHealthCheck = true, MaxMessage = MaxStreamMessage });
+        var fixture = new RequestOverloadSetup();
+        var peers = fixture.Connect(
+            new() { WithoutHealthCheck = true, MaxMessage = RequestOverloadSetup.MaxStreamMessage }
+        );
         using var sum = peers.UserChannel.Sum(new Sum(), Token);
 
-        await AssertOverload(sum.Writer.WriteAsync(LargeItem).AsTask());
+        await AssertOverload(sum.Writer.WriteAsync(RequestOverloadSetup.LargeItem).AsTask());
         await AssertOverload(sum.Result);
 
-        AssertCounts(peers, client: 1, provider: 0);
+        RequestOverloadSetup.AssertCounts(peers, client: 1, provider: 0);
     }
 
     [Fact]
     public async Task should_count_a_response_on_the_side_that_cannot_send_it()
     {
-        handlers.OnAdd = _ => new(long.MaxValue);
-        var peers = Connect(new() { WithoutHealthCheck = true, MaxMessage = MaxResponseMessage });
+        var fixture = new RequestOverloadSetup();
+        fixture.handlers.OnAdd = _ => new(long.MaxValue);
+        var peers = fixture.Connect(
+            new()
+            {
+                WithoutHealthCheck = true,
+                MaxMessage = RequestOverloadSetup.MaxResponseMessage,
+            }
+        );
 
         var result = peers.UserChannel.AddAsync(new Add(1, 2), Token);
         peers.Hub.RunReadyWork();
 
         await AssertOverload(result);
-        AssertCounts(peers, client: 0, provider: 1);
+        RequestOverloadSetup.AssertCounts(peers, client: 0, provider: 1);
     }
 
     [Fact]
     public async Task should_not_count_a_rejection_the_application_throws()
     {
-        handlers.OnAdd = context =>
+        var fixture = new RequestOverloadSetup();
+        fixture.handlers.OnAdd = context =>
             context.RespondWith(() => throw ChannelException.CreateRejection(ErrorCode.Overload));
-        var peers = Connect(new() { WithoutHealthCheck = true });
+        var peers = fixture.Connect(new() { WithoutHealthCheck = true });
 
         var result = peers.UserChannel.AddAsync(new Add(1, 2), Token);
         peers.Hub.RunReadyWork();
 
         await AssertOverload(result);
-        AssertCounts(peers, client: 0, provider: 0);
+        RequestOverloadSetup.AssertCounts(peers, client: 0, provider: 0);
     }
 
     [Fact]
     public async Task should_count_items_beyond_the_receive_window()
     {
-        var peers = Connect(new() { WithoutHealthCheck = true, StreamWindow = 1 });
+        var fixture = new RequestOverloadSetup();
+        var peers = fixture.Connect(new() { WithoutHealthCheck = true, StreamWindow = 1 });
         peers.Caller.Remote = null;
         using var count = peers.UserChannel.Count(new Count(2), Token);
         peers.Caller.Transport.Receive(
@@ -104,7 +118,7 @@ public class RequestOverloadTests : RequestOverloadSetup
 
         await AssertOverload(count.Result);
 
-        AssertCounts(peers, client: 1, provider: 0);
+        RequestOverloadSetup.AssertCounts(peers, client: 1, provider: 0);
     }
 
     [Theory]
@@ -112,7 +126,8 @@ public class RequestOverloadTests : RequestOverloadSetup
     [InlineData(FrameKind.Failure)]
     public async Task should_count_an_oversized_end_of_a_request_once(FrameKind kind)
     {
-        var peers = Connect(
+        var fixture = new RequestOverloadSetup();
+        var peers = fixture.Connect(
             new()
             {
                 WithoutHealthCheck = true,
@@ -127,7 +142,7 @@ public class RequestOverloadTests : RequestOverloadSetup
         body.WriteU32(0);
         body.WriteU32((uint)ErrorCode.Denial);
         body.WriteRaw(new byte[100]);
-        var batch = Encode(
+        var batch = RequestOverloadSetup.Encode(
             peers,
             (writer, encoder) =>
                 TestFrames.WriteRawFrame(writer, encoder, (uint)kind, body.ToArray())
@@ -139,22 +154,26 @@ public class RequestOverloadTests : RequestOverloadSetup
 
         await AssertOverload(sum.Result);
         await AssertOverload(blocked);
-        AssertCounts(peers, client: 1, provider: 0);
+        RequestOverloadSetup.AssertCounts(peers, client: 1, provider: 0);
     }
 
     [Fact]
     public async Task should_not_count_a_failure_the_peer_sends()
     {
-        var peers = Connect(new() { WithoutHealthCheck = true });
+        var fixture = new RequestOverloadSetup();
+        var peers = fixture.Connect(new() { WithoutHealthCheck = true });
         peers.Receiver.Remote = null;
         var result = peers.UserChannel.AddAsync(new Add(1, 2), Token);
 
         peers.Caller.Transport.Receive(
-            Encode(peers, (_, encoder) => encoder.WriteRejection(0, ErrorCode.Overload, null))
+            RequestOverloadSetup.Encode(
+                peers,
+                (_, encoder) => encoder.WriteRejection(0, ErrorCode.Overload, null)
+            )
         );
         peers.Hub.RunReadyWork();
 
         await AssertOverload(result);
-        AssertCounts(peers, client: 0, provider: 0);
+        RequestOverloadSetup.AssertCounts(peers, client: 0, provider: 0);
     }
 }

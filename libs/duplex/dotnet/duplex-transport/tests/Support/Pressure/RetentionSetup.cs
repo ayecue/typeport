@@ -4,21 +4,21 @@ using BinaryReader = Typeport.Typecast.Binary.Read.BinaryReader;
 
 namespace Typeport.Duplex.Tests;
 
-public abstract class RetentionSetup
+internal sealed class RetentionSetup
 {
-    private protected const int MaxSharedBytes = 256 * 1024;
+    internal const int MaxSharedBytes = 256 * 1024;
 
-    private protected readonly InputRetention retention = new();
-    private protected readonly Queue<Frame?> frames = new();
+    internal readonly InputRetention retention = new();
+    internal readonly Queue<Frame?> frames = new();
     private byte nextValue;
 
-    private protected static byte[][] CreateRecords(Random random) =>
+    internal static byte[][] CreateRecords(Random random) =>
         Enumerable
             .Range(0, 6)
             .Select(index => new byte[index < 3 ? random.Next(1, 100) : random.Next(1, 200_000)])
             .ToArray();
 
-    private protected void Enqueue(Random random, byte[] record)
+    internal void Enqueue(Random random, byte[] record)
     {
         if (random.Next(6) == 0)
         {
@@ -30,7 +30,7 @@ public abstract class RetentionSetup
         Enqueue(record, start, start + random.Next(record.Length - start + 1));
     }
 
-    private protected void Enqueue(byte[] record, int start, int end)
+    internal void Enqueue(byte[] record, int start, int end)
     {
         record.AsSpan(start, end - start).Fill(nextValue++);
         var frame = new Frame(FrameKind.Message) { Body = new BinaryReader(record, start, end) };
@@ -38,7 +38,7 @@ public abstract class RetentionSetup
         frames.Enqueue(frame);
     }
 
-    private protected void Dequeue()
+    internal void Dequeue()
     {
         Assert.Same(frames.Dequeue(), retention.Dequeue().Frame);
     }
@@ -50,7 +50,7 @@ public abstract class RetentionSetup
         frames.Where(frame => frame != null).Select(frame => frame!.Body!);
 
     /// <summary>Returns whether the count has to be exact.</summary>
-    private protected bool VerifyBytes()
+    internal bool VerifyBytes()
     {
         var bytes = CountBytes();
         if (bytes >= MaxSharedBytes)
@@ -62,7 +62,7 @@ public abstract class RetentionSetup
         return false;
     }
 
-    private protected void VerifyCompaction()
+    internal void VerifyCompaction()
     {
         var isAboveLimit = CountBytes() > MaxSharedBytes;
         // Compaction replaces the readers and preserves their records.

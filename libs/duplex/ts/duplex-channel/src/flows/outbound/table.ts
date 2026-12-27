@@ -9,7 +9,7 @@ export class OutgoingFlowTable {
     return this.#size;
   }
 
-  countWaitingForCredit(): number {
+  countAwaitingCredit(): number {
     let count = 0;
 
     for (const flow of this.#flows) if (flow?.outbox?.isWaitingForCredit === true) count++;

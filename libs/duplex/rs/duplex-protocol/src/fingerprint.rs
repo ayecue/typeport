@@ -5,6 +5,10 @@ use typedef_schema::TypeFingerprint;
 use crate::model::{Definition, ResponseBody, Role, Stream};
 use crate::versions::ProtocolAdditionTable;
 
+#[cfg(test)]
+#[path = "tests/fingerprint.rs"]
+mod tests;
+
 pub(crate) struct Fingerprint<'d> {
     definition: &'d Definition,
     additions: &'d ProtocolAdditionTable,
@@ -65,6 +69,7 @@ impl<'d> Fingerprint<'d> {
                 if let Some(key) = message.snapshot_key {
                     write!(self.types, " snapshot@{key}")?;
                 }
+
                 if let Some(field) = &message.stream {
                     write!(self.types, " ~")?;
                     self.write_stream(&field.stream)?;

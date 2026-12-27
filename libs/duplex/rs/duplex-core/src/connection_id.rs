@@ -33,3 +33,7 @@ impl Display for ConnectionId {
         self.0.fmt(formatter)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/connection_id.rs"]
+mod tests;

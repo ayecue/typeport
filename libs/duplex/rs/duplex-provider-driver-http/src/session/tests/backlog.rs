@@ -82,7 +82,7 @@ fn should_keep_its_records_once_it_moved_what_is_left_to_the_front() {
 fn should_stop_before_reusing_a_sequence_even_after_the_last_acknowledgement() {
     let mut backlog = Backlog::new(LIMIT);
 
-    backlog.acknowledged = u64::MAX - 1;
+    backlog.ackd_idx = u64::MAX - 1;
     assert!(backlog.push(&[42]));
     assert_eq!(
         Fixture::collect_batches(&backlog, u64::MAX - 1),

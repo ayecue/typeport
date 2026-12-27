@@ -1,8 +1,8 @@
 use duplex_channel::{IncomingStream, Responder, StreamResponder};
 
-pub struct CalculatorStreams;
+pub struct CalculatorStreamFixture;
 
-impl CalculatorStreams {
+impl CalculatorStreamFixture {
     pub async fn count_to<S>(end: u32, start: S, responder: StreamResponder<S, u64, u32>) {
         let mut items = responder.start(start);
 

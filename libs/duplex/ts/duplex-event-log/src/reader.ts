@@ -1,5 +1,4 @@
-import type { LogLevel } from './factory.js';
-import type { LogEvent, EndDetails } from './event.js';
+import type { LogEvent, LogLevel, TransportEnd } from './event.js';
 import type { EventLog } from './log.js';
 
 /** Single-reader cursor for a transport's bounded event log. Refers to the transport only weakly. */
@@ -42,7 +41,7 @@ export class LogReader {
     return !this.isEnded && this.#transport !== undefined && this.#transport.deref() === undefined;
   }
 
-  get endDetails(): EndDetails | undefined {
+  get endDetails(): TransportEnd | undefined {
     return this.#log.endDetails;
   }
 

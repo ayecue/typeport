@@ -14,7 +14,10 @@ internal static class ReaderSetup
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    internal static (MetricsReader Reader, WeakReference Transport) CreateReaderWithWeakReference()
+    internal static (
+        TransportMetricsReader Reader,
+        WeakReference Transport
+    ) CreateReaderWithWeakReference()
     {
         var driver = new QueuingDriver();
         var transport = driver.CreateTransport(new Hub(() => 0), Options);

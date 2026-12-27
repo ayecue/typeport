@@ -4,15 +4,15 @@ using Typeport.Duplex.Strategy;
 
 namespace Typeport.Duplex.Provider.Strategy.Batch;
 
-/// <summary>Ordered and prompt sends of a provider, which leaves the declared limits to the client.</summary>
+/// <summary>Ordered and prompt sends of a provider that defers the declared limits to the client.</summary>
 public sealed class ProviderBatchPolicy : ISendPolicy<MessageType>
 {
-    private readonly ProviderPending pending;
+    private readonly PendingProvider pending;
 
     public ProviderBatchPolicy(ProtocolDefinition protocol)
     {
         Catalog = new ProviderCatalog(protocol);
-        pending = new ProviderPending(protocol.Version);
+        pending = new PendingProvider(protocol.Version);
     }
 
     public ProviderCatalog Catalog { get; }

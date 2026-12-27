@@ -1,4 +1,16 @@
 <Solution>
+  <Folder Name="/bench/">
+    <Project Path="bench/duplex/dotnet/Typeport.Duplex.Bench.csproj" />
+    <Project Path="bench/generator/dotnet/Typeport.Generator.Bench.csproj" />
+    <Project Path="bench/typedef/dotnet/Typeport.Typedef.Bench.csproj" />
+    <Project Path="bench/typecast/dotnet/Typeport.Typecast.Bench.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/duplex/dotnet/Typeport.Tests.Duplex.csproj" />
+    <Project Path="tests/generator/dotnet/Typeport.Tests.Generator.csproj" />
+    <Project Path="tests/typedef/dotnet/Typeport.Tests.Typedef.csproj" />
+    <Project Path="tests/typecast/dotnet/Typeport.Tests.Typecast.csproj" />
+  </Folder>
   <Folder Name="/cli/">
     <Project Path="apps/cli/nuget/Typeport.Tools.csproj" />
   </Folder>
@@ -66,6 +78,9 @@
     <Project Path="libs/duplex/dotnet/duplex-metrics-transport/sources/Typeport.Duplex.Metrics.Transport.Sources.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-metrics-transport/src/Typeport.Duplex.Metrics.Transport.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-metrics-transport/tests/Typeport.Duplex.Metrics.Transport.Tests.csproj" />
+    <Project Path="libs/duplex/dotnet/duplex-opentelemetry/sources/Typeport.Duplex.OpenTelemetry.Sources.csproj" />
+    <Project Path="libs/duplex/dotnet/duplex-opentelemetry/src/Typeport.Duplex.OpenTelemetry.csproj" />
+    <Project Path="libs/duplex/dotnet/duplex-opentelemetry/tests/Typeport.Duplex.OpenTelemetry.Tests.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-provider/sources/Typeport.Duplex.Provider.Sources.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-provider/src/Typeport.Duplex.Provider.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-provider/tests/Typeport.Duplex.Provider.Tests.csproj" />
@@ -96,6 +111,7 @@
     <Project Path="libs/duplex/dotnet/duplex-security/tests/Typeport.Duplex.Security.Tests.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-strategy/sources/Typeport.Duplex.Strategy.Sources.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-strategy/src/Typeport.Duplex.Strategy.csproj" />
+    <Project Path="libs/duplex/dotnet/duplex-strategy/tests/Typeport.Duplex.Strategy.Tests.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-strategy-batch/sources/Typeport.Duplex.Strategy.Batch.Sources.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-strategy-batch/src/Typeport.Duplex.Strategy.Batch.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-strategy-batch/tests/Typeport.Duplex.Strategy.Batch.Tests.csproj" />
@@ -103,6 +119,7 @@
     <Project Path="libs/duplex/dotnet/duplex-strategy-snapshot/src/Typeport.Duplex.Strategy.Snapshot.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-strategy-snapshot/tests/Typeport.Duplex.Strategy.Snapshot.Tests.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-test-support/src/Typeport.Duplex.TestSupport.csproj" />
+    <Project Path="libs/duplex/dotnet/duplex-test-support/tests/Typeport.Duplex.TestSupport.Tests.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-transport/sources/Typeport.Duplex.Transport.Sources.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-transport/src/Typeport.Duplex.Transport.csproj" />
     <Project Path="libs/duplex/dotnet/duplex-transport/tests/Typeport.Duplex.Transport.Tests.csproj" />

@@ -80,3 +80,7 @@ impl HttpOptions {
         ))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/options.rs"]
+mod tests;

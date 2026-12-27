@@ -2,15 +2,8 @@ use std::path::Path;
 
 use typecast_termbase::{Escape, TermbaseReader, TermbaseWriter, Unit};
 
+use crate::support::escape::ESCAPE_CASES;
 use crate::support::values::{create_text, decode, encode, find_failure};
-
-const ESCAPE_CASES: [(char, &str); 5] = [
-    ('\n', "~n"),
-    ('\r', "~r"),
-    ('\u{7}', "~a"),
-    ('\u{1b}', "~e"),
-    ('~', "~t"),
-];
 
 #[test]
 fn should_write_each_line_ending_character_as_an_escape_and_read_it_back() {
@@ -121,8 +114,7 @@ fn should_write_units_and_packed_bytes_without_escapes() {
 
 #[test]
 fn should_write_and_read_the_shared_string_cases() {
-    let path =
-        Path::new(env!("TYPECAST")).join("dotnet/typecast-termbase/tests/Fixtures/Strings.tsv");
+    let path = Path::new(env!("TYPEPORT_TESTS")).join("typecast/termbase/Strings.tsv");
     let cases = std::fs::read_to_string(path).expect("the string cases");
     let mut count = 0;
 

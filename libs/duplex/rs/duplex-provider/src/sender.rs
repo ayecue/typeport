@@ -138,13 +138,13 @@ where
         delivery.bind::<M, S>(options)
     }
 
-    fn offer(&self, value: &M) -> Result<DeliveryStatus, Error> {
+    fn submit(&self, value: &M) -> Result<DeliveryStatus, Error> {
         let delivery = self.channel.delivery()?;
 
         self.session.verify(delivery.target())?;
         self.session.verify_snapshot::<M>()?;
 
-        delivery.offer(value)
+        delivery.submit(value)
     }
 
     fn invalidate(&self, key: u32) -> Result<bool, Error> {

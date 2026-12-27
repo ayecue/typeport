@@ -6,7 +6,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import { inject, vi } from 'vitest';
 
 import { BinaryWriter } from '@typeport/typecast-binary';
-import { OpenDenial, type OpenHandler } from '@typeport/duplex-provider';
+import { HandshakeDenial, type HandshakeHandler } from '@typeport/duplex-provider';
 import {
   ErrorCode,
   Requirement,
@@ -50,12 +50,20 @@ import {
   type TestFrame
 } from './frames.js';
 
+enum ProtocolMajor {
+  V1 = 1,
+  V2 = 2
+}
+
+const ROLES = { client: Role.Client, provider: Role.Provider } as const;
+const PROTOCOLS = { calculator: client.Calculation, login: login.Login, vault: vault.Vault } as const;
+
 export interface ScenarioFile {
   description: string;
-  peer: 'client' | 'provider';
+  peer: keyof typeof ROLES;
   requires?: string[];
-  protocol?: 'calculator' | 'login' | 'vault';
-  major?: 1 | 2;
+  protocol?: keyof typeof PROTOCOLS;
+  major?: ProtocolMajor;
   migrates?: boolean;
   open?: { user: string; token: string };
   connected?: boolean;
@@ -81,11 +89,7 @@ type Json = any;
 
 const CORE_OFFSET = 0;
 
-type Subject = typeof client.Calculation | typeof login.Login | typeof vault.Vault;
-
-function parseRole(peer: 'client' | 'provider'): Role {
-  return peer === 'client' ? Role.Client : Role.Provider;
-}
+type Subject = (typeof PROTOCOLS)[keyof typeof PROTOCOLS];
 
 function parseEntry(value: Json): [string, Json] {
   const entries = Object.entries(value as object);
@@ -411,9 +415,10 @@ function encodeBatch(value: Json, from: Role, subject: Subject): Uint8Array {
     else knownFrames.push(createFrame(item, value.minor ?? BinaryWriter.NEWEST_MINOR, subject));
   }
 
+  const sender: ScenarioFile['peer'] | undefined = value.from;
   const test: TestBatch = {
     channel: value.channel ?? subject.channelId,
-    from: value.from === undefined ? from : parseRole(value.from),
+    from: sender === undefined ? from : ROLES[sender],
     connection: value.connection,
     frames: knownFrames
   };
@@ -569,13 +574,13 @@ class UserScenarioRouter extends client.UserRouter {
   }
 }
 
-class LoginAuthenticator implements OpenHandler<login.Credentials, login.Session> {
+class LoginAuthenticator implements HandshakeHandler<login.Credentials, login.Session> {
   constructor(private readonly unhandledNames: string[]) {}
 
-  routeOpen(open: login.Credentials): login.Session | Promise<login.Session> {
+  routeHandshake(open: login.Credentials): login.Session | Promise<login.Session> {
     if (this.unhandledNames.includes('Open')) throw ChannelError.reject(ErrorCode.UnhandledMessage);
-    if (open.user !== 'ada') throw OpenDenial.create(login.Denial.UnknownUser);
-    if (open.token !== 't0k') throw OpenDenial.create(login.Denial.WrongToken);
+    if (open.user !== 'ada') throw HandshakeDenial.create(login.Denial.UnknownUser);
+    if (open.token !== 't0k') throw HandshakeDenial.create(login.Denial.WrongToken);
 
     return new login.Session({ greeting: `hello, ${open.user}` });
   }
@@ -692,8 +697,8 @@ export class Scenario {
   readonly #neighbour: AnyChannel | undefined;
 
   private constructor(file: ScenarioFile, buildSecurity?: SecurityFactoryBuilder) {
-    this.#role = parseRole(file.peer);
-    this.#subject = Scenario.#findSubject(file.protocol);
+    this.#role = ROLES[file.peer];
+    this.#subject = PROTOCOLS[file.protocol ?? 'calculator'];
 
     const transport = Scenario.#transport(file, this.#role, 'channel', this.#driver, buildSecurity);
 
@@ -750,7 +755,7 @@ export class Scenario {
         ? new loginMember.MemberChannel(transport, { ...options, open: new loginMember.Credentials(file.open!) })
         : new login.ServiceChannel(transport, {
             ...options,
-            openHandlers: [new LoginAuthenticator(unhandledNames)],
+            handshakeHandlers: [new LoginAuthenticator(unhandledNames)],
             routers: [new Directory(unhandledNames)]
           });
     }
@@ -759,7 +764,7 @@ export class Scenario {
       return isClient
         ? new asker.AskerChannel(transport, options)
         : new vault.KeeperChannel(transport, { ...options, routers: [new Keeper()] });
-    if (file.major === 2) {
+    if (file.major === ProtocolMajor.V2) {
       return new v2.CalculatorChannel(transport, {
         ...options,
         routers: [new CalculatorV2ScenarioRouter(unhandledNames, receivedMessages)],
@@ -781,7 +786,7 @@ export class Scenario {
   static #transport(
     file: ScenarioFile,
     role: Role,
-    end: 'channel' | 'remote',
+    end: keyof NonNullable<ScenarioFile['security']>,
     driver: MemoryDriver,
     buildSecurity?: SecurityFactoryBuilder
   ): Transport {
@@ -812,13 +817,6 @@ export class Scenario {
       vi.useRealTimers();
       vi.restoreAllMocks();
     }
-  }
-
-  static #findSubject(protocol: ScenarioFile['protocol']): Subject {
-    if (protocol === 'login') return login.Login;
-    if (protocol === 'vault') return vault.Vault;
-
-    return client.Calculation;
   }
 
   async #perform(step: Json): Promise<void> {
@@ -1156,9 +1154,9 @@ export class Scenario {
   }
 }
 
-export const SCENARIOS = join(inject('duplex'), 'scenarios');
+export const SCENARIOS = join(inject('tests'), 'scenarios');
 
-export const SCHEMA = join(inject('duplex'), 'schema/scenario.schema.json');
+export const SCHEMA = join(inject('tests'), 'schema/scenario.schema.json');
 
 export const validate = new Ajv2020({ allErrors: true }).compile(JSON.parse(readFileSync(SCHEMA, 'utf8')));
 

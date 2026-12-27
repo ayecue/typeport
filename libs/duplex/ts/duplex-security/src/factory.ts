@@ -1,5 +1,5 @@
 import type { RecordSecurity, SecurityFactory } from '@typeport/duplex-transport';
-import type { SecurityLevel } from '@typeport/duplex-core';
+import { SecurityLevel } from '@typeport/duplex-core';
 
 import { TAG_LENGTH } from './crypto/node.js';
 import { CryptoProvider } from './crypto/provider.js';
@@ -24,7 +24,7 @@ export class Security implements SecurityFactory {
   }
 
   get level(): SecurityLevel {
-    return this.options.verify === undefined ? 'encrypted' : 'authenticated';
+    return this.options.verify === undefined ? SecurityLevel.Encrypted : SecurityLevel.Authenticated;
   }
 
   get signsBatches(): boolean {

@@ -12,9 +12,9 @@ pub struct BatchPlanner {
 impl OrderedPlanner for BatchPlanner {
     const TARGET_BYTES: usize = MAX_BATCH_BYTES;
 
-    fn flush_threshold(pending: usize) -> usize {
-        if pending >= MAX_BATCH_BYTES {
-            pending + MAX_BATCH_BYTES
+    fn flush_threshold(pending_bytes: usize) -> usize {
+        if pending_bytes >= MAX_BATCH_BYTES {
+            pending_bytes + MAX_BATCH_BYTES
         } else {
             MAX_BATCH_BYTES
         }
@@ -34,7 +34,7 @@ impl OrderedPlanner for BatchPlanner {
             Some(Group::Single(bundle, index)) => {
                 RangePlanner::plan_batch(frames, bundle, &[index], slices);
             }
-            Some(Group::Shared(bundle, indices)) => {
+            Some(Group::Multi(bundle, indices)) => {
                 RangePlanner::plan_batch(frames, bundle, &indices, slices);
                 self.active = Some(indices);
             }

@@ -131,13 +131,13 @@ impl<'a, P: Peer, D: Driver> MessageSender<'a, P, D> {
 
     fn register_request<M: Message>(
         &self,
-        queued: Option<QueuedMessage>,
+        queued_message: Option<QueuedMessage>,
     ) -> Result<(EntryId, u32), Error>
     where
         M::Exchange: Exchange,
     {
-        let enqueue = queued.is_some();
-        let initial_state = match queued {
+        let enqueue = queued_message.is_some();
+        let initial_state = match queued_message {
             Some(message) => OutboundState::Queue(message, None),
             None => OutboundState::Dispatch(None),
         };

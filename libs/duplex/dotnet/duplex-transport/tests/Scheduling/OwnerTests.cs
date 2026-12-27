@@ -13,13 +13,11 @@ public class OwnerTests
         hub.Post(() => count++);
         var transport = new Transport(hub, new MemoryDriver());
 
-        Assert.IsType<InvalidOperationException>(RunElsewhere(() => hub.RunReadyWork()));
-        Assert.IsType<InvalidOperationException>(
-            RunElsewhere(() => new Transport(hub, new MemoryDriver()))
-        );
-        Assert.IsType<InvalidOperationException>(RunElsewhere(transport.Disconnect));
-        Assert.IsType<InvalidOperationException>(RunElsewhere(transport.ResumeWrites));
-        Assert.IsType<InvalidOperationException>(RunElsewhere(() => transport.Receive([])));
+        Assert.IsType<InvalidOperationException>(Run(() => hub.RunReadyWork()));
+        Assert.IsType<InvalidOperationException>(Run(() => new Transport(hub, new MemoryDriver())));
+        Assert.IsType<InvalidOperationException>(Run(transport.Disconnect));
+        Assert.IsType<InvalidOperationException>(Run(transport.ResumeWrites));
+        Assert.IsType<InvalidOperationException>(Run(() => transport.Receive([])));
         Assert.Equal(0, count);
         Assert.Null(transport.EndReason);
     }

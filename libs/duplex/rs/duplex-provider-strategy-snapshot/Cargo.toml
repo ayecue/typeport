@@ -1,6 +1,6 @@
 [package]
 name = "duplex-provider-strategy-snapshot"
-description = "Keyed snapshot offers for Duplex providers"
+description = "Keyed snapshot submissions for Duplex providers"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

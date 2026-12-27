@@ -25,7 +25,7 @@ pub(crate) struct Listener<Pr: Protocol> {
     claim: Claim<Pr>,
     output: ListenerOutput,
     replay: ReplayStore,
-    deferred: RefCell<Option<DeferredInput>>,
+    deferred_input: RefCell<Option<DeferredInput>>,
 }
 
 impl<Pr: Protocol> Listener<Pr> {
@@ -41,7 +41,7 @@ impl<Pr: Protocol> Listener<Pr> {
             claim: Claim::default(),
             output: ListenerOutput::default(),
             replay: ReplayStore::default(),
-            deferred: RefCell::new(None),
+            deferred_input: RefCell::new(None),
         }
     }
 
@@ -142,11 +142,11 @@ where
     }
 
     fn defer(&self, input: DeferredInput) {
-        self.deferred.borrow_mut().get_or_insert(input);
+        self.deferred_input.borrow_mut().get_or_insert(input);
     }
 
     fn take_deferred(&self) -> Option<DeferredInput> {
-        self.deferred.take()
+        self.deferred_input.take()
     }
 
     fn resume(&self, transition: &Transition<'_, P>) {
@@ -168,6 +168,6 @@ where
     }
 
     fn detach(&self) {
-        self.deferred.take();
+        self.deferred_input.take();
     }
 }

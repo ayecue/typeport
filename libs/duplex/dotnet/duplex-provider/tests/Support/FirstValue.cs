@@ -24,17 +24,17 @@ internal class FirstValue : IDeliveryStrategy<int>
         return limit;
     }
 
-    public virtual void Offer(IOffer offer)
+    public virtual void Submit(IDeliverySubmission submission)
     {
         if (candidate != null)
-            throw offer.Reject();
-        offer.Store(handle =>
+            throw submission.Reject();
+        submission.Store(handle =>
         {
             if (candidate != null)
-                throw offer.Reject();
+                throw submission.Reject();
             candidate = handle;
-            owner = offer.Binding;
-            key = offer.Key;
+            owner = submission.Binding;
+            key = submission.Key;
         });
     }
 

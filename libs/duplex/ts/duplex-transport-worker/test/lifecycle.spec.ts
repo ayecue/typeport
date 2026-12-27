@@ -1,6 +1,6 @@
-import { ChannelError, Submission } from '@typeport/duplex-transport';
+import { FailureCategory, ChannelError, Submission } from '@typeport/duplex-transport';
 import { ErrorCode } from '@typeport/duplex-core';
-import { BATCH_RECEIVED, PORT_DISCONNECTED } from '@typeport/duplex-local-messaging';
+import { BATCH_RECEIVE_TAG, PORT_DISCONNECT_TAG } from '@typeport/duplex-local-messaging';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { createDriver, startTransport } from './support/attach.js';
@@ -12,7 +12,7 @@ import { createSecurity } from './support/security.js';
 import { TestTarget } from './support/target.js';
 
 describe('port lifecycle', () => {
-  it('should_complete_synchronous_receipts_without_a_callback', () => {
+  it('should complete synchronous receipts without a callback', () => {
     const batch = Uint8Array.of(1, 2);
     const target = new TestTarget();
     const driver = createDriver(target);
@@ -21,18 +21,18 @@ describe('port lifecycle', () => {
 
     onTestFinished(close);
     target.postMessage.mockImplementationOnce(() => {
-      target.dispatch(BATCH_RECEIVED);
-      target.dispatch(BATCH_RECEIVED);
+      target.dispatch(BATCH_RECEIVE_TAG);
+      target.dispatch(BATCH_RECEIVE_TAG);
     });
     expect(driver.submit(batch, 1)).toBe(Submission.COMPLETE);
     expect(completeWrite).not.toHaveBeenCalled();
     expect(driver.getQueuedBytes()).toBe(0);
     expect(driver.submit(batch, 2)).toBe(Submission.PENDING);
-    target.dispatch(BATCH_RECEIVED);
+    target.dispatch(BATCH_RECEIVE_TAG);
     expect(completeWrite).toHaveBeenCalledExactlyOnceWith(2);
   });
 
-  it('should_exchange_requests_over_two_synchronous_ports', async () => {
+  it('should exchange requests over two synchronous ports', async () => {
     const page = new TestTarget();
     const worker = new TestTarget();
 
@@ -58,11 +58,11 @@ describe('port lifecycle', () => {
     }
   });
 
-  it('should_accept_a_synchronous_handshake_receipt', async () => {
+  it('should accept a synchronous handshake receipt', async () => {
     const batch = Uint8Array.of(1, 2);
     const target = new TestTarget();
 
-    target.postMessage.mockImplementationOnce(() => target.dispatch(BATCH_RECEIVED));
+    target.postMessage.mockImplementationOnce(() => target.dispatch(BATCH_RECEIVE_TAG));
 
     const transport = startTransport(createDriver(target), {
       security: createSecurity(batch),
@@ -74,13 +74,13 @@ describe('port lifecycle', () => {
     expect(getTransportMetrics(transport)!.read()).toMatchObject({ recordsCompleted: 1, submissionFailures: 0 });
   });
 
-  it('should_report_a_failed_post_after_a_synchronous_receipt', () => {
+  it('should report a failed post after a synchronous receipt', () => {
     const batch = Uint8Array.of(1, 2);
-    const disconnection = [PORT_DISCONNECTED, ErrorCode.ConnectionLoss];
+    const disconnection = [PORT_DISCONNECT_TAG, ErrorCode.ConnectionLoss];
     const target = new TestTarget();
 
     target.postMessage.mockImplementationOnce(() => {
-      target.dispatch(BATCH_RECEIVED);
+      target.dispatch(BATCH_RECEIVE_TAG);
       throw new Error('transfer failed');
     });
 
@@ -93,19 +93,19 @@ describe('port lifecycle', () => {
     expect(getTransportMetrics(transport)!.read()).toMatchObject({
       recordsCompleted: 0,
       submissionFailures: 1,
-      failureCategory: 'write'
+      failureCategory: FailureCategory.Write
     });
     expect(target.postMessage.mock.calls).toEqual([[batch, [batch.buffer]], [disconnection]]);
     expect(target.listeners.size).toBe(0);
   });
 
-  it('should_preserve_peer_shutdown_during_a_failed_post', () => {
+  it('should preserve peer shutdown during a failed post', () => {
     const batch = Uint8Array.of(1, 2);
     const target = new TestTarget();
 
     target.postMessage.mockImplementationOnce(() => {
-      target.dispatch(BATCH_RECEIVED);
-      target.dispatch([PORT_DISCONNECTED, ErrorCode.Panic]);
+      target.dispatch(BATCH_RECEIVE_TAG);
+      target.dispatch([PORT_DISCONNECT_TAG, ErrorCode.Panic]);
       throw new Error('transfer failed');
     });
 
@@ -120,7 +120,7 @@ describe('port lifecycle', () => {
     expect(target.listeners.size).toBe(0);
   });
 
-  it('should_observe_close_during_message_registration', () => {
+  it('should observe close during message registration', () => {
     const { port1, port2 } = new MessageChannel();
     const add = port1.addEventListener.bind(port1);
 
@@ -139,9 +139,9 @@ describe('port lifecycle', () => {
     expect(transport.endReason).toBe(ErrorCode.ConnectionLoss);
   });
 
-  it.each(['start', 'message'])('should_only_disconnect_if_receive_ends_a_secure_transport_during_%s', async (step) => {
+  it.each(['start', 'message'])('should only disconnect if receive ends a secure transport during %s', async (step) => {
     const batch = Uint8Array.of(1, 2);
-    const disconnection = [PORT_DISCONNECTED, ErrorCode.ConnectionLoss];
+    const disconnection = [PORT_DISCONNECT_TAG, ErrorCode.ConnectionLoss];
     const target = new TestTarget();
     const driver = createDriver(target);
 
@@ -158,9 +158,9 @@ describe('port lifecycle', () => {
     expect(target.postMessage.mock.calls).toEqual([[disconnection]]);
   });
 
-  it('should_ignore_the_old_listener_and_disposer_after_reopening_inside_receive', () => {
+  it('should ignore the old listener and disposer after reopening inside receive', () => {
     const batch = Uint8Array.of(1, 2);
-    const disconnection = [PORT_DISCONNECTED, ErrorCode.ConnectionLoss];
+    const disconnection = [PORT_DISCONNECT_TAG, ErrorCode.ConnectionLoss];
     const target = new TestTarget();
     const driver = createDriver(target);
     const receive = vi.fn();
@@ -176,22 +176,22 @@ describe('port lifecycle', () => {
     const [oldListener] = target.listeners;
 
     target.dispatch(batch);
-    oldListener!({ data: BATCH_RECEIVED });
+    oldListener!({ data: BATCH_RECEIVE_TAG });
     oldListener!({ data: batch });
     close();
     expect(target.listeners.size).toBe(1);
     expect(target.postMessage.mock.calls).toEqual([[disconnection], [batch, [batch.buffer]]]);
     expect(completeWrite).not.toHaveBeenCalled();
-    target.dispatch(BATCH_RECEIVED);
+    target.dispatch(BATCH_RECEIVE_TAG);
     target.dispatch(batch);
     expect(completeWrite).toHaveBeenCalledExactlyOnceWith(7);
     expect(receive).toHaveBeenCalledOnce();
-    expect(target.postMessage).toHaveBeenLastCalledWith(BATCH_RECEIVED);
+    expect(target.postMessage).toHaveBeenLastCalledWith(BATCH_RECEIVE_TAG);
   });
 
-  it.each(['nested', 'paused'])('should_reject_a_second_%s_batch_until_the_first_is_acknowledged', (step) => {
+  it.each(['nested', 'paused'])('should reject a second %s batch until the first is acknowledged', (step) => {
     const batch = Uint8Array.of(1, 2);
-    const disconnection = [PORT_DISCONNECTED, ErrorCode.ConnectionLoss];
+    const disconnection = [PORT_DISCONNECT_TAG, ErrorCode.ConnectionLoss];
     const target = new TestTarget();
     const driver = createDriver(target);
     const handleDisconnect = vi.fn(() => driver.resume());
@@ -213,7 +213,7 @@ describe('port lifecycle', () => {
     expect(target.listeners.size).toBe(0);
   });
 
-  it('should_withhold_the_ack_and_ownership_until_receive_returns', () => {
+  it('should withhold the ack and ownership until receive returns', () => {
     const batch = Uint8Array.of(1, 2);
     const target = new TestTarget();
     const driver = createDriver(target);
@@ -233,12 +233,82 @@ describe('port lifecycle', () => {
     target.dispatch(batch);
     replace();
     expect(disconnect).toHaveBeenCalledExactlyOnceWith(ErrorCode.ConnectionLoss);
-    expect(target.postMessage.mock.calls).toEqual([[BATCH_RECEIVED]]);
+    expect(target.postMessage.mock.calls).toEqual([[BATCH_RECEIVE_TAG]]);
   });
 
-  it('should_discard_a_paused_ack_when_write_completion_closes_the_subscription', () => {
+  it('should retain ownership until the outer receipt returns after a nested post', () => {
+    const target = new TestTarget();
+    const driver = createDriver(target);
+    const disconnect = vi.fn();
+    const replace = () => createDriver(target);
+    const batch = Uint8Array.of(1);
+
+    driver.open({ receive() {}, handleDisconnect: disconnect });
+    driver.setIdle(true);
+    target.postMessage.mockImplementationOnce(() => {
+      target.dispatch(batch);
+      expect(replace).toThrow('active transport');
+    });
+    target.dispatch(batch);
+    expect(target.postMessage.mock.calls).toEqual([[BATCH_RECEIVE_TAG], [BATCH_RECEIVE_TAG]]);
+    expect(disconnect).not.toHaveBeenCalled();
+    replace().dispose();
+    expect(disconnect).toHaveBeenCalledExactlyOnceWith(ErrorCode.ConnectionLoss);
+  });
+
+  it.each([false, true])('should preserve a pause across nested receipts (close: %s)', (close) => {
+    const target = new TestTarget();
+    const driver = createDriver(target);
+    const batch = Uint8Array.of(1);
+    const stop = driver.open({ receive() {}, handleDisconnect() {} });
+
+    onTestFinished(stop);
+    driver.setIdle(true);
+    target.postMessage
+      .mockImplementationOnce(() => target.dispatch(batch))
+      .mockImplementationOnce(() => {
+        driver.pause();
+        target.dispatch(batch);
+      });
+    target.dispatch(batch);
+    expect(target.postMessage.mock.calls).toEqual([[BATCH_RECEIVE_TAG], [BATCH_RECEIVE_TAG]]);
+    expect(() => createDriver(target)).toThrow('active transport');
+    if (close) stop();
+    driver.resume();
+    driver.resume();
+    expect(target.postMessage.mock.calls.slice(2)).toEqual([
+      [close ? [PORT_DISCONNECT_TAG, ErrorCode.ConnectionLoss] : BATCH_RECEIVE_TAG]
+    ]);
+  });
+
+  it('should preserve a pause when a nested receive callback throws during a post', () => {
+    const target = new TestTarget();
+    const driver = createDriver(target);
+    const failure = new Error('nested receive');
+    const receive = vi
+      .fn()
+      .mockImplementationOnce(() => {})
+      .mockImplementationOnce(() => {
+        driver.pause();
+        throw failure;
+      });
+    const stop = driver.open({ receive, handleDisconnect() {} });
+
+    onTestFinished(stop);
+    driver.setIdle(true);
+    target.postMessage.mockImplementationOnce(() => target.dispatch(Uint8Array.of(2)));
+    expect(() => target.dispatch(Uint8Array.of(1))).toThrow(failure);
+    expect(() => createDriver(target)).toThrow('active transport');
+    target.dispatch(Uint8Array.of(3));
+    expect(target.postMessage.mock.calls).toEqual([[BATCH_RECEIVE_TAG]]);
+    driver.resume();
+    driver.resume();
+    expect(target.postMessage.mock.calls).toEqual([[BATCH_RECEIVE_TAG], [BATCH_RECEIVE_TAG]]);
+  });
+
+  it('should discard a paused ack when write completion closes the subscription', () => {
     const batch = Uint8Array.of(1, 2);
-    const disconnection = [PORT_DISCONNECTED, ErrorCode.ConnectionLoss];
+    const disconnection = [PORT_DISCONNECT_TAG, ErrorCode.ConnectionLoss];
     const target = new TestTarget();
     const driver = createDriver(target);
     const close = driver.open({
@@ -249,13 +319,13 @@ describe('port lifecycle', () => {
 
     target.dispatch(batch);
     driver.submit(batch, 1);
-    target.dispatch(BATCH_RECEIVED);
+    target.dispatch(BATCH_RECEIVE_TAG);
     driver.resume();
     expect(target.postMessage.mock.calls).toEqual([[batch, [batch.buffer]], [disconnection]]);
     expect(target.listeners.size).toBe(0);
   });
 
-  it('should_acknowledge_once_on_resume_then_allow_an_idle_handoff', () => {
+  it('should acknowledge once on resume then allow an idle handoff', () => {
     const batch = Uint8Array.of(1, 2);
     const target = new TestTarget();
     const driver = createDriver(target);
@@ -271,10 +341,10 @@ describe('port lifecycle', () => {
     replace();
     driver.pause();
     driver.resume();
-    expect(target.postMessage.mock.calls).toEqual([[BATCH_RECEIVED]]);
+    expect(target.postMessage.mock.calls).toEqual([[BATCH_RECEIVE_TAG]]);
   });
 
-  it.each(['message', 'close'])('should_not_echo_a_peer_%s_or_send_a_late_ack', (event) => {
+  it.each(['message', 'close'])('should not echo a peer %s or send a late ack', (event) => {
     const batch = Uint8Array.of(1, 2);
     const { port1, port2 } = new MessageChannel();
     const driver = createDriver(port1);
@@ -286,7 +356,7 @@ describe('port lifecycle', () => {
     try {
       port1.dispatchEvent(new MessageEvent('message', { data: batch }));
       if (event === 'close') port1.dispatchEvent(new Event('close'));
-      else port1.dispatchEvent(new MessageEvent('message', { data: [PORT_DISCONNECTED, ErrorCode.Panic] }));
+      else port1.dispatchEvent(new MessageEvent('message', { data: [PORT_DISCONNECT_TAG, ErrorCode.Panic] }));
       close();
       driver.pause();
       driver.resume();
@@ -302,8 +372,8 @@ describe('port lifecycle', () => {
     }
   });
 
-  it('should_release_both_listeners_and_ownership_even_when_unsubscribe_throws', () => {
-    const disconnection = [PORT_DISCONNECTED, ErrorCode.ConnectionLoss];
+  it('should release both listeners and ownership even when unsubscribe throws', () => {
+    const disconnection = [PORT_DISCONNECT_TAG, ErrorCode.ConnectionLoss];
     const { port1, port2 } = new MessageChannel();
     const driver = createDriver(port1);
     const remove = port1.removeEventListener.bind(port1);
@@ -327,8 +397,8 @@ describe('port lifecycle', () => {
     }
   });
 
-  it.each(['data', 'ack'])('should_end_a_pending_peer_write_when_the_%s_post_fails', async (step) => {
-    const disconnection = [PORT_DISCONNECTED, ErrorCode.ConnectionLoss];
+  it.each(['data', 'ack'])('should end a pending peer write when the %s post fails', async (step) => {
+    const disconnection = [PORT_DISCONNECT_TAG, ErrorCode.ConnectionLoss];
     const { port1, port2 } = new MessageChannel();
 
     onTestFinished(() => {
@@ -340,7 +410,7 @@ describe('port lifecycle', () => {
     const post = vi.spyOn(port1, 'postMessage');
     const peerPost = vi.spyOn(port2, 'postMessage');
 
-    local.pauseReading();
+    local.pause();
 
     const peerDriver = createDriver(port2);
     const peer = startTransport(peerDriver, {
@@ -358,16 +428,16 @@ describe('port lifecycle', () => {
       throw new Error('post failed');
     });
     if (step === 'data') new PageChannel(local, NO_CHECKS);
-    else local.resumeReading();
+    else local.resume();
 
     await expect(drain).rejects.toEqual(ChannelError.createChannelEnd(ErrorCode.ConnectionLoss));
     expect(local.endReason).toBe(ErrorCode.ConnectionLoss);
     expect(getTransportMetrics(local)!.read()).toMatchObject({
       submissionFailures: step === 'data' ? 1 : 0,
-      failureCategory: step === 'data' ? 'write' : undefined
+      failureCategory: step === 'data' ? FailureCategory.Write : undefined
     });
     expect(post).toHaveBeenCalledTimes(2);
-    expect(post.mock.calls[0]![0]).toEqual(step === 'data' ? expect.any(Uint8Array) : BATCH_RECEIVED);
+    expect(post.mock.calls[0]![0]).toEqual(step === 'data' ? expect.any(Uint8Array) : BATCH_RECEIVE_TAG);
     expect(post).toHaveBeenLastCalledWith(disconnection);
     expect(peerPost).toHaveBeenCalledOnce();
     expect(peerDriver.getQueuedBytes()).toBe(0);
@@ -379,9 +449,9 @@ describe('port lifecycle', () => {
     });
   });
 
-  it('should_report_one_failed_transfer_even_if_the_disconnect_post_throws', () => {
+  it('should report one failed transfer even if the disconnect post throws', () => {
     const batch = Uint8Array.of(1, 2);
-    const disconnection = [PORT_DISCONNECTED, ErrorCode.ConnectionLoss];
+    const disconnection = [PORT_DISCONNECT_TAG, ErrorCode.ConnectionLoss];
     const target = new TestTarget();
     const driver = createDriver(target);
 
@@ -393,7 +463,7 @@ describe('port lifecycle', () => {
 
     expect(transport.endReason).toBe(ErrorCode.ConnectionLoss);
     expect(getTransportMetrics(transport)!.read().submissionFailures).toBe(1);
-    expect(getTransportMetrics(transport)!.read().failureCategory).toBe('write');
+    expect(getTransportMetrics(transport)!.read().failureCategory).toBe(FailureCategory.Write);
     expect(driver.isWritable).toBe(true);
     expect(driver.getQueuedBytes()).toBe(0);
     expect(driver.submit(batch, 2)).toEqual(Submission.fail(ErrorCode.ConnectionLoss));
@@ -402,9 +472,9 @@ describe('port lifecycle', () => {
     expect(startTransport(createDriver(target)).endReason).toBeUndefined();
   });
 
-  it.each(['immediate', 'resumed'])('should_end_locally_if_an_%s_ack_throws', (step) => {
+  it.each(['immediate', 'resumed'])('should end locally if an %s ack throws', (step) => {
     const batch = Uint8Array.of(1, 2);
-    const disconnection = [PORT_DISCONNECTED, ErrorCode.ConnectionLoss];
+    const disconnection = [PORT_DISCONNECT_TAG, ErrorCode.ConnectionLoss];
     const target = new TestTarget();
     const driver = createDriver(target);
     const transport = startTransport(driver, { metrics: collectTransportMetrics });
@@ -412,19 +482,19 @@ describe('port lifecycle', () => {
     target.postMessage.mockImplementationOnce(() => {
       throw new Error('ack failed');
     });
-    if (step === 'resumed') transport.pauseReading();
+    if (step === 'resumed') transport.pause();
     target.dispatch(batch);
-    if (step === 'resumed') transport.resumeReading();
+    if (step === 'resumed') transport.resume();
     expect(transport.endReason).toBe(ErrorCode.ConnectionLoss);
     expect(getTransportMetrics(transport)!.read().submissionFailures).toBe(0);
     expect(getTransportMetrics(transport)!.read().failureCategory).toBeUndefined();
-    expect(target.postMessage.mock.calls).toEqual([[BATCH_RECEIVED], [disconnection]]);
+    expect(target.postMessage.mock.calls).toEqual([[BATCH_RECEIVE_TAG], [disconnection]]);
     expect(target.listeners.size).toBe(0);
   });
 
-  it('should_keep_ownership_through_the_last_post_and_ignore_stale_receipts_after_replacement', () => {
+  it('should keep ownership through the last post and ignore stale receipts after replacement', () => {
     const batch = Uint8Array.of(1, 2);
-    const disconnection = [PORT_DISCONNECTED, ErrorCode.ConnectionLoss];
+    const disconnection = [PORT_DISCONNECT_TAG, ErrorCode.ConnectionLoss];
     const target = new TestTarget();
     const driver = createDriver(target);
     const completeWrite = vi.fn();
@@ -440,25 +510,25 @@ describe('port lifecycle', () => {
       })
       .mockImplementationOnce(() => {
         close();
-        listener!({ data: BATCH_RECEIVED });
+        listener!({ data: BATCH_RECEIVE_TAG });
         replace();
       });
 
-    expect(driver.submit(batch, 1)).toEqual(Submission.fail(ErrorCode.ConnectionLoss, 'write'));
+    expect(driver.submit(batch, 1)).toEqual(Submission.fail(ErrorCode.ConnectionLoss, FailureCategory.Write));
     expect(replace.mock.results[0]).toMatchObject({ type: 'throw', value: expect.any(Error) });
     expect(target.postMessage.mock.calls).toEqual([[batch, [batch.buffer]], [disconnection]]);
     open();
     expect(driver.submit(batch, 2)).toBe(Submission.PENDING);
     expect(driver.submit(batch, 3)).toEqual(Submission.fail(ErrorCode.ConnectionLoss));
     close();
-    listener!({ data: BATCH_RECEIVED });
+    listener!({ data: BATCH_RECEIVE_TAG });
     expect(driver.isWritable).toBe(false);
     expect(completeWrite).not.toHaveBeenCalled();
-    target.dispatch(BATCH_RECEIVED);
+    target.dispatch(BATCH_RECEIVE_TAG);
     expect(completeWrite).toHaveBeenCalledExactlyOnceWith(2);
   });
 
-  it('should_preserve_peer_shutdown_during_a_throwing_post_without_echo_or_write_failure', () => {
+  it('should preserve peer shutdown during a throwing post without echo or write failure', () => {
     const batch = Uint8Array.of(1, 2);
     const target = new TestTarget();
     const driver = createDriver(target);
@@ -466,7 +536,7 @@ describe('port lifecycle', () => {
 
     driver.open({ receive() {}, handleDisconnect });
     target.postMessage.mockImplementationOnce(() => {
-      target.dispatch([PORT_DISCONNECTED, ErrorCode.Panic]);
+      target.dispatch([PORT_DISCONNECT_TAG, ErrorCode.Panic]);
       throw new Error('closed');
     });
     expect(driver.submit(batch, 1)).toEqual(Submission.fail(ErrorCode.ConnectionLoss));
@@ -474,7 +544,7 @@ describe('port lifecycle', () => {
     expect(target.postMessage).toHaveBeenCalledOnce();
   });
 
-  it('should_propagate_receiver_errors_and_release_the_receive_guard', () => {
+  it('should propagate receiver errors and release the receive guard', () => {
     const batch = Uint8Array.of(1, 2);
     const target = new TestTarget();
     const driver = createDriver(target);
@@ -487,12 +557,12 @@ describe('port lifecycle', () => {
     expect(() => target.dispatch(batch)).toThrow(failure);
     expect(target.postMessage).not.toHaveBeenCalled();
     target.dispatch(batch);
-    expect(target.postMessage).toHaveBeenCalledExactlyOnceWith(BATCH_RECEIVED);
+    expect(target.postMessage).toHaveBeenCalledExactlyOnceWith(BATCH_RECEIVE_TAG);
   });
 
-  it('should_preserve_a_disconnect_callback_error_if_ack_and_unsubscribe_both_throw', () => {
+  it('should preserve a disconnect callback error if ack and unsubscribe both throw', () => {
     const batch = Uint8Array.of(1, 2);
-    const disconnection = [PORT_DISCONNECTED, ErrorCode.ConnectionLoss];
+    const disconnection = [PORT_DISCONNECT_TAG, ErrorCode.ConnectionLoss];
     const target = new TestTarget();
     const driver = createDriver(target);
     const failure = new Error('disconnect failed');
@@ -515,10 +585,10 @@ describe('port lifecycle', () => {
     expect(startTransport(createDriver(target)).endReason).toBeUndefined();
     target.dispatch(batch);
     expect(handleDisconnect).toHaveBeenCalledOnce();
-    expect(target.postMessage.mock.calls).toEqual([[BATCH_RECEIVED], [disconnection], [BATCH_RECEIVED]]);
+    expect(target.postMessage.mock.calls).toEqual([[BATCH_RECEIVE_TAG], [disconnection], [BATCH_RECEIVE_TAG]]);
   });
 
-  it('should_preserve_callback_errors_from_synchronous_post_message_dispatch', () => {
+  it('should preserve callback errors from synchronous post message dispatch', () => {
     const batch = Uint8Array.of(1, 2);
     const target = new TestTarget();
     const driver = createDriver(target);
@@ -533,15 +603,15 @@ describe('port lifecycle', () => {
       }
     });
     driver.submit(batch, 1);
-    target.postMessage.mockImplementationOnce(() => target.dispatch(BATCH_RECEIVED));
+    target.postMessage.mockImplementationOnce(() => target.dispatch(BATCH_RECEIVE_TAG));
     expect(() => target.dispatch(batch)).toThrow(failure);
     expect(handleDisconnect).not.toHaveBeenCalled();
     expect(driver.isWritable).toBe(true);
   });
 
-  it('should_propagate_a_receiver_error_through_both_posts_of_a_synchronous_reply', () => {
+  it('should propagate a receiver error through both posts of a synchronous reply', () => {
     const batch = Uint8Array.of(1, 2);
-    const disconnection = [PORT_DISCONNECTED, ErrorCode.ConnectionLoss];
+    const disconnection = [PORT_DISCONNECT_TAG, ErrorCode.ConnectionLoss];
     const page = new TestTarget();
     const worker = new TestTarget();
     const client = createDriver(page);
@@ -569,7 +639,7 @@ describe('port lifecycle', () => {
     expect(worker.postMessage.mock.calls).toEqual([[batch, [batch.buffer]], [disconnection]]);
   });
 
-  it('should_not_record_a_synchronous_peer_callback_exception_as_a_failed_write', () => {
+  it('should not record a synchronous peer callback exception as a failed write', () => {
     const batch = Uint8Array.of(1, 2);
     const page = new TestTarget();
     const worker = new TestTarget();
@@ -594,7 +664,7 @@ describe('port lifecycle', () => {
     });
   });
 
-  it('should_release_the_port_after_a_synchronous_peer_disconnect_callback_throws', () => {
+  it('should release the port after a synchronous peer disconnect callback throws', () => {
     const page = new TestTarget();
     const worker = new TestTarget();
     const failure = new Error('peer failed');

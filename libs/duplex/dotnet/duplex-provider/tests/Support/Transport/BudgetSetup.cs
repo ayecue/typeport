@@ -2,14 +2,14 @@ using Typeport.Duplex.TestSupport;
 
 namespace Typeport.Duplex.Tests;
 
-public abstract class BudgetSetup
+internal sealed class BudgetSetup
 {
-    private protected long timestamp;
-    private protected readonly Hub hub;
-    private protected readonly List<string> names = [];
-    private protected readonly Transport transport;
+    internal long timestamp;
+    internal readonly Hub hub;
+    internal readonly List<string> names = [];
+    internal readonly Transport transport;
 
-    private protected BudgetSetup()
+    internal BudgetSetup()
     {
         hub = new Hub(() => 0, () => timestamp);
         transport = SensorSetup.OpenSensor(hub, new MemoryDriver(), names);

@@ -22,3 +22,7 @@ pub trait Sender: Clone {
         self.bind::<S>(options)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/sender.rs"]
+mod tests;

@@ -2,7 +2,7 @@ using Typeport.Duplex.TestSupport;
 
 namespace Typeport.Duplex.Tests.Exchange;
 
-internal sealed class Peer : TestDriver, IQueuingDriver, IReadControl
+internal sealed class Peer : TestDriver, IQueuedBytes, IReadControl
 {
     private readonly TestFrames.Reader reader = new();
 

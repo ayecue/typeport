@@ -10,7 +10,7 @@ import { BatchCounter, Counter, WINDOW } from '../../support/streams.js';
 afterEach(() => vi.restoreAllMocks());
 
 describe('stream batches on Node', () => {
-  it('should_batch_independent_requests_without_waiting_for_stream_callbacks', async () => {
+  it('should batch independent requests without waiting for stream callbacks', async () => {
     const { user, calculator, client, provider, scheduler } = connect(new Counter());
 
     // Keep handler budget yields independent of machine load in this batching test.
@@ -31,7 +31,7 @@ describe('stream batches on Node', () => {
     user.close();
   });
 
-  it('should_deliver_message_items_and_end_across_single_item_grants', async () => {
+  it('should deliver message items and end across single item grants', async () => {
     const { user } = connect(new Counter(), 1);
     const { stream, response } = user.send(new Sum());
 
@@ -44,7 +44,7 @@ describe('stream batches on Node', () => {
   it.each([
     { mode: 'send', Router: Counter },
     { mode: 'sendAll', Router: BatchCounter }
-  ])('should_send_one_batch_per_full_window_with_$mode', async ({ Router }) => {
+  ])('should send one batch per full window with $mode', async ({ Router }) => {
     const { user, provider, client } = connect(new Router());
 
     // Finish the handshake before counting stream batches.
@@ -65,7 +65,7 @@ describe('stream batches on Node', () => {
     user.close();
   });
 
-  it('should_flush_awaited_writes_before_the_next_tick', async () => {
+  it('should flush awaited writes before the next tick', async () => {
     const to = 2048;
     const { user, provider } = connect(new Counter(), to);
 
@@ -86,7 +86,7 @@ describe('stream batches on Node', () => {
     user.close();
   });
 
-  it('should_flush_on_close_and_ignore_the_deferred_callback', async () => {
+  it('should flush on close and ignore the deferred callback', async () => {
     const { user, calculator, provider } = connect(new BatchCounter());
 
     await user.send(new Count({ to: 1 })).end();
@@ -107,7 +107,7 @@ describe('stream batches on Node', () => {
     await expect(response.end()).resolves.toBe(6n);
   });
 
-  it('should_refill_at_half_window_even_when_reading_stops', async () => {
+  it('should refill at half window even when reading stops', async () => {
     const counter = new Counter();
     const { user } = connect(counter);
     const stream = user.send(new Count({ to: 2 * WINDOW }));

@@ -2,11 +2,11 @@ using static Typeport.Duplex.Example.Export.Tests.Support.RecordingSink;
 
 namespace Typeport.Duplex.Example.Export.Tests.Support.Batches;
 
-public abstract class SinkSetup
+internal sealed class SinkSetup
 {
-    private protected readonly MonitoredHub target = new();
+    internal readonly MonitoredHub target = new();
 
-    private protected void Run(IExportSink sink, Transport transport, params Action[] steps)
+    internal void Run(IExportSink sink, Transport transport, params Action[] steps)
     {
         var worker = new ExportWorker(sink);
         var slot = worker.TryRegister()!;

@@ -1,3 +1,4 @@
+import { HandshakeState } from '@typeport/duplex-transport';
 import { Connection } from '../../src/connection/lifecycle.js';
 import { ConnectionStateKind, type ConnectionInit, type ControlHost } from '../../src/connection/state.js';
 import { BinaryPayloadCodec } from '../../src/index.js';
@@ -9,7 +10,7 @@ import {
   type HandshakeControl,
   type HandshakeInput,
   type OpenControl,
-  type OpeningScope,
+  type HandshakeScope,
   type RefuseControl,
   type SessionDefinition,
   type SessionScope
@@ -22,9 +23,9 @@ const NO_BYTES = new Uint8Array(0);
 
 /** Records the scopes that a connection issues, so that tests can use them after their phase. */
 export class RecordingRole implements ConnectionRole {
-  readonly openingState = 'opening';
+  readonly handshakeState = HandshakeState.InFlight;
   readonly hasPendingOutput = false;
-  readonly openingScopes: OpeningScope[] = [];
+  readonly handshakeScopes: HandshakeScope[] = [];
   readonly inputs: HandshakeInput[] = [];
   onInput: ((input: HandshakeInput) => void) | undefined;
   #sessionScope: SessionScope | undefined;
@@ -41,8 +42,8 @@ export class RecordingRole implements ConnectionRole {
     return { kind: ConnectionStateKind.Init, id: 0, reason: undefined };
   }
 
-  start(scope: OpeningScope): void {
-    this.openingScopes.push(scope);
+  start(scope: HandshakeScope): void {
+    this.handshakeScopes.push(scope);
   }
 
   handleInput(input: HandshakeInput): void {
@@ -87,8 +88,8 @@ export class RoleFixture {
     this.connection.start();
   }
 
-  get openingScope(): OpeningScope {
-    return this.role.openingScopes.at(-1)!;
+  get handshakeScope(): HandshakeScope {
+    return this.role.handshakeScopes.at(-1)!;
   }
 
   runDeferred(): void {

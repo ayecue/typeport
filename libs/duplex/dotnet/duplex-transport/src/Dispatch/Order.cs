@@ -60,7 +60,7 @@ internal sealed class FragmentOrder
     {
         try
         {
-            // Keep the first position until its prefix moves, even when it has no message.
+            // Retain the first position until its prefix moves, even when it has no message.
             var next = first;
             for (var index = first; index < marks.Count; index++)
             {
@@ -109,7 +109,7 @@ internal sealed class FragmentOrder
         if (work.ReadyCount == ready)
             return;
         entries.Compact();
-        work.ScheduleReleased();
+        work.ScheduleRelease();
     }
 
     public void Clear()

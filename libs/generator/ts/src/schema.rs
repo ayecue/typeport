@@ -93,6 +93,15 @@ pub(crate) struct TsSchemaModule<'m, 'a> {
 }
 
 impl TsSchemaModule<'_, '_> {
+    fn create_binary_layout(&self) -> Result<BinaryLayout<'_>, GenerationError> {
+        BinaryLayout::at_revision(
+            self.module.schema,
+            self.module.additions,
+            self.module.encoding_revision.unwrap_or_default(),
+        )
+        .map_err(|error| GenerationError::Definition(error.to_string()))
+    }
+
     pub(crate) fn generate_binary_codec(
         &self,
         definition_module: &str,
@@ -100,12 +109,7 @@ impl TsSchemaModule<'_, '_> {
         let allocator = Allocator::default();
         let ts = Ts::new(&allocator);
         let module = self.module;
-        let layout = BinaryLayout::at_revision(
-            module.schema,
-            module.additions,
-            module.encoding_revision.unwrap_or_default(),
-        )
-        .map_err(|error| GenerationError::Definition(error.to_string()))?;
+        let layout = self.create_binary_layout()?;
         let statements = BinaryCodec::generate_standalone(&ts, &Binary, &layout, definition_module)
             .map_err(GenerationError::Definition)?;
 
@@ -118,31 +122,33 @@ impl TsSchemaModule<'_, '_> {
         .assemble(&ts, &ts.print(statements)))
     }
 
-    pub(crate) fn generate(&self) -> String {
+    pub(crate) fn generate(&self) -> Result<String, GenerationError> {
         let allocator = Allocator::default();
         let ts = Ts::new(&allocator);
 
         ts.reserve_schema_names(self.module.schema);
 
-        let body = self.generate_body(&ts);
+        let body = self.generate_body(&ts)?;
 
-        TsModuleText {
+        Ok(TsModuleText {
             required_runtime: TYPEDEF_CORE,
             uses_utf16_le: self.module.schema.uses_utf16_le(),
             source: &self.module.source,
             options: self.options,
         }
-        .assemble(&ts, &body)
+        .assemble(&ts, &body))
     }
 
-    fn generate_body(&self, ts: &Ts<'_>) -> String {
+    fn generate_body(&self, ts: &Ts<'_>) -> Result<String, GenerationError> {
         let module = self.module;
         let (has_binary, has_json) = (
             module.codecs.contains("binary"),
             module.codecs.contains("json"),
         );
         let requirement_table = RequirementTable::new(module.schema);
-        let layout = has_binary.then(|| BinaryLayout::new(module.schema, module.additions));
+        let layout = has_binary
+            .then(|| self.create_binary_layout())
+            .transpose()?;
         let binary_statements = layout
             .as_ref()
             .map(|layout| BinaryStatementBuilder::new(ts, &Binary, layout));
@@ -185,7 +191,7 @@ impl TsSchemaModule<'_, '_> {
 
         statements.extend(builder.generate_declarations());
 
-        ts.print(statements)
+        Ok(ts.print(statements))
     }
 }
 

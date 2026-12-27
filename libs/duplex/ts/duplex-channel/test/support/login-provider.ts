@@ -2,7 +2,7 @@ import { startTransport } from './transport.js';
 import type { BinaryWriter } from '@typeport/typecast-binary';
 import { vi } from 'vitest';
 
-import { OpenDenial } from '@typeport/duplex-provider';
+import { HandshakeDenial } from '@typeport/duplex-provider';
 import { NO_CONNECTION, type OpenControl } from '@typeport/duplex-transport/endpoint';
 import { BinaryPayloadCodec } from '../../src/index.js';
 import { HandshakeValue, Role, type IHandshake } from '@typeport/duplex-core';
@@ -23,10 +23,10 @@ class FlakyDoorman extends Doorman {
     this.#denialCount = denialCount;
   }
 
-  override routeOpen(credentials: Credentials): Session {
-    if (this.connectCount++ < this.#denialCount) throw OpenDenial.create(Denial.UnknownUser);
+  override routeHandshake(credentials: Credentials): Session {
+    if (this.connectCount++ < this.#denialCount) throw HandshakeDenial.create(Denial.UnknownUser);
 
-    return super.routeOpen(credentials);
+    return super.routeHandshake(credentials);
   }
 }
 
@@ -63,7 +63,7 @@ export class LoginProvider {
     this.service = new ServiceChannel(this.transport, {
       ...NO_CHECKS,
       codec: new PressureCodec(this),
-      openHandlers: [this.doorman],
+      handshakeHandlers: [this.doorman],
       routers: [new Directory()]
     });
   }

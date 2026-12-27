@@ -20,15 +20,15 @@ export {
   type StreamExchange,
   type ValueResponse
 } from './protocol/exchange.js';
-export type {
-  AckOf,
-  Inbound,
-  MessageOf,
-  OpenOf,
-  PeerOf,
-  Protocol,
-  RefusalOf,
-  RemoteOf,
+export {
+  type AckOf,
+  type Inbound,
+  type MessageOf,
+  type OpenOf,
+  type PeerOf,
+  type Protocol,
+  type RefusalOf,
+  type RemoteOf,
   SecurityLevel
 } from './descriptor.js';
 export { CORE, type VersionInfo, VersionNumber } from './protocol/version.js';

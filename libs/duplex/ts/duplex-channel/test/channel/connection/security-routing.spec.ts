@@ -21,7 +21,11 @@ import {
   zeroRandomValues
 } from '../../support/channel.js';
 import { createCalculatorOpenBatch, createVaultOpenBatch, RecordingKeeperRouter } from '../../support/role-tests.js';
-import { FailingScheduler, TurnScheduler } from '../../../../duplex-transport/test/support/scheduler.js';
+import {
+  SchedulerOperation,
+  FailingScheduler,
+  TurnScheduler
+} from '../../../../duplex-transport/test/support/scheduler.js';
 import { ReentrantDriver } from '../../support/startup.js';
 import * as provider from '../../calculator.provider.generated.js';
 import * as asker from '../../vault.client.generated.js';
@@ -31,7 +35,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('security check before routability', () => {
-  it('should_own_an_ineligible_route_until_the_scheduled_close_without_opening_a_reader', async () => {
+  it('should own an ineligible route until the scheduled close without opening a reader', async () => {
     const driver = new ReentrantDriver();
     const scheduler = new TurnScheduler();
     const owner = Transport.prepare(driver, { scheduler, metrics: collectTransportMetrics });
@@ -62,7 +66,7 @@ describe('security check before routability', () => {
   });
 
   it.each(['dispose', 'disconnect', 'failure'])(
-    'should_settle_a_reserved_ineligible_channel_before_scheduler_drain_on_%s',
+    'should settle a reserved ineligible channel before scheduler drain on %s',
     async (step) => {
       const driver = new ReentrantDriver();
       const scheduler = new TurnScheduler();
@@ -90,12 +94,12 @@ describe('security check before routability', () => {
     }
   );
 
-  it('should_release_the_route_if_scheduling_its_security_failure_throws', async () => {
+  it('should release the route if scheduling its security failure throws', async () => {
     const driver = new ReentrantDriver();
     const scheduler = new FailingScheduler();
     const transport = startTransport(driver, { scheduler, metrics: collectTransportMetrics });
 
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     scheduler.prepareFailure = (task) => scheduler.deferredTasks.push(task);
     expect(() => new vault.KeeperChannel(transport)).toThrow(scheduler.failure);
     expect(getTransportMetrics(transport)!.read().attachedChannels).toBe(0);
@@ -110,7 +114,7 @@ describe('security check before routability', () => {
     expect(scheduler.timerCount).toBe(0);
   });
 
-  it('should_keep_an_incompatible_endpoint_inert_for_an_early_open_on_an_existing_transport', async () => {
+  it('should keep an incompatible endpoint inert for an early open on an existing transport', async () => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver);
     const calculator = new provider.CalculatorChannel(transport, NO_CHECKS);
@@ -118,7 +122,7 @@ describe('security check before routability', () => {
     const keeper = new vault.KeeperChannel(transport, { ...NO_CHECKS, routers: [keeperRouter] });
     const events: string[] = [];
 
-    keeper.subscribeOpen(() => events.push('open'));
+    keeper.subscribeHandshake(() => events.push('handshake'));
     keeper.subscribeAck(() => events.push('ack'));
     keeper.subscribeClose(({ reason }) => events.push(`close:${ErrorCode[reason]}`));
 
@@ -144,7 +148,7 @@ describe('security check before routability', () => {
     calculator.close();
   });
 
-  it('should_not_route_an_open_delivered_synchronously_inside_driver_open_when_security_is_missing', async () => {
+  it('should not route an open delivered synchronously inside driver open when security is missing', async () => {
     const driver = new MemoryDriver();
     const originalOpen = driver.open.bind(driver);
     let deliveredDuringOpen = false;
@@ -178,7 +182,7 @@ describe('security check before routability', () => {
     expect(driver.take()).toEqual([]);
   });
 
-  it('should_accept_an_early_open_inside_driver_open_when_transport_matches_security_requirements', async () => {
+  it('should accept an early open inside driver open when transport matches security requirements', async () => {
     const driver = new MemoryDriver();
     const originalOpen = driver.open.bind(driver);
     let deliveredDuringOpen = false;
@@ -205,7 +209,7 @@ describe('security check before routability', () => {
     calculator.close();
   });
 
-  it('should_complete_vault_requests_over_a_matching_secure_transport', async () => {
+  it('should complete vault requests over a matching secure transport', async () => {
     const link = new MemoryLink();
     const clientSecurity = createIdentifiedSecurity(SecurityRole.Initiator, CLIENT_IDENTITY, PROVIDER_IDENTITY, true);
     const providerSecurity = createIdentifiedSecurity(SecurityRole.Responder, PROVIDER_IDENTITY, CLIENT_IDENTITY, true);

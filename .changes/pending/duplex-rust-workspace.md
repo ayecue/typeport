@@ -19,4 +19,4 @@ rs/typecast-termbase-rs: none
 rs/typedef-rs: none
 ---
 
-Update the Rust workspace lockfile for the Duplex crate split. `RustBinaryCodecModule` in `typecast-module-rs` generates a standalone binary codec for wire types defined in a separate module. `RsGenerator::generate_binary_codec` in `typeport-generator-rs` writes it as a file, and `StandaloneBinaryCodec` in `typecast-binary-layout-rs` provides its items.
+Use `RsGenerator::generate_binary_codec` to generate a standalone binary codec for wire types declared in another Rust module. Update Cargo.lock for the new Duplex crates.

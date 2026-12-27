@@ -8,7 +8,7 @@ namespace Typeport.Duplex.Internal.Provider;
 
 internal sealed class AcceptanceCandidate
 {
-    private readonly OpenAcceptance owner;
+    private readonly HandshakeAcceptance owner;
     private readonly VersionNegotiation versions;
     private readonly HandshakeMessage open;
     private readonly VersionInfo? info;
@@ -18,7 +18,7 @@ internal sealed class AcceptanceCandidate
     private HandshakeMessage? reply;
 
     public AcceptanceCandidate(
-        OpenAcceptance owner,
+        HandshakeAcceptance owner,
         VersionNegotiation versions,
         HandshakeInput input,
         VersionInfo? info
@@ -33,9 +33,9 @@ internal sealed class AcceptanceCandidate
 
     public DecisionAttempt Attempt { get; }
     public CancellationToken Cancellation => (cancellation ??= new CancellationTokenSource()).Token;
-    public OpeningState OpeningState { get; private set; } = OpeningState.WaitingForDecision;
+    public HandshakeState HandshakeState { get; private set; } = HandshakeState.Validating;
 
-    public void Settle(OpenOutcome outcome)
+    public void Settle(HandshakeOutcome outcome)
     {
         if (!Attempt.IsCurrent())
             return;
@@ -49,7 +49,7 @@ internal sealed class AcceptanceCandidate
                 Attempt,
                 open,
                 info,
-                OpenOutcome.CreateFailure(ErrorCode.MalformedMessage)
+                HandshakeOutcome.CreateFailure(ErrorCode.MalformedMessage)
             );
         }
         if (Attempt.IsCurrent())
@@ -75,7 +75,7 @@ internal sealed class AcceptanceCandidate
         {
             var result = TryWrite(turn);
             if (result == ControlResult.Blocked)
-                OpeningState = OpeningState.WaitingForOutput;
+                HandshakeState = HandshakeState.Processing;
             return result;
         }
         finally

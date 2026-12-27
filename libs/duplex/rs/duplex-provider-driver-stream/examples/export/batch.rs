@@ -14,7 +14,7 @@ pub struct TransportReport {
     pub metrics: Option<TransportMetrics>,
     pub end_details: Option<TransportEnd>,
     pub events: Vec<LogEvent>,
-    pub lost: u64,
+    pub lost_entries: u64,
     pub received_delta: Option<u64>,
 }
 
@@ -53,7 +53,7 @@ impl Batch {
                 report.sample_interval.as_nanos(),
                 report.metrics,
                 report.end_details,
-                report.lost
+                report.lost_entries
             )?;
             for event in &report.events {
                 writeln!(sink, "{:?} {event:?}", event.level())?;

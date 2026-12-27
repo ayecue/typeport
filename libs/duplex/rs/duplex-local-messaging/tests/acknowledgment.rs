@@ -14,7 +14,7 @@ fn should_block_the_next_send_until_the_current_batch_is_acknowledged() {
     Task::complete(sender.send(b"first")).unwrap();
     assert!(Task::poll(sender.flush()).is_pending());
 
-    let first = Task::complete(receiver.receive_pending()).unwrap();
+    let first = Task::complete(receiver.take_pending()).unwrap();
 
     assert_eq!(first.bytes(), b"first");
 
@@ -46,7 +46,7 @@ fn should_close_only_the_abandoned_direction() {
     let (mut return_path, mut receiver) = b.split();
 
     Task::complete(sender.send(b"first")).unwrap();
-    drop(Task::complete(receiver.receive_pending()).unwrap());
+    drop(Task::complete(receiver.take_pending()).unwrap());
 
     let error = PortError::Closed(ErrorCode::ConnectionLoss);
 

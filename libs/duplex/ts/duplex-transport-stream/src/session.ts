@@ -17,7 +17,7 @@ export class StreamSession {
     this.reader = new StreamReader(binding.input, receiver, this.#disconnect, this.#finish);
     this.writer = new StreamWriter(binding, receiver, (category) => {
       // A paused final read can still contain complete records after the socket has closed.
-      if (!category && this.reader.hasEnded) return;
+      if (category === undefined && this.reader.hasEnded) return;
       this.#disconnect(category);
     });
   }

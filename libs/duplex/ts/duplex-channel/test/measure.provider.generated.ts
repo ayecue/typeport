@@ -4,7 +4,7 @@ import type { Transport } from "@typeport/duplex-transport";
 import { Router, type NextHandler, type RouteContext, type RouteResult } from "@typeport/duplex-channel";
 import { ProviderChannel, type ProviderOptions } from "@typeport/duplex-provider";
 import { BinaryReader, BinaryWriter } from "@typeport/typecast-binary";
-import { type Tag, BODY, type FieldMetadata } from "@typeport/typedef-core";
+import { ValueKind, type Tag, BODY, type FieldMetadata } from "@typeport/typedef-core";
 import { GENERATED_CODE_1_0 as DUPLEX_CORE_1_0 } from "@typeport/duplex-core";
 import { GENERATED_CODE_1_0 as DUPLEX_TRANSPORT_1_0 } from "@typeport/duplex-transport";
 import { GENERATED_CODE_1_0 as DUPLEX_CHANNEL_1_0 } from "@typeport/duplex-channel";
@@ -27,7 +27,7 @@ export class Conversion {
     name: "length",
     property: "length",
     type: {
-      kind: "struct",
+      kind: ValueKind.Struct,
       resolve: () => Length
     },
     tags: []
@@ -73,7 +73,7 @@ export class Normalize extends Message<MeasurePeer.User, Normalize.Fields, Value
     name: "length",
     property: "length",
     type: {
-      kind: "struct",
+      kind: ValueKind.Struct,
       resolve: () => Length
     },
     tags: []

@@ -15,7 +15,7 @@ fn should_generate_the_binary_codec_of_the_fixture() {
         let module = SchemaModule::from_schema(
             ModuleName::new(name),
             &schema,
-            format!("libs/typedef/fixtures/{name}.schema"),
+            format!("tests/typedef/fixtures/{name}.schema"),
         )
         .with_codecs(CodecSet::new(["binary"]));
         let files = RsGenerator
@@ -28,7 +28,7 @@ fn should_generate_the_binary_codec_of_the_fixture() {
 
 #[test]
 fn should_generate_the_binary_codec_with_minor_fills() {
-    let folder = Path::new(env!("TYPEDEF")).join("fixtures/fill");
+    let folder = Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures/fill");
     let history = SchemaLibrary::new([folder.parent().expect("a fixture root").to_owned()])
         .load::<Schema>(&folder)
         .expect("the fill fixture loads");

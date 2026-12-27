@@ -8,4 +8,10 @@
 
   `Transport::prepare` returns a `PreparedTransport`. Register endpoints on its `transport()`, then call `start` to enable input. Dropping it before `start` ends the transport and its channels with `ClosedChannel`.
 
-  Drivers accept one record at a time through `submit(batch, sequence)` and return `Submission::Failed(ErrorCode::Overload)` for a record they cannot accept. `Transport::drain` waits until a tracked driver has completed all writes.
+  Drivers accept one record at a time through `submit(batch, sequence)` and return `Submission::Failure(ErrorCode::Overload)` for a record they cannot accept. `Transport::drain` waits until a tracked driver has completed all writes.
+
+- Custom drivers declare `Driver::COMPLETION` and install input in `Driver::start`. After `Submission::Pending`, call `WeakTransport::complete_write(sequence)` once or disconnect. At clean EOF call `WeakTransport::handle_end_of_stream()` so earlier deliveries can finish before `Driver::handle_end`.
+
+- Set `REPORTS_WRITE_FAILURES` only if the driver reports failed writes through `WeakTransport::fail_write(sequence, FailureCategory::Write)`. A panic in `submit` ends the transport before unwinding resumes. The record is never retried.
+
+- Ordered writes share a byte budget with delivery strategies. Frames accepted during selection precede any ordered write made by the callback. A full destination makes the sender wait or rejects the send with `Overload`.

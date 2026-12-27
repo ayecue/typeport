@@ -375,7 +375,7 @@ fn should_run_routers_in_order_passing_on_what_they_do_not_handle() {
 }
 
 #[test]
-fn should_drop_a_held_request_whose_reply_is_dropped() {
+fn should_cancel_queued_request_on_response_drop() {
     let (user, calculator, queue) = Memory::create_pair::<User, Calculator>();
     let request_slot = CalculatorFixture::store_add_requests(&calculator);
     let reply = user.send(&Add { a: 1, b: 2 }).expect("the request is sent");

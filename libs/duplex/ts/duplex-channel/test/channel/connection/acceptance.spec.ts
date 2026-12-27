@@ -35,7 +35,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('client handshake decoding', () => {
-  it.each([false, true])('should_activate_once_when_a_nested_ack_matches_the_open (%s)', async (matches) => {
+  it.each([false, true])('should activate once when a nested ack matches the open (%s)', async (matches) => {
     const driver = new MemoryDriver();
     const { channelId, version, versions, core } = member.Login;
     const writer = new BinaryWriter();
@@ -88,7 +88,7 @@ describe('client handshake decoding', () => {
 
     channel.subscribeAck(onAck);
     await waitForSettlement();
-    if (channel.state.kind !== ConnectionStateKind.Init) throw new Error('expected an opening channel');
+    if (channel.state.kind !== ConnectionStateKind.Init) throw new Error('expected a handshake channel');
 
     const { id } = channel.state;
 
@@ -103,7 +103,7 @@ describe('client handshake decoding', () => {
 });
 
 describe('the acceptance of an Open', () => {
-  it('should_commit_ack_before_activation', async () => {
+  it('should commit ack before activation', async () => {
     const { driver, calculator } = await createProvider();
     const events = recordEvents(calculator);
     const random = vi.spyOn(driver, 'createRandomBytes').mockImplementation(() => {
@@ -138,7 +138,7 @@ describe('the acceptance of an Open', () => {
     driver.disconnect();
   });
 
-  it('should_cancel_an_ack_when_its_capacity_check_closes_the_channel', async () => {
+  it('should cancel an ack when its capacity check closes the channel', async () => {
     const { driver, calculator } = await createProvider();
     const events = recordEvents(calculator);
 
@@ -158,7 +158,7 @@ describe('the acceptance of an Open', () => {
     expect(takeKinds(driver)).not.toContain('Ack');
   });
 
-  it('should_keep_one_attempt_during_a_nested_open', async () => {
+  it('should keep one attempt during a nested open', async () => {
     const { driver, calculator } = await createProvider();
     const events = recordEvents(calculator);
     const random = vi.spyOn(driver, 'createRandomBytes').mockImplementationOnce(() => {
@@ -175,7 +175,7 @@ describe('the acceptance of an Open', () => {
     driver.disconnect();
   });
 
-  it('should_start_another_attempt_after_the_entropy_source_fails', async () => {
+  it('should start another attempt after the entropy source fails', async () => {
     const { driver, calculator } = await createProvider();
 
     vi.spyOn(driver, 'createRandomBytes').mockImplementationOnce(() => {
@@ -191,7 +191,7 @@ describe('the acceptance of an Open', () => {
     driver.disconnect();
   });
 
-  it('should_cancel_acceptance_on_disconnect', async () => {
+  it('should cancel acceptance on disconnect', async () => {
     const { driver, calculator } = await createProvider();
     const events = recordEvents(calculator);
 
@@ -207,7 +207,7 @@ describe('the acceptance of an Open', () => {
     expect(takeKinds(driver)).toEqual([]);
   });
 
-  it('should_cancel_a_blocked_ack_on_close', async () => {
+  it('should cancel a blocked ack on close', async () => {
     const { driver, calculator } = await createProvider();
     const events = recordEvents(calculator);
 
@@ -227,7 +227,7 @@ describe('the acceptance of an Open', () => {
     expect(driver.isOpen).toBe(false);
   });
 
-  it('should_receive_a_reply_while_submitting_ack', async () => {
+  it('should receive a reply while submitting ack', async () => {
     const { driver, calculator } = await createProvider();
     const submit = driver.submit.bind(driver);
 
@@ -245,7 +245,7 @@ describe('the acceptance of an Open', () => {
     driver.disconnect();
   });
 
-  it('should_replay_the_ack_of_an_open_repeated_while_submitting_it', async () => {
+  it('should replay the ack of an open repeated while submitting it', async () => {
     const { driver, calculator } = await createProvider();
     const events = recordEvents(calculator);
     const submit = driver.submit.bind(driver);
@@ -271,7 +271,7 @@ describe('the acceptance of an Open', () => {
   });
 
   it.each(['ack', 'first message'])(
-    'should_end_without_an_activation_event_after_disconnect_during_commit (%s)',
+    'should end without an activation event after disconnect during commit (%s)',
     async (mode) => {
       const { driver, transport, calculator } = await createProvider();
       const events = recordEvents(calculator);
@@ -301,7 +301,7 @@ describe('the acceptance of an Open', () => {
     }
   );
 
-  it('should_start_sending_preconnection_messages_before_the_ack_hook', async () => {
+  it('should start sending preconnection messages before the ack hook', async () => {
     const { driver, calculator } = await createProvider();
     const message = createProgress('x'.repeat(FullBatch.BYTES));
     const events: string[] = [];
@@ -337,7 +337,7 @@ describe('the acceptance of an Open', () => {
     }
   });
 
-  it.each(['pressure', 'disconnect'])('should_encode_an_ack_once_during_%s', async (mode) => {
+  it.each(['pressure', 'disconnect'])('should encode an ack once during %s', async (mode) => {
     const driver = new MemoryDriver();
     let encodedCount = 0;
 
@@ -360,7 +360,7 @@ describe('the acceptance of an Open', () => {
     const service = new ServiceChannel(startTransport(driver), {
       ...NO_CHECKS,
       codec: new InterruptingCodec(),
-      openHandlers: [{ routeOpen: connect }],
+      handshakeHandlers: [{ routeHandshake: connect }],
       routers: [new Directory()]
     });
     const { channelId, version, versions, handshake } = member.Login;

@@ -14,8 +14,10 @@ fn should_preserve_custom_and_borrowed_record_keys() {
             "custom"
         }
     }
+
     let entries = std::collections::BTreeMap::from([(Key, true)]);
     let borrowed = std::collections::BTreeMap::from([("custom", true)]);
+
     assert_eq!(
         Json::to_bytes(&entries).unwrap(),
         Json::to_bytes(&borrowed).unwrap()
@@ -26,9 +28,12 @@ fn should_preserve_custom_and_borrowed_record_keys() {
 fn should_check_enum_keys_and_values_at_the_effective_minor() {
     let entries = std::collections::BTreeMap::from([(ruler::Unit::Inch, true)]);
     let mut writer = Json::create_writer(Vec::new(), 0);
+
     assert!(Encode::<Json>::encode(&ruler::Unit::Inch, &mut writer).is_err());
     assert!(Encode::<Json>::encode(&entries, &mut writer).is_err());
+
     let mut writer = Json::create_writer(Vec::new(), 0);
+
     writer
         .write_at_minor(1, |writer| Encode::<Json>::encode(&entries, writer))
         .expect("available at 1");

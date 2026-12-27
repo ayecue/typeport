@@ -112,6 +112,6 @@ internal sealed class EndpointTable
                 failure.Add(error);
             }
         }
-        failure.ThrowIfFailed();
+        failure.ThrowOnFailure();
     }
 }

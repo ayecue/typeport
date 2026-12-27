@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { Migration } from './conversion.generated.js';
 import * as newer from './conversion.newer.generated.js';
 import * as older from './conversion.older.generated.js';
-
-class RuleConversion extends Migration {}
-
-const createTask = (level: older.Level): older.Task => new older.Task({ client: 'ada', level, legacy: 7, quiet: true });
+import { createTask, RuleConversion } from './support/conversion.js';
 
 describe('rule conversion', () => {
   it('should fill, copy and map fields going up', () => {

@@ -45,10 +45,7 @@ impl<E, I, F> ItemWriter<E, I, F> {
             return Err(failure.clone());
         }
 
-        let result = self
-            .response_state
-            .write_item(&self.item.encode_payload(&item))
-            .await;
+        let result = self.response_state.write_item(&self.item, &item).await;
 
         if let Err(error) = &result {
             self.failure = Some(error.clone());

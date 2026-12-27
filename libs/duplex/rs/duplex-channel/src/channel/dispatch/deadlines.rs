@@ -75,13 +75,20 @@ impl<D: Driver> DeadlineTimer<D> {
         let timer =
             scheduler.schedule_timeout(at.saturating_sub(scheduler.now()), Box::new(on_due));
 
-        self.deadline.replace(Some((at, timer)));
+        // A scheduler callback may already have scheduled an earlier exchange.
+        if self
+            .deadline
+            .borrow()
+            .as_ref()
+            .is_none_or(|(due, _)| at < *due)
+        {
+            self.deadline.replace(Some((at, timer)));
+        }
     }
 
-    pub(in crate::channel) fn handle_due<P: Peer>(
+    pub(in crate::channel) fn handle_due(
         &self,
         transport: &Rc<WeakEndpoint<D>>,
-        settings: &ChannelSettings,
         store: &ExchangeStore,
         mut reject: impl FnMut(EntryId),
         schedule_next: impl FnOnce(Duration),
@@ -94,9 +101,8 @@ impl<D: Driver> DeadlineTimer<D> {
         let due = store.deadlines().collect_due(now);
 
         for id in due {
-            if store.deadlines().recheck_due_entry(id, now, |type_id| {
-                Self::find_timeout::<P>(settings, type_id)
-            }) {
+            // Rejecting another exchange may have woken a handler and refreshed this one.
+            if store.deadlines().is_due(id, now) {
                 reject(id);
             }
         }

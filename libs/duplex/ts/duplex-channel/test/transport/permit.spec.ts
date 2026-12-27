@@ -12,7 +12,7 @@ import { TurnScheduler } from '../../../duplex-transport/test/support/scheduler.
 import { ping, pong } from '../support/transport/batches.js';
 
 describe('endpoint write permits', () => {
-  it('should_consume_the_permit_before_the_commit_callback_and_preserve_the_next_write', () => {
+  it('should consume the permit before the commit callback and preserve the next write', () => {
     const { attach, driver } = createEndpointTransport();
     const client = attach(Role.Client).writer;
     const provider = attach(Role.Provider).writer;
@@ -44,7 +44,7 @@ describe('endpoint write permits', () => {
     ]);
   });
 
-  it('should_keep_the_original_route_during_nested_admission_and_discard_only_once', () => {
+  it('should keep the original route during nested admission and discard only once', () => {
     const { attach, driver } = createEndpointTransport();
     const first = attach(Role.Client).writer;
     const other = attach(Role.Client, CHANNEL + 1).writer;
@@ -93,7 +93,7 @@ describe('endpoint write permits', () => {
       }
     ]
   ] satisfies [string, Role, Control][])(
-    'should_reject_%s_from_the_wrong_role_before_transition',
+    'should reject %s from the wrong role before transition',
     (_, role, control) => {
       const { attach, driver } = createEndpointTransport();
       const writer = attach(role).writer;
@@ -118,7 +118,7 @@ describe('endpoint write permits', () => {
     }
   );
 
-  it('should_reject_a_client_listen_with_the_batch_final_frame_flag', () => {
+  it('should reject a client listen with the batch final frame flag', () => {
     const { attach } = createEndpointTransport();
     const writer = attach(Role.Client).writer;
     const permit = writer.tryBegin(undefined, Bundle.COMMON, 0, NO_LIMIT)!;
@@ -129,7 +129,7 @@ describe('endpoint write permits', () => {
     expect(() => permit.commit()).toThrow(TypeError);
   });
 
-  it('should_reject_an_endpoint_fragment_containing_a_control_for_the_opposite_role', () => {
+  it('should reject an endpoint fragment containing a control for the opposite role', () => {
     const { attach } = createEndpointTransport();
     const writer = attach(Role.Client).writer;
     const permit = writer.tryBegin(undefined, Bundle.COMMON, 0, NO_LIMIT)!;
@@ -138,7 +138,7 @@ describe('endpoint write permits', () => {
     expect(() => permit.commit()).toThrow(TypeError);
   });
 
-  it('should_reject_partial_or_multiple_frames_without_leaking_bytes_or_a_writer_turn', () => {
+  it('should reject partial or multiple frames without leaking bytes or a writer turn', () => {
     const { attach, driver } = createEndpointTransport();
     const writer = attach(Role.Client).writer;
     const partial = writer.begin(CONNECTION, Bundle.COMMON, 0, NO_LIMIT);
@@ -155,7 +155,7 @@ describe('endpoint write permits', () => {
     expect(driver.take()).toEqual([]);
   });
 
-  it.each(['transition', 'listener'])('should_run_the_%s_before_resuming_an_interrupted_flush', (callback) => {
+  it.each(['transition', 'listener'])('should run the %s before resuming an interrupted flush', (callback) => {
     class FlushScheduler extends TurnScheduler {
       onSchedule?: () => void;
 

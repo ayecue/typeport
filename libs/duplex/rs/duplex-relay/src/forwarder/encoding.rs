@@ -21,7 +21,7 @@ impl RelayForwarder {
             .ok()
             .and(encoder.last_frame_start())?;
         let key = SliceKey::NoAlias(Route {
-            from: self.role.opposite(),
+            from: self.local_role.opposite(),
             channel: self.channel,
             connection: Some(connection),
         });
@@ -43,7 +43,7 @@ impl RelayForwarder {
 
         for inbound in slices {
             let route = Route {
-                from: self.role.opposite(),
+                from: self.local_role.opposite(),
                 channel: self.channel,
                 connection: inbound.connection,
             };

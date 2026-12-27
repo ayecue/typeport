@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
-import { BinaryPayloadCodec, type ResponseWriter } from '../../../src/index.js';
+import { BinaryPayloadCodec, type ResponseWriter, type RouteContext } from '../../../src/index.js';
 import { ChannelError } from '@typeport/duplex-transport';
 import { ErrorCode, Role } from '@typeport/duplex-core';
+import { IncomingFlow } from '../../../src/flows/inbound/flow.js';
 import * as client from '../../calculator.client.generated.js';
 import { Phase } from '../../calculator.provider.generated.js';
 import * as provider from '../../calculator.provider.generated.js';
@@ -22,6 +23,7 @@ import {
   zeroRandomValues
 } from '../../support/channel.js';
 import { encodeBody } from '../../support/frames.js';
+import { interruptFrameCopy } from '../../support/transport/encoding.js';
 import { addResponse, progressFrame } from '../../support/order.js';
 import {
   BatchCounter,
@@ -37,7 +39,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('streams', () => {
-  it('should_reject_a_response_item_sent_while_a_peer_close_aborts_another_request', async ({ onTestFinished }) => {
+  it('should reject a response item sent while a peer close aborts another request', async ({ onTestFinished }) => {
     const { scheduler, calculator, driver } = await createConnectedProvider();
 
     onTestFinished(() => driver.disconnect());
@@ -86,7 +88,7 @@ describe('streams', () => {
     expect(driver.take().flatMap(({ frames }) => frames.map(({ kind }) => kind))).toEqual([FrameKind.Listen]);
   });
 
-  it('should_discard_a_message_item_before_dispatching_a_peer_close', async () => {
+  it('should discard a message item before dispatching a peer close', async () => {
     const codec = new BinaryPayloadCodec();
     const { scheduler, user, driver } = await createConnectedClient({ ...NO_CHECKS, codec });
     const { response, stream } = user.send(new client.Sum());
@@ -125,7 +127,33 @@ describe('streams', () => {
     driver.disconnect();
   });
 
-  it('should_discard_a_message_item_after_a_reply_during_encoding', async () => {
+  it.each(['encoding', 'publication'])(
+    'should report the disconnect that revokes a stream write during %s',
+    async (step) => {
+      const codec = new BinaryPayloadCodec();
+      const { user, driver } = await createConnectedClient({ ...NO_CHECKS, codec });
+      const { response, stream } = user.send(new client.Sum());
+
+      await settle();
+      driver.take();
+
+      const encode = codec.encodeSegment.bind(codec);
+
+      vi.spyOn(codec, 'encodeSegment').mockImplementationOnce((...args) => {
+        encode(...args);
+        if (step === 'encoding') return driver.disconnect();
+
+        interruptFrameCopy(args[3], () => driver.disconnect());
+      });
+
+      const error = ChannelError.createChannelEnd(ErrorCode.ConnectionLoss);
+
+      await Promise.all([expect(response).rejects.toEqual(error), expect(stream.send(3n)).rejects.toEqual(error)]);
+      expect(driver.take()).toEqual([]);
+    }
+  );
+
+  it.each(['admission', 'encoding'])('should discard a message item after a reply during %s', async (step) => {
     const codec = new BinaryPayloadCodec();
     const { user, driver } = await createConnectedClient({ ...NO_CHECKS, codec });
     const { response, stream } = user.send(new client.Sum());
@@ -134,22 +162,33 @@ describe('streams', () => {
     driver.take();
 
     const encode = codec.encodeSegment.bind(codec);
+    const encodeSegment = vi.spyOn(codec, 'encodeSegment');
+    const reply = () => driver.deliver(Role.Client, CONNECTION, addResponse());
 
-    vi.spyOn(codec, 'encodeSegment').mockImplementationOnce((...args) => {
-      encode(...args);
-      driver.deliver(Role.Client, CONNECTION, addResponse());
-    });
+    if (step === 'admission') {
+      vi.spyOn(driver, 'getQueuedBytes').mockImplementationOnce(() => {
+        reply();
+
+        return driver.queuedBytes;
+      });
+    } else {
+      encodeSegment.mockImplementationOnce((...args) => {
+        encode(...args);
+        reply();
+      });
+    }
 
     const write = expect(stream.send(3n)).rejects.toEqual(ChannelError.createChannelEnd(ErrorCode.ClosedChannel));
 
     await expect(response).resolves.toBe(3n);
     await write;
+    expect(encodeSegment).toHaveBeenCalledTimes(step === 'admission' ? 0 : 1);
     await waitForSettlement();
     expect(driver.take()).toEqual([]);
     driver.disconnect();
   });
 
-  it('should_discard_a_response_item_after_a_cancel_during_encoding', async () => {
+  it.each(['encoding', 'publication'])('should discard a response item after a cancel during %s', async (step) => {
     const codec = new BinaryPayloadCodec();
     const { calculator, driver } = await createConnectedProvider({ ...NO_CHECKS, codec });
     const counter = new Counter();
@@ -160,7 +199,12 @@ describe('streams', () => {
       .mockImplementationOnce(encode)
       .mockImplementationOnce((...args) => {
         encode(...args);
-        driver.deliver(Role.Provider, CONNECTION, { kind: FrameKind.Cancel, id: 0 });
+
+        const cancel = () => driver.deliver(Role.Provider, CONNECTION, { kind: FrameKind.Cancel, id: 0 });
+
+        if (step === 'encoding') return cancel();
+
+        interruptFrameCopy(args[3], cancel);
       });
     driver.deliver(Role.Provider, CONNECTION, {
       kind: FrameKind.Message,
@@ -177,7 +221,7 @@ describe('streams', () => {
     driver.disconnect();
   });
 
-  it('should_complete_send_all_when_the_last_item_exhausts_credit', async () => {
+  it('should complete send all when the last item exhausts credit', async () => {
     const { user, link } = await createConnectedChannels();
     const { stream, response } = user.send(new client.Sum());
 
@@ -189,7 +233,7 @@ describe('streams', () => {
     await expect(response).resolves.toBe(7n);
   });
 
-  it('should_stop_iterating_when_blocked_send_all_is_cancelled', async () => {
+  it('should stop iterating when blocked send all is cancelled', async () => {
     const { user } = await createConnectedChannels();
     const { stream, response } = user.send(new client.Sum());
     const items = [1n, 2n, 3n].values();
@@ -201,7 +245,153 @@ describe('streams', () => {
     expect(items.next().value).toBe(3n);
   });
 
-  it('should_exclude_response_credit_waits_from_the_send_all_timeout', async () => {
+  it('should time out from the last item when the iterator continues working after its final yield', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+
+    const link = new MemoryLink();
+    const user = new client.UserChannel(link.clientTransport, STREAM_OPTIONS);
+    const calculator = new provider.CalculatorChannel(link.providerTransport, STREAM_OPTIONS);
+    const abort = vi.fn();
+    const items = function* () {
+      yield 1;
+      vi.advanceTimersByTime(900);
+      yield 2;
+      vi.advanceTimersByTime(600);
+    };
+
+    calculator.use(
+      new (class extends provider.CalculatorRouter {
+        override async handleCount(
+          _message: provider.Count,
+          stream: ResponseWriter<Phase, number>,
+          _next: unknown,
+          context: RouteContext
+        ): Promise<bigint> {
+          context.signal.addEventListener('abort', abort);
+          stream.start(Phase.Active);
+          await stream.sendAll(items());
+
+          return new Promise(() => undefined);
+        }
+      })()
+    );
+    link.deliver();
+
+    const stream = user.send(new client.Count({ to: 2 }));
+
+    link.deliver();
+    await vi.advanceTimersByTimeAsync(0);
+    link.deliver();
+    await expect(stream.next()).resolves.toEqual({ done: false, value: 1 });
+    await expect(stream.next()).resolves.toEqual({ done: false, value: 2 });
+    vi.advanceTimersByTime(399);
+    expect(abort).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(abort).toHaveBeenCalledOnce();
+    link.deliver();
+    await expect(stream.end()).rejects.toEqual(ChannelError.reject(ErrorCode.Timeout));
+  });
+
+  it('should skip a request cancelled by another timeout in the same pass', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+
+    const { calculator, driver } = await createConnectedProvider();
+    const deadlines = vi.spyOn(IncomingFlow.prototype, 'handleDeadline');
+    const signals: AbortSignal[] = [];
+
+    calculator.use(
+      new (class extends provider.CalculatorRouter {
+        override handleCount(
+          _message: provider.Count,
+          _writer: ResponseWriter<Phase, number>,
+          _next: unknown,
+          context: RouteContext
+        ): Promise<bigint> {
+          signals.push(context.signal);
+
+          return new Promise(() => undefined);
+        }
+      })()
+    );
+
+    const frames = [0, 1].map((id) => ({
+      kind: FrameKind.Message as const,
+      typeId: client.Count.id,
+      id,
+      body: encodeBody(new client.Count({ to: 1 }))
+    }));
+
+    driver.deliver(Role.Provider, CONNECTION, ...frames);
+    await settle();
+    expect(signals).toHaveLength(2);
+    signals[0]!.addEventListener('abort', () => {
+      driver.deliver(Role.Provider, CONNECTION, { kind: FrameKind.Cancel, id: 1 });
+    });
+    vi.advanceTimersByTime(1000);
+    expect(signals[1]!.aborted).toBe(true);
+    expect(deadlines).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+    driver.disconnect();
+  });
+
+  it('should suspend the timer until credit permits the last pending response item', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+
+    const link = new MemoryLink();
+    const options = { ...NO_CHECKS, streamWindow: 1 };
+    const user = new client.UserChannel(link.clientTransport, options);
+    const calculator = new provider.CalculatorChannel(link.providerTransport, options);
+    const abort = vi.fn();
+
+    calculator.use(
+      new (class extends provider.CalculatorRouter {
+        override async handleCount(
+          _message: provider.Count,
+          writer: ResponseWriter<Phase, number>,
+          _next: unknown,
+          context: RouteContext
+        ): Promise<bigint> {
+          context.signal.addEventListener('abort', abort);
+          writer.start(Phase.Active);
+          await writer.send(1);
+          await Promise.all([writer.send(2), writer.send(3), writer.send(4)]);
+
+          return new Promise(() => undefined);
+        }
+      })()
+    );
+    link.deliver();
+
+    const stream = user.send(new client.Count({ to: 4 }));
+
+    link.deliver();
+    await vi.advanceTimersByTimeAsync(200);
+    await expect(stream.next()).resolves.toEqual({ done: false, value: 1 });
+    link.deliver();
+    await vi.advanceTimersByTimeAsync(999);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(vi.getTimerCount()).toBe(0);
+    link.deliver();
+    await expect(stream.next()).resolves.toEqual({ done: false, value: 2 });
+    link.deliver();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(abort).not.toHaveBeenCalled();
+    link.deliver();
+    await expect(stream.next()).resolves.toEqual({ done: false, value: 3 });
+    link.deliver();
+    await vi.advanceTimersByTimeAsync(999);
+    expect(abort).not.toHaveBeenCalled();
+    link.deliver();
+    await expect(stream.next()).resolves.toEqual({ done: false, value: 4 });
+    vi.advanceTimersByTime(1);
+    expect(abort).toHaveBeenCalledOnce();
+    link.deliver();
+    await expect(stream.end()).rejects.toEqual(ChannelError.reject(ErrorCode.Timeout));
+  });
+
+  it('should exclude response credit waits from the send all timeout', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
 
     const link = new MemoryLink();
@@ -224,7 +414,7 @@ describe('streams', () => {
     await expect(stream.end()).resolves.toBe(3n);
   });
 
-  it('should_wake_concurrent_inbox_readers_in_order', async () => {
+  it('should wake concurrent inbox readers in order', async () => {
     const { user, link } = await createConnectedChannels();
     const stream = user.send(new client.Count({ to: 2 }));
     const reads = Promise.all([stream.next(), stream.next(), stream.next()]);
@@ -237,7 +427,7 @@ describe('streams', () => {
     ]);
   });
 
-  it('should_skip_credit_when_draining_a_completed_response', async () => {
+  it('should skip credit when draining a completed response', async () => {
     const { link, user } = await createConnectedChannels();
     const stream = user.send(new client.Count({ to: WINDOW }));
 
@@ -250,7 +440,7 @@ describe('streams', () => {
     expect(link.deliveredBatches).toHaveLength(batches);
   });
 
-  it('should_deliver_response_start_items_and_end_in_order', async () => {
+  it('should deliver response start items and end in order', async () => {
     const { link, user } = await createConnectedChannels();
     const stream = user.send(new client.Count({ to: 3 }));
 
@@ -264,7 +454,7 @@ describe('streams', () => {
     expect(await stream.end()).toBe(6n);
   });
 
-  it('should_limit_response_items_to_the_window_plus_consumed_items', async () => {
+  it('should limit response items to the window plus consumed items', async () => {
     const { link, user, counter } = await createConnectedChannels();
     const stream = user.send(new client.Count({ to: WINDOW * 4 }));
 
@@ -279,7 +469,7 @@ describe('streams', () => {
     expect(counter.sentItems.length).toBe(WINDOW + WINDOW / 2);
   });
 
-  it('should_preserve_credit_after_partial_consumption', async () => {
+  it('should preserve credit after partial consumption', async () => {
     const { link, user, counter } = await createConnectedChannels();
     const stream = user.send(new client.Count({ to: WINDOW * 4 }));
 
@@ -296,7 +486,7 @@ describe('streams', () => {
     expect(counter.sentItems).toHaveLength(WINDOW + WINDOW / 2);
   });
 
-  it('should_cancel_the_stream_and_handler_on_early_iteration_exit', async () => {
+  it('should cancel the stream and handler on early iteration exit', async () => {
     const { link, user, counter } = await createConnectedChannels();
     const stream = user.send(new client.Count({ to: WINDOW * 4 }));
 
@@ -307,7 +497,7 @@ describe('streams', () => {
     await expect(stream.end()).rejects.toEqual(ChannelError.reject(ErrorCode.Cancellation));
   });
 
-  it('should_respond_to_streamed_request_items', async () => {
+  it('should respond to streamed request items', async () => {
     const { link, user } = await createConnectedChannels();
     const { stream, response } = user.send(new client.Sum());
     const sendTerms = (async () => {
@@ -321,7 +511,7 @@ describe('streams', () => {
     await expect(response).resolves.toBe(15n);
   });
 
-  it('should_send_all_response_items_as_the_receiver_consumes_them', async () => {
+  it('should send all response items as the receiver consumes them', async () => {
     const link = new MemoryLink();
     const user = new client.UserChannel(link.clientTransport, STREAM_OPTIONS);
 
@@ -342,7 +532,7 @@ describe('streams', () => {
     expect(await stream.end()).toBe(BigInt((to * (to + 1)) / 2));
   });
 
-  it('should_send_all_request_items_across_multiple_windows', async () => {
+  it('should send all request items across multiple windows', async () => {
     const { link, user } = await createConnectedChannels();
     const count = WINDOW * 3;
     const { stream, response } = user.send(new client.Sum());
@@ -354,7 +544,7 @@ describe('streams', () => {
     await expect(response).resolves.toBe(BigInt(count));
   });
 
-  it('should_end_a_queued_request_stream_after_send', async () => {
+  it('should end a queued request stream after send', async () => {
     const link = new MemoryLink();
     const user = new client.UserChannel(link.clientTransport, NO_CHECKS);
 
@@ -370,7 +560,7 @@ describe('streams', () => {
     await expect(response).resolves.toBe(0n);
   });
 
-  it('should_wait_for_more_credit_after_exhausting_initial_credit', async () => {
+  it('should wait for more credit after exhausting initial credit', async () => {
     const { link, user } = await createConnectedChannels();
     const { stream, response } = user.send(new client.Sum());
 
@@ -392,7 +582,7 @@ describe('streams', () => {
     await expect(response).resolves.toBe(2n);
   });
 
-  it('should_reject_items_above_the_credit_wait_queue_limit', async () => {
+  it('should reject items above the credit wait queue limit', async () => {
     const { user } = await createConnectedChannels();
     const { stream } = user.send(new client.Sum());
     const pendingWrites = Array.from({ length: 1 + 4096 }, () => stream.send(1n));
@@ -402,7 +592,7 @@ describe('streams', () => {
     for (const send of pendingWrites) send.catch(() => undefined);
   });
 
-  it('should_defer_stream_end_until_items_waiting_for_credit_are_sent', async () => {
+  it('should defer stream end until items waiting for credit are sent', async () => {
     const { link, user } = await createConnectedChannels();
     const { stream, response } = user.send(new client.Sum());
     const sends = Array.from({ length: WINDOW + 3 }, () => stream.send(1n));
@@ -414,7 +604,7 @@ describe('streams', () => {
     await expect(response).resolves.toBe(BigInt(WINDOW + 3));
   });
 
-  it('should_reject_duplicate_stream_end_and_writes_after_end', async () => {
+  it('should reject duplicate stream end and writes after end', async () => {
     const { user } = await createConnectedChannels();
     const { stream } = user.send(new client.Sum());
     const endResult = stream.end(undefined);
@@ -424,7 +614,7 @@ describe('streams', () => {
     await endResult;
   });
 
-  it('should_fail_handlers_that_send_items_before_response_start', async () => {
+  it('should fail handlers that send items before response start', async () => {
     const link = new MemoryLink();
     const user = new client.UserChannel(link.clientTransport, NO_CHECKS);
 
@@ -445,7 +635,7 @@ describe('streams', () => {
     await expect(stream.end()).rejects.toEqual(ChannelError.reject(ErrorCode.HandlerFailure));
   });
 
-  it('should_fail_streams_on_connection_loss', async () => {
+  it('should fail streams on connection loss', async () => {
     const { link, user, calculator } = await createConnectedChannels();
     const stream = user.send(new client.Count({ to: WINDOW * 4 }));
 

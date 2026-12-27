@@ -4,15 +4,15 @@ using Typeport.Duplex.TestSupport.Calculator.Provider;
 
 namespace Typeport.Duplex.Tests.Pressure;
 
-public abstract class DeadlineSetup
+internal sealed class DeadlineSetup
 {
-    private protected readonly Hub hub;
-    private protected readonly Handlers handlers = new();
-    private protected readonly MeasuredDriver driver = new();
-    private protected readonly Transport transport;
-    private protected long timestamp;
+    internal readonly Hub hub;
+    internal readonly Handlers handlers = new();
+    internal readonly MeasuredDriver driver = new();
+    internal readonly Transport transport;
+    internal long timestamp;
 
-    private protected DeadlineSetup()
+    internal DeadlineSetup()
     {
         hub = new Hub(() => 0, () => timestamp);
         transport = new Transport(hub, driver);
@@ -26,7 +26,7 @@ public abstract class DeadlineSetup
         hub.RunReadyWork();
     }
 
-    private protected static byte[] EncodeRequest(params string[] logs) =>
+    internal static byte[] EncodeRequest(params string[] logs) =>
         TestFrames.Encode(
             Calculation.Definition.ChannelId,
             Role.Client,
@@ -47,7 +47,7 @@ public abstract class DeadlineSetup
             }
         );
 
-    private protected sealed class MeasuredDriver : TestDriver, IQueuingDriver
+    internal sealed class MeasuredDriver : TestDriver, IQueuedBytes
     {
         public override string Name => "measured";
 

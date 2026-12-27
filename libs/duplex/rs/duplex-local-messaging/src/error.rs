@@ -5,5 +5,5 @@ pub enum PortError {
     #[error("local receiver closed: {0}")]
     Closed(ErrorCode),
     #[error("local receiver rejected the batch: {0}")]
-    Rejected(ErrorCode),
+    Rejection(ErrorCode),
 }

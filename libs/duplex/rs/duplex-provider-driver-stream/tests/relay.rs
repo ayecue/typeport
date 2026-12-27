@@ -1,6 +1,6 @@
 use duplex_channel::{ChannelOptions, SendOptions};
 use duplex_core::{ErrorCode, Role};
-use duplex_strategy_snapshot::{SnapshotLimits, SnapshotOptions, Snapshots};
+use duplex_strategy_snapshot::{SnapshotLimits, SnapshotOptions, SnapshotStrategy};
 use duplex_test_support::fixtures::calculator_provider::CalculatorRouter;
 use duplex_test_support::fixtures::{Adder, calculator_client, calculator_provider};
 use duplex_test_support::local::LocalRuntime;
@@ -52,14 +52,14 @@ fn should_pause_the_coalesced_tail_until_the_relay_receipt() {
         peer.write_all(&bytes[1..]).await.unwrap();
         peer.shutdown().await.unwrap();
 
-        let first = timeout(DEADLINE, receiver.receive_pending())
+        let first = timeout(DEADLINE, receiver.take_pending())
             .await
             .unwrap()
             .unwrap();
 
         assert!(first.bytes().len() > 256);
         assert!(
-            timeout(SETTLE_DELAY, transport.driver().disconnect_event())
+            timeout(SETTLE_DELAY, transport.driver().await_disconnect())
                 .await
                 .is_err()
         );
@@ -71,7 +71,7 @@ fn should_pause_the_coalesced_tail_until_the_relay_receipt() {
             .unwrap();
 
         assert!(next.len() < 256);
-        timeout(DEADLINE, transport.driver().disconnect_event())
+        timeout(DEADLINE, transport.driver().await_disconnect())
             .await
             .unwrap();
         timeout(DEADLINE, task).await.unwrap().unwrap();
@@ -206,7 +206,9 @@ fn should_relay_ordered_events_and_periodic_snapshots() {
             update_bytes: 256_000,
         };
 
-        source.register_strategy(Snapshots::new(limits)).unwrap();
+        source
+            .register_strategy(SnapshotStrategy::new(limits))
+            .unwrap();
 
         let options = SnapshotOptions {
             limits,
@@ -223,7 +225,7 @@ fn should_relay_ordered_events_and_periodic_snapshots() {
         let delivery = observer.delivery().unwrap();
 
         delivery
-            .bind::<client::Position, Snapshots>(options)
+            .bind::<client::Position, SnapshotStrategy>(options)
             .unwrap();
 
         let world = "w".repeat(1_048_576);
@@ -235,13 +237,13 @@ fn should_relay_ordered_events_and_periodic_snapshots() {
             })
             .unwrap();
         delivery
-            .offer(&client::Position {
+            .submit(&client::Position {
                 entity_id: 1,
                 text: "old".into(),
             })
             .unwrap();
         delivery
-            .offer(&client::Position {
+            .submit(&client::Position {
                 entity_id: 1,
                 text: position.as_str().into(),
             })
@@ -261,7 +263,10 @@ fn should_relay_ordered_events_and_periodic_snapshots() {
 
         assert_eq!(observer.send(&request).unwrap().await, Ok(3));
 
-        let stats = source.delivery_stats::<Snapshots>().unwrap().unwrap();
+        let stats = source
+            .delivery_stats::<SnapshotStrategy>()
+            .unwrap()
+            .unwrap();
 
         assert_eq!(
             (stats.replaced, stats.committed, stats.pending_bytes),
@@ -289,7 +294,7 @@ fn should_schedule_snapshots_over_an_encrypted_relay() {
         let (reader, writer) = tokio::io::split(near);
         let monitoring = TransportOptions::new()
             .with_metrics()
-            .with_logging(LogLevel::Information, 2)
+            .with_logger(LogLevel::Information, 2)
             .unwrap();
         let source = ClientStream::prepare(
             reader,
@@ -354,12 +359,14 @@ fn should_schedule_snapshots_over_an_encrypted_relay() {
             update_bytes: 50_000,
         };
 
-        source.register_strategy(Snapshots::new(limits)).unwrap();
+        source
+            .register_strategy(SnapshotStrategy::new(limits))
+            .unwrap();
 
         let delivery = observer.delivery().unwrap();
 
         delivery
-            .bind::<client::Position, Snapshots>(SnapshotOptions {
+            .bind::<client::Position, SnapshotStrategy>(SnapshotOptions {
                 limits,
                 interval: None,
                 max_age: Duration::from_secs(10),
@@ -395,7 +402,7 @@ fn should_schedule_snapshots_over_an_encrypted_relay() {
 
         for entity_id in 0..4 {
             delivery
-                .offer(&client::Position {
+                .submit(&client::Position {
                     entity_id,
                     text: text[..40_000].into(),
                 })
@@ -429,7 +436,7 @@ fn should_schedule_snapshots_over_an_encrypted_relay() {
 
         assert_eq!(
             source
-                .delivery_stats::<Snapshots>()
+                .delivery_stats::<SnapshotStrategy>()
                 .unwrap()
                 .unwrap()
                 .pending_bytes,

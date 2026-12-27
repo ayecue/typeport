@@ -66,7 +66,7 @@ export class IncomingFlowTable {
     return this.#size - this.#readyCount;
   }
 
-  countWaitingForCredit(): number {
+  countAwaitingCredit(): number {
     let count = 0;
 
     for (const flow of this.#dense) if (flow?.itemWriter?.isWaitingForCredit === true) count++;

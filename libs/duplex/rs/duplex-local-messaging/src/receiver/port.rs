@@ -23,7 +23,7 @@ impl PortReceiver {
     }
 
     /// Dropping the batch before acknowledgement closes this direction.
-    pub async fn receive_pending(&mut self) -> Option<ReceivedBatch<'_>> {
+    pub async fn take_pending(&mut self) -> Option<ReceivedBatch<'_>> {
         let bytes = poll_fn(|cx| self.0.poll_receive(cx)).await?;
 
         Some(ReceivedBatch::new(self, bytes))

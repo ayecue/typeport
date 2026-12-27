@@ -46,7 +46,7 @@ internal static class StopSetup
     {
         Assert.Equal(ErrorCode.ConnectionLoss, driver.Transport.EndReason);
         var final = ReadMetrics(driver);
-        Assert.Equal(TransportPhase.Ended, final.Phase);
+        Assert.Equal(TransportPhase.End, final.Phase);
         Assert.Equal(ErrorCode.ConnectionLoss, final.EndReason);
         Assert.Equal(failure, final.Failure);
         Assert.NotNull(final.Gauges);

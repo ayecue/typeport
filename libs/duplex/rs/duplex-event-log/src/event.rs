@@ -1,5 +1,5 @@
 use duplex_core::{ErrorCode, Role};
-use duplex_transport::{EventKind, OpeningState, TransportEnd};
+use duplex_transport::{EventKind, HandshakeState, TransportEnd};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum LogLevel {
@@ -11,19 +11,19 @@ pub enum LogLevel {
 impl LogEvent {
     pub fn level(self) -> LogLevel {
         match self.kind {
-            EventKind::TransportEnded(TransportEnd {
+            EventKind::TransportEnd(TransportEnd {
                 reason: ErrorCode::ClosedChannel,
                 failure: None,
             })
-            | EventKind::SessionActivated { .. }
-            | EventKind::SessionEnded(_)
-            | EventKind::Recovered => LogLevel::Information,
-            EventKind::ChannelClosed(ErrorCode::Overload)
-            | EventKind::TransportEnded(_)
-            | EventKind::OpeningFailed(_)
-            | EventKind::HandshakeRefused(_)
-            | EventKind::Unhealthy => LogLevel::Warning,
-            EventKind::ChannelClosed(_) => LogLevel::Information,
+            | EventKind::SessionActivation { .. }
+            | EventKind::SessionEnd(_)
+            | EventKind::HealthRecovery => LogLevel::Information,
+            EventKind::ChannelClosure(ErrorCode::Overload)
+            | EventKind::TransportEnd(_)
+            | EventKind::HandshakeFailure(_)
+            | EventKind::HandshakeRefusal(_)
+            | EventKind::HealthDegradation => LogLevel::Warning,
+            EventKind::ChannelClosure(_) => LogLevel::Information,
         }
     }
 }
@@ -35,5 +35,9 @@ pub struct LogEvent {
     pub channel: Option<u32>,
     pub role: Option<Role>,
     pub session: Option<u64>,
-    pub phase: Option<OpeningState>,
+    pub phase: Option<HandshakeState>,
 }
+
+#[cfg(test)]
+#[path = "tests/event.rs"]
+mod tests;

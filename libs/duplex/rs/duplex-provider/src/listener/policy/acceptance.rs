@@ -43,7 +43,7 @@ impl<Pr: Protocol> Listener<Pr> {
         self.replay.store(open_id, &acknowledgment.control);
 
         match transition.commit(&acknowledgment.control, &acknowledgment.proposal) {
-            Commit::Installed | Commit::Stale => None,
+            Commit::Valid | Commit::Stale => None,
             Commit::WaitForCapacity => Some(acknowledgment),
             Commit::EncodingFailure => {
                 let refusal = EncodedRefusal::new(ErrorCode::MalformedMessage);

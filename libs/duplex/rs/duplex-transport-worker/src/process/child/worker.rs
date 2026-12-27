@@ -3,7 +3,7 @@ use std::future::Future;
 use std::io;
 use std::process::ExitCode;
 
-use duplex_transport::{DriverRoles, Transport};
+use duplex_transport::{DriverCapabilities, Transport};
 use duplex_transport_stream::{StreamDriver, StreamFamily};
 use tokio::io::{AsyncRead, AsyncWrite};
 
@@ -52,7 +52,7 @@ impl Worker {
     /// Setup registers endpoints synchronously. Its returned future runs only after startup.
     pub fn serve<R, F, Fut, E>(self, roles: R, setup: F) -> ExitCode
     where
-        R: DriverRoles<Family = StreamFamily>,
+        R: DriverCapabilities<TransportKind = StreamFamily>,
         F: FnOnce(&Transport<StreamDriver<R>>) -> Result<Fut, E>,
         Fut: Future<Output = Result<(), E>>,
         E: Display,
@@ -85,14 +85,14 @@ impl Worker {
         setup: F,
     ) -> ExitCode
     where
-        R: DriverRoles<Family = StreamFamily>,
+        R: DriverCapabilities<TransportKind = StreamFamily>,
         F: FnOnce(&Transport<StreamDriver<R>>) -> Result<Fut, E>,
         Fut: Future<Output = Result<(), E>>,
         E: Display,
     {
         self.run(
             move |options| {
-                Ok(StreamDriver::prepare_named(
+                Ok(StreamDriver::prepare_with_name(
                     roles, TRANSPORT, reader, writer, options,
                 ))
             },

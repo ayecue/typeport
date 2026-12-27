@@ -7,8 +7,10 @@ pub struct TokioTimer(JoinHandle<()>);
 
 impl TokioTimer {
     pub(super) fn start_interval(interval: Duration, task: Box<dyn Fn()>) -> Self {
+        let first = time::Instant::now() + interval;
+
         Self(task::spawn_local(async move {
-            let mut ticks = time::interval_at(time::Instant::now() + interval, interval);
+            let mut ticks = time::interval_at(first, interval);
 
             ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
 
@@ -20,8 +22,10 @@ impl TokioTimer {
     }
 
     pub(super) fn start_timeout(delay: Duration, task: Box<dyn FnOnce()>) -> Self {
+        let sleep = time::sleep(delay);
+
         Self(task::spawn_local(async move {
-            time::sleep(delay).await;
+            sleep.await;
             task();
         }))
     }

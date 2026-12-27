@@ -187,7 +187,7 @@ impl PeerCloseFixture {
     }
 
     pub async fn wait_for_disconnect(&self) {
-        tokio::time::timeout(DEADLINE, self.transport.driver().disconnect_event())
+        tokio::time::timeout(DEADLINE, self.transport.driver().await_disconnect())
             .await
             .expect("the disconnect is signalled");
     }

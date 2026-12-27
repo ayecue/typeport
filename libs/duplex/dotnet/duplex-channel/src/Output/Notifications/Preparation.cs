@@ -49,15 +49,15 @@ internal sealed class NotificationPreparation
     public byte[]? ConvertToMinor(
         ChannelLifecycle sessions,
         ActiveSession session,
-        QueuedMessage queued,
+        QueuedMessage queuedMessage,
         ushort localMinor
     )
     {
-        var reader = new BinaryReader(queued.Body) { Minor = localMinor };
-        var message = codec.DecodeMessage(queued.Type, reader);
+        var reader = new BinaryReader(queuedMessage.Body) { Minor = localMinor };
+        var message = codec.DecodeMessage(queuedMessage.Type, reader);
         reader.VerifyEnd();
         return sessions.IsCurrent(session)
-            ? Encode(queued.Type, queued.Description, message, session.Protocol.Minor)
+            ? Encode(queuedMessage.Type, queuedMessage.Description, message, session.Protocol.Minor)
             : null;
     }
 }

@@ -574,6 +574,44 @@ fn should_release_stream_capacity_on_send_cancellation() {
 }
 
 #[test]
+fn should_honor_a_lone_stream_grant_when_a_sibling_starts_writing() {
+    let (user, calculator, queue) = OverloadFixture::create_pair();
+    let _exchanges = StreamFixture::store_sum_exchanges(&calculator);
+
+    queue.deliver();
+
+    let (mut first, _first_sum) = user.send(&Sum {}).unwrap();
+    let (mut second, _second_sum) = user.send(&Sum {}).unwrap();
+
+    queue.deliver();
+    queue.stall(Role::Client, OverloadFixture::MAX_BUFFERED_BYTES);
+
+    let mut second_item = pin!(second.send(&2));
+
+    {
+        let mut first_item = pin!(first.send(&1));
+
+        assert!(Executor::poll(&mut first_item).is_pending());
+        queue.resume(Role::Client);
+        queue.notify_capacity(Role::Client);
+
+        // The only waker was removed to grant first_item. Its sibling must still wait.
+        assert!(Executor::poll(&mut second_item).is_pending());
+        queue.notify_capacity(Role::Client);
+        assert_eq!(Executor::poll(&mut first_item), Poll::Ready(Ok(())));
+    }
+
+    queue.notify_capacity(Role::Client);
+
+    let mut next = pin!(first.send(&3));
+
+    assert!(Executor::poll(&mut next).is_pending());
+    assert_eq!(Executor::poll(&mut second_item), Poll::Ready(Ok(())));
+    queue.notify_capacity(Role::Client);
+    assert_eq!(Executor::poll(&mut next), Poll::Ready(Ok(())));
+}
+
+#[test]
 fn should_rotate_stream_and_response_grants() {
     use duplex_test_support::fixtures::calculator_provider as provider;
 

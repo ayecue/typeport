@@ -13,12 +13,12 @@ fn should_reject_a_second_batch_without_running_its_callback_or_saving_it() {
     let (_, mut receiver) = task.split();
     let commits = Cell::new(0);
     let commit = || commits.update(|n| n + 1);
-    let overload = PortError::Rejected(ErrorCode::Overload);
+    let overload = PortError::Rejection(ErrorCode::Overload);
 
     relay.sender.try_send(vec![1], commit).unwrap();
     assert_eq!(relay.sender.try_send(vec![2], commit), Err(overload));
 
-    let first = Task::complete(receiver.receive_pending()).unwrap();
+    let first = Task::complete(receiver.take_pending()).unwrap();
 
     assert_eq!(first.bytes(), [1]);
     assert_eq!(relay.sender.try_send(vec![3], commit), Err(overload));
@@ -40,7 +40,7 @@ fn should_deliver_one_close_batch_after_acknowledgement() {
         Err(PortError::Closed(ErrorCode::ConnectionLoss))
     );
 
-    let first = Task::complete(receiver.receive_pending()).unwrap();
+    let first = Task::complete(receiver.take_pending()).unwrap();
 
     assert_eq!(first.bytes(), [1]);
     first.acknowledge();
@@ -55,7 +55,7 @@ fn should_discard_the_close_batch_on_drop_without_acknowledgement() {
 
     relay.sender.try_send(vec![1], || {}).unwrap();
 
-    let receipt = Task::complete(receiver.receive_pending()).unwrap();
+    let receipt = Task::complete(receiver.take_pending()).unwrap();
 
     relay.sender.close(vec![2]);
     drop(receipt);

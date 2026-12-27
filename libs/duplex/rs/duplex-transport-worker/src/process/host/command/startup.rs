@@ -1,7 +1,7 @@
 use std::io;
 use std::process::Stdio;
 
-use duplex_transport::{DriverRoles, Transport};
+use duplex_transport::{DriverCapabilities, Transport};
 use duplex_transport_stream::{StreamDriver, StreamFamily};
 use tokio::io::AsyncRead;
 
@@ -11,7 +11,7 @@ use crate::process::host::{PreparedProcess, ProcessThread};
 
 impl Command {
     /// The child is owned immediately; its transport remains inert through registration.
-    pub fn prepare<R: DriverRoles<Family = StreamFamily>>(
+    pub fn prepare<R: DriverCapabilities<TransportKind = StreamFamily>>(
         self,
         roles: R,
     ) -> io::Result<PreparedProcess<StreamDriver<R>>> {
@@ -36,7 +36,10 @@ impl Command {
     }
 
     /// `setup` and the transport run on the new thread's current-thread runtime and `LocalSet`.
-    pub fn spawn_on_thread<R: DriverRoles<Family = StreamFamily> + Send, S: 'static>(
+    pub fn spawn_on_thread<
+        R: DriverCapabilities<TransportKind = StreamFamily> + Send,
+        S: 'static,
+    >(
         self,
         name: &str,
         roles: R,

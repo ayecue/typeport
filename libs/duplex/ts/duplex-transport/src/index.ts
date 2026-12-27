@@ -6,8 +6,8 @@ export { Submission, SubmissionKind, WriteCompletion } from './driver/submission
 export type { Scheduler } from './scheduler/contract.js';
 export { RuntimeScheduler } from './scheduler/runtime.js';
 export { Transport, type PreparedTransport, type TransportOptions } from './connection.js';
-export type { FailureCategory, OpeningState } from './monitoring/events.js';
-export { Bundle, type DeliveryStatus } from '@typeport/duplex-strategy';
+export { FailureCategory, HandshakeState } from './monitoring/events.js';
+export { Bundle, DeliveryStatus } from '@typeport/duplex-strategy';
 export {
   ReceiveOutcomeKind,
   type ReceiveOutcome,

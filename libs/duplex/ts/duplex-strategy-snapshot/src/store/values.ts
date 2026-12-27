@@ -1,21 +1,24 @@
-import type { Offer, Selection } from '@typeport/duplex-strategy';
+import { type DeliverySubmission, Selection } from '@typeport/duplex-strategy';
 import type { SnapshotLimits, SnapshotOptions } from '../limits.js';
-import type { DeliveryPolicy, StorableProposal } from '../policy.js';
+import { ProposalKind, type DeliveryPolicy, type StorableProposal } from '../policy.js';
 import type { SnapshotStats } from '../stats.js';
 import { Binding } from './binding.js';
+import { DeadlineIndex } from './deadlines.js';
 import { Slot } from './slot.js';
 
-/** The pending values in the order in which their keys were first offered. */
+/** The next values in the order in which their keys were first submitted. */
 export class Store {
   readonly #bindings = new Map<symbol, Binding>();
   readonly #slots = new Set<Slot>();
   readonly #limits: SnapshotLimits;
+  #lastPosition = 0;
   #bytes = 0;
   #expired = 0;
   #invalidated = 0;
   #replaced = 0;
   #committed = 0;
   #deadline = Infinity;
+  #deadlines: DeadlineIndex | undefined;
   #ready = false;
 
   constructor(limits: SnapshotLimits) {
@@ -53,19 +56,19 @@ export class Store {
     this.#bindings.set(id, new Binding(options));
   }
 
-  offer(offer: Offer, propose: DeliveryPolicy): void {
-    const { key, now, bytes, binding: id } = offer;
+  submit(submission: DeliverySubmission, propose: DeliveryPolicy): void {
+    const { key, now, bytes, binding: id } = submission;
     const binding = this.#bindings.get(id)!;
     const slot = binding.slots.get(key);
     const revision = slot?.handle;
-    const result = propose(binding.describe(offer, slot));
+    const result = propose(binding.describe(submission, slot));
     const { kind } = result;
 
-    if (kind === 'refuse') offer.reject();
+    if (kind === ProposalKind.Refuse) submission.reject();
 
     // Read policy getters before validation so they cannot re-enter during commit.
     const proposal: StorableProposal =
-      kind === 'insert'
+      kind === ProposalKind.Insert
         ? { kind, expires: result.expires, deadline: result.deadline }
         : { kind, expires: result.expires, handle: result.handle };
     const validate = () => {
@@ -76,20 +79,20 @@ export class Store {
         !binding.acceptsProposal(proposal, slot, now)
       )
         throw new Error('Invalid snapshot proposal');
-      if (binding.hasRoom(slot, bytes) && this.#hasRoom(slot, bytes)) return;
-      offer.reject();
+      if (binding.fitsLimits(slot, bytes) && this.#fitsLimits(slot, bytes)) return;
+      submission.reject();
     };
 
     validate();
 
-    offer.store((handle) => {
+    submission.store((handle) => {
       // Either capacity check can change this key or consume the remaining space.
       validate();
       this.#store({ key, bytes, handle }, binding, slot, proposal);
     }, revision);
   }
 
-  #hasRoom(slot: Slot | undefined, bytes: number): boolean {
+  #fitsLimits(slot: Slot | undefined, bytes: number): boolean {
     return (
       this.#bytes + bytes - (slot?.bytes ?? 0) <= this.#limits.bytes &&
       (slot !== undefined || this.#slots.size < this.#limits.keys)
@@ -97,25 +100,27 @@ export class Store {
   }
 
   #store(
-    pending: Pick<Slot, 'key' | 'bytes' | 'handle'>,
+    next: Pick<Slot, 'key' | 'bytes' | 'handle'>,
     binding: Binding,
     current: Slot | undefined,
     proposal: StorableProposal
   ): void {
-    const { key, bytes, handle } = pending;
+    const { key, bytes, handle } = next;
     const { expires } = proposal;
     const deadline = binding.getProposedDeadline(proposal);
     const growth = bytes - (current?.bytes ?? 0);
 
     if (current) {
       current.replace(handle, bytes, expires);
+      this.#deadlines?.update(current.leaf, current.deadline);
       this.#replaced++;
     } else {
-      const slot = new Slot(binding, key, handle, bytes, expires);
+      const slot = new Slot(binding, ++this.#lastPosition, key, handle, bytes, expires);
 
       binding.slots.set(key, slot);
       this.#slots.add(slot);
       binding.deadline = deadline;
+      if (this.#deadlines && !this.#deadlines.insert(slot)) this.#deadlines = undefined;
     }
 
     binding.bytes += growth;
@@ -125,15 +130,29 @@ export class Store {
 
   advance(now: number, discard: (id: symbol) => void): void {
     if (this.#deadline > now) return;
-    for (const slot of this.#slots) {
-      if (slot.expires <= now) {
-        discard(slot.handle);
-        this.#remove(slot);
-        this.#expired++;
-      } else if (slot.binding.deadline <= now) slot.binding.markEligible();
-    }
 
-    this.#refresh();
+    const last = this.#lastPosition;
+
+    this.#deadlines = undefined;
+    try {
+      for (const slot of this.#slots) {
+        if (slot.position > last) break;
+        if (slot.visiting) continue;
+        if (slot.expires <= now) this.#expire(slot, discard);
+        else if (slot.binding.deadline <= now) slot.binding.markEligible();
+      }
+    } finally {
+      this.#refresh();
+    }
+  }
+
+  #expire(slot: Slot, discard: (id: symbol) => void): void {
+    const handle = slot.handle;
+
+    slot.visit(discard);
+    if (!this.#isCurrent(slot, handle)) return;
+    this.#remove(slot);
+    this.#expired++;
   }
 
   flush(id: symbol): void {
@@ -166,22 +185,45 @@ export class Store {
   }
 
   select(include: (id: symbol) => Selection): void {
+    const last = this.#lastPosition;
+    let count = 0;
     let changed = false;
 
-    for (const slot of this.#slots) {
-      if (!slot.eligible) continue;
+    try {
+      for (const slot of this.#slots) {
+        if (slot.position > last) break;
+        if (!slot.eligible || slot.visiting) continue;
 
-      const result = include(slot.handle);
+        const handle = slot.handle;
+        const result = slot.visit(include);
 
-      if (result === 'full') break;
-      if (result === 'blocked') continue;
-      this.#remove(slot);
-      this.#committed++;
-      changed = true;
+        if (!this.#isCurrent(slot, handle)) changed = true;
+        else if (result === Selection.Accepted) {
+          this.#remove(slot);
+          this.#deadlines?.removeEligible(slot);
+          this.#committed++;
+          count++;
+        }
+
+        if (result === Selection.Full) break;
+      }
+    } catch (error) {
+      this.#refresh();
+      throw error;
     }
 
-    if (!changed) return;
-    this.#refresh();
+    if (changed) return this.#refresh();
+    if (!count) return;
+    // Competing ordered traffic can limit every selection to one frame.
+    // Full batches need no index, and selection always follows key order.
+    if (!this.#slots.size || (!this.#deadlines && count > 1)) return this.#refresh();
+    this.#deadlines ??= new DeadlineIndex(this.#slots);
+    this.#ready = this.#deadlines.isReady;
+    this.#deadline = this.#deadlines.earliest;
+  }
+
+  #isCurrent(slot: Slot, handle: symbol): boolean {
+    return slot.handle === handle && this.#slots.has(slot);
   }
 
   #remove(slot: Slot): void {
@@ -197,11 +239,12 @@ export class Store {
   }
 
   #refresh(): void {
+    this.#deadlines = undefined;
     this.#deadline = Infinity;
     this.#ready = false;
     for (const slot of this.#slots) {
       this.#ready ||= slot.eligible;
-      this.#deadline = Math.min(this.#deadline, slot.expires, slot.binding.deadline);
+      this.#deadline = Math.min(this.#deadline, slot.deadline);
     }
   }
 }

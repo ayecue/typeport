@@ -6,7 +6,7 @@ mod observer;
 mod options;
 
 pub use end::{FailureCategory, TransportEnd};
-pub use event::{EventKind, EventSink, EventSinkFactory, OpeningState, RouteEvents};
+pub use event::{EventKind, EventSink, EventSinkFactory, HandshakeState, RouteEvents};
 pub use observer::{
     Busy, GaugeSource, Observation, ObservationScope, TransportFact, TransportGauges,
     TransportObserver, TransportObserverFactory,

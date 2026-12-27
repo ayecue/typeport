@@ -234,7 +234,7 @@ impl<D: Driver> Endpoint for RelayEndpoint<D> {
         teardown.run(|| match result {
             Ok(()) if !self.link.close().is_closed() => self.link.pause_reads(),
             Ok(()) => {}
-            Err(PortError::Rejected(reason)) => self.close(reason),
+            Err(PortError::Rejection(reason)) => self.close(reason),
             Err(_) => self.close(ErrorCode::ConnectionLoss),
         });
         teardown.finish();

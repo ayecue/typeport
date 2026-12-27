@@ -17,7 +17,7 @@ impl DeliveryRegistry {
             return None;
         }
 
-        let advance = self.advances[owner].as_mut().filter(|last| last.completed);
+        let advance = self.advances[owner].as_mut().filter(|last| last.did_return);
         let deadline = advance.as_ref().and_then(|_| strategy.deadline());
         let mut size = 0;
         let mut batch: Option<DeliverySelection> = None;
@@ -35,18 +35,14 @@ impl DeliveryRegistry {
                 return Selection::Blocked;
             }
 
-            let (byte_offset, queue_bytes, has_fragment) = progress(f.route);
+            let (ordered_offset, ordered_bytes, is_blocked) = progress(f.route);
 
-            if queue_bytes > 0 {
+            if ordered_bytes > 0 || is_blocked {
                 if size > 0 {
                     return Selection::Full;
                 }
 
-                let end = *f
-                    .ordered_end
-                    .get_or_insert(byte_offset + queue_bytes as u64);
-
-                if has_fragment || byte_offset < end {
+                if f.is_blocked_by_ordered_output(ordered_offset, ordered_bytes) || is_blocked {
                     return Selection::Blocked;
                 }
             }
@@ -82,9 +78,6 @@ impl DeliveryRegistry {
                     last.can_repeat = false;
                 }
             }
-
-            self.storage
-                .advance_ordered_end(delivery.route, size as u64);
 
             return Some(delivery);
         }

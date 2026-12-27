@@ -12,7 +12,7 @@ namespace Typeport.Duplex.IO.Stream;
 /// combining their <see cref="DriverRoles"/>. Stopping the hub disposes the driver.
 /// </summary>
 public sealed class StreamDriver
-    : IQueuingDriver,
+    : IQueuedBytes,
         IReadControl,
         IWriteNotifications,
         IRecordCapacity,
@@ -26,7 +26,7 @@ public sealed class StreamDriver
     private readonly DisconnectReport disconnect = new();
     private readonly object syncRoot = new();
     private CancellationTokenRegistration stopRegistration;
-    private Hub? stoppingHub;
+    private Hub? stopHub;
     private IDriverReceiver? receiver;
     private Timer? closeTimer;
     private bool isStreamClosed;
@@ -57,7 +57,7 @@ public sealed class StreamDriver
     public long QueuedBytes => writer.QueuedBytes;
 
     RecordCapacity IRecordCapacity.RecordCapacity =>
-        new(writer.HasSpace() ? BatchWriter.MaxRecordBytes : 0, BatchWriter.MaxRecordBytes);
+        new(writer.HasWriteCapacity() ? BatchWriter.MaxRecordBytes : 0, BatchWriter.MaxRecordBytes);
 
     /// <param name="stream">Must support a read and a write at the same time.</param>
     public static StreamDriver CreateFromStream(System.IO.Stream stream, DriverRoles roles) =>
@@ -185,9 +185,10 @@ public sealed class StreamDriver
     /// <summary>Closes the streams after the submitted record is written, or after 5 seconds.</summary>
     public void Dispose()
     {
+        var first = Interlocked.Exchange(ref isDisposed, 1) == 0;
         reader.Close();
         disconnect.PostLocal();
-        if (Interlocked.Exchange(ref isDisposed, 1) == 0)
+        if (first)
             CloseAfterWrite();
     }
 
@@ -205,9 +206,9 @@ public sealed class StreamDriver
     {
         lock (syncRoot)
         {
-            if (stoppingHub != null)
+            if (stopHub != null)
                 return;
-            stoppingHub = hub;
+            stopHub = hub;
         }
         // Runs the callback immediately if the hub is already stopping.
         var registration = hub.StopToken.Register(Dispose);
@@ -224,6 +225,10 @@ public sealed class StreamDriver
 
     private void EndInput(FailureCategory? cause, bool isEndOfStream)
     {
+        // Closing the input gate wakes the reader. During disposal only the writer,
+        // the five-second timer or an explicit Abort may close the output.
+        if (Volatile.Read(ref isDisposed) != 0)
+            return;
         if (isEndOfStream && streams.HasSeparateOutput)
         {
             disconnect.PostEndOfStream();

@@ -27,7 +27,7 @@ internal sealed class LoginProtocol : ScenarioProtocol
                     settings.CreateOptions()
                 )
             )
-            : new RespondingPeer(
+            : new ResponsePeer(
                 new ServiceChannel(
                     transport,
                     new ServiceHandlers(settings),

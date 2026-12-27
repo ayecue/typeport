@@ -12,9 +12,9 @@ use crate::{FailureCategory, Security};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(in crate::state) enum Startup {
-    Prepared,
-    Starting,
-    Negotiating,
+    Ready,
+    InFlight,
+    SecurityHandshake,
     Active,
 }
 
@@ -40,7 +40,7 @@ impl<D: Driver> TransportState<D> {
     }
 
     pub(crate) fn begin_start(&self) {
-        self.startup.set(Startup::Starting);
+        self.startup.set(Startup::InFlight);
     }
 
     pub(crate) fn finish_start(&self) {
@@ -48,7 +48,7 @@ impl<D: Driver> TransportState<D> {
             return;
         }
 
-        self.startup.set(Startup::Negotiating);
+        self.startup.set(Startup::SecurityHandshake);
         self.resume_writes();
     }
 

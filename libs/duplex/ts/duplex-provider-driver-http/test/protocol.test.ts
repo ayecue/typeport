@@ -1,3 +1,4 @@
+import { Downstream } from '@typeport/duplex-transport-http';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { BUILD_TIMEOUT, CalculatorExample } from './support/example.js';
@@ -7,7 +8,7 @@ import { createBody, DOWNSTREAMS } from './support/server.js';
 beforeAll(() => CalculatorExample.build(), BUILD_TIMEOUT);
 
 describe.each(Object.keys(servers) as (keyof typeof servers)[])('the requests to the %s provider', (language) => {
-  it.each(DOWNSTREAMS)('should_match_error_status_codes_across_providers_with_%s_downstream', async (downstream) => {
+  it.each(DOWNSTREAMS)('should match error status codes across providers with %s downstream', async (downstream) => {
     const url = await servers[language](downstream);
     const downstreamUrl = url + SUFFIXES[downstream];
     const id = await open(url);
@@ -30,7 +31,7 @@ describe.each(Object.keys(servers) as (keyof typeof servers)[])('the requests to
     expect(await status(fetch(url, { method: 'PUT', body: createBody() }))).toBe(404);
   });
 
-  it.each(DOWNSTREAMS)('should_repeat_unacknowledged_records_with_%s_downstream', async (downstream) => {
+  it.each(DOWNSTREAMS)('should repeat unacknowledged records with %s downstream', async (downstream) => {
     const url = await servers[language](downstream);
     const id = await open(url);
     const read = async (): Promise<{ first: string; response: Response }> => {
@@ -39,7 +40,7 @@ describe.each(Object.keys(servers) as (keyof typeof servers)[])('the requests to
 
       // The initial POST can already have taken the first records from the polls.
       const response =
-        downstream === 'long-poll'
+        downstream === Downstream.LongPoll
           ? await post(url, headers, new Uint8Array(0))
           : await fetch(url + SUFFIXES[downstream], { headers, signal: controller.signal });
       const reader = response.body!.getReader();
@@ -54,21 +55,25 @@ describe.each(Object.keys(servers) as (keyof typeof servers)[])('the requests to
     const { first, response } = await read();
     const repeated = await read();
 
-    expect(response.headers.get('content-type')).toBe(downstream === 'events' ? 'text/event-stream' : BINARY);
+    expect(response.headers.get('content-type')).toBe(downstream === Downstream.Events ? 'text/event-stream' : BINARY);
     expect(response.headers.get('cache-control')).toBe(
-      { 'long-poll': 'no-store, no-transform', events: 'no-cache', stream: 'no-cache, no-transform' }[downstream]
+      {
+        [Downstream.LongPoll]: 'no-store, no-transform',
+        [Downstream.Events]: 'no-cache',
+        [Downstream.Stream]: 'no-cache, no-transform'
+      }[downstream]
     );
     expect(repeated.first).toEqual(first);
-    if (downstream === 'events') expect(first).toMatch(/^id: 1\ndata: [A-Za-z0-9+/]+=*\n\n/);
+    if (downstream === Downstream.Events) expect(first).toMatch(/^id: 1\ndata: [A-Za-z0-9+/]+=*\n\n/);
     else expect(first.charCodeAt(1)).toBe(1);
   });
 
-  it('should_answer_preflight_and_expose_the_transport_only_to_the_allowed_origin', async () => {
-    const url = await servers[language]('stream', 'https://app.test');
+  it('should answer preflight and expose the transport only to the allowed origin', async () => {
+    const url = await servers[language](Downstream.Stream, 'https://app.test');
     const preflight = await fetch(url, { method: 'OPTIONS' });
     const opened = await post(url);
     const refused = await post(url, {}, new Uint8Array(0));
-    const closed = await fetch(await servers[language]('stream'), { method: 'OPTIONS' });
+    const closed = await fetch(await servers[language](Downstream.Stream), { method: 'OPTIONS' });
 
     expect(preflight.status).toBe(204);
     expect(Object.fromEntries(preflight.headers)).toMatchObject({

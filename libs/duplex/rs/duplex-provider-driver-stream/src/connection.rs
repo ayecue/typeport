@@ -18,7 +18,7 @@ impl Connection {
         };
         let connection = Self(transport);
 
-        connection.0.driver().disconnect_event().await;
+        connection.0.driver().await_disconnect().await;
     }
 }
 

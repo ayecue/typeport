@@ -4,10 +4,10 @@ using Typeport.Duplex.Integration;
 
 namespace Typeport.Duplex.Internal.Provider;
 
-internal sealed class ProviderListener : IEndpointEvents
+internal sealed class ProviderListener : IEndpointHandler
 {
-    private readonly OpenAcceptance acceptance;
-    private DeferredInput? deferred;
+    private readonly HandshakeAcceptance acceptance;
+    private DeferredInput? deferredInput;
 
     public ProviderListener(ProtocolDefinition protocol, IConnectionHandler? handler)
     {
@@ -17,13 +17,13 @@ internal sealed class ProviderListener : IEndpointEvents
                 nameof(handler)
             );
         var decisions =
-            handler == null ? null : new HandshakeDecisions(protocol.Handshake!, handler);
-        acceptance = new OpenAcceptance(new VersionNegotiation(protocol), decisions);
+            handler == null ? null : new HandshakeValidationHandler(protocol.Handshake!, handler);
+        acceptance = new HandshakeAcceptance(new VersionNegotiation(protocol), decisions);
     }
 
     public event Action<ActiveConnection>? OnAck;
     public bool Reopens => true;
-    public OpeningState OpeningState => acceptance.OpeningState;
+    public HandshakeState HandshakeState => acceptance.HandshakeState;
 
     public void Prepare(EndpointPreparation preparation) { }
 
@@ -35,8 +35,8 @@ internal sealed class ProviderListener : IEndpointEvents
             return;
         // The same retirement covers both the queued delivery barrier and cancellation callbacks.
         if (input.IsRetiring)
-            deferred ??= input.Defer();
-        else if (deferred == null && input.IsCurrent())
+            deferredInput ??= input.Defer();
+        else if (deferredInput == null && input.IsCurrent())
             acceptance.Accept(input);
     }
 
@@ -47,8 +47,8 @@ internal sealed class ProviderListener : IEndpointEvents
     public void HandleRetirement(EndpointTurn turn)
     {
         acceptance.Reset();
-        var next = deferred;
-        deferred = null;
+        var next = deferredInput;
+        deferredInput = null;
         if (next != null)
             turn.TryResume(next);
         turn.TryListen();
@@ -57,6 +57,6 @@ internal sealed class ProviderListener : IEndpointEvents
     public void Detach()
     {
         acceptance.Reset();
-        deferred = null;
+        deferredInput = null;
     }
 }

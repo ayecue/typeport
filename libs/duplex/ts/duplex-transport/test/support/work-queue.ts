@@ -5,11 +5,11 @@ import { TurnScheduler } from './scheduler.js';
 export class CycleReads implements ReadControl {
   pauseState = false;
 
-  pauseReading(): void {
+  pause(): void {
     this.pauseState = true;
   }
 
-  resumeReading(): void {
+  resume(): void {
     this.pauseState = false;
   }
 }

@@ -1,6 +1,3 @@
 # Duplex HTTP codecs
 
-Both HTTP drivers use these mode descriptors, transport identifiers, cursor headers, binary
-record envelopes and server-sent event codecs. `Records::take` leaves partial input untouched;
-`Events::read` consumes chunks incrementally. A response ending with remaining binary input
-or an incomplete event is invalid.
+Keep incomplete [binary records](https://github.com/ayecue/typeport/blob/main/libs/duplex/SPEC.md#http-transport) between chunks: `Records::take` leaves them untouched. `Events::read` buffers partial events internally. At EOF, reject leftover binary input or a false `events.is_complete()`.

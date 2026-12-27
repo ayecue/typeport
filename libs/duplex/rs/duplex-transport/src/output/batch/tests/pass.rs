@@ -8,8 +8,8 @@ use crate::output::batch::test_support::{ANY_SIZE, BatchFixture, OTHER, ROUTE};
 #[test]
 fn should_match_batch_traces() {
     let traces: serde_json::Value = serde_json::from_str(include_str!(concat!(
-        env!("DUPLEX"),
-        "/fixtures/batches.json"
+        env!("TYPEPORT_TESTS"),
+        "/duplex/fixtures/batches.json"
     )))
     .unwrap();
 

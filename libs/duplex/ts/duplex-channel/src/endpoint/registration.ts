@@ -2,7 +2,7 @@ import type { SendPolicy } from '@typeport/duplex-strategy';
 import { handleError } from '@typeport/handle-error';
 
 import { ErrorCode, type Role, type PeerOf, type Protocol, type IMessage } from '@typeport/duplex-core';
-import type { OpeningState, Transport } from '@typeport/duplex-transport';
+import type { HandshakeState, Transport } from '@typeport/duplex-transport';
 import {
   type Control,
   EndpointRegistration,
@@ -20,7 +20,7 @@ import { Connection } from '../connection/lifecycle.js';
 import type { ConnectionListener, ConnectionState, ControlHost, ControlTransition } from '../connection/state.js';
 import { DeliveryBinding } from '../delivery/binding.js';
 import { DeliveryRoute } from '../delivery/route.js';
-import { ChannelExchanges } from '../flows/exchanges.js';
+import { ExchangePipeline } from '../flows/exchanges.js';
 import { ControlWriter } from '../output/controls.js';
 import { MessageQueue } from '../output/queue.js';
 import type { MessageSender } from '../output/sender.js';
@@ -40,7 +40,7 @@ export class ChannelEndpoint<P extends Protocol, L extends PeerOf<P>>
   readonly #events: ChannelEmitter;
   readonly #metrics: ChannelObserver | undefined;
   readonly #gaugeSource: ChannelGaugeSource | undefined;
-  readonly #exchanges: ChannelExchanges<P, L>;
+  readonly #exchanges: ExchangePipeline<P, L>;
   readonly #controls: ControlWriter;
   #started = false;
   #stopHealthChecks: (() => void) | undefined;
@@ -75,7 +75,7 @@ export class ChannelEndpoint<P extends Protocol, L extends PeerOf<P>>
 
     const messageQueue = new MessageQueue(settings, writer);
     const connection = new Connection(connectionRole, settings.codec, settings.healthCheck, this, this, metrics, log);
-    const exchanges = new ChannelExchanges({
+    const exchanges = new ExchangePipeline({
       scheduler,
       writer,
       dispatch,
@@ -104,8 +104,8 @@ export class ChannelEndpoint<P extends Protocol, L extends PeerOf<P>>
     this.#controls = new ControlWriter(writer, exchanges.output);
   }
 
-  getOpeningState(): OpeningState {
-    return this.connection.getOpeningState(this.#controls.hasPendingHandshake);
+  getHandshakeState(): HandshakeState {
+    return this.connection.getHandshakeState(this.#controls.hasPendingHandshake);
   }
 
   handleEndBegin(reason: ErrorCode): void {
@@ -117,9 +117,9 @@ export class ChannelEndpoint<P extends Protocol, L extends PeerOf<P>>
   }
 
   #readGauges(includeExchangeScan: boolean): ChannelGauges {
-    const openingState = this.getOpeningState();
+    const handshakeState = this.getHandshakeState();
 
-    return this.#exchanges.readGauges(openingState, includeExchangeScan);
+    return this.#exchanges.readGauges(handshakeState, includeExchangeScan);
   }
 
   get hasCapacity(): boolean {

@@ -7,7 +7,7 @@ using Typeport.Duplex.Internal.Network;
 namespace Typeport.Duplex.Internal.Scheduler;
 
 // An idle transport must remain collectable even while its hub is running.
-internal sealed class HubConnections
+internal sealed class ConnectionTracker
 {
     private readonly List<WeakReference<Transport>> connections = new();
     private int nextCollection = 64;
@@ -31,6 +31,6 @@ internal sealed class HubConnections
             if (connection.TryGetTarget(out var transport))
                 failure.Invoke(transport.Abort);
         connections.Clear();
-        failure.ThrowIfFailed();
+        failure.ThrowOnFailure();
     }
 }

@@ -4,6 +4,10 @@ use std::path::Path;
 pub(crate) struct Repository;
 
 impl Repository {
+    pub(crate) fn resolve_tests() -> &'static Path {
+        Self::resolve("TYPEPORT_TESTS", option_env!("TYPEPORT_TESTS"))
+    }
+
     pub(crate) fn resolve_duplex() -> &'static Path {
         Self::resolve("DUPLEX", option_env!("DUPLEX"))
     }

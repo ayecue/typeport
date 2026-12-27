@@ -6,26 +6,26 @@ namespace Typeport.Typedef.Core.Tests.Tags;
 public class TagTests
 {
     [Fact]
-    public void ShouldFindTheFirstTagOfAName()
+    public void should_find_the_first_tag_of_a_name()
     {
         Assert.Equal("a", Tag.Find(AliasTags, "alias")?.Value);
         Assert.Null(Tag.Find(AliasTags, "range"));
     }
 
     [Fact]
-    public void ShouldFindEveryTagOfANameInOrder()
+    public void should_find_every_tag_of_a_name_in_order()
     {
         Assert.Equal(["a", "b"], Tag.FindAll(AliasTags, "alias").Select(tag => tag.Value));
     }
 
     [Fact]
-    public void ShouldWriteATagAsItsAnnotation()
+    public void should_write_a_tag_as_its_annotation()
     {
         Assert.Equal(["@alias(a)", "@hidden"], AliasTags.Take(2).Select(tag => tag.ToString()));
     }
 
     [Fact]
-    public void ShouldFindTheFirstFieldWithATag()
+    public void should_find_the_first_field_with_a_tag()
     {
         IReadOnlyList<FieldType> fields =
         [
@@ -37,7 +37,7 @@ public class TagTests
     }
 
     [Fact]
-    public void ShouldFindTheMemberOfAValue()
+    public void should_find_the_member_of_a_value()
     {
         var enumeration = new EnumType(
             "Unit",

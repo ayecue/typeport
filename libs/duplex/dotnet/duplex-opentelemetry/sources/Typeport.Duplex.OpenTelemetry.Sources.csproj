@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../pack/Sources.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-metrics-transport/sources/Typeport.Duplex.Metrics.Transport.Sources.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-metrics-channel/sources/Typeport.Duplex.Metrics.Channel.Sources.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-event-log/sources/Typeport.Duplex.EventLog.Sources.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="10.0.16" />
+  </ItemGroup>
+</Project>

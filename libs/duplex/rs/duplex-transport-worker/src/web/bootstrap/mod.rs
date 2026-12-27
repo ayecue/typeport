@@ -6,6 +6,6 @@ mod startup;
 
 pub use error::{BootstrapError, ClaimError, InvalidBootstrap};
 pub use listener::WorkerListener;
-pub use ports::BootstrapPorts;
+pub use ports::BootstrapPortTable;
 pub use scope::WorkerScope;
 pub use startup::WorkerBootstrap;

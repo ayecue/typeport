@@ -8,3 +8,7 @@ mod version;
 
 pub use schema::*;
 pub use version::CORE;
+
+#[cfg(test)]
+#[path = "tests/mod.rs"]
+mod tests;

@@ -16,11 +16,11 @@ export const Records = {
 
   /** Largest batch whose sequence and length prefix fit in `available` bytes. */
   getBatchCapacity(sequence: bigint, available: number): number {
-    const bounded = Math.min(available, Records.MAX_LENGTH + ENVELOPE.maxHeaderBytes);
-    let length = Math.max(0, bounded - Sequence.measure(BigInt(Math.max(0, bounded))));
+    const limit = Math.min(available, Records.MAX_LENGTH + ENVELOPE.maxHeaderBytes);
+    let length = Math.max(0, limit - Sequence.measure(BigInt(Math.max(0, limit))));
 
     // Removing the prefix can move the length below a varuint boundary.
-    if (length + 1 + Sequence.measure(BigInt(length + 1)) <= bounded) length++;
+    if (length + 1 + Sequence.measure(BigInt(length + 1)) <= limit) length++;
 
     return Math.max(0, Math.min(length, Records.MAX_LENGTH) - Sequence.measure(sequence));
   },

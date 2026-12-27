@@ -8,7 +8,7 @@ namespace Typeport.Typecast.Binary.Tests;
 public class FillTest
 {
     [Fact]
-    public void ShouldFillFieldsAnOlderMinorDidNotWrite()
+    public void should_fill_fields_an_older_minor_did_not_write()
     {
         var value = new FillTask("root", Level.High, "ignored", 9, 9);
         var writer = new BinaryWriter { Minor = 0 };

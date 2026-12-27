@@ -23,10 +23,10 @@ export class WorkerBootstrap {
 
           if (ports === undefined) return;
           resolve(
-            WorkerScope.start(ports, (received) => {
+            WorkerScope.start(ports, (bootstrapPorts) => {
               stop();
 
-              return setup(received);
+              return setup(bootstrapPorts);
             })
           );
         } catch (error) {

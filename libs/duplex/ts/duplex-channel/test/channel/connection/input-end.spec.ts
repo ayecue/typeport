@@ -1,5 +1,5 @@
-import { getTransportMetrics } from '@typeport/duplex-metrics-transport';
-import { takeLogReader } from '@typeport/duplex-event-log';
+import { SampleState, getTransportMetrics } from '@typeport/duplex-metrics-transport';
+import { LogEventKind, takeLogReader } from '@typeport/duplex-event-log';
 import { once } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -25,7 +25,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('stream input end', () => {
-  it('should_release_a_sibling_fragment_and_dispatch_the_reply_before_peer_close', async () => {
+  it('should release a sibling fragment and dispatch the reply before peer close', async () => {
     const { input, scheduler, transport, calculator, user, events, write } = createStream();
     const metrics = getTransportMetrics(transport)!;
     const log = takeLogReader(transport)!;
@@ -61,7 +61,11 @@ describe('stream input end', () => {
     expect(user.closeReason).toBe(ErrorCode.ConnectionLoss);
     expect(events).toEqual([]);
     expect(log.endDetails?.reason).toBe(ErrorCode.ConnectionLoss);
-    expect(metrics.read()).toMatchObject({ state: 'ending', attachedChannels: 2, readyDispatchWork: 0 });
+    expect(metrics.read()).toMatchObject({
+      state: SampleState.EndTransition,
+      attachedChannels: 2,
+      readyDispatchWork: 0
+    });
     scheduler.drainDeferred();
     expect(events).toEqual(['first']);
     scheduler.runCycle();
@@ -69,11 +73,11 @@ describe('stream input end', () => {
     await expect(response).resolves.toBe(true);
     scheduler.runCycle();
     expect(events).toEqual(['first', 'second', ErrorCode.Denial, ErrorCode.ConnectionLoss]);
-    expect(metrics.read()).toMatchObject({ state: 'ended', attachedChannels: 2, readyDispatchWork: 0 });
-    expect(log.read().at(-1)?.kind).toBe('transportError');
+    expect(metrics.read()).toMatchObject({ state: SampleState.End, attachedChannels: 2, readyDispatchWork: 0 });
+    expect(log.read().at(-1)?.kind).toBe(LogEventKind.TransportError);
   });
 
-  it.each([true, false])('should_preserve_client_work_only_for_a_matching_close_%s', async (matches) => {
+  it.each([true, false])('should preserve client work only for a matching close %s', async (matches) => {
     const { input, scheduler, user, write } = createStream();
     let count = 0;
 
@@ -107,7 +111,7 @@ describe('stream input end', () => {
     { operation: 'sendAll', matches: false },
     { operation: 'end', matches: false }
   ] as const)(
-    'should_report_a_matching_close_to_stream_writes ($operation, $matches)',
+    'should report a matching close to stream writes ($operation, $matches)',
     async ({ operation, matches }) => {
       const { scheduler, transport, user, stream, outcome } = await createEndedStream(
         matches ? CONNECTION : CONNECTION + 1
@@ -128,36 +132,36 @@ describe('stream input end', () => {
     }
   );
 
-  it.each(['eof', 'read_error', 'partial_header', 'partial_body', 'local_close'])(
-    'should_respect_the_dispatch_budget_at_input_end_%s',
+  it.each(['eof', 'read error', 'partial header', 'partial body', 'local close'])(
+    'should respect the dispatch budget at input end %s',
     async (ending) => {
       const { input, scheduler, transport, calculator, events, write } = createStream();
 
       write(Role.Client, CONNECTION, logFrame('first'), logFrame('second'), PEER_CLOSE);
       expect(events).toEqual(['first']);
-      if (ending === 'read_error') input.emit('error', new Error('read failed'));
+      if (ending === 'read error') input.emit('error', new Error('read failed'));
       else {
         const end = once(input, 'end');
 
-        if (ending === 'partial_header') input.write(Buffer.from([0x80]));
-        if (ending === 'partial_body') input.write(Buffer.from([2, 1]));
+        if (ending === 'partial header') input.write(Buffer.from([0x80]));
+        if (ending === 'partial body') input.write(Buffer.from([2, 1]));
         input.end();
         await end;
       }
 
-      if (ending === 'local_close') calculator.close();
+      if (ending === 'local close') calculator.close();
 
       const beforeTurn = [...events];
 
       scheduler.drainDeferred();
       scheduler.runCycle();
       scheduler.runCycle();
-      expect(getTransportMetrics(transport)!.read().state).toBe('ended');
+      expect(getTransportMetrics(transport)!.read().state).toBe(SampleState.End);
       if (ending === 'eof') {
         expect(beforeTurn).toEqual(['first']);
         expect(events).toEqual(['first', 'second', ErrorCode.Denial, ErrorCode.ConnectionLoss]);
       } else {
-        const reason = ending === 'local_close' ? ErrorCode.ClosedChannel : ErrorCode.ConnectionLoss;
+        const reason = ending === 'local close' ? ErrorCode.ClosedChannel : ErrorCode.ConnectionLoss;
 
         expect(beforeTurn).toEqual(['first', reason]);
         expect(events).toEqual(beforeTurn);

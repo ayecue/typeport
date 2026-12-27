@@ -6,7 +6,7 @@ using static Typeport.Duplex.Example.Export.Tests.Support.RecordingSink;
 
 namespace Typeport.Duplex.Example.Export.Tests;
 
-public class SinkTests : SinkSetup
+public class SinkTests
 {
     [Fact]
     public void should_label_missing_logs_and_cumulative_skips_after_a_clock_failure()
@@ -49,18 +49,19 @@ public class SinkTests : SinkSetup
     [Fact]
     public void should_write_rates_and_events()
     {
+        var fixture = new SinkSetup();
         var output = new StringWriter();
-        var transport = target.CreateTransport();
+        var transport = fixture.target.CreateTransport();
         long receivedCount = 0;
-        Run(
+        fixture.Run(
             new WriterSink(output),
             transport,
             () =>
             {
-                target.Connect(transport);
+                fixture.target.Connect(transport);
                 Assert.True(transport.TryGetMetrics(out var metrics));
                 receivedCount = metrics.Read().Counters.BytesReceived;
-                target.Advance(2000);
+                fixture.target.Advance(2000);
             },
             () => transport.Disconnect(FailureCategory.Read)
         );
@@ -68,20 +69,21 @@ public class SinkTests : SinkSetup
         var text = output.ToString();
         Assert.Contains($"transport 1: Active, received {receivedCount} bytes", text);
         Assert.Contains($"{receivedCount / 2.0:0} bytes/s received", text);
-        Assert.Contains("[Information] #1 SessionActivated", text);
-        Assert.Contains("[Warning] #4 TransportEnded, ConnectionLoss (Read)", text);
+        Assert.Contains("[Information] #1 SessionActivation", text);
+        Assert.Contains("[Warning] #4 TransportEnd, ConnectionLoss (Read)", text);
         Assert.DoesNotContain("lost", text);
     }
 
     [Fact]
     public void should_drop_lines_while_the_main_thread_is_behind()
     {
+        var fixture = new SinkSetup();
         var sink = new MainThreadSink(capacity: 2);
-        var transport = target.CreateTransport();
+        var transport = fixture.target.CreateTransport();
         var lines = new List<string>();
 
         // Three batches with one line each.
-        Run(sink, transport, () => { }, () => { });
+        fixture.Run(sink, transport, () => { }, () => { });
 
         sink.Print(lines.Add, 1);
         Assert.Single(lines);

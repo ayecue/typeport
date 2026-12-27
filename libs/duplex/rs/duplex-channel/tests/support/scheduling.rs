@@ -7,14 +7,16 @@ use duplex_core::{Capabilities, Protocol, Role};
 use duplex_provider::ProviderChannel;
 use duplex_provider_strategy::Sender as _;
 use duplex_scheduler::{Clock, LocalTask, Scheduler, Sleep};
-use duplex_strategy_snapshot::{DeliveryPolicy, SnapshotOptions, Snapshots, Update};
+use duplex_strategy_snapshot::{DeliveryPolicy, SnapshotOptions, SnapshotStrategy, Update};
 use duplex_test_support::ManualScheduler;
 use duplex_test_support::fixtures::tracking_provider::{Status, Tracker, Tracking};
 use duplex_test_support::frames::{AliasTable, Frame, Slice, Version};
-use duplex_transport::{CompletionMode, Driver, Submission, Transport};
+use duplex_transport::{CompletionMode, Driver, RecordCapacity, Submission, Transport};
 use typecast_stream::OutboundRecord;
 
 use super::delivery::DeliveryFixture;
+
+type TimerHook = Box<dyn FnOnce()>;
 
 #[derive(Clone, Default)]
 pub struct TestClock {
@@ -24,6 +26,7 @@ pub struct TestClock {
     pub inline: Rc<Cell<bool>>,
     delays: Rc<RefCell<Vec<Duration>>>,
     pub wakeups: Rc<Cell<usize>>,
+    pub on_timeout: Rc<Cell<Option<TimerHook>>>,
 }
 
 struct Timeout {
@@ -123,6 +126,10 @@ impl Scheduler for TestClock {
         let timer = Timer::default();
 
         self.delays.borrow_mut().push(delay);
+        if let Some(hook) = self.on_timeout.take() {
+            hook();
+        }
+
         if self.inline.get() && delay.is_zero() {
             self.fire(task);
         } else {
@@ -149,6 +156,7 @@ impl Scheduler for TestClock {
 pub struct DeliveryDriver {
     pub clock: TestClock,
     pub bytes: Cell<usize>,
+    pub capacity: Cell<Option<RecordCapacity>>,
     pub notifies: Cell<bool>,
     pub is_stalled: Cell<bool>,
     pub on_submit: RefCell<Option<Box<dyn FnOnce()>>>,
@@ -180,12 +188,15 @@ impl DeliveryDriver {
 
         Self::open::<Tracking>(&transport);
         transport
-            .register_strategy(Snapshots::with_policy(DeliveryFixture::LIMITS, policy))
+            .register_strategy(SnapshotStrategy::with_policy(
+                DeliveryFixture::LIMITS,
+                policy,
+            ))
             .unwrap();
         tracker
             .sender()
             .unwrap()
-            .bind_delivery::<Status, Snapshots>(SnapshotOptions {
+            .bind_delivery::<Status, SnapshotStrategy>(SnapshotOptions {
                 interval,
                 ..DeliveryFixture::MANUAL
             })
@@ -245,6 +256,10 @@ impl Driver for DeliveryDriver {
 
     fn queued_bytes(&self) -> usize {
         self.bytes.get()
+    }
+
+    fn record_capacity(&self) -> Option<RecordCapacity> {
+        self.capacity.get()
     }
 
     fn notifies_capacity(&self) -> bool {

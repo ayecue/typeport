@@ -54,6 +54,13 @@ export class FrameEncoder {
     this.lastFrameStart = start;
   }
 
+  appendWrittenFrame(source: BinaryWriter, size: number): void {
+    const start = this.#writer.size;
+
+    this.#writer.writeFrom(source, size);
+    this.lastFrameStart = start;
+  }
+
   writeRawFrame(kind: number, payload: Uint8Array): void {
     const writer = this.#writer;
     const start = writer.size;
@@ -75,7 +82,7 @@ export class FrameEncoder {
       const bodyStart = writer.size;
 
       codec.encodeMessage(message, writer);
-      this.#enforceLimit(bodyStart);
+      FrameEncoder.#enforceLimit(writer, bodyStart, this.#limit);
     } catch (error) {
       writer.truncate(start);
       throw error;
@@ -95,8 +102,23 @@ export class FrameEncoder {
   }
 
   writeSegment(segment: MessageSegment, id: number, codec: PayloadEncoder, type: IMessage, value: unknown): void {
-    const writer = this.#writer;
-    const start = this.#startFrame(FrameEncoder.#mapKind(segment));
+    this.lastFrameStart = FrameEncoder.writeSegmentTo(this.#writer, this.#limit, segment, id, codec, type, value);
+  }
+
+  /** Encode into a one-use writer without allocating a frame encoder for each item. */
+  static writeSegmentTo(
+    writer: BinaryWriter,
+    limit: number,
+    segment: MessageSegment,
+    id: number,
+    codec: PayloadEncoder,
+    type: IMessage,
+    value: unknown
+  ): number {
+    const start = writer.size;
+
+    writer.writeByte(FrameEncoder.#mapKind(segment));
+    writer.writeByte(LENGTH_PLACEHOLDER);
 
     try {
       writer.writeU32(id);
@@ -105,13 +127,15 @@ export class FrameEncoder {
       const body = writer.size;
 
       codec.encodeSegment(type, segment, value, writer);
-      this.#enforceLimit(body);
+      FrameEncoder.#enforceLimit(writer, body, limit);
     } catch (error) {
       writer.truncate(start);
       throw error;
     }
 
-    this.#finishFrame(start);
+    writer.finishLength(start + 1);
+
+    return start;
   }
 
   writeCredit(kind: FrameKind.ResponseCredit | FrameKind.MessageCredit, id: number, count: number): void {
@@ -171,8 +195,8 @@ export class FrameEncoder {
     this.#finishFrame(start);
   }
 
-  #enforceLimit(bodyStart: number): void {
-    if (this.#writer.size - bodyStart > this.#limit)
+  static #enforceLimit(writer: BinaryWriter, bodyStart: number, limit: number): void {
+    if (writer.size - bodyStart > limit)
       throw ChannelError.createInvalid(new Violation({ path: [], requirement: Requirement.Limit }));
   }
 

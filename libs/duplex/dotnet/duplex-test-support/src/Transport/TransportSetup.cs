@@ -4,10 +4,10 @@ namespace Typeport.Duplex.TestSupport;
 
 public abstract class TransportSetup
 {
-    private protected readonly Hub hub;
-    private protected readonly QueuingDriver driver = new();
-    private protected readonly Transport transport;
-    private protected long now;
+    internal readonly Hub hub;
+    internal readonly QueuingDriver driver = new();
+    internal readonly Transport transport;
+    internal long now;
 
     private protected TransportSetup(TransportOptions? options = null)
     {

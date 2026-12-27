@@ -15,7 +15,9 @@ export class Outbox {
   readonly runs: Run<Route>[] = [];
   firstRunIndex = 0;
   unsentStart = 0;
-  byteOffset = 0;
+  orderedOffset: bigint | undefined;
+  // A selected prefix must finish first, but sending it cannot advance an ordered boundary.
+  #deliveryBytes = 0;
   nextPieceStart: number | undefined;
   isReady = false;
 
@@ -32,10 +34,13 @@ export class Outbox {
   get progress(): DeliveryProgress | undefined {
     if (this.isEmpty) return undefined;
 
+    // Positions are relative to the first selection that encounters ordered output.
+    this.orderedOffset ??= 0n;
+
     return {
-      byteOffset: this.byteOffset,
-      queueBytes: this.frames.size - this.unsentStart,
-      fragmented: this.nextPieceStart !== undefined
+      orderedOffset: this.orderedOffset,
+      orderedBytes: this.frames.size - this.unsentStart - this.#deliveryBytes,
+      isBlocked: this.nextPieceStart !== undefined || this.#deliveryBytes !== 0
     };
   }
 
@@ -77,7 +82,14 @@ export class Outbox {
   }
 
   advanceSendPosition(end: number): void {
-    this.byteOffset += end - this.unsentStart;
+    if (this.#deliveryBytes !== 0 || this.orderedOffset !== undefined) {
+      const length = end - this.unsentStart;
+      const delivery = Math.min(length, this.#deliveryBytes);
+
+      this.#deliveryBytes -= delivery;
+      if (this.orderedOffset !== undefined && length > delivery) this.orderedOffset += BigInt(length - delivery);
+    }
+
     this.unsentStart = end;
 
     const runs = this.runs;
@@ -93,6 +105,7 @@ export class Outbox {
 
     this.frames.writeRaw(frame);
     this.append(route, bundle, this.frames.size, start);
+    this.#deliveryBytes = this.frames.size - this.unsentStart;
   }
 
   #prepend(route: Route, bundle: number, frame: Uint8Array): void {
@@ -104,6 +117,7 @@ export class Outbox {
 
     bytes.copyWithin(this.unsentStart + frame.length, this.unsentStart, end);
     bytes.set(frame, this.unsentStart);
+    this.#deliveryBytes = frame.length;
     for (let i = this.firstRunIndex; i < this.runs.length; i++) {
       const run = this.runs[i]!;
 

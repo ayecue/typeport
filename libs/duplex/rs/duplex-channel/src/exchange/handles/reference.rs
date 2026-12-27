@@ -151,22 +151,24 @@ impl ExchangeRef {
             .map(|channel| query(&*channel, self.id))
     }
 
-    pub(in crate::exchange::handles) async fn wait_for_output(
+    pub(in crate::exchange::handles) fn wait_for_output(
         &self,
         mut poll: impl FnMut(&dyn ExchangeOutput, EntryId, &mut Context<'_>) -> Poll<Result<(), Error>>,
-    ) -> Result<(), Error> {
+    ) -> impl Future<Output = Result<(), Error>> {
         let mut wait_guard = None;
 
-        poll_fn(|context| {
+        poll_fn(move |context| {
             let result = self.poll_output(|channel, id| poll(channel, id, context), Err);
 
             if result.is_pending() {
                 wait_guard.get_or_insert_with(|| OutputWait::new(self));
+            } else {
+                // Release the wait on completion even if the caller retains the future.
+                drop(wait_guard.take());
             }
 
             result
         })
-        .await
     }
 }
 

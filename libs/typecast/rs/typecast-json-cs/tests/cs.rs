@@ -1,28 +1,20 @@
 use std::path::Path;
 
 use typedef_schema::{Schema, SchemaLibrary};
-use typedef_test_support::{DECLARATION_RENAMES, GeneratedFixture};
+use typedef_test_support::DECLARATION_RENAMES;
 use typeport_generator_core::{CodecSet, DefinitionGenerator, ModuleName, SchemaModule};
 use typeport_generator_cs::{CsGenerator, CsOptions};
 
-fn create_fixture(name: &str, file: &str) -> GeneratedFixture {
-    GeneratedFixture::with_path(
-        name,
-        Path::new(env!("TYPECAST"))
-            .join(format!("dotnet/typecast-json/tests/Generated/{file}.g.cs")),
-        "UPDATE_CS",
-        "typecast-json-cs",
-    )
-}
+use crate::support::Support;
 
 #[test]
 fn should_generate_the_json_codec_of_the_fixture() {
-    let fixture = create_fixture("declarations", "Declarations");
+    let fixture = Support::create_fixture("declarations", "Declarations");
     let schema = fixture.read_schema(DECLARATION_RENAMES);
     let module = SchemaModule::from_schema(
         ModuleName::new("declarations"),
         &schema,
-        "libs/typedef/fixtures/declarations.schema",
+        "tests/typedef/fixtures/declarations.schema",
     )
     .with_codecs(CodecSet::new(["json"]));
     let options = CsOptions::default().with_namespace("Typeport.Typecast.Json.Tests.{Name}");
@@ -33,7 +25,7 @@ fn should_generate_the_json_codec_of_the_fixture() {
 
 #[test]
 fn should_generate_the_json_codec_of_the_schemas_that_import_another() {
-    let fixtures = Path::new(env!("TYPEDEF")).join("fixtures");
+    let fixtures = Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures");
     let mut library = SchemaLibrary::new([fixtures.clone()]);
     let options = CsOptions::default().with_namespace("Typeport.Typecast.Json.Tests.{Name}Schema");
 
@@ -54,7 +46,7 @@ fn should_generate_the_json_codec_of_the_schemas_that_import_another() {
             .unwrap()
             .remove(0);
 
-        create_fixture(name, file.path.to_str().unwrap().trim_end_matches(".g.cs"))
+        Support::create_fixture(name, file.path.to_str().unwrap().trim_end_matches(".g.cs"))
             .assert_up_to_date(&file.text);
     }
 }

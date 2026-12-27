@@ -1,8 +1,5 @@
 # Typeport.Duplex.Provider.Sources
 
-The C# sources of [Typeport.Duplex.Provider](https://www.nuget.org/packages/Typeport.Duplex.Provider) as content files
-with the build action `Compile`, and no assembly: they compile into the project that references the package, for
-projects that ship one assembly, such as Unity plugins. The package depends on the source packages of its libraries,
-with the same version of Typeport.Duplex.Core.Sources. The referencing project sets `LangVersion` to `latest`.
+Compile `ProviderChannel` into your assembly. Add the `.Sources` package for your provider driver. `Typeport.Duplex.Provider.Sources` requires the same version of `Typeport.Duplex.Core.Sources`.
 
-[Source packages](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages) describes their use.
+Set `LangVersion` to `latest`. [Source package setup](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages)

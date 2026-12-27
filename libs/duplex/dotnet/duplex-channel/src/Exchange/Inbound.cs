@@ -195,7 +195,7 @@ internal abstract class Inbound : ExchangeEntry, IInboundRequest
         failure.Add(error);
         failure.Invoke(() => Reject(ErrorCode.HandlerFailure));
         FinishDraining();
-        failure.ThrowIfFailed();
+        failure.ThrowOnFailure();
     }
 
     public void Reject(Exception error, ErrorCode fallback)

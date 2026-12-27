@@ -1,14 +1,19 @@
 use std::any::Any;
 use std::time::Duration;
 
-use super::{Admission, BindingId, DeliveryError, FrameId, Offer, Selection};
+use super::{BindingId, DeliveryError, DeliverySubmission, FrameId, FrameStorage, Selection};
 
 pub const MAX_BUFFERED_BYTES: usize = 16 * 1024 * 1024;
 
 pub trait Delivery: Any {
-    /// Before an offer, Transport advances due strategies through `offer.now` and releases
+    /// Before a submission, Transport advances due strategies through `submission.now` and releases
     /// the bytes of discarded handles. An expired key therefore starts a new slot.
-    fn offer(&mut self, offer: Offer, admission: &mut dyn Admission) -> Result<(), DeliveryError>;
+    fn submit(
+        &mut self,
+        submission: DeliverySubmission,
+        storage: &mut dyn FrameStorage,
+    ) -> Result<(), DeliveryError>;
+
     fn is_ready(&self) -> bool;
     fn deadline(&self) -> Option<Duration> {
         None

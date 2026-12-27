@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import type { Receiver } from '@typeport/duplex-transport';
-import { RecordReader } from '@typeport/duplex-transport-http';
+import { Downstream, RecordReader } from '@typeport/duplex-transport-http';
 
 import { HttpDriver } from '../../src/index.js';
 import { Session } from '../../src/session.js';
@@ -8,7 +8,7 @@ import type { Backlog } from '../../src/session/backlog.js';
 
 export function setup(limit = 16 * 1024 * 1024) {
   const session = new Session(limit, undefined);
-  const driver = new HttpDriver(session, 'long-poll');
+  const driver = new HttpDriver(session, Downstream.LongPoll);
   const receiver = {
     receive: vi.fn<Receiver['receive']>(),
     handleDisconnect: vi.fn<Receiver['handleDisconnect']>(),

@@ -240,6 +240,64 @@ fn should_stop_response_items_when_the_iterator_ends_the_exchange() {
 }
 
 #[test]
+fn should_not_commit_an_individual_response_item_cancelled_during_encoding() {
+    let frames = Rc::new(RefCell::new(Vec::new()));
+    let (transport, clock) = LifecycleDriver::create_transport(Rc::default(), Rc::clone(&frames));
+    let calculator = duplex_provider::Provider::<Calculator, _, ReentrantCodec>::new(
+        &transport,
+        ChannelOptions::without_health_checks(),
+    )
+    .listen()
+    .unwrap();
+    let driver = transport.driver();
+    let (responders, record) = Recorder::create();
+
+    calculator.handle(move |_: Count, responder, _next| record(responder));
+    LifecycleDriver::drain_tasks(&clock);
+    driver.open_calculator(1);
+    driver.receive_calculator(
+        1,
+        Frame::Message {
+            type_id: Count::ID,
+            id: Some(0),
+            body: BinaryCodec::encode_bytes(&Count { to: 2 }),
+        },
+    );
+    LifecycleDriver::drain_tasks(&clock);
+
+    let mut writer = responders.borrow_mut().pop().unwrap().start(Phase::Active);
+
+    LifecycleDriver::drain_tasks(&clock);
+    frames.borrow_mut().clear();
+    ReentrantCodec::with_encode_hook({
+        let transport = transport.clone();
+
+        move || {
+            transport
+                .driver()
+                .receive_calculator(1, Frame::Cancel { id: 0 });
+        }
+    });
+
+    driver.set_pressure(MAX_BUFFERED_BYTES);
+    assert!(Executor::poll(&mut pin!(writer.send(1))).is_pending());
+    driver.set_pressure(0);
+    driver.transport().resume_writes();
+
+    // Dropping the blocked send left its credit and the codec hook for the next one.
+    let cancelled = Err(Error::Rejection(ErrorCode::Cancellation));
+
+    assert_eq!(Executor::poll_ready_output(writer.send(2)), cancelled);
+    assert_eq!(Executor::poll_ready_output(writer.send(3)), cancelled);
+    LifecycleDriver::drain_tasks(&clock);
+    assert!(
+        matches!(&frames.borrow()[..], [(1, Frame::Failure { id: 0, code, .. })] if *code == u32::from(ErrorCode::Cancellation)),
+        "{:?}",
+        frames.borrow()
+    );
+}
+
+#[test]
 fn should_reject_once_when_a_credit_waker_ends_the_response() {
     thread_local! {
         static FINISH: RefCell<Option<Box<dyn FnOnce()>>> = RefCell::default();
@@ -1019,6 +1077,43 @@ fn should_end_the_stream_of_a_queued_message_once_it_is_sent() {
     tasks.run(&queue);
     assert_eq!(*end_result.borrow(), Some(Ok(())));
     assert_eq!(Executor::poll_ready_output(sum), Ok(0));
+}
+
+#[test]
+fn should_refresh_the_deadline_on_each_individual_response_item() {
+    use std::time::Duration;
+
+    let (user, calculator, queue) = StreamFixture::create_pair();
+    let (responders, record) = Recorder::create();
+
+    calculator.handle(move |_: Count, responder, _next| record(responder));
+
+    let mut stream = user.send(&calculator_client::Count { to: 3 }).unwrap();
+
+    queue.deliver();
+
+    let mut writer = responders.borrow_mut().pop().unwrap().start(Phase::Active);
+
+    queue.deliver();
+    Executor::poll_ready_output(stream.start()).unwrap();
+
+    for item in 1..=2 {
+        queue.advance(Duration::from_millis(750));
+        Executor::poll_ready_output(writer.send(item)).unwrap();
+        queue.deliver();
+        assert_eq!(Executor::poll_ready_output(stream.next()), Some(Ok(item)));
+    }
+
+    queue.advance(Duration::from_millis(999));
+    queue.deliver();
+    assert!(!writer.is_complete());
+    queue.advance(Duration::from_millis(1));
+    queue.deliver();
+    assert!(writer.is_complete());
+    assert_eq!(
+        Executor::poll_ready_output(stream.next()),
+        Some(Err(Error::Rejection(ErrorCode::Timeout)))
+    );
 }
 
 #[test]

@@ -7,6 +7,7 @@ use crate::{Binary, BinaryReader, BinaryWriter};
 impl Encode<Binary> for Fixed32 {
     fn encode_append(&self, output: Append<'_>) -> Result<(), Error> {
         BinaryWriter::start_append(output).write_fixed32(self.0);
+
         Ok(())
     }
 
@@ -34,6 +35,7 @@ impl Decode<Binary> for Fixed32 {
 impl Encode<Binary> for Fixed64 {
     fn encode_append(&self, output: Append<'_>) -> Result<(), Error> {
         BinaryWriter::start_append(output).write_fixed64(self.0);
+
         Ok(())
     }
 

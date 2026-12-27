@@ -1,3 +1,4 @@
+import { SampleState } from '@typeport/duplex-transport/observation';
 import type { ChannelMetricsReader } from '@typeport/duplex-metrics-channel';
 
 import type { DetachedChannelSample } from '../../batch/channel-sample.js';
@@ -42,7 +43,7 @@ export class ChannelEntry implements SampledEntry<DetachedChannelSample> {
 
     this.#lastSampleTimeMs = sampleTimeMs;
     this.#hasFinalSample = this.#isFinalSampling;
-    this.#isRetired = metrics.state === 'ended' || metrics.state === 'detached';
+    this.#isRetired = metrics.state === SampleState.End || metrics.state === SampleState.Detached;
 
     return { localId: this.registration.localId, sampleAgeMs, metrics };
   }

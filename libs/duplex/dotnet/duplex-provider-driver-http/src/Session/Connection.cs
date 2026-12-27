@@ -8,24 +8,32 @@ using Typeport.Duplex.IO.Http;
 namespace Typeport.Duplex.Internal.Provider.Driver.Http;
 
 internal sealed partial class Connection
-    : IQueuingDriver,
+    : IQueuedBytes,
         IStreamWindow,
         IRecordCapacity,
         IReadControl,
         IWriteNotifications
 {
+    [Flags]
+    private enum State : byte
+    {
+        None = 0,
+        IsClosed = 1 << 0,
+        IsPaused = 1 << 1,
+        IsPosting = 1 << 2,
+        NotificationRequest = 1 << 3,
+        CapacityChange = 1 << 4,
+    }
+
     private readonly object sync = new();
     private readonly Backlog backlog;
     private readonly Action<Connection> remove;
     private readonly CancellationTokenSource stop = new();
-    private readonly HashSet<TaskCompletionSource<bool>> waiting = new();
+    private readonly HashSet<TaskCompletionSource<bool>> pending = new();
     private IDriverReceiver? receiver;
     private PreparedTransport? owner;
-    private bool closed;
-    private bool notify;
-    private bool capacityChanged;
-    private bool paused;
-    private bool posting;
+    private State state;
+    private bool IsClosed => (state & State.IsClosed) != 0;
 
     internal Connection(HttpMode mode, int limit, Action<Connection> remove)
     {
@@ -35,7 +43,7 @@ internal sealed partial class Connection
     }
 
     internal string Id { get; } = Headers.CreateId();
-    internal CancellationToken Closed => stop.Token;
+    internal CancellationToken CloseToken => stop.Token;
     internal long LastActivity { get; set; }
     internal int Requests { get; set; }
     public string Name { get; }
@@ -51,7 +59,7 @@ internal sealed partial class Connection
         get
         {
             lock (sync)
-                return backlog.Outstanding;
+                return backlog.OutstandingBytes;
         }
     }
 
@@ -73,19 +81,19 @@ internal sealed partial class Connection
     )
     {
         token.ThrowIfCancellationRequested();
-        var prepared = Transport.Prepare(hub, this, options, security);
+        var instance = Transport.Prepare(hub, this, options, security);
         try
         {
-            configure(prepared.Transport);
-            if (prepared.Transport.EndReason != null)
+            configure(instance.Transport);
+            if (instance.Transport.EndReason != null)
                 return;
             token.ThrowIfCancellationRequested();
-            prepared.Start();
+            instance.Start();
             lock (sync)
             {
-                if (!closed)
+                if (!IsClosed)
                 {
-                    owner = prepared;
+                    owner = instance;
                     return;
                 }
             }
@@ -94,7 +102,7 @@ internal sealed partial class Connection
         {
             try
             {
-                prepared.Dispose();
+                instance.Dispose();
             }
             catch
             {
@@ -102,14 +110,14 @@ internal sealed partial class Connection
             }
             throw;
         }
-        prepared.Dispose();
+        instance.Dispose();
     }
 
     public void Start(IDriverReceiver receiver)
     {
         lock (sync)
         {
-            if (closed || this.receiver != null)
+            if (IsClosed || this.receiver != null)
                 throw new InvalidOperationException("HTTP session unavailable");
             this.receiver = receiver ?? throw new ArgumentNullException(nameof(receiver));
         }
@@ -119,7 +127,7 @@ internal sealed partial class Connection
     {
         lock (sync)
         {
-            if (closed || receiver == null)
+            if (IsClosed || receiver == null)
                 return Submission.Fail(ErrorCode.ConnectionLoss);
             if (backlog.TryAppend(record))
             {
@@ -135,12 +143,9 @@ internal sealed partial class Connection
     {
         lock (sync)
         {
-            if (closed || backlog.Last == backlog.Acknowledged)
+            if (IsClosed || backlog.Last == backlog.Ackd)
                 return false;
-            notify = true;
-            // A cursor can advance between the writer's capacity check and this subscription.
-            if (capacityChanged)
-                NotifyCapacity();
+            UpdateCapacityNotification(State.NotificationRequest);
             return true;
         }
     }
@@ -151,8 +156,8 @@ internal sealed partial class Connection
         {
             if (cursor > backlog.Last)
                 return false;
-            if (backlog.Acknowledge(cursor))
-                NotifyCapacity();
+            if (backlog.Ack(cursor))
+                UpdateCapacityNotification(State.CapacityChange);
             return true;
         }
     }
@@ -160,16 +165,18 @@ internal sealed partial class Connection
     internal void HandOff(ulong sequence)
     {
         lock (sync)
-            if (!closed && backlog.HandOff(sequence))
-                NotifyCapacity();
+            if (!IsClosed && backlog.HandOff(sequence))
+                UpdateCapacityNotification(State.CapacityChange);
     }
 
-    private void NotifyCapacity()
+    private void UpdateCapacityNotification(State signal)
     {
-        capacityChanged = !notify;
-        if (!notify)
+        // A cursor can advance between the writer's capacity check and its subscription.
+        const State ready = State.NotificationRequest | State.CapacityChange;
+        state |= signal;
+        if ((state & ready) != ready)
             return;
-        notify = false;
+        state &= ~ready;
         receiver!.Hub.Post(receiver.ResumeWrites);
     }
 
@@ -177,14 +184,14 @@ internal sealed partial class Connection
 
     internal void Close(bool disconnect = true)
     {
-        PreparedTransport? prepared;
+        PreparedTransport? previousOwner;
         IDriverReceiver? target;
         lock (sync)
         {
-            if (closed)
+            if (IsClosed)
                 return;
-            closed = true;
-            prepared = owner;
+            state |= State.IsClosed;
+            previousOwner = owner;
             target = receiver;
             owner = null;
             receiver = null;
@@ -195,8 +202,8 @@ internal sealed partial class Connection
         if (disconnect && target != null)
         {
             target.PostDisconnect();
-            if (prepared != null)
-                target.Hub.Post(prepared.Dispose);
+            if (previousOwner != null)
+                target.Hub.Post(previousOwner.Dispose);
         }
         stop.Cancel();
     }

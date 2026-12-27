@@ -6,7 +6,7 @@ use duplex_core::{Capabilities, ErrorCode};
 use duplex_scheduler::TokioScheduler;
 use duplex_tokio::{RandomBytes, ReadGate};
 use duplex_transport::{
-    CompletionMode, Driver, DriverRoles, StartError, Submission, WeakTransport,
+    CompletionMode, Driver, DriverCapabilities, StartError, Submission, WeakTransport,
 };
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
@@ -17,7 +17,7 @@ use super::preparation::Parts;
 
 pub enum StreamFamily {}
 
-pub struct StreamDriver<R: DriverRoles<Family = StreamFamily>> {
+pub struct StreamDriver<R: DriverCapabilities<TransportKind = StreamFamily>> {
     pub(super) roles: PhantomData<R>,
     pub(super) name: &'static str,
     pub(super) parts: Cell<Option<Parts>>,
@@ -31,18 +31,18 @@ pub struct StreamDriver<R: DriverRoles<Family = StreamFamily>> {
     pub(super) saved_flags: Cell<Option<crate::stdio::SavedFlags>>,
 }
 
-impl<R: DriverRoles<Family = StreamFamily>> StreamDriver<R> {
+impl<R: DriverCapabilities<TransportKind = StreamFamily>> StreamDriver<R> {
     /// After clean EOF, wait for deliveries preceding a peer Close to finish.
-    pub fn disconnect_event(&self) -> impl Future<Output = ()> + 'static + use<R> {
-        let mut ended = self.ended.subscribe();
+    pub fn await_disconnect(&self) -> impl Future<Output = ()> + 'static + use<R> {
+        let mut receiver = self.ended.subscribe();
 
         async move {
-            let _ = ended.wait_for(|value| *value).await;
+            let _ = receiver.wait_for(|value| *value).await;
         }
     }
 }
 
-impl<R: DriverRoles<Family = StreamFamily>> Driver for StreamDriver<R> {
+impl<R: DriverCapabilities<TransportKind = StreamFamily>> Driver for StreamDriver<R> {
     type Scheduler = TokioScheduler;
 
     const CAPABILITIES: Capabilities = R::CAPABILITIES.with(Capabilities::PERSISTENT);
@@ -84,15 +84,15 @@ impl<R: DriverRoles<Family = StreamFamily>> Driver for StreamDriver<R> {
 
     fn submit(&self, mut batch: OutboundRecord, sequence: u64) -> Submission {
         let Some(sender) = self.batches.get() else {
-            return Submission::Failed(ErrorCode::ClosedChannel);
+            return Submission::Failure(ErrorCode::ClosedChannel);
         };
 
         if *self.ended.borrow() {
-            return Submission::Failed(ErrorCode::ClosedChannel);
+            return Submission::Failure(ErrorCode::ClosedChannel);
         }
 
         if self.queued_bytes.get() != 0 {
-            return Submission::Failed(ErrorCode::Overload);
+            return Submission::Failure(ErrorCode::Overload);
         }
 
         RecordStream::<LengthEnvelope>::enclose(&mut batch);
@@ -105,9 +105,9 @@ impl<R: DriverRoles<Family = StreamFamily>> Driver for StreamDriver<R> {
 
                 Submission::Pending
             }
-            Err(mpsc::error::TrySendError::Full(_)) => Submission::Failed(ErrorCode::Overload),
+            Err(mpsc::error::TrySendError::Full(_)) => Submission::Failure(ErrorCode::Overload),
             Err(mpsc::error::TrySendError::Closed(_)) => {
-                Submission::Failed(ErrorCode::ConnectionLoss)
+                Submission::Failure(ErrorCode::ConnectionLoss)
             }
         }
     }

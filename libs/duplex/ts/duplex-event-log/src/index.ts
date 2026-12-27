@@ -1,3 +1,3 @@
-export { createEventLog, takeLogReader, type LogLevel, type LogOptions } from './factory.js';
+export { createEventLog, takeLogReader, type LogOptions } from './factory.js';
 export type { LogReader } from './reader.js';
-export type { EndDetails, LogEvent, LogEventKind } from './event.js';
+export { type TransportEnd, type LogEvent, LogEventKind, LogLevel } from './event.js';

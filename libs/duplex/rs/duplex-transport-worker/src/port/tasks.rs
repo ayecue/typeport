@@ -2,7 +2,7 @@ use std::cell::Cell;
 
 use duplex_local_messaging::{PortReceiver, PortSender};
 use duplex_tokio::ReadGate;
-use duplex_transport::{DriverRoles, WeakTransport};
+use duplex_transport::{DriverCapabilities, WeakTransport};
 use tokio::task::{self, JoinHandle};
 use typecast_stream::OutboundRecord;
 
@@ -16,7 +16,7 @@ pub(super) struct PortTasks {
 }
 
 impl PortTasks {
-    pub(super) fn start_reads<R: DriverRoles<Family = WorkerFamily>>(
+    pub(super) fn start_reads<R: DriverCapabilities<TransportKind = WorkerFamily>>(
         &self,
         mut input: PortReceiver,
         gate: ReadGate,
@@ -26,7 +26,7 @@ impl PortTasks {
             loop {
                 gate.wait().await;
 
-                let Some(batch) = input.receive_pending().await else {
+                let Some(batch) = input.take_pending().await else {
                     break;
                 };
 
@@ -48,7 +48,7 @@ impl PortTasks {
         })));
     }
 
-    pub(super) fn start_write<R: DriverRoles<Family = WorkerFamily>>(
+    pub(super) fn start_write<R: DriverCapabilities<TransportKind = WorkerFamily>>(
         &self,
         mut sender: PortSender,
         batch: OutboundRecord,

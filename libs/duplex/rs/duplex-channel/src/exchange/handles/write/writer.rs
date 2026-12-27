@@ -17,13 +17,14 @@ impl Writer {
         Self(ExchangeRef::new(channel, id, Release::Output))
     }
 
-    pub(in crate::exchange::handles) async fn write_item(
+    pub(in crate::exchange::handles) fn write_item<T>(
         &self,
-        value: &dyn Payload,
-    ) -> Result<(), Error> {
-        self.0
-            .wait_for_output(|channel, id, context| channel.poll_stream_item(id, value, context))
-            .await
+        codec: &ValueCodec<T>,
+        value: &T,
+    ) -> impl Future<Output = Result<(), Error>> {
+        self.0.wait_for_output(move |channel, id, context| {
+            channel.poll_stream_item(id, &codec.encode_payload(value), context)
+        })
     }
 
     pub(in crate::exchange::handles) async fn wait_open(&self) -> Result<(), Error> {
@@ -51,7 +52,7 @@ impl Writer {
         items: impl IntoIterator<Item = T>,
         codec: ValueCodec<I>,
     ) -> Result<(), Error> {
-        let mut batch = ItemIterator::new(items.into_iter().peekable(), codec);
+        let mut batch = ItemIterator::new(items.into_iter().fuse().peekable(), codec);
 
         while batch.has_next() {
             self.0

@@ -1,4 +1,4 @@
-use duplex_transport::{DriverRoles, Transport};
+use duplex_transport::{DriverCapabilities, Transport};
 use web_sys::{MessageChannel, MessagePort};
 
 use super::HostError;
@@ -8,13 +8,13 @@ use crate::{MessageTarget, PostMessageDriver, TransportSetup, WorkerFamily};
 
 /// Dropping the host ends the transport. The worker continues running and can
 /// accept another main port on the next connection.
-pub struct WorkerHost<R: DriverRoles<Family = WorkerFamily>, H> {
+pub struct WorkerHost<R: DriverCapabilities<TransportKind = WorkerFamily>, H> {
     owner: TransportOwner<R>,
     handles: H,
     _errors: ErrorSubscription,
 }
 
-impl<R: DriverRoles<Family = WorkerFamily>, H> WorkerHost<R, H> {
+impl<R: DriverCapabilities<TransportKind = WorkerFamily>, H> WorkerHost<R, H> {
     /// Registers the host's channels in `configure`, then transfers the main port and one
     /// port per channel ID. After an error before the transfer, `ports` are still the caller's.
     pub fn connect<E>(

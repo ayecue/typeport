@@ -1,0 +1,22 @@
+[package]
+name = "typeport-bench-typecast"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dev-dependencies]
+criterion.workspace = true
+typecast-binary.workspace = true
+typecast-core.workspace = true
+typecast-json.workspace = true
+typedef-core.workspace = true
+
+[[bench]]
+name = "codecs"
+path = "main.rs"
+harness = false
+
+[lints]
+workspace = true

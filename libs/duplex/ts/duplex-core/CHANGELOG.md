@@ -4,103 +4,17 @@
 
 ### Major changes
 
-- **Custom drivers in Rust and TypeScript:** implement `submit(batch, sequence)` and return a `Submission`. Rust drivers declare `const COMPLETION: CompletionMode`; TypeScript drivers set `writeCompletion` (default `WriteCompletion.Untracked`). Tracked drivers return `Submission::Complete` in Rust or `Submission.COMPLETE` in TypeScript for synchronous success. After returning a pending result, report success exactly once with `WeakTransport::complete_write(sequence)` or `Receiver.completeWrite(sequence)`, or end the transport on failure. Transports ignore stale sequences and close on premature completion.
+- Regenerate Duplex bindings. `@typeport/duplex-core` contains protocol descriptors and wire values. Import `Transport` and `Driver` from `@typeport/duplex-transport` and shared stream and router types from `@typeport/duplex-channel`. Install `@typeport/duplex-client` or `@typeport/duplex-provider` for the selected role.
 
-  **Failure reporting:** `FailureCategory` distinguishes read, write, flush, framing and security failures. Only failed writes count toward submission failures. Exclude refusals, peer disconnects and failed flushes. Tracked Rust drivers that report failed writes with `WeakTransport::fail_write(sequence, FailureCategory::Write)` can enable `Driver::REPORTS_WRITE_FAILURES`. In .NET, implement `IFailureReports` if the driver reports every failed write by throwing from `IDriver.Send` or by calling `Transport.Disconnect(FailureCategory.Write)`.
+- Regenerate bindings to use numeric `SecurityLevel` and field metadata. Generated modules check `GENERATED_CODE_1_0` on the core, transport, channel and selected role packages.
 
-  **TypeScript write failures:** return `Submission.fail(reason, 'write')` for a synchronous write failure. If a write fails after `Submission.PENDING`, call `receiver.handleDisconnect(reason, 'write')`. Return `Submission.fail(reason)` for a refusal. Set `reportsSubmissionFailures` to `true` if the driver reports every write failure. With this opt-in, the transport also counts exceptions thrown directly by `submit` as write failures. Otherwise `submissionFailures` is `undefined` in metrics.
+- Choose the matching `@typeport/duplex-client-driver-*` or `@typeport/duplex-provider-driver-*` package. Use `@typeport/duplex-relay` for forwarding and `@typeport/duplex-local-messaging` for port codecs. Upgrade both ends of a worker connection together for write receipts.
 
-  **TypeScript drivers and scheduling:** choose `@typeport/duplex-client-driver-*` or `@typeport/duplex-provider-driver-*` for HTTP, streams, WebSockets or workers. Each pair shares its `@typeport/duplex-transport-*` package. Node providers can serve HTTP requests and WebSocket upgrades. For custom drivers, call `Transport.prepare(driver, { scheduler })` from `@typeport/duplex-transport`, attach channels to the returned `owner.transport`, then call `owner.start()` once. Omit `scheduler` to use `RuntimeScheduler`.
+- Noise encryption, Ed25519 identities and batch signing moved to `@typeport/duplex-security`. Plain connections can omit that package and its `@noble` dependencies.
 
-  **TypeScript workers:** use `ClientWorkerDriver` or `ProviderWorkerDriver` to adopt a message port or connect to a worker. Receive transferred ports with `WorkerBootstrap.accept` or `WorkerBootstrap.listen`. On the resulting scope, `findPortTransport` looks up a port by channel ID, while `findTransport` falls back to the local transport. Both roles share `PortDriver` and port ownership checks in `@typeport/duplex-transport-worker`. The Node `./process` entry point also requires `@typeport/duplex-transport-stream`.
+- Declare `snapshot by entity_id` on a notification to replace pending updates by a required `u32` key. Changing the snapshot declaration of an existing message requires a new protocol major. Ordinary sends stay ordered.
 
-  **Rust drivers:** Choose the `duplex-client-driver-*` or `duplex-provider-driver-*` crate for the local role. Each pair shares its `duplex-transport-*` implementation. `duplex-tokio` supplies common runtime utilities and `duplex-provider-tokio` handles TCP accepts and worker dispatch. Call `Transport::prepare`, register endpoints through `PreparedTransport::transport`, then call `start` to enable input. Custom drivers install their input in `Driver::start`. The transport calls `Driver::handle_end` once at teardown. A panic in `submit` ends the transport before unwinding resumes; the record may already have reached the peer and is never retried.
-
-  **Rust WebSocket:** `WebSocketConnection::from_parts` adopts a WebSocket that another server, such as axum, accepted. It takes a stream and a sink of binary messages. Providers can call `ProviderConnection::adopt_parts` and clients `WebSocketConnector::adopt_parts` to prepare a transport from them directly.
-
-  **Clean EOF:** after the last complete record, call Rust `WeakTransport::handle_end_of_stream()`, the optional TypeScript `Receiver.handleEndOfStream()` or .NET `Transport.PostEndOfStream()`. Local channels that already received a matching `Close` finish dispatching earlier complete notifications and replies on ordinary hub turns. In Rust, `Driver::handle_end` runs and `StreamDriver::disconnect_event()` completes once that dispatch finishes. In .NET, `PostEndOfStream()` returns whether the hub accepted the cleanup task.
-
-  **.NET stream driver:** replace `TcpProvider` with `TcpServer`. The application owns accepted `StreamDriver` instances and can also create a driver with `StreamDriver.CreateFromTcpClient`. The driver limits the records and bytes awaiting the hub. `IReadControl` lets the transport pause reads independently of those limits. `IWriteNotifications` lets the driver signal available capacity as outbound queues drain. Custom drivers can implement `IStreamWindow` to supply a default receive window when neither the protocol nor the channel specifies one.
-- Split client and provider role implementations out of Duplex core into dedicated packages across Rust (`duplex-client`, `duplex-provider`), TypeScript (`@typeport/duplex-client`, `@typeport/duplex-provider`), and .NET (`Typeport.Duplex.Client`, `Typeport.Duplex.Provider`, and their `.Sources` packages). Both roles share the same core channel, exchange engine, transport, and delivery policies without changing the wire format.
-
-  **Rust:** `duplex-core` defines protocol descriptors and wire values. `duplex-transport` owns framing, scheduling and output, while `duplex-channel` manages sessions, handlers and exchanges. Call `connect` or `open` on `duplex_client::Client` to obtain a `ClientChannel`, or `listen` on `duplex_provider::Provider` to obtain a `ProviderChannel`. Before listening, register provider migrations with `migrate` and declared handshake handlers with `handle_connect`. Generated bindings serve the role that the target's `role` key or `--role` selects, and check `GENERATED_CODE_1_0` on `duplex-core`, `duplex-transport`, `duplex-channel` and the crate of that role. Only provider bindings include migration adapters. If a crate renames or re-exports a runtime crate, set its path with the `core`, `transport`, `channel`, `client` or `provider` option.
-
-  **TypeScript:** `@typeport/duplex-core` defines protocol descriptors and wire values. `@typeport/duplex-transport` handles framing, scheduling and writes. `@typeport/duplex-channel` manages sessions, dispatch, streams and exchanges. Generated bindings import `ClientChannel` from `@typeport/duplex-client` or `ProviderChannel` from `@typeport/duplex-provider`, check `GENERATED_CODE_1_0` and alias imported bases when protocol peer names collide. Only providers include migration adapters. Both roles can handle reverse requests.
-
-  **TypeScript ports and relays:** `@typeport/duplex-local-messaging` supplies the port protocol and batch acknowledgments. Use `@typeport/duplex-relay` to forward a route through a transport that tracks write completion. Direct worker connections can omit the relay package.
-
-  Generated TypeScript schemas, binary and JSON codecs, and protocols use private import names and qualify shadowed globals. Major-version adapters refer to each version's declared protocol name.
-
-  **.NET:** `Typeport.Duplex.Client` and `Typeport.Duplex.Provider` share `DuplexChannel` and the exchange engine in `Typeport.Duplex.Core`. Both roles support typed unary calls, declared failures (`CallResult<T, TFailure>`), downloads (`IDownload`), uploads (`IUpload`), bidirectional streams (`IDuplexCall`), reverse requests, per-exchange deadlines, cancellation, `RespondWith`, custom `IPayloadCodec` implementations, and budgeted manual `Hub` execution. Providers can handle declared handshakes asynchronously with `HandleOpen`.
-
-  The binary role packages pin the exact matching `Typeport.Duplex.Core` version. Their `.Sources` counterparts pin `Typeport.Duplex.Core.Sources` the same way. Both forms include a transitive MSBuild check (`TPD001`) that fails compilation on version mismatches. `duplex-cs`, `typeport-generator-cs`, `typedef-cs`, and `Typeport.Tools` generate both `client` and `provider` roles under `.Client` and `.Provider` namespaces, validate direct imports and C# name collisions (`CsNameTable`), detect duplicate MSBuild output paths, and emit `GeneratedCode_1_0Attribute` together with `GeneratedClientCode_1_0Attribute` or `GeneratedProviderCode_1_0Attribute`.
-
-  Regenerate Duplex bindings for all three runtimes. Core no longer supplies the 0.1 or 0.6 Duplex contract markers. In Rust, `duplex-local-messaging` supplies paired ports with explicit batch acknowledgments. Pass a transport and the local channel ID and role to `duplex_relay::Relay::spawn_channel` or `try_spawn_channel`. When the destination has no capacity, the relay pauses the source where supported.
-
-  All three runtimes check transport security and signing requirements before making an endpoint routable so incompatible endpoints remain inert until their scheduled local `Insecure` close.
-- Extract Noise transport encryption, Ed25519 identities, and signed batches from `@typeport/duplex-core` into `@typeport/duplex-security` (`Security`, `SecurityRole`, `SecurityOptions`, and `EntropyUnavailable`). Plain `@typeport/duplex-core` builds no longer depend on `@noble/*` packages.
-
-  `@typeport/duplex-transport` owns the record-security contract (`RecordSecurity`, `SecurityFactory`, `ReceiveOutcome`, and `ReceiveOutcomeKind`). Duplex checks the required security level and batch signing before activating a channel. Plain transports can omit `@typeport/duplex-security`.
-- Relay ports apply backpressure in both directions. Rust callers must now await `sender.send(&batch)` on a mutable sender. TypeScript workers must upgrade both ends together to use port receipts. Stream readers can pause between records in the same read.
-
-  **TypeScript 1.0:** attach a route with `Relay` from `@typeport/duplex-relay`. Supply the transport, numeric channel ID and local role. The relay manages write receipts. Use `channel.state` or `subscribeAck` to observe activation. The channel handles connection IDs and activation; `ConnectionInit.generateConnectionId` and `ConnectionActive.connect` have been removed.
-
-  Use channel sends and `context.respondWith` for output, `sendPrompt` for prompt delivery and `transport.drain()` to wait for writes. `Transport` no longer exposes endpoint attachment, security matching, raw `begin`/`commit`/`release`, flush and capacity controls, reservations, fragment marks or scheduling. The `Hub` and `Work` exports have been removed.
-
-  Import `RouteContext`, `IncomingStream`, `ResponseStream`, `StreamWriter` and `ResponseWriter` with `import type`. Get these handles from the channel or router. `ConnectionInit`, `ConnectionActive`, `ConnectionFailure` and `ConnectionEnd` are now interfaces. Replace `instanceof` checks with a test of `state.kind`, for example `state.kind === ConnectionStateKind.Active` before reading `state.version`. State construction, session codecs and transition methods are internal.
-
-  **TypeScript workers:** binding a second `PortDriver` to a busy port now throws, even immediately after channel closure. Reuse the same `Transport` to reopen a channel. Only an idle, unsecured transport can hand off its port. Close its channels, resume any paused reads and await `transport.drain()` first. Pending writes require a peer to acknowledge them.
-
-  Relays and `drain` require a driver that tracks write completion. With an untracked driver, ordinary channels work, but TypeScript relay attachment throws a `TypeError`, TypeScript `drain` rejects with a `TypeError`, and Rust `drain` returns an `UnhandledMessage` rejection. In a Rust bridge, keep the `ReceivedBatch` returned by `receive_pending()` until the destination flushes, then call `batch.acknowledge()`. Dropping the batch without acknowledging it closes that direction. A graceful close preserves previously admitted batches and dispatches earlier complete notifications before the close event.
-
-  In Rust, `Relay::try_spawn_channel` returns a `RelayError` for a disconnected transport, untracked driver or duplicate endpoint before it passes a port to `spawn`. TypeScript rejects relay attachment on disconnected transports and `drain(signal)` supports cancellation. Rust test drivers can defer completion independently of the reported byte count.
-
-  Value responses, stream completions and failures wait for transport capacity. Rust stream completion and failure values must now be `'static`. Use Rust `respond_with` or TypeScript `context.respondWith` to wait before constructing a large result.
-
-  Requests and notifications share the incoming message limit. When both reads and writes are blocked, Duplex can reject unstarted requests with `Overload` to resume reading. A notification or deferred rejection exceeding the limit closes the affected channel with `Overload`.
-
-  Rust and TypeScript providers activate only after committing the Ack and ignore repeats of an unanswered Open ID. A session ending during a write cannot consume the next session's messages. A request accepts responses from the moment its frame commits, including replies delivered synchronously by the driver.
-
-  Rust and TypeScript discard an uncommitted stream segment if the exchange ends while an iterator or codec runs. The writer reports the error even when a new exchange reuses the same ID.
-
-  Rust and TypeScript stop sending credit and cancellation frames for a request that ends during a capacity check. If cancellation arrives during the initial credit grant, the provider skips the handler.
-
-  Relays check capacity for a complete batch before forwarding any slice. A relay waiting on manually flushed strategy data leaves room for sibling channels to write.
-
-  TypeScript preserves the violation when a handler throws `ChannelError.createInvalid`. Rust and TypeScript report `HandlerFailure` when a rejection omits the violation required by `Invalid`, so the peer can settle the request.
-
-### Minor changes
-
-- Duplex channels can request a prompt flush or publish keyed snapshots of explicitly selected notifications. Pending snapshots share the transport byte budget and have per-type limits and expiry. Ordinary sends retain ordered batching. The wire format is unchanged.
-
-  In Rust and TypeScript, `duplex-transport` includes the strategy contracts and ordered planner as dependencies. In .NET, core includes them. Applications can register independent delivery strategies on the same transport and bind each declared notification to one strategy. The optional snapshot package manages key replacement, expiry, scheduling and statistics. The binary writers support size-limited encoding for delivery candidates.
-- Add independent opt-in metrics and bounded event logging for transports and channels across Rust, TypeScript, and .NET, both disabled by default.
-
-  Rust applications can select `duplex-metrics-transport`, `duplex-metrics-channel`, and `duplex-event-log` independently. TypeScript applications can install `@typeport/duplex-metrics-transport` for `MetricsReader`, `@typeport/duplex-metrics-channel` for `ChannelMetricsReader`, and `@typeport/duplex-event-log` for `LogReader` in any combination. .NET exposes matching monitoring readers and options on `Transport`, `DuplexChannel`, and `StreamDriver`. The transport owner records the final counts and events at shutdown. Exporters can read them without delaying protocol traffic.
-- Declare `snapshot by entity_id` on a notification to enable replacement of pending updates by a required `u32` field. Rust, TypeScript and C# bindings read the key from the message and require the Duplex 1.0 runtime contract. Changing an existing message's snapshot declaration requires a new protocol major. Ordinary sends remain ordered.
-
-  Regenerate snapshot bindings with the 1.0 generator. Rust and TypeScript bindings check `GENERATED_CODE_1_0` on core and the selected role. Rust also checks `duplex-transport` and `duplex-channel`. C# checks `GeneratedCode_1_0Attribute` and either `GeneratedClientCode_1_0Attribute` or `GeneratedProviderCode_1_0Attribute`.
-
-### Patch changes
-
-- typeport-cli, duplex-cs, Typeport.Duplex.Core.Sources, Typeport.Duplex.Core, Typeport.Duplex.Security.Sources, Typeport.Duplex.Security, Typeport.Typecast.Binary.Sources, Typeport.Typecast.Binary: Generated C# providers apply the protocol's health check overrides through `HealthCheck.ApplyOverrides`. The Duplex and Typecast source packages can compile in a project that imports `System.IO` through implicit usings.
-
-  Providers wait for the Ack to commit before activating a session. A close during notification delivery no longer permits queued messages to cross into a replacement session. If the provider cannot report a rejection within the frame limit or would need more than 16,384 deferred rejections, it closes the affected channel with `Overload` so callers can finish.
-
-  A custom codec that rejects a request as `Invalid` without a violation now produces a decodable `HandlerFailure` rejection.
-- Separate ordered batch planning and optional delivery policy contracts into distinct modules across the Rust, TypeScript, and .NET strategy packages (`duplex-strategy`, `duplex-strategy-batch`, `duplex-strategy-snapshot`), with direct unit tests covering bundles, fragment ranges, share rotation, snapshot admission, limits, selection, and expiry.
-
-  Rust clients and providers each use their own typed sender and batch policy. To offer keyed snapshots, import `SnapshotExt` from `duplex-client-strategy-snapshot` or `duplex-provider-strategy-snapshot` for the sending role.
-
-  TypeScript clients and providers use separate sender contracts and ordered batch policies. Both share one planner and byte budget per transport. For keyed notifications, import `ClientSnapshots` from `@typeport/duplex-client-strategy-snapshot` or `ProviderSnapshots` from `@typeport/duplex-provider-strategy-snapshot`. Ordinary sends need neither snapshot package.
-
-  At the exact expiry boundary, the transport advances due work before offering a key. An already processed deadline cannot repeatedly schedule immediate callbacks or hide another strategy's future deadline. After a successful partial selection, the transport reconsiders an unchanged overdue deadline if that strategy still has frames to send. Drivers that guarantee capacity notifications no longer need fallback polling.
-- typecast-binary, typecast-binary-layout-rs, typecast-binary-rs, typecast-core, typecast-stream, @typeport/typecast-stream, Typeport.Typecast.Stream.Sources, Typeport.Typecast.Stream: **Rust binary append encoding:** Add scoped append encoding (`Append`, `BinaryOutput`, `Encode::encode_append`, and `BinaryWriter::append` / `start_append`) in `typecast-core` and `typecast-binary`, and update `typecast-binary-rs` and `typecast-binary-layout-rs` so generated Rust binary codecs write directly into output buffers without per-item intermediate writers. Generated Rust binary modules now reference `GENERATED_CODE_1_0` on `typecast-core` and `typecast-binary`, while both crates retain their `0.1` and `0.6` markers for earlier generated modules.
-
-  **Record boundaries:** Rust `RecordStream::unread_bytes()` and TypeScript `RecordStream.isEmpty` let stream drivers distinguish clean EOF from a truncated record.
-
-  **TypeScript and .NET stream memory bounds:** `ChunkAssembler` in `@typeport/typecast-stream` and `Typeport.Typecast.Stream` (and `.Sources`) now grows its buffer geometrically in proportion to received bytes instead of allocating the announced record limit on the first chunk. .NET `ChunkAssembler` adds an `Add` overload that copies a chunk from a `ReadOnlySpan<byte>`. .NET `RecordStream` adds `IRecordQuota`-gated `Process`, exposes `UnreadBytes`, and reclaims excess read buffers above 256 KiB once unread bytes fit in the initial buffer.
-- duplex-client-driver-websocket, duplex-provider-driver-websocket, duplex-transport-websocket: `WebSocketConnection::from_parts` adopts a WebSocket that another server, such as axum, accepted. It takes a stream and a sink of binary messages. Providers can call `ProviderConnection::adopt_parts` and clients `WebSocketConnector::adopt_parts` to prepare a transport from them directly.
+- Transport metrics, channel metrics, bounded event logs and OpenTelemetry are separate, optional packages. Monitoring is off by default.
 
 ## 0.6.1 · 2026-12-23
 
@@ -206,9 +120,7 @@ Bundlers can now remove modules with unused exports (`"sideEffects": false`).
 
 ## 0.1.2 · 2026-12-12
 
-The published `exports` name only the files of the package: the `source` condition, which pointed at `src/index.ts`,
-a file the package doesn't include, was removed. Bundlers and test runners that resolve `source`, such as Vite and
-Vitest with that condition, failed with `Failed to resolve entry for package`.
+The published `exports` name only the files of the package: the `source` condition, which pointed at `src/index.ts`, a file the package doesn't include, was removed. Bundlers and test runners that resolve `source`, such as Vite and Vitest with that condition, failed with `Failed to resolve entry for package`.
 
 ## 0.1.0 · 2026-12-12
 

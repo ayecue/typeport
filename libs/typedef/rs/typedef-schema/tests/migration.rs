@@ -15,8 +15,10 @@ fn should_convert_text_automatically_between_binary_encodings() {
             .unwrap();
     let rules = VersionMigration::default();
     let migration = TypeMigration::new(&older, &newer, &rules).unwrap();
+
     for direction in [Direction::Up, Direction::Down] {
         let conversions = migration.resolve_all_conversions(direction);
+
         assert_eq!(conversions.len(), 1);
         assert!(conversions[0].is_automatic());
     }

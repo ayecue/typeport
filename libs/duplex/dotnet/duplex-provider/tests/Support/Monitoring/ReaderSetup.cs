@@ -46,7 +46,7 @@ internal static class ReaderSetup
     internal sealed record ReaderSet(
         WeakReference Target,
         WeakReference Router,
-        MetricsReader Transport,
+        TransportMetricsReader Transport,
         ChannelMetricsReader Channel,
         LogReader Log
     );

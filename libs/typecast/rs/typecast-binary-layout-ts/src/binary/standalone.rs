@@ -9,7 +9,7 @@ use crate::BinaryLayoutCodec;
 const DEFINITION: &str = "definition";
 
 impl<'a> BinaryCodec<'_, 'a> {
-    /// Generates codecs for a self-contained wire schema of structs and enumerations.
+    /// Generates standalone binary codecs for a schema of structs and enumerations without imports.
     pub fn generate_standalone(
         ts: &Ts<'a>,
         codec: &dyn BinaryLayoutCodec,

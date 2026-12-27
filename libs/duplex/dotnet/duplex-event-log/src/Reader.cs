@@ -19,7 +19,7 @@ public sealed class LogReader
     /// <summary>Events that newer ones replaced before they were read.</summary>
     public long LostEvents => log.LostEvents;
 
-    /// <summary>Set even if the log excludes <see cref="LogEventKind.TransportEnded"/>.</summary>
+    /// <summary>Set even if the log excludes <see cref="LogEventKind.TransportEnd"/>.</summary>
     public ErrorCode? EndReason => log.EndReason;
 
     /// <summary>Null before the end and for an unknown cause.</summary>

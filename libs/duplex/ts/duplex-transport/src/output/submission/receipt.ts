@@ -8,7 +8,7 @@ export interface SubmissionOutput {
 }
 
 /** Contains the receipts of writes that the driver hasn't completed. */
-export class WriteReceipts {
+export class WriteReceiptSet {
   readonly #output: SubmissionOutput;
   #receipts: Set<WriteReceipt> | undefined;
 

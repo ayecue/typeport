@@ -2,6 +2,10 @@ use typedef_schema::{HistoryFileError, Version};
 
 use crate::model::Status;
 
+#[cfg(test)]
+#[path = "tests/statuses.rs"]
+mod tests;
+
 impl Status {
     #[must_use]
     pub fn encode_footer_extension(statuses: &[(Version, Status)]) -> Vec<u8> {

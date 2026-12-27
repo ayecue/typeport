@@ -9,7 +9,7 @@ use duplex_core::{Capabilities, ErrorCode, Role};
 use duplex_provider_driver_worker::ProviderWorker;
 use duplex_transport::{Driver, StartError, TransportOptions};
 use duplex_transport_worker::{
-    BootstrapError, BootstrapPorts, ClaimError, InvalidBootstrap, PostMessageDriver,
+    BootstrapError, BootstrapPortTable, ClaimError, InvalidBootstrap, PostMessageDriver,
     WorkerBootstrap, WorkerScope,
 };
 use futures_core::Stream;
@@ -267,8 +267,9 @@ fn should_reject_ports_that_do_not_match_the_channel_list() {
 #[test]
 fn should_accept_one_bootstrap_and_leave_the_next_to_another_listener() {
     let [first, second, third] = BootstrapFixture::create_ports();
-    let claim =
-        |ports: &mut BootstrapPorts| ports.claim_main(ClientWorker, TransportOptions::default());
+    let claim = |ports: &mut BootstrapPortTable| {
+        ports.claim_main(ClientWorker, TransportOptions::default())
+    };
     let mut accept = pin!(WorkerBootstrap::accept(claim));
     let mut listener = WorkerBootstrap::listen(claim);
     let mut context = Context::from_waker(Waker::noop());

@@ -14,17 +14,17 @@ public interface IRouteEvents
     void RecordRecovery();
 
     /// <param name="state">
-    /// The state before the close. <see cref="OpeningState.Active"/> relates it to the session that it ended.
+    /// The state before the close. <see cref="HandshakeState.Success"/> relates it to the session that it ended.
     /// </param>
     /// <param name="isLocal">False if the peer closed the channel.</param>
-    void RecordClose(ErrorCode reason, OpeningState state, bool isLocal);
+    void RecordClose(ErrorCode reason, HandshakeState state, bool isLocal);
 
     /// <summary>
     /// The client ended without a session, or the provider could not prepare its response. For the client it replaces
     /// <see cref="RecordClose"/>, unless its application closed the channel.
     /// </summary>
-    void RecordOpeningFailure(OpeningState state, ErrorCode? reason);
+    void RecordHandshakeFailure(HandshakeState state, ErrorCode? reason);
 
     /// <summary>The provider's application refused a client or failed to decide.</summary>
-    void RecordRefusal(OpeningState state, ErrorCode reason);
+    void RecordRefusal(HandshakeState state, ErrorCode reason);
 }

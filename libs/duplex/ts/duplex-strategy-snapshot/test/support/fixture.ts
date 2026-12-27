@@ -1,4 +1,5 @@
-import { Snapshots, type DeliveryPolicy, type SnapshotLimits, type SnapshotOptions } from '../../src/index.js';
+import { Selection } from '@typeport/duplex-strategy';
+import { SnapshotStrategy, type DeliveryPolicy, type SnapshotLimits, type SnapshotOptions } from '../../src/index.js';
 
 export class Rejection extends Error {}
 
@@ -7,13 +8,13 @@ export class SnapshotFixture {
   static readonly MANUAL: SnapshotOptions = { limits: SnapshotFixture.LIMITS, maxAge: 100 };
   static readonly TIMED: SnapshotOptions = { ...SnapshotFixture.MANUAL, interval: 40 };
 
-  readonly snapshots: Snapshots;
+  readonly snapshots: SnapshotStrategy;
   readonly binding: symbol;
   readonly stores: { readonly previous: symbol | undefined; readonly handle: symbol }[] = [];
   failure: Error | undefined;
 
   constructor(options: SnapshotOptions = SnapshotFixture.MANUAL, policy?: DeliveryPolicy) {
-    this.snapshots = new Snapshots(SnapshotFixture.LIMITS, policy);
+    this.snapshots = new SnapshotStrategy(SnapshotFixture.LIMITS, policy);
     this.binding = this.addBinding(options);
   }
 
@@ -25,11 +26,11 @@ export class SnapshotFixture {
     return binding;
   }
 
-  offer(key: number, bytes: number, now: number, binding = this.binding): symbol {
+  submit(key: number, bytes: number, now: number, binding = this.binding): symbol {
     let commit: ((handle: symbol) => void) | undefined;
     let previous: symbol | undefined;
 
-    this.snapshots.offer({
+    this.snapshots.submit({
       binding,
       key,
       bytes,
@@ -66,13 +67,22 @@ export class SnapshotFixture {
     this.snapshots.flush(this.binding);
   }
 
+  processSnapshots(operation: 'selection' | 'expiry', callback: (handle: symbol) => void): void {
+    if (operation === 'expiry') return this.snapshots.advance(100, callback);
+    this.snapshots.select((handle) => {
+      callback(handle);
+
+      return Selection.Accepted;
+    });
+  }
+
   selectAll(): readonly symbol[] {
     const selected: symbol[] = [];
 
     this.snapshots.select((handle) => {
       selected.push(handle);
 
-      return 'accepted';
+      return Selection.Accepted;
     });
 
     return selected;

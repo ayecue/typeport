@@ -17,3 +17,7 @@ pub use task::{DeferredTask, LocalTask};
 pub use tokio::{TokioScheduler, TokioTimer};
 #[cfg(feature = "web")]
 pub use web::{WebScheduler, WebTimer};
+
+#[cfg(test)]
+#[path = "tests/lib.rs"]
+mod tests;

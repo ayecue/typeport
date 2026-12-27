@@ -1,4 +1,4 @@
-use duplex_transport::{DriverRoles, PreparedTransport, Scheduler};
+use duplex_transport::{DriverCapabilities, PreparedTransport, Scheduler};
 
 use super::driver::MemoryDriver;
 use super::link::LinkEnd;
@@ -18,8 +18,8 @@ pub struct MemoryPair<S: Scheduler, A, B> {
 impl<S, A, B> MemoryPair<S, A, B>
 where
     S: Scheduler,
-    A: DriverRoles<Family = WorkerFamily>,
-    B: DriverRoles<Family = WorkerFamily>,
+    A: DriverCapabilities<TransportKind = WorkerFamily>,
+    B: DriverCapabilities<TransportKind = WorkerFamily>,
 {
     #[must_use]
     pub fn new(scheduler: S, first: A, second: B) -> Self {

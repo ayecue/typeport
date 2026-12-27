@@ -14,7 +14,7 @@ pub enum InvalidBootstrap {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ClaimError {
     #[error("the main port is already claimed")]
-    MainClaimed,
+    MainPortClaimed,
     #[error("channel {0} has no unclaimed port")]
     MissingChannel(u32),
 }

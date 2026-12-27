@@ -96,13 +96,13 @@ async fn should_discard_the_queue_at_the_deadline() {
                 .unwrap();
 
             assert!(Instant::now() >= deadline);
-            assert_eq!((summary.discarded, summary.outstanding), (1, 1));
+            assert_eq!((summary.discards, summary.outstanding), (1, 1));
             sink.release();
             sink.expect_stop();
 
             let summary = worker.shutdown(Instant::now()).await;
 
-            assert_eq!((summary.discarded, summary.outstanding), (1, 0));
+            assert_eq!((summary.discards, summary.outstanding), (1, 0));
         })
         .await;
 }
@@ -171,9 +171,9 @@ async fn should_drain_before_the_deadline_and_reject_new_work_on_all_handles() {
                 biased;
                 worker.shutdown(Instant::now() + Duration::from_secs(2)),
                 async {
-                    assert!(matches!(clone.register(), Err(Status::Failed)));
-                    assert_eq!(first.add_transport(transport.metrics(), None), Err(Status::Failed));
-                    assert_eq!(second.tick(Instant::now()), Status::Failed);
+                    assert!(matches!(clone.register(), Err(Status::Failure)));
+                    assert_eq!(first.add_transport(transport.metrics(), None), Err(Status::Failure));
+                    assert_eq!(second.tick(Instant::now()), Status::Failure);
                     sink.release();
                     sink.expect_sampler(1);
                     sink.release();
@@ -181,7 +181,7 @@ async fn should_drain_before_the_deadline_and_reject_new_work_on_all_handles() {
             );
 
             assert_eq!(
-                (summary.failures, summary.discarded, summary.outstanding),
+                (summary.failures, summary.discards, summary.outstanding),
                 (0, 0, 0)
             );
             sink.expect_stop();
@@ -207,12 +207,12 @@ async fn should_discard_the_failed_and_queued_batches_on_panic() {
             assert_eq!(second.tick(Instant::now()), Status::Submitted);
             sink.trigger_panic();
             sink.expect_stop();
-            assert!(matches!(worker.register(), Err(Status::Failed)));
+            assert!(matches!(worker.register(), Err(Status::Failure)));
 
             let summary = worker.shutdown(Instant::now()).await;
 
             assert_eq!(
-                (summary.failures, summary.discarded, summary.outstanding),
+                (summary.failures, summary.discards, summary.outstanding),
                 (1, 2, 0)
             );
         })
@@ -233,7 +233,7 @@ async fn should_distinguish_idle_samplers_and_disabled_readers() {
     let mut replacement = worker.register().unwrap();
 
     worker.shutdown(Instant::now()).await;
-    assert_eq!(replacement.tick(Instant::now()), Status::Failed);
+    assert_eq!(replacement.tick(Instant::now()), Status::Failure);
     sink.expect_stop();
 }
 
@@ -332,7 +332,7 @@ async fn should_skip_a_minute_without_draining_and_release_on_failure() {
 
             let options = TransportOptions::new()
                 .with_metrics()
-                .with_logging(LogLevel::Information, 1)
+                .with_logger(LogLevel::Information, 1)
                 .unwrap();
             let (a, _peer_a) = Connection::start_with(options.clone());
             let (b, _peer_b) = Connection::start_with(options);
@@ -379,7 +379,7 @@ async fn should_skip_a_minute_without_draining_and_release_on_failure() {
             let status = worker.shutdown(deadline).await;
 
             assert_eq!(
-                (status.failures, status.discarded, status.outstanding),
+                (status.failures, status.discards, status.outstanding),
                 (2, 2, 0)
             );
         })
@@ -409,7 +409,7 @@ async fn should_bound_shutdown_while_a_sink_is_blocked() {
             let mut sampler = worker.register().unwrap();
             let options = TransportOptions::new()
                 .with_metrics()
-                .with_logging(LogLevel::Information, 1)
+                .with_logger(LogLevel::Information, 1)
                 .unwrap();
             let (transport, _peer) = Connection::start_with(options);
             let local = transport.metrics().unwrap();
@@ -430,7 +430,7 @@ async fn should_bound_shutdown_while_a_sink_is_blocked() {
             assert_eq!(worker.shutdown(Instant::now()).await.outstanding, 1);
             assert_eq!(
                 local.read().state,
-                duplex_metrics_transport::SampleState::Ended
+                duplex_metrics_transport::SampleState::End
             );
             allow.send(()).unwrap();
         })

@@ -10,10 +10,10 @@ using ChaCha20Poly1305 = Org.BouncyCastle.Crypto.Modes.ChaCha20Poly1305;
 
 namespace Typeport.Duplex.Security;
 
-internal static class NoiseLengths
+internal static class Noise
 {
-    public const int Key = 32;
-    public const int Tag = 16;
+    public const int KeyLength = 32;
+    public const int TagLength = 16;
 }
 
 internal sealed class KeyPair
@@ -23,16 +23,16 @@ internal sealed class KeyPair
     public KeyPair(byte[] secret)
     {
         this.secret = secret;
-        PublicKey = new byte[NoiseLengths.Key];
+        PublicKey = new byte[Noise.KeyLength];
         X25519.ScalarMultBase(secret, 0, PublicKey, 0);
     }
 
     public byte[] PublicKey { get; }
 
     /// <summary>Returns null for a low-order public key, whose shared secret is predictable.</summary>
-    public byte[]? Agree(byte[] publicKey)
+    public byte[]? ComputeSharedSecret(byte[] publicKey)
     {
-        var agreement = new byte[NoiseLengths.Key];
+        var agreement = new byte[Noise.KeyLength];
         return X25519.CalculateAgreement(secret, 0, publicKey, 0, agreement, 0) ? agreement : null;
     }
 }
@@ -73,7 +73,7 @@ internal sealed class CipherState
         int offset
     )
     {
-        if (ciphertext.Count < NoiseLengths.Tag)
+        if (ciphertext.Count < Noise.TagLength)
         {
             return false;
         }
@@ -98,7 +98,7 @@ internal sealed class CipherState
     {
         var nonce = new byte[NonceLength];
         BinaryPrimitives.WriteUInt64LittleEndian(nonce.AsSpan(CounterOffset), counter);
-        cipher.Init(encrypts, new AeadParameters(key, NoiseLengths.Tag * 8, nonce, associatedData));
+        cipher.Init(encrypts, new AeadParameters(key, Noise.TagLength * 8, nonce, associatedData));
     }
 }
 
@@ -108,7 +108,7 @@ internal sealed class SymmetricState
         "Noise_XX_25519_ChaChaPoly_SHA256"
     );
 
-    private byte[] chainingKey = ProtocolName;
+    private byte[] chainKey = ProtocolName;
     private CipherState? cipher;
 
     public SymmetricState(byte[] prologue)
@@ -127,8 +127,8 @@ internal sealed class SymmetricState
 
     public void MixKey(byte[] input)
     {
-        var (nextChainingKey, key) = DeriveKeys(input);
-        chainingKey = nextChainingKey;
+        var (nextChainKey, key) = DeriveKeys(input);
+        chainKey = nextChainKey;
         cipher = new CipherState(key);
     }
 
@@ -137,7 +137,7 @@ internal sealed class SymmetricState
         var ciphertext = plaintext;
         if (cipher != null)
         {
-            ciphertext = new byte[plaintext.Length + NoiseLengths.Tag];
+            ciphertext = new byte[plaintext.Length + Noise.TagLength];
             cipher.Encrypt(Hash, plaintext, ciphertext, 0);
         }
         MixHash(ciphertext);
@@ -150,7 +150,7 @@ internal sealed class SymmetricState
         var plaintext = ciphertext;
         if (cipher != null)
         {
-            plaintext = new byte[Math.Max(ciphertext.Length - NoiseLengths.Tag, 0)];
+            plaintext = new byte[Math.Max(ciphertext.Length - Noise.TagLength, 0)];
             if (!cipher.TryDecrypt(Hash, ciphertext, plaintext, 0))
             {
                 return null;
@@ -168,7 +168,7 @@ internal sealed class SymmetricState
 
     private (byte[] First, byte[] Second) DeriveKeys(byte[] input)
     {
-        using var extractor = new HMACSHA256(chainingKey);
+        using var extractor = new HMACSHA256(chainKey);
         using var expander = new HMACSHA256(extractor.ComputeHash(input));
         var first = expander.ComputeHash(new byte[] { 1 });
         return (first, expander.ComputeHash(Bytes.Concat(first, new byte[] { 2 })));

@@ -1,6 +1,6 @@
 import type { ErrorCode, Role } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-core/wire';
-import type { OpeningState } from '@typeport/duplex-transport';
+import { HandshakeState } from '@typeport/duplex-transport';
 import type { AckControl, Control, OpenControl, RefuseControl } from '@typeport/duplex-transport/endpoint';
 import type { RouteEventSink } from '@typeport/duplex-transport/observation';
 import type { ConnectionActive, ConnectionClosure, ConnectionListener, ControlHost } from '../../connection/state.js';
@@ -10,7 +10,7 @@ import { HandshakePolicy, type ConnectionRole } from '../policy.js';
 import type { HandshakeControl } from './control.js';
 import { AckScope, type AckAccess } from './input/ack.js';
 import { AttemptScope, type AttemptAccess } from './input/attempt.js';
-import type { OpeningAccess } from './input/opening.js';
+import type { HandshakeAccess } from './input/handshake.js';
 import type { SessionDefinition } from './scope.js';
 import type { SessionAccess } from './session.js';
 
@@ -18,13 +18,13 @@ export interface TransitionHost {
   readonly role: Role;
   readonly activeState: ConnectionActive | undefined;
   tryCommitSession(ack: AckControl, definition: SessionDefinition, isCurrent: () => boolean): boolean;
-  installSession(definition: SessionDefinition, connection: number): void;
-  closeOpening(closure: ConnectionClosure, connection?: number): void;
+  initSession(definition: SessionDefinition, connection: number): void;
+  closeHandshake(closure: ConnectionClosure, connection?: number): void;
   closeSession(reason: ErrorCode, notifyRemote: boolean): void;
   restartSession(reason: ErrorCode, notifyRemote: boolean): void;
 }
 
-export class HandshakeControls implements OpeningAccess, SessionAccess, AckAccess, AttemptAccess {
+export class HandshakeController implements HandshakeAccess, SessionAccess, AckAccess, AttemptAccess {
   readonly #host: TransitionHost;
   readonly #connectionRole: ConnectionRole;
   readonly #listener: ConnectionListener;
@@ -47,11 +47,11 @@ export class HandshakeControls implements OpeningAccess, SessionAccess, AckAcces
     this.#log = log;
   }
 
-  getOpeningState(hasPendingHandshake: boolean): OpeningState {
-    if (this.#attempt?.hasPendingDecision) return 'pendingDecision';
-    if (this.#attempt !== undefined || hasPendingHandshake) return 'preparedControl';
+  getHandshakeState(hasPendingHandshake: boolean): HandshakeState {
+    if (this.#attempt?.hasPendingDecision) return HandshakeState.Validating;
+    if (this.#attempt !== undefined || hasPendingHandshake) return HandshakeState.Processing;
 
-    return this.#connectionRole.openingState;
+    return this.#connectionRole.handshakeState;
   }
 
   get hasCapacity(): boolean {
@@ -99,7 +99,7 @@ export class HandshakeControls implements OpeningAccess, SessionAccess, AckAcces
   }
 
   finishAttempt(refuse: RefuseControl): void {
-    this.#log?.recordHandshakeRefused(this.#listener.getOpeningState(), refuse.reason);
+    this.#log?.recordHandshakeRefusal(this.#listener.getHandshakeState(), refuse.reason);
     this.#endAttempt();
     this.#listener.handleControlOut(refuse, undefined);
   }
@@ -112,12 +112,12 @@ export class HandshakeControls implements OpeningAccess, SessionAccess, AckAcces
     return this.#ackScope === scope;
   }
 
-  installSession(definition: SessionDefinition, connection: number): void {
-    this.#host.installSession(definition, connection);
+  initSession(definition: SessionDefinition, connection: number): void {
+    this.#host.initSession(definition, connection);
   }
 
-  closeOpening(closure: ConnectionClosure, connection?: number): void {
-    this.#host.closeOpening(closure, connection);
+  closeHandshake(closure: ConnectionClosure, connection?: number): void {
+    this.#host.closeHandshake(closure, connection);
   }
 
   closeSession(reason: ErrorCode, notifyRemote: boolean): void {

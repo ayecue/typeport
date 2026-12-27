@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Capabilities, ErrorCode, Role } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-core/wire';
-import { Submission, Transport, WriteCompletion } from '@typeport/duplex-transport';
+import { FailureCategory, Submission, Transport, WriteCompletion } from '@typeport/duplex-transport';
 import { EndpointRegistration } from '@typeport/duplex-transport/endpoint';
 
 import { WebSocketAttachment, WebSocketDriver } from '../src/index.js';
@@ -9,7 +9,7 @@ import { encode } from '../../duplex-transport/test/support/frames.js';
 import { BrowserSocket, client, createReceiver, prepareDriver, provider, Socket } from './support/driver.js';
 
 describe('WebSocketDriver', () => {
-  it('should_validate_attachments_before_ownership_and_freeze_the_combination', () => {
+  it('should validate attachments before ownership and freeze the combination', () => {
     const socket = new Socket();
 
     expect(() => new WebSocketDriver(socket, [])).toThrow();
@@ -32,7 +32,7 @@ describe('WebSocketDriver', () => {
     expect(socket.terminate).toHaveBeenCalledOnce();
   });
 
-  it('should_gate_input_and_pause_even_with_coalesced_messages', () => {
+  it('should gate input and pause even with coalesced messages', () => {
     const { socket, driver, receiver } = prepareDriver();
 
     socket.deliver(new ArrayBuffer(4));
@@ -61,7 +61,7 @@ describe('WebSocketDriver', () => {
     expect(receiver.handleDisconnect).not.toHaveBeenCalled();
   });
 
-  it('should_reject_oversized_input_and_limit_the_paused_tail', () => {
+  it('should reject oversized input and limit the paused tail', () => {
     for (const paused of [false, true]) {
       const { socket, driver, receiver } = prepareDriver();
 
@@ -78,7 +78,7 @@ describe('WebSocketDriver', () => {
     }
   });
 
-  it('should_preserve_paused_input_through_clean_eof', () => {
+  it('should preserve paused input through clean EOF', () => {
     const { socket, driver, receiver } = prepareDriver();
 
     driver.open(receiver);
@@ -92,7 +92,7 @@ describe('WebSocketDriver', () => {
     expect(receiver.receive).toHaveBeenCalledBefore(receiver.handleEndOfStream);
   });
 
-  it('should_use_only_the_corresponding_native_callback_for_each_receipt', () => {
+  it('should use only the corresponding native callback for each receipt', () => {
     const { socket, driver, receiver } = prepareDriver();
 
     driver.open(receiver);
@@ -108,11 +108,11 @@ describe('WebSocketDriver', () => {
     expect(receiver.completeWrite).toHaveBeenCalledExactlyOnceWith(8);
     expect(receiver.handleDisconnect).not.toHaveBeenCalled();
     socket.send.mock.calls[1]![1]!(new Error('write failed'));
-    expect(receiver.handleDisconnect).toHaveBeenCalledExactlyOnceWith(ErrorCode.ConnectionLoss, 'write');
+    expect(receiver.handleDisconnect).toHaveBeenCalledExactlyOnceWith(ErrorCode.ConnectionLoss, FailureCategory.Write);
     expect(socket.terminate).toHaveBeenCalledOnce();
   });
 
-  it('should_ignore_late_receipts_after_shutdown', () => {
+  it('should ignore late receipts after shutdown', () => {
     const { socket, driver, receiver } = prepareDriver();
 
     driver.open(receiver);
@@ -122,7 +122,7 @@ describe('WebSocketDriver', () => {
     expect(receiver.completeWrite).not.toHaveBeenCalled();
   });
 
-  it('should_return_inline_completion_and_give_a_thrown_failure_precedence', () => {
+  it('should return inline completion and give a thrown failure precedence', () => {
     const { socket, driver, receiver } = prepareDriver();
 
     driver.open(receiver);
@@ -132,12 +132,14 @@ describe('WebSocketDriver', () => {
       finish!();
       throw new Error('write failed');
     });
-    expect(driver.submit(Uint8Array.of(2), 2)).toEqual(Submission.fail(ErrorCode.ConnectionLoss, 'write'));
+    expect(driver.submit(Uint8Array.of(2), 2)).toEqual(
+      Submission.fail(ErrorCode.ConnectionLoss, FailureCategory.Write)
+    );
     expect(receiver.completeWrite).not.toHaveBeenCalled();
     expect(socket.terminate).toHaveBeenCalledOnce();
   });
 
-  it('should_report_exactly_what_the_next_submission_accepts', () => {
+  it('should report exactly what the next submission accepts', () => {
     const { socket, driver, receiver } = prepareDriver();
 
     expect(driver.recordCapacity).toEqual({ available: 16, limit: 16 });
@@ -151,7 +153,7 @@ describe('WebSocketDriver', () => {
     expect(driver.recordCapacity).toEqual({ available: 16, limit: 16 });
   });
 
-  it('should_refuse_over_capacity_without_retaining_a_batch', () => {
+  it('should refuse over capacity without retaining a batch', () => {
     const { socket, driver, receiver } = prepareDriver();
 
     driver.open(receiver);
@@ -163,7 +165,7 @@ describe('WebSocketDriver', () => {
     expect(socket.terminate).toHaveBeenCalledOnce();
   });
 
-  it('should_preserve_the_native_read_order_across_repeated_pauses_and_eof', () => {
+  it('should preserve the native read order across repeated pauses and EOF', () => {
     const { socket, driver, receiver } = prepareDriver();
 
     driver.open(receiver);
@@ -183,7 +185,7 @@ describe('WebSocketDriver', () => {
   it.each([
     ['bytes', 1, 16],
     ['messages', 1024, 0]
-  ])('should_limit_the_native_read_tail_by_%s', (_limit, count, size) => {
+  ])('should limit the native read tail by %s', (_limit, count, size) => {
     const { socket, driver, receiver } = prepareDriver();
 
     driver.open(receiver);
@@ -197,7 +199,7 @@ describe('WebSocketDriver', () => {
     expect(socket.readyState).toBe(3);
   });
 
-  it.each([2, 1025])('should_route_%i_browser_messages_during_read_pressure', (count) => {
+  it.each([2, 1025])('should route %i browser messages during read pressure', (count) => {
     const socket = new BrowserSocket();
     const batch = encode({ channel: 7, from: Role.Provider, connection: 1, frames: [{ kind: FrameKind.Ping }] });
     const maxPayload = count === 2 ? batch.byteLength : 16 * 1024 * 1024;
@@ -208,18 +210,18 @@ describe('WebSocketDriver', () => {
     endpoint.attach({ receive, close: endpoint.detach, handleDisconnect: endpoint.detach });
     try {
       owner.start();
-      owner.transport.pauseReading();
+      owner.transport.pause();
       for (let index = 0; index < count; index++) socket.deliver(batch.slice().buffer);
       expect(owner.transport.endReason).toBeUndefined();
       expect(receive).toHaveBeenCalledTimes(count);
-      owner.transport.resumeReading();
+      owner.transport.resume();
       expect(receive).toHaveBeenCalledTimes(count);
     } finally {
       owner.dispose();
     }
   });
 
-  it('should_apply_the_browser_payload_limit_to_each_message_during_read_pressure', () => {
+  it('should apply the browser payload limit to each message during read pressure', () => {
     const { socket, driver, receiver } = prepareDriver(new BrowserSocket());
 
     driver.open(receiver);
@@ -235,7 +237,7 @@ describe('WebSocketDriver', () => {
     ['browser', true, BrowserSocket],
     ['native', false, Socket],
     ['native', true, Socket]
-  ])('should_apply_read_pressure_before_open_on_a_%s_socket_with_factory_%s', (_kind, usesFactory, SocketType) => {
+  ])('should apply read pressure before open on a %s socket with factory %s', (_kind, usesFactory, SocketType) => {
     const socket = new SocketType();
     const source = usesFactory ? { native: socket instanceof Socket, createSocket: () => socket } : socket;
     const receiver = createReceiver();
@@ -261,7 +263,7 @@ describe('WebSocketDriver', () => {
     expect(receiver.receive).toHaveBeenLastCalledWith(Uint8Array.of(2));
   });
 
-  it('should_read_after_a_resume_before_start', () => {
+  it('should read after a resume before start', () => {
     const { socket, driver, receiver } = prepareDriver();
 
     driver.pause();
@@ -272,7 +274,7 @@ describe('WebSocketDriver', () => {
     expect(receiver.receive).toHaveBeenCalledOnce();
   });
 
-  it('should_defer_eof_while_paused_without_messages', () => {
+  it('should defer EOF while paused without messages', () => {
     const { socket, driver, receiver } = prepareDriver();
 
     driver.open(receiver);
@@ -283,7 +285,7 @@ describe('WebSocketDriver', () => {
     expect(receiver.handleEndOfStream).toHaveBeenCalledOnce();
   });
 
-  it('should_deliver_the_remaining_messages_after_a_receiver_error', () => {
+  it('should deliver the remaining messages after a receiver error', () => {
     const { socket, driver, receiver } = prepareDriver();
     const failure = new Error('receive failed');
 

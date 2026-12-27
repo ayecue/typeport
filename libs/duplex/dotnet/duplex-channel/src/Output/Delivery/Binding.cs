@@ -71,7 +71,7 @@ internal sealed class DeliveryBinding
         );
     }
 
-    public DeliveryStatus Offer(ActiveSession? session, Message message)
+    public DeliveryStatus Submit(ActiveSession? session, Message message)
     {
         hub.VerifyOwner();
         using var callback = CallbackScope.Enter();
@@ -109,7 +109,7 @@ internal sealed class DeliveryBinding
         var key = snapshot.GetSnapshotKey();
         if (!lifecycle.IsCurrent(session))
             throw ChannelException.CreateUnavailable();
-        return binding.Offer(key, frame);
+        return binding.Submit(key, frame);
     }
 
     public bool Invalidate(ActiveSession? session, MessageType type, uint key)

@@ -55,7 +55,7 @@ public class TransportMetricsTests
         provider.Router.OnLog = () => logCount++;
         provider.Open();
 
-        provider.Receive(InvalidBatches.EncodeTruncated());
+        provider.Receive(InvalidBatches.EncodeTruncatedBatch());
 
         var counters = provider.ReadTransport().Counters;
         Assert.Equal(1, logCount);
@@ -115,8 +115,8 @@ public class TransportMetricsTests
         Assert.True(blocked.Gauges!.Value.IsWaitingForCapacity);
         Assert.Equal(FullQueue, blocked.Gauges.Value.LastDriverBytes);
         Assert.Equal(
-            OpeningState.WaitingForOutput,
-            provider.ReadChannel().Gauges!.Value.OpeningState
+            HandshakeState.Processing,
+            provider.ReadChannel().Gauges!.Value.HandshakeState
         );
 
         provider.Driver.QueuedBytes = 0;
@@ -125,7 +125,7 @@ public class TransportMetricsTests
         var resumed = provider.ReadTransport();
         Assert.Equal(1, resumed.Counters.CapacityRequests);
         Assert.False(resumed.Gauges!.Value.IsWaitingForCapacity);
-        Assert.Equal(OpeningState.Active, provider.ReadChannel().Gauges!.Value.OpeningState);
+        Assert.Equal(HandshakeState.Success, provider.ReadChannel().Gauges!.Value.HandshakeState);
 
         provider.Driver.QueuedBytes = FullQueue;
         provider.Channel.Close();

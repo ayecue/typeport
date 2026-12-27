@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use duplex_transport::{DriverRoles, WeakTransport};
+use duplex_transport::{DriverCapabilities, WeakTransport};
 use typecast_stream::BufferPool;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
@@ -19,7 +19,7 @@ pub(super) struct PortListeners {
 }
 
 impl PortListeners {
-    pub(super) fn new<R: DriverRoles<Family = WorkerFamily>>(
+    pub(super) fn new<R: DriverCapabilities<TransportKind = WorkerFamily>>(
         transport: WeakTransport<PostMessageDriver<R>>,
     ) -> Self {
         let close_transport = transport.clone();
@@ -55,7 +55,7 @@ impl PortListeners {
             .remove_event_listener_with_callback(MESSAGE, self.on_message.as_ref().unchecked_ref());
     }
 
-    fn handle_message<R: DriverRoles<Family = WorkerFamily>>(
+    fn handle_message<R: DriverCapabilities<TransportKind = WorkerFamily>>(
         transport: &WeakTransport<PostMessageDriver<R>>,
         buffers: &RefCell<BufferPool>,
         data: &JsValue,
@@ -66,7 +66,7 @@ impl PortListeners {
         let driver = active_transport.driver();
 
         match PortControl::parse(data) {
-            Some(PortControl::Received) => driver.state().handle_batch_received(driver),
+            Some(PortControl::Received) => driver.state().handle_batch_receival(driver),
             Some(PortControl::Disconnected(reason)) => {
                 driver.state().handle_peer_disconnect(driver, reason);
             }

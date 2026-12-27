@@ -1,3 +1,4 @@
+import { HandshakeState } from '@typeport/duplex-transport';
 import type { ConnectionInit, PayloadCodec } from '@typeport/duplex-channel';
 import { type ErrorCode, Role, type Protocol } from '@typeport/duplex-core';
 import {
@@ -6,16 +7,16 @@ import {
   VersionTable,
   type ConnectionRole,
   type HandshakeInput,
-  type OpeningScope,
+  type HandshakeScope,
   type SessionScope
 } from '@typeport/duplex-channel/endpoint';
-import { OpenRequest } from './handshake/request.js';
+import { HandshakeRequest } from './handshake/request.js';
 import { ClientInit } from './connection/init.js';
 import { ClientActivation } from './connection/activation.js';
 
 export class ClientRole implements ConnectionRole {
   readonly role = Role.Client;
-  readonly openingState = 'opening';
+  readonly handshakeState = HandshakeState.InFlight;
   readonly hasPendingOutput = false;
   readonly #init: ClientInit;
   readonly #activation: ClientActivation;
@@ -31,7 +32,7 @@ export class ClientRole implements ConnectionRole {
     const hasHandshake = protocol.handshake !== undefined;
     const payload = new HandshakePayload(protocol.handshake, codec);
 
-    this.#init = new ClientInit(new OpenRequest(flavour, payload, random, open), closeThreshold);
+    this.#init = new ClientInit(new HandshakeRequest(flavour, payload, random, open), closeThreshold);
     this.#activation = new ClientActivation(flavour, payload, hasHandshake);
   }
 
@@ -39,7 +40,7 @@ export class ClientRole implements ConnectionRole {
     return this.#init.createInitialState();
   }
 
-  start(scope: OpeningScope): void {
+  start(scope: HandshakeScope): void {
     this.#init.start(scope);
   }
 
@@ -68,7 +69,7 @@ export class ClientRole implements ConnectionRole {
     return undefined;
   }
 
-  handleHealthCheck(scope: OpeningScope): void {
+  handleHealthCheck(scope: HandshakeScope): void {
     this.#init.handleHealthCheck(scope);
   }
 

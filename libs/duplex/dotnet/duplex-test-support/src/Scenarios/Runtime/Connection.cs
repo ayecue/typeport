@@ -5,8 +5,8 @@ namespace Typeport.Duplex.TestSupport;
 internal sealed class ScenarioConnection
 {
     private readonly ScenarioOwner owner;
-    private readonly ScenarioPeer? neighbour;
-    private readonly TransportOptions? monitoring;
+    private readonly ScenarioPeer? peer;
+    private readonly TransportOptions? monitorOptions;
 
     public ScenarioConnection(
         ScenarioOwner owner,
@@ -16,12 +16,12 @@ internal sealed class ScenarioConnection
     )
     {
         this.owner = owner;
-        this.monitoring = monitoring;
+        monitorOptions = monitoring;
         Settings = settings;
         Local = CreateEndpoint(settings.Role, "channel", security);
         if (settings.HasNeighbour)
         {
-            neighbour = settings.Protocol.CreatePeer(
+            peer = settings.Protocol.CreatePeer(
                 settings.RemoteRole,
                 Local.Transport,
                 settings,
@@ -72,14 +72,14 @@ internal sealed class ScenarioConnection
         {
             Local.ReadBatches();
             ReceiveHandshake(Settings.RemoteRole);
-            if (neighbour != null)
+            if (peer != null)
             {
                 ReceiveHandshake(Settings.Role);
             }
             owner.RunReadyWork();
             Local.ReadBatches();
         }
-        if (Local.Peer.Channel.Connection == null || neighbour is { Channel.Connection: null })
+        if (Local.Peer.Channel.Connection == null || peer is { Channel.Connection: null })
         {
             throw new InvalidOperationException("didn't connect");
         }
@@ -112,6 +112,6 @@ internal sealed class ScenarioConnection
                 ends[end]!.AsObject()
             )
             : null;
-        return new ScenarioEndpoint(owner.Hub, role, Settings, transportSecurity, monitoring);
+        return new ScenarioEndpoint(owner.Hub, role, Settings, transportSecurity, monitorOptions);
     }
 }

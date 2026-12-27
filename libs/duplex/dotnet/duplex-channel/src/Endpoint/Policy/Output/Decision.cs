@@ -11,7 +11,7 @@ public sealed class DecisionAttempt : EndpointAttempt
     private readonly Action cancel;
     private readonly CancellationTokenRegistration stop;
     private int decisionDepth = CallbackScope.Depth;
-    private int posted;
+    private int postGuard;
     private bool submitted;
     private bool decodeStarted;
     private bool decoded;
@@ -39,7 +39,7 @@ public sealed class DecisionAttempt : EndpointAttempt
         var failure = new CallbackFailure();
         failure.Add(error);
         failure.Invoke(Abort);
-        failure.ThrowIfFailed();
+        failure.ThrowOnFailure();
     }
 
     private void Abort()
@@ -53,7 +53,7 @@ public sealed class DecisionAttempt : EndpointAttempt
     /// <summary>Claims the asynchronous completion once, from any thread. Shutdown queues owner cleanup.</summary>
     public bool TryPost(Action completion)
     {
-        if (Interlocked.Exchange(ref posted, 1) != 0 || IsRevoked)
+        if (Interlocked.Exchange(ref postGuard, 1) != 0 || IsRevoked)
             return false;
         return policy.Transport.Hub.TryPost(() =>
         {
@@ -173,16 +173,16 @@ public sealed class DecisionAttempt : EndpointAttempt
                 )
             )
         {
-            policy.Lifecycle.Monitor?.HandleOpeningFailure(
-                policy.Lifecycle.GetOpeningState(),
+            policy.Lifecycle.Monitor?.HandleHandshakeFailure(
+                policy.Lifecycle.GetHandshakeState(),
                 (error as ChannelException)?.Code
             );
             Abort();
         }
         catch (Exception error) when (IsCurrent())
         {
-            policy.Lifecycle.Monitor?.HandleOpeningFailure(
-                policy.Lifecycle.GetOpeningState(),
+            policy.Lifecycle.Monitor?.HandleHandshakeFailure(
+                policy.Lifecycle.GetHandshakeState(),
                 null
             );
             Abort(error);

@@ -1,4 +1,9 @@
-import type { DeliveryStatus, DeliveryStrategy, Offer, Selection } from '@typeport/duplex-strategy';
+import {
+  type DeliveryStatus,
+  type DeliveryStrategy,
+  type DeliverySubmission,
+  Selection
+} from '@typeport/duplex-strategy';
 import { BinaryWriter } from '@typeport/typecast-binary';
 import { vi } from 'vitest';
 
@@ -8,13 +13,13 @@ import { PROVIDER_ROUTE } from './egress.js';
 import { FirstValue } from './first-value.js';
 import { createWriter } from './record-capacity.js';
 
-/** Selects its frames in the order of their offers, then runs user code before the selection ends. */
+/** Selects its frames in submission order, then runs user code before the selection ends. */
 export class InterruptedSelection implements DeliveryStrategy<number, number> {
   readonly deadline = Infinity;
   readonly results: Selection[] = [];
   readonly #frames: symbol[] = [];
   #commitCount = 0;
-  interrupt: (() => void) | undefined;
+  interrupt: ((include: (handle: symbol) => Selection) => void) | undefined;
 
   get isReady(): boolean {
     return this.#frames.length > 0;
@@ -28,8 +33,8 @@ export class InterruptedSelection implements DeliveryStrategy<number, number> {
     return limit;
   }
 
-  offer(offer: Offer): void {
-    offer.store((handle) => this.#frames.push(handle));
+  submit(submission: DeliverySubmission): void {
+    submission.store((handle) => this.#frames.push(handle));
   }
 
   advance(): void {}
@@ -39,12 +44,12 @@ export class InterruptedSelection implements DeliveryStrategy<number, number> {
       const result = include(handle);
 
       this.results.push(result);
-      if (result !== 'accepted') continue;
+      if (result !== Selection.Accepted) continue;
       this.#frames.splice(this.#frames.indexOf(handle), 1);
       this.#commitCount++;
     }
 
-    this.interrupt?.();
+    this.interrupt?.(include);
   }
 
   flush(): void {}
@@ -73,8 +78,8 @@ interface InterruptedOutput extends ReturnType<typeof createWriter> {
   failure: Error;
   strategy: InterruptedSelection;
   sibling: FirstValue;
-  offer(value: number, size?: number): DeliveryStatus;
-  offerSibling(value: number): DeliveryStatus;
+  submit(value: number, size?: number): DeliveryStatus;
+  submitSibling(value: number): DeliveryStatus;
 }
 
 export function createInterruptedOutput(): InterruptedOutput {
@@ -101,9 +106,9 @@ export function createInterruptedOutput(): InterruptedOutput {
   writer.bindDelivery(PROVIDER_ROUTE, 1, Bundle.COMMON, InterruptedSelection, MAX_DELIVERY_BYTES);
   writer.bindDelivery(PROVIDER_ROUTE, 2, Bundle.COMMON, FirstValue, MAX_DELIVERY_BYTES);
 
-  const offer = (value: number, size?: number) =>
-    writer.offerDelivery(PROVIDER_ROUTE, 1, value, encodeDelivery(value, size));
-  const offerSibling = (value: number) => writer.offerDelivery(PROVIDER_ROUTE, 2, value, encodeDelivery(value));
+  const submit = (value: number, size?: number) =>
+    writer.submitDelivery(PROVIDER_ROUTE, 1, value, encodeDelivery(value, size));
+  const submitSibling = (value: number) => writer.submitDelivery(PROVIDER_ROUTE, 2, value, encodeDelivery(value));
 
-  return { ...output, failure, strategy, sibling, offer, offerSibling };
+  return { ...output, failure, strategy, sibling, submit, submitSibling };
 }

@@ -2,12 +2,12 @@ import { Relay } from '@typeport/duplex-relay';
 import { startTransport } from '../../duplex-channel/test/support/transport.js';
 import { Bundle, ChannelError, Submission, Transport } from '@typeport/duplex-transport';
 import { EndpointRegistration, FrameReader, NO_LIMIT, type InboundSlice } from '@typeport/duplex-transport/endpoint';
-import { ErrorCode, Role } from '@typeport/duplex-core';
+import { SecurityLevel, ErrorCode, Role } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { clientWorkerAttachment } from '@typeport/duplex-client-driver-worker';
 import { providerWorkerAttachment } from '@typeport/duplex-provider-driver-worker';
 import { PortDriver } from '@typeport/duplex-transport-worker';
-import { Snapshots } from '@typeport/duplex-strategy-snapshot';
+import { SnapshotStrategy } from '@typeport/duplex-strategy-snapshot';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as client from '../../duplex-channel/test/calculator.client.generated.js';
@@ -41,7 +41,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('transport security', () => {
-  it.each([false, true])('should_receive_a_peer_batch_during_the_final_handshake_write_signed_%s', (signed) => {
+  it.each([false, true])('should receive a peer batch during the final handshake write signed %s', (signed) => {
     const clientDriver = new MemoryDriver();
     const providerDriver = new MemoryDriver();
     const initiator = Transport.prepare(clientDriver, {
@@ -50,7 +50,7 @@ describe('transport security', () => {
     const responder = Transport.prepare(providerDriver, {
       security: createIdentifiedSecurity(SecurityRole.Responder, PROVIDER_IDENTITY, CLIENT_IDENTITY, signed)
     });
-    const protocol = { channel: 'probe', channelId: 77, security: 'authenticated', signed } as const;
+    const protocol = { channel: 'probe', channelId: 77, security: SecurityLevel.Authenticated, signed } as const;
     const near = new EndpointRegistration(initiator.transport, protocol, Role.Client);
     const far = new EndpointRegistration(responder.transport, protocol, Role.Provider);
     const received = vi.fn(({ batch, slice }: InboundSlice) =>
@@ -96,7 +96,7 @@ describe('transport security', () => {
     }
   });
 
-  it('should_keep_secure_batches_even_when_the_decrypted_payload_contains_only_fragments', () => {
+  it('should keep secure batches even when the decrypted payload contains only fragments', () => {
     const { link, near, far } = createAuthenticatedTransports();
     const user = new client.UserChannel(near, NO_CHECKS);
     const logger = new Logger();
@@ -115,7 +115,7 @@ describe('transport security', () => {
     expect(logger.loggedTexts).toEqual([text]);
   });
 
-  it('should_encrypt_channel_writes', () => {
+  it('should encrypt channel writes', () => {
     const { link, near, far } = createAuthenticatedTransports(true);
     const user = new client.UserChannel(near, NO_CHECKS);
 
@@ -129,7 +129,7 @@ describe('transport security', () => {
     expect(link.deliveredBatches.every((batch) => !encodeHex(batch).includes(secret))).toBe(true);
   });
 
-  it('should_match_rust_transport_security', () => {
+  it('should match rust transport security', () => {
     const { link, near, far } = createAuthenticatedTransports(true);
 
     new client.UserChannel(near, NO_CHECKS);
@@ -140,7 +140,7 @@ describe('transport security', () => {
     );
   });
 
-  it('should_reuse_one_security_factory_across_independent_transports_with_fresh_sessions', async () => {
+  it('should reuse one security factory across independent transports with fresh sessions', async () => {
     const clientSecurity = createIdentifiedSecurity(
       SecurityRole.Initiator,
       CLIENT_IDENTITY,
@@ -173,7 +173,7 @@ describe('transport security', () => {
     await expect(secondSum).resolves.toBe(30n);
   });
 
-  it('should_close_as_insecure_when_an_encrypted_batch_is_altered_in_transit', async () => {
+  it('should close as insecure when an encrypted batch is altered in transit', async () => {
     const { link, near, far } = createAuthenticatedTransports(true);
     const user = new client.UserChannel(near, NO_CHECKS);
 
@@ -193,7 +193,7 @@ describe('transport security', () => {
     await expect(pending).rejects.toEqual(ChannelError.createChannelEnd(ErrorCode.Insecure));
   });
 
-  it('should_preserve_overload_when_a_secure_transport_is_full', async () => {
+  it('should preserve overload when a secure transport is full', async () => {
     const { link, near, far } = createAuthenticatedTransports(true);
     const user = new client.UserChannel(near, NO_CHECKS);
 
@@ -204,7 +204,7 @@ describe('transport security', () => {
     await expect(user.send(new client.Add({ a: 2n, b: 3n }))).rejects.toEqual(ChannelError.reject(ErrorCode.Overload));
   });
 
-  it('should_close_channels_as_insecure_on_entropy_failure_or_factory_initialization_error', async () => {
+  it('should close channels as insecure on entropy failure or factory initialization error', async () => {
     for (const error of [new EntropyUnavailable(), new RangeError('no bytes')]) {
       const driver = new MemoryDriver();
       const transport = startTransport(driver, {
@@ -224,7 +224,7 @@ describe('transport security', () => {
     }
   });
 
-  it('should_complete_the_handshake_with_delayed_port_acknowledgements', async () => {
+  it('should complete the handshake with delayed port acknowledgements', async () => {
     const { port1, port2 } = new MessageChannel();
     const initiator = startTransport(new PortDriver(port1, [clientWorkerAttachment]), {
       security: new Security({ role: SecurityRole.Initiator })
@@ -248,7 +248,7 @@ describe('transport security', () => {
     }
   });
 
-  it('should_schedule_snapshots_over_an_encrypted_relay_during_sustained_bundle_traffic', async () => {
+  it('should schedule snapshots over an encrypted relay during sustained bundle traffic', async () => {
     const { port1, port2 } = new MessageChannel();
     const source = startTransport(new PortDriver(port1, [clientWorkerAttachment]), {
       security: new Security({ role: SecurityRole.Initiator })
@@ -295,18 +295,18 @@ describe('transport security', () => {
     try {
       await user.send(new client.Add({ a: 1n, b: 2n }));
       await observer.send(new tracking.Echo({ value: 7 }));
-      source.registerStrategy(new Snapshots(limits));
-      observer.bindDelivery(tracking.Position, Snapshots, { limits, maxAge: 10_000 });
+      source.registerStrategy(new SnapshotStrategy(limits));
+      observer.bindDelivery(tracking.Position, SnapshotStrategy, { limits, maxAge: 10_000 });
       for (let i = 0; i < 4; i++) send(i);
       for (let entityId = 0; entityId < 4; entityId++) {
-        observer.offerDelivery(new tracking.Position({ entityId, text: text.slice(0, 40_000) }));
+        observer.submitDelivery(new tracking.Position({ entityId, text: text.slice(0, 40_000) }));
       }
 
       observer.flushDelivery();
       await vi.waitFor(() => expect([events, logger.loggedTexts.length]).toEqual([20, 20]), { timeout: 4000 });
       expect(keysDuringTraffic).toEqual([0, 1, 2, 3]);
       expect(keys).toEqual(keysDuringTraffic);
-      expect(source.getDeliveryStats(Snapshots)?.pendingBytes).toBe(0);
+      expect(source.getDeliveryStats(SnapshotStrategy)?.pendingBytes).toBe(0);
     } finally {
       observer.close();
       tracker.close();

@@ -1,16 +1,16 @@
 import { startTransport } from './transport.js';
 import { onTestFinished } from 'vitest';
 
-import { OpenDenial, type OpenHandler } from '@typeport/duplex-provider';
+import { HandshakeDenial, type HandshakeHandler } from '@typeport/duplex-provider';
 import { Credentials, Denial, Session } from '../login.provider.generated.js';
 import * as member from '../login.client.generated.js';
 import * as service from '../login.provider.generated.js';
 import { NO_CHECKS, UntrackedPortDriver } from './channel.js';
 
-export class Authenticator implements OpenHandler<Credentials, Session> {
-  routeOpen({ user, token }: Credentials): Session | Promise<Session> {
-    if (user !== 'ada') throw OpenDenial.create(Denial.UnknownUser);
-    if (token !== 't0k') throw OpenDenial.create(Denial.WrongToken);
+export class Authenticator implements HandshakeHandler<Credentials, Session> {
+  routeHandshake({ user, token }: Credentials): Session | Promise<Session> {
+    if (user !== 'ada') throw HandshakeDenial.create(Denial.UnknownUser);
+    if (token !== 't0k') throw HandshakeDenial.create(Denial.WrongToken);
 
     return new Session({ greeting: `hello, ${user}` });
   }
@@ -22,8 +22,8 @@ export class Directory extends service.ServiceRouter {
   }
 }
 
-export class Doorman implements OpenHandler<Credentials, Session> {
-  routeOpen({ user }: Credentials): Session {
+export class Doorman implements HandshakeHandler<Credentials, Session> {
+  routeHandshake({ user }: Credentials): Session {
     return new Session({ greeting: `hello, ${user}` });
   }
 }
@@ -31,13 +31,13 @@ export class Doorman implements OpenHandler<Credentials, Session> {
 export function createLoginPair(
   user: string,
   token: string,
-  openHandlers: readonly OpenHandler<Credentials, Session>[] = [],
+  handshakeHandlers: readonly HandshakeHandler<Credentials, Session>[] = [],
   routers: readonly service.ServiceRouter[] = []
 ) {
   const ports = new MessageChannel();
   const provider = new service.ServiceChannel(startTransport(new UntrackedPortDriver(ports.port2)), {
     ...NO_CHECKS,
-    openHandlers,
+    handshakeHandlers,
     routers
   });
   const client = new member.MemberChannel(startTransport(new UntrackedPortDriver(ports.port1)), {

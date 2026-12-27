@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use duplex_strategy::{DeliveryError, Offer};
+use duplex_strategy::{DeliveryError, DeliverySubmission};
 use rustc_hash::FxHashMap;
 
 use super::slot::Slot;
@@ -25,11 +25,19 @@ impl Binding {
         }
     }
 
-    pub(super) fn describe(&self, offer: Offer, previous: Option<PendingUpdate>) -> Update {
+    pub(super) fn next_deadline(&self, expires: Duration) -> Duration {
+        self.deadline.map_or(expires, |tick| tick.min(expires))
+    }
+
+    pub(super) fn describe(
+        &self,
+        submission: DeliverySubmission,
+        previous: Option<PendingUpdate>,
+    ) -> Update {
         Update {
-            key: offer.key,
-            bytes: offer.bytes,
-            now: offer.now,
+            key: submission.key,
+            bytes: submission.bytes,
+            now: submission.now,
             previous,
             interval: self.options.interval,
             max_age: self.options.max_age,

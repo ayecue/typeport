@@ -11,7 +11,7 @@ internal abstract class Outbound : ExchangeEntry, IDisposable
 {
     private readonly CancellationToken cancellation;
     private CancellationTokenRegistration registration;
-    private int cancelled;
+    private int cancellationFlag;
     private Obligation? cancel;
     private bool terminal;
     private bool stopped;
@@ -30,7 +30,7 @@ internal abstract class Outbound : ExchangeEntry, IDisposable
         && !terminal
         && !IsEnded
         && !stopped
-        && Volatile.Read(ref cancelled) == 0
+        && Volatile.Read(ref cancellationFlag) == 0
         && Store.IsWritable;
     protected abstract ReceiveWindow? Window { get; }
     protected abstract void Deliver(Frame frame);
@@ -77,7 +77,7 @@ internal abstract class Outbound : ExchangeEntry, IDisposable
     {
         if (IsEnded)
             return;
-        if (cancellation.IsCancellationRequested || Volatile.Read(ref cancelled) != 0)
+        if (cancellation.IsCancellationRequested || Volatile.Read(ref cancellationFlag) != 0)
         {
             CancelLocal();
             return;
@@ -111,7 +111,7 @@ internal abstract class Outbound : ExchangeEntry, IDisposable
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref cancelled, 1) != 0)
+        if (Interlocked.Exchange(ref cancellationFlag, 1) != 0)
             return;
         if (Store.Hub.IsCurrent)
             CancelLocal();
@@ -264,7 +264,7 @@ internal abstract class Outbound : ExchangeEntry, IDisposable
             failure.Invoke(() =>
                 Cancel(ChannelException.CreateRejection(ErrorCode.HandlerFailure))
             );
-            failure.ThrowIfFailed();
+            failure.ThrowOnFailure();
         }
     }
 

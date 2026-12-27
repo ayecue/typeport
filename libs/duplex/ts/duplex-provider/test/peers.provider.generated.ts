@@ -4,7 +4,7 @@ import type { Transport } from "@typeport/duplex-transport";
 import { Router, type NextHandler, type RouteContext, type RouteResult } from "@typeport/duplex-channel";
 import { ProviderChannel as DuplexProviderChannel, type ProviderOptions } from "../src/index.js";
 import { BinaryReader, BinaryWriter } from "@typeport/typecast-binary";
-import { type Tag, BODY, type FieldMetadata } from "@typeport/typedef-core";
+import { ValueKind, type Tag, BODY, type FieldMetadata } from "@typeport/typedef-core";
 import { GENERATED_CODE_1_0 as DUPLEX_CORE_1_0 } from "@typeport/duplex-core";
 import { GENERATED_CODE_1_0 as DUPLEX_TRANSPORT_1_0 } from "@typeport/duplex-transport";
 import { GENERATED_CODE_1_0 as DUPLEX_CHANNEL_1_0 } from "@typeport/duplex-channel";
@@ -34,7 +34,7 @@ export class Ask extends Message<PeerCheckPeer.Client, Ask.Fields, ValueResponse
   static override readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "text",
     property: "text",
-    type: { kind: "string" },
+    type: { kind: ValueKind.String },
     tags: []
   }];
   get text(): string {
@@ -73,7 +73,7 @@ export class Notice extends Message<PeerCheckPeer.Provider, Notice.Fields> {
   static override readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "text",
     property: "text",
-    type: { kind: "string" },
+    type: { kind: ValueKind.String },
     tags: []
   }];
   get text(): string {

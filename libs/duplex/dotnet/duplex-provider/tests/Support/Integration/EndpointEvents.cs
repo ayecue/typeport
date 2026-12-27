@@ -2,13 +2,13 @@ using Typeport.Duplex.Integration;
 
 namespace Typeport.Duplex.Tests.Integration;
 
-internal sealed class EndpointEvents : IEndpointEvents
+internal sealed class EndpointEvents : IEndpointHandler
 {
     public EndpointPreparation? Preparation { get; private set; }
     public EndpointTurn? Startup { get; private set; }
     public HandshakeInput? Input { get; private set; }
     public Action<HandshakeInput>? OnInput { get; set; }
-    public OpeningState OpeningState => OpeningState.Listening;
+    public HandshakeState HandshakeState => HandshakeState.Idle;
     public bool Reopens => true;
 
     public void Prepare(EndpointPreparation preparation) => Preparation = preparation;

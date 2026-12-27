@@ -15,7 +15,7 @@ internal sealed class TransportWriter
     private readonly FlushSchedule flushes;
     private readonly TransportCapacity capacity;
     private readonly DeliveryClock clock;
-    private readonly WriteWakeups wakeups;
+    private readonly WriteResumeScheduler wakeups;
     private Action? checkShutdown;
     private DeliveryRegistry? delivery;
     private bool isClosed;
@@ -37,7 +37,13 @@ internal sealed class TransportWriter
         send = sender.SendApplication;
         capacity = new TransportCapacity(egress, driver, metrics);
         clock = new DeliveryClock(hub, () => ScheduleDelivery());
-        wakeups = new WriteWakeups(hub, driver, HasCapacity, () => ScheduleDelivery(), metrics);
+        wakeups = new WriteResumeScheduler(
+            hub,
+            driver,
+            HasCapacity,
+            () => ScheduleDelivery(),
+            metrics
+        );
         sender.SetCapacityRequest(WaitForRecord);
     }
 
@@ -158,7 +164,7 @@ internal sealed class TransportWriter
         if (number != FrameNumber || !egress.CommitFrame())
             throw ChannelException.CreateRejection(ErrorCode.Overload);
         if (delivery?.IsAdvancing == true)
-            delivery.RecordWrite();
+            delivery.HandleWriteDuringAdvance();
         if (frameUsesTurn)
             wakeups.ConsumeTurn();
     }
@@ -192,7 +198,7 @@ internal sealed class TransportWriter
     public StrategyBinding GetBinding(SliceRoute route, MessageType type) =>
         GetDelivery().GetBinding(route, type);
 
-    public DeliveryStatus OfferDelivery(
+    public DeliveryStatus SubmitDelivery(
         StrategyBinding binding,
         MessageType type,
         uint key,
@@ -210,7 +216,7 @@ internal sealed class TransportWriter
         }
         try
         {
-            return current.Offer(binding, type, key, frame, hub.Now, GetOccupancy);
+            return current.Submit(binding, type, key, frame, hub.Now, GetOccupancy);
         }
         finally
         {

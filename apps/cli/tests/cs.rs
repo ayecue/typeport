@@ -1,13 +1,10 @@
 #![cfg(feature = "cs")]
 
-#[path = "support/cs.rs"]
-mod support;
-
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use support::CsProject;
+use crate::support::cs::CsProject;
 
 #[test]
 fn should_resolve_direct_imports_without_reserving_unused_codecs() {
@@ -149,7 +146,7 @@ fn should_reject_cs_conflicts_without_a_panic_or_partial_output() {
 #[test]
 fn should_generate_the_two_roles_together_and_check_before_writing() {
     let project = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cs-roles");
-    let protocol = Path::new(env!("DUPLEX")).join("fixtures/calculator");
+    let protocol = Path::new(env!("TYPEPORT_TESTS")).join("duplex/fixtures/calculator");
     let config = project.join("typeport.toml");
     let target = |role: &str| {
         format!(

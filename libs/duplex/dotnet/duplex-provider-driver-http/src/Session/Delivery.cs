@@ -22,15 +22,16 @@ internal sealed partial class Connection
             Task wait;
             lock (sync)
             {
-                if (closed)
+                if (IsClosed)
                     throw new OperationCanceledException();
                 var records = backlog.Collect(cursor);
                 // A serialized POST cannot acknowledge later stream input while blocked by this gate.
-                var release = stream && paused && posting && cursor > backlog.Acknowledged;
-                var remaining = timeout - elapsed.ElapsedMilliseconds;
-                if (records.Length != 0 || release || remaining <= 0)
+                const State pausedPost = State.IsPaused | State.IsPosting;
+                var release = stream && (state & pausedPost) == pausedPost && cursor > backlog.Ackd;
+                var remainingMilliseconds = timeout - elapsed.ElapsedMilliseconds;
+                if (records.Length != 0 || release || remainingMilliseconds <= 0)
                     return (records, backlog.Last, release);
-                wait = WaitAsync((int)remaining, token);
+                wait = WaitAsync((int)remainingMilliseconds, token);
             }
             await wait.ConfigureAwait(false);
         }
@@ -41,7 +42,7 @@ internal sealed partial class Connection
         var waiter = new TaskCompletionSource<bool>(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
-        waiting.Add(waiter);
+        pending.Add(waiter);
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -53,14 +54,14 @@ internal sealed partial class Connection
         finally
         {
             lock (sync)
-                waiting.Remove(waiter);
+                pending.Remove(waiter);
         }
     }
 
     private void Signal()
     {
-        foreach (var waiter in waiting)
+        foreach (var waiter in pending)
             waiter.TrySetResult(true);
-        waiting.Clear();
+        pending.Clear();
     }
 }

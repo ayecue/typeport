@@ -1,13 +1,15 @@
+import { RegistrationStatus } from '../../examples/monitoring/sampler/registration.js';
+import { SampleState } from '@typeport/duplex-transport/observation';
 import { startTransport } from '../support/transport.js';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { collectChannelMetrics } from '@typeport/duplex-metrics-channel';
-import { createEventLog, takeLogReader } from '@typeport/duplex-event-log';
+import { LogEventKind, LogLevel, createEventLog, takeLogReader } from '@typeport/duplex-event-log';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ErrorCode, Role } from '@typeport/duplex-core';
 import type { DetachedBatch } from '../../examples/monitoring/batch/index.js';
-import type { ProcessedBatch } from '../../examples/monitoring/processing/processed.js';
-import { MonitoringSampler } from '../../examples/monitoring/sampler/index.js';
+import type { ProcessedBatch } from '../../examples/monitoring/processing/result.js';
+import { Sampler } from '../../examples/monitoring/sampler/index.js';
 import { CooperativeExportSink } from '../../examples/monitoring/sinks/cooperative/sink.js';
 import { NodeWorkerExportSink } from '../../examples/monitoring/sinks/worker/sink.js';
 import { Add, UserChannel } from '../calculator.client.generated.js';
@@ -28,7 +30,7 @@ import {
 describe('detached bounded delayed sampler and Node worker export', () => {
   afterEach(restoreMocksAndTimers);
 
-  it('should_rotate_bounded_groups_and_stop_shared_timer_when_idle', async () => {
+  it('should rotate bounded groups and stop shared timer when idle', async () => {
     const batches: DetachedBatch[] = [];
     const sink = new CooperativeExportSink({
       maxSlots: 1,
@@ -38,7 +40,7 @@ describe('detached bounded delayed sampler and Node worker export', () => {
     let timerCallback: (() => void) | undefined;
     let timerStopped = 0;
 
-    const sampler = new MonitoringSampler({
+    const sampler = new Sampler({
       sink,
       intervalMs: 1000,
       maxTransports: 40,
@@ -63,7 +65,7 @@ describe('detached bounded delayed sampler and Node worker export', () => {
       const driver = new MemoryDriver();
       const transport = startTransport(driver, {
         metrics: collectTransportMetrics,
-        logging: createEventLog({ level: 'information', capacity: 32 })
+        logger: createEventLog({ level: LogLevel.Information, capacity: 32 })
       });
       const channel = new UserChannel(transport, { ...NO_CHECKS, metrics: collectChannelMetrics });
 
@@ -94,14 +96,14 @@ describe('detached bounded delayed sampler and Node worker export', () => {
     expect(timerStopped).toBe(1);
   });
 
-  it('should_hold_credits_for_a_minute_without_affecting_traffic_or_advancing_log_cursor', async () => {
-    const processed: ProcessedBatch[] = [];
+  it('should skip sampling at export capacity', async () => {
+    const result: ProcessedBatch[] = [];
     const sink = new CooperativeExportSink({
       maxSlots: 1,
-      emit: (result) => processed.push(result)
+      emit: (batch) => result.push(batch)
     });
     let now = 0;
-    const sampler = new MonitoringSampler({
+    const sampler = new Sampler({
       sink,
       intervalMs: 1000,
       clock: () => now,
@@ -112,7 +114,7 @@ describe('detached bounded delayed sampler and Node worker export', () => {
     const clientTransport = startTransport(link.client, {
       scheduler: link.scheduler,
       metrics: collectTransportMetrics,
-      logging: createEventLog({ level: 'information', capacity: 4 })
+      logger: createEventLog({ level: LogLevel.Information, capacity: 4 })
     });
     const providerTransport = startTransport(link.provider, {
       metrics: collectTransportMetrics,
@@ -128,17 +130,14 @@ describe('detached bounded delayed sampler and Node worker export', () => {
 
     sampler.registerTransportReaders(metricsReader, logReader);
 
-    // First sample succeeds and records baseline at t = 0.
     expect(sampler.sampleNow()).toBe(true);
-    expect(processed).toHaveLength(1);
+    expect(result).toHaveLength(1);
     expect(logReader.unreadCount).toBe(0);
 
-    // Pause sink (holds all worker credits for 60 seconds!) while protocol traffic continues uninterrupted.
     sink.pause();
     now = 1000;
-    expect(sampler.sampleNow()).toBe(true); // occupies the 1 slot (in-flight / queued)
+    expect(sampler.sampleNow()).toBe(true);
 
-    // Generate protocol traffic while exporter credits are held.
     for (let second = 2; second <= 61; second++) {
       now = second * 1000;
 
@@ -147,14 +146,12 @@ describe('detached bounded delayed sampler and Node worker export', () => {
       link.deliver();
       expect(await reply).toBe(BigInt(second + 1));
 
-      // Every tick skips without advancing the log cursor or enqueueing a catch-up burst!
       expect(sampler.sampleNow()).toBe(false);
     }
 
     expect(sampler.getStatistics().skippedTicks).toBe(60);
     expect(sampler.getStatistics().batchesSubmitted).toBe(2);
 
-    // Trigger a health transition while credits are held: log cursor must stay un-advanced!
     link.client.receiver?.handleDisconnect();
     expect(logReader.unreadCount).toBeGreaterThan(0);
 
@@ -163,36 +160,34 @@ describe('detached bounded delayed sampler and Node worker export', () => {
     expect(sampler.sampleNow()).toBe(false);
     expect(logReader.unreadCount).toBe(unreadBeforeRelease);
 
-    // Release credits: drains queued slot, no catch-up spike (only one fresh sample on next tick).
     sink.resume();
-    expect(processed).toHaveLength(2);
+    expect(result).toHaveLength(2);
 
     now = 62_000;
     expect(sampler.sampleNow()).toBe(true);
-    expect(processed).toHaveLength(3);
+    expect(result).toHaveLength(3);
 
-    // Cumulative delta across the 61-second gap computes rate accurately!
-    const finalRate = processed[2]!.rates[0]!;
+    // Rates use counter deltas over the 61-second sample interval.
+    const finalRate = result[2]!.rates[0]!;
 
     expect(finalRate.recordsSubmittedPerSecond).toBeGreaterThan(0);
     expect(finalRate.bytesSubmittedPerSecond).toBeGreaterThan(0);
-    expect(processed[2]!.logLines.length).toBeGreaterThan(0);
+    expect(result[2]!.logLines.length).toBeGreaterThan(0);
   });
 
-  it('should_rotate_grants_across_owners_and_report_full_or_failed_registration_status', () => {
+  it('should rotate grants across owners and report full or failed registration status', () => {
     const sink = new CooperativeExportSink({ maxSlots: 1 });
-    const samplerA = new MonitoringSampler({ sink, maxTransports: 1, scheduleInterval: () => () => {} });
-    const samplerB = new MonitoringSampler({ sink, maxTransports: 2, scheduleInterval: () => () => {} });
+    const samplerA = new Sampler({ sink, maxTransports: 1, scheduleInterval: () => () => {} });
+    const samplerB = new Sampler({ sink, maxTransports: 2, scheduleInterval: () => () => {} });
 
     const t1 = startTransport(new MemoryDriver(), { metrics: collectTransportMetrics });
     const t2 = startTransport(new MemoryDriver(), { metrics: collectTransportMetrics });
     const t3 = startTransport(new MemoryDriver(), { metrics: collectTransportMetrics });
 
-    expect(samplerA.registerTransport(t1).status).toBe('registered');
-    expect(samplerA.registerTransport(t2).status).toBe('full');
-    expect(samplerB.registerTransport(t2).status).toBe('registered');
+    expect(samplerA.registerTransport(t1).status).toBe(RegistrationStatus.Registered);
+    expect(samplerA.registerTransport(t2).status).toBe(RegistrationStatus.Full);
+    expect(samplerB.registerTransport(t2).status).toBe(RegistrationStatus.Registered);
 
-    // Hold credit on owner 1; owner 2 requests and queues; once released, owner 2 gets next grant before owner 1.
     sink.pause();
     expect(samplerA.sampleNow()).toBe(true);
     expect(samplerB.sampleNow()).toBe(false);
@@ -202,19 +197,19 @@ describe('detached bounded delayed sampler and Node worker export', () => {
 
     // Failed sink disables new registrations without throwing or refusing protocol connections.
     sink.failSink();
-    expect(samplerB.registerTransport(t3).status).toBe('disabled');
+    expect(samplerB.registerTransport(t3).status).toBe(RegistrationStatus.Disabled);
   });
 
-  it('should_export_detached_buffers_through_node_worker_thread_and_compute_rates', async () => {
+  it('should export detached buffers through node worker thread and compute rates', async () => {
     const received: ProcessedBatch[] = [];
     const sink = new NodeWorkerExportSink({
       maxSlots: 1,
-      onProcessed: (processed) => received.push(processed)
+      onAfterProcess: (result) => received.push(result)
     });
 
     try {
       let now = 1000;
-      const sampler = new MonitoringSampler({
+      const sampler = new Sampler({
         sink,
         intervalMs: 1000,
         clock: () => now,
@@ -225,7 +220,7 @@ describe('detached bounded delayed sampler and Node worker export', () => {
       const clientTransport = startTransport(link.client, {
         scheduler: link.scheduler,
         metrics: collectTransportMetrics,
-        logging: createEventLog({ level: 'information', capacity: 16 })
+        logger: createEventLog({ level: LogLevel.Information, capacity: 16 })
       });
       const providerTransport = startTransport(link.provider, {
         metrics: collectTransportMetrics,
@@ -242,7 +237,7 @@ describe('detached bounded delayed sampler and Node worker export', () => {
       sampler.registerTransport(clientTransport);
       expect(sampler.sampleNow()).toBe(true);
       await vi.waitFor(() => expect(received).toHaveLength(1));
-      expect(received[0]!.logLines.some((line) => line.includes('"sessionActivated"'))).toBe(true);
+      expect(received[0]!.logLines.some((line) => JSON.parse(line).kind === LogEventKind.SessionActivation)).toBe(true);
 
       // Send traffic, advance clock by 2 seconds, sample again.
       const reply = user.send(new Add({ a: 5n, b: 7n }));
@@ -275,21 +270,21 @@ describe('detached bounded delayed sampler and Node worker export', () => {
     }
   });
 
-  it('should_bound_shutdown_when_node_worker_is_killed_or_hung_and_keep_local_end_state', async () => {
+  it('should bound shutdown when node worker is killed or hung and keep local end state', async () => {
     const hungSink = new NodeWorkerExportSink({
       maxSlots: 1,
       simulateDelayMs: 5000
     });
 
     try {
-      const sampler = new MonitoringSampler({
+      const sampler = new Sampler({
         sink: hungSink,
         scheduleInterval: () => () => {}
       });
       const driver = new MemoryDriver();
       const transport = startTransport(driver, {
         metrics: collectTransportMetrics,
-        logging: createEventLog({ level: 'information', capacity: 8 })
+        logger: createEventLog({ level: LogLevel.Information, capacity: 8 })
       });
       const metricsReader = getTransportMetrics(transport)!;
       const logReader = takeLogReader(transport)!;
@@ -316,7 +311,7 @@ describe('detached bounded delayed sampler and Node worker export', () => {
       expect(hungSink.getStatistics().discardedBatches).toBe(1);
 
       // Local end state remains readable even though external delivery was lost!
-      expect(metricsReader.read().state).toBe('ended');
+      expect(metricsReader.read().state).toBe(SampleState.End);
       expect(metricsReader.read().endReason).toBe(ErrorCode.ConnectionLoss);
       expect(logReader.endDetails?.reason).toBe(ErrorCode.ConnectionLoss);
     } finally {
@@ -324,15 +319,15 @@ describe('detached bounded delayed sampler and Node worker export', () => {
     }
   });
 
-  it('should_preserve_driver_independence_when_worker_fails_a_batch', async () => {
+  it('should preserve driver independence when worker fails a batch', async () => {
     const sink = new NodeWorkerExportSink({ maxSlots: 1, simulateFailure: true });
 
     try {
-      const sampler = new MonitoringSampler({ sink, scheduleInterval: () => () => {} });
+      const sampler = new Sampler({ sink, scheduleInterval: () => () => {} });
       const driver = new MemoryDriver();
       const transport = startTransport(driver, {
         metrics: collectTransportMetrics,
-        logging: createEventLog({ level: 'information', capacity: 8 })
+        logger: createEventLog({ level: LogLevel.Information, capacity: 8 })
       });
 
       new CalculatorChannel(transport, NO_CHECKS);

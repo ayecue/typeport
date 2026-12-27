@@ -1,27 +1,20 @@
-# Typedef schema and duplex protocol syntax
+# Typeport syntax highlighting for VS Code
 
-A local VS Code extension for the repository's developers. It highlights `model.schema` files (typedef schemas) and
-`model.protocol` files (duplex protocols) by their exact file names. It has no language server and no snippets.
+The extension recognizes `model.schema` and `model.protocol` by filename. The [protocol grammar](syntaxes/duplex-protocol.tmLanguage.json) includes the [schema grammar](syntaxes/typedef-schema.tmLanguage.json).
 
 ## Install
 
-From the repository root, build a VSIX and install it:
+Run these commands in `apps/vscode/`:
 
 ```sh
-(cd apps/vscode && npx @vscode/vsce package --skip-license -o /tmp/typedef-schema-syntax.vsix) && code --install-extension /tmp/typedef-schema-syntax.vsix
+npx @vscode/vsce package --skip-license -o typeport.vsix
+code --install-extension typeport.vsix
 ```
 
-Or link the folder into VS Code's extensions and restart VS Code, so grammar edits apply on the next reload:
+For local development on macOS or Linux, link this directory instead:
 
 ```sh
-ln -s "$PWD/apps/vscode" ~/.vscode/extensions/typeport.typedef-schema-syntax-0.1.0
+ln -s "$PWD" ~/.vscode/extensions/typeport.typedef-schema-syntax-0.1.0
 ```
 
-## Grammars
-
-- `syntaxes/typedef-schema.tmLanguage.json` (`source.typedef-schema`) follows the lexer and parser of
-  `libs/typedef/rs/typedef-schema-definition`.
-- `syntaxes/duplex-protocol.tmLanguage.json` (`source.duplex-protocol`) adds the protocol items of
-  `libs/duplex/rs/duplex-protocol` and includes the schema grammar for everything else.
-
-The folder isn't a pnpm workspace package and has no `reman.toml`, so `pnpm install` and the release tool ignore it.
+Reload VS Code after editing either grammar. Run `node --test test/grammar.test.mjs` to check shared rules and declaration names.

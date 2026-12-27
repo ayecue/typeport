@@ -7,11 +7,11 @@ use crate::codec::ValueCodec;
 
 pub(crate) struct CodecPayload<'a, T> {
     value: &'a T,
-    codec: ValueCodec<T>,
+    codec: &'a ValueCodec<T>,
 }
 
 impl<'a, T> CodecPayload<'a, T> {
-    pub(crate) fn new(value: &'a T, codec: ValueCodec<T>) -> Self {
+    pub(crate) fn new(value: &'a T, codec: &'a ValueCodec<T>) -> Self {
         Self { value, codec }
     }
 }

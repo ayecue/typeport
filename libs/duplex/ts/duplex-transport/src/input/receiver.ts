@@ -3,7 +3,7 @@ import type { Driver } from '../driver/contract.js';
 import type { Receiver } from '../driver/receiver.js';
 import type { Hub } from '../hub/runtime.js';
 import type { TransportObserver } from '../monitoring/transport.js';
-import type { FailureCategory } from '../monitoring/events.js';
+import { FailureCategory } from '../monitoring/events.js';
 import { ReceiveOutcomeKind } from '../security/contract.js';
 import type { WorkQueue } from '../dispatch/queue.js';
 import type { BatchRouter } from './router.js';
@@ -211,7 +211,7 @@ export class TransportReceiver {
   }
 
   #processRecord(bytes: Uint8Array, isReusable: boolean): boolean {
-    this.#metrics?.recordReceived(bytes.byteLength);
+    this.#metrics?.recordReceival(bytes.byteLength);
     if (!this.#security.hasSecureSession) return this.#routeBatch(bytes, isReusable);
 
     const outcome = this.#security.unseal(bytes);
@@ -222,7 +222,7 @@ export class TransportReceiver {
       case ReceiveOutcomeKind.Batch:
         // The peer can receive the final handshake record and reply before submit returns.
         if (!this.#security.canSend(this.#end) || this.#writer.hasUnsentHandshake) {
-          this.#end(ErrorCode.Insecure, 'security');
+          this.#end(ErrorCode.Insecure, FailureCategory.Security);
 
           return false;
         }
@@ -235,7 +235,7 @@ export class TransportReceiver {
         this.#writer.submitHandshake(outcome.reply);
         break;
       case ReceiveOutcomeKind.Failure:
-        this.#end(ErrorCode.Insecure, 'security');
+        this.#end(ErrorCode.Insecure, FailureCategory.Security);
 
         return false;
       case ReceiveOutcomeKind.NoOutput:

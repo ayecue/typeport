@@ -5,28 +5,25 @@ using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 
 namespace Typeport.Duplex.Tests.Exchange;
 
-public abstract class SegmentSetup
+internal sealed class SegmentSetup
 {
-    private protected const int MaxMessage = 12;
-    private protected readonly Peers peers = new(
+    internal const int MaxMessage = 12;
+    internal readonly Peers peers = new(
         new Hub(),
         new Handlers(),
         new ChannelOptions { MaxMessage = MaxMessage }
     );
 
-    private protected SegmentSetup()
+    internal SegmentSetup()
     {
         peers.Connect();
         peers.Caller.Remote = null;
     }
 
-    private protected Task<long> CallAdd() =>
+    internal Task<long> CallAdd() =>
         peers.UserChannel.AddAsync(new Add(1, 2), TestContext.Current.CancellationToken);
 
-    private protected void Receive(
-        Action<BinaryWriter, FrameEncoder> write,
-        Role from = Role.Provider
-    )
+    internal void Receive(Action<BinaryWriter, FrameEncoder> write, Role from = Role.Provider)
     {
         var peer = from == Role.Provider ? peers.Caller : peers.Receiver;
         peer.Transport.Receive(
@@ -40,7 +37,7 @@ public abstract class SegmentSetup
         peers.Hub.RunReadyWork();
     }
 
-    private protected static void WriteResult(FrameEncoder frames, uint id) =>
+    internal static void WriteResult(FrameEncoder frames, uint id) =>
         frames.WriteSegment(
             FrameKind.ResponseEnd,
             id,

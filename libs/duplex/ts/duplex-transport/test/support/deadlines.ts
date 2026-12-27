@@ -1,4 +1,4 @@
-import type { DeliveryStrategy, Offer, Selection } from '@typeport/duplex-strategy';
+import { type DeliveryStrategy, type DeliverySubmission, Selection } from '@typeport/duplex-strategy';
 
 export class ManualExpiry implements DeliveryStrategy<number, boolean> {
   readonly deadline = 5;
@@ -18,8 +18,8 @@ export class ManualExpiry implements DeliveryStrategy<number, boolean> {
     return limit;
   }
 
-  offer(offer: Offer): void {
-    offer.store((handle) => {
+  submit(submission: DeliverySubmission): void {
+    submission.store((handle) => {
       this.#pending = handle;
     }, this.#pending);
   }
@@ -32,7 +32,7 @@ export class ManualExpiry implements DeliveryStrategy<number, boolean> {
   }
 
   select(include: (handle: symbol) => Selection): void {
-    if (this.#pending === undefined || include(this.#pending) !== 'accepted') return;
+    if (this.#pending === undefined || include(this.#pending) !== Selection.Accepted) return;
     this.#pending = undefined;
   }
 
@@ -78,8 +78,8 @@ export class FixedDeadline implements DeliveryStrategy<number, number> {
     return limit;
   }
 
-  offer(offer: Offer): void {
-    offer.store((handle) => {
+  submit(submission: DeliverySubmission): void {
+    submission.store((handle) => {
       this.#pending = handle;
     }, this.#pending);
   }
@@ -90,7 +90,7 @@ export class FixedDeadline implements DeliveryStrategy<number, number> {
   }
 
   select(include: (handle: symbol) => Selection): void {
-    if (this.#pending === undefined || include(this.#pending) !== 'accepted') return;
+    if (this.#pending === undefined || include(this.#pending) !== Selection.Accepted) return;
     this.#pending = undefined;
     this.#commitCount++;
   }
@@ -123,8 +123,8 @@ export class AdvanceQueue implements DeliveryStrategy<number, number> {
     return limit;
   }
 
-  offer(offer: Offer): void {
-    offer.store((handle) => this.#frames.push(handle));
+  submit(submission: DeliverySubmission): void {
+    submission.store((handle) => this.#frames.push(handle));
   }
 
   advance(): void {
@@ -135,7 +135,7 @@ export class AdvanceQueue implements DeliveryStrategy<number, number> {
   select(include: (handle: symbol) => Selection): void {
     const first = this.#frames[0];
 
-    if (first === undefined || include(first) !== 'accepted') return;
+    if (first === undefined || include(first) !== Selection.Accepted) return;
     this.#frames.shift();
     this.deadline = this.selectionDeadline;
     this.isReady = false;

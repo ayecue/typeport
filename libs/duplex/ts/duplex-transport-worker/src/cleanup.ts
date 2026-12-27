@@ -14,7 +14,7 @@ export class Cleanup {
     }
   }
 
-  throwIfFailed(): void {
+  throwOnFailure(): void {
     if (this.#failure !== undefined) throw this.#failure.error;
   }
 }

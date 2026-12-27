@@ -16,7 +16,9 @@ pub(in crate::output::batch) struct Outbox {
     // The encoder takes ownership during codec calls. Only nested writes need a second buffer.
     frames: Option<Box<BinaryWriter>>,
     pub(super) unsent_start: usize,
-    pub(super) byte_offset: u64,
+    pub(super) ordered_offset: u64,
+    // A selected prefix must finish first, but sending it cannot advance an ordered boundary.
+    pub(super) delivery_bytes: usize,
     pub(super) next_fragment_start: Option<usize>,
     pub(super) runs: VecDeque<Run<ConnectionId>>,
     ready: bool,
@@ -35,7 +37,8 @@ impl Outbox {
             head,
             frames: Some(frames),
             unsent_start: head,
-            byte_offset: 0,
+            ordered_offset: 0,
+            delivery_bytes: 0,
             next_fragment_start: None,
             runs: VecDeque::new(),
             ready: false,
@@ -72,11 +75,11 @@ impl Outbox {
 
     pub(in crate::output::batch) fn progress(&self) -> (u64, usize, bool) {
         (
-            self.byte_offset,
+            self.ordered_offset,
             self.runs
                 .back()
-                .map_or(0, |run| run.end - self.unsent_start),
-            self.next_fragment_start.is_some(),
+                .map_or(0, |run| run.end - self.unsent_start - self.delivery_bytes),
+            self.next_fragment_start.is_some() || self.delivery_bytes != 0,
         )
     }
 
@@ -107,6 +110,7 @@ impl Outbox {
         self.runs.push_back(run);
     }
 
+    #[inline]
     pub(in crate::output::batch) fn append_frame(
         &mut self,
         connection: Option<ConnectionId>,
@@ -137,6 +141,7 @@ impl Outbox {
         Box::default()
     }
 
+    #[inline]
     pub(in crate::output::batch) fn restore_frame(
         &mut self,
         writer: Box<BinaryWriter>,
@@ -155,25 +160,48 @@ impl Outbox {
         writer.bytes_mut()[start..].rotate_right(bytes.len());
     }
 
-    pub(in crate::output::batch) fn prepend(&mut self, route: Route, bundle: Bundle, bytes: &[u8]) {
+    pub(in crate::output::batch) fn prepend_delivery(
+        &mut self,
+        route: Route,
+        bundle: Bundle,
+        frames: Vec<Box<[u8]>>,
+    ) -> usize {
         debug_assert!(self.next_fragment_start.is_none());
+        debug_assert_eq!(self.delivery_bytes, 0);
 
+        let last_length = frames
+            .last()
+            .expect("a selection has at least one frame")
+            .len();
         let start = self.unsent_start;
-        let frames = self.frames_mut();
+        let writer = self.frames_mut();
+        let original_end = writer.len();
 
-        frames.write_raw(bytes);
-        frames.bytes_mut()[start..].rotate_right(bytes.len());
-        for run in &mut self.runs {
-            run.end += bytes.len();
-            run.last += bytes.len();
+        for frame in frames {
+            writer.write_raw(&frame);
         }
 
+        let length = writer.len() - original_end;
+
+        // A strategy can write ordered output after selecting several frames.
+        // Move the entire selection ahead of that write in one rotation.
+        if original_end != start {
+            writer.bytes_mut()[start..].rotate_right(length);
+            for run in &mut self.runs {
+                run.end += length;
+                run.last += length;
+            }
+        }
+
+        self.delivery_bytes = length;
         self.runs.push_front(Run {
             connection: route.connection,
             bundle,
-            end: self.unsent_start + bytes.len(),
-            last: self.unsent_start,
+            end: start + length,
+            last: start + length - last_length,
         });
+
+        length
     }
 
     pub(in crate::output::batch) fn compact(&mut self) {

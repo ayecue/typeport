@@ -33,7 +33,7 @@ internal sealed class DriverProfile
     public WriteCompletion Completion { get; }
     public uint StreamWindow { get; }
 
-    public void Validate(Role role, Capabilities required)
+    public void Validate(Role role, Capabilities requiredCapabilities)
     {
         var permission = role switch
         {
@@ -43,7 +43,9 @@ internal sealed class DriverProfile
         };
         if ((Roles & permission) == 0)
             throw new InvalidOperationException($"The driver does not support the {role} role.");
-        if ((Capabilities & required) != required)
-            throw new InvalidOperationException($"The driver does not support {required}.");
+        if ((Capabilities & requiredCapabilities) != requiredCapabilities)
+            throw new InvalidOperationException(
+                $"The driver does not support {requiredCapabilities}."
+            );
     }
 }

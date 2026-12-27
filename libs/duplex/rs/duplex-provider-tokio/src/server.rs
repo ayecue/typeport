@@ -36,3 +36,7 @@ impl Server {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/server.rs"]
+mod tests;

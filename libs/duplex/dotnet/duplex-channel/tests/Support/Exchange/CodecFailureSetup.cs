@@ -5,20 +5,20 @@ namespace Typeport.Duplex.Tests.Exchange;
 
 using Provider = Typeport.Duplex.TestSupport.Calculator.Provider;
 
-public abstract class CodecFailureSetup
+internal sealed class CodecFailureSetup
 {
-    private protected readonly InvalidOperationException error = new("close callback");
-    private protected readonly CallbackCodec codec = new();
-    private protected readonly Handlers handlers = new();
-    private protected readonly Hub hub = new(() => 0);
-    private protected readonly Peers peers;
+    internal readonly InvalidOperationException error = new("close callback");
+    internal readonly CallbackCodec codec = new();
+    internal readonly Handlers handlers = new();
+    internal readonly Hub hub = new(() => 0);
+    internal readonly Peers peers;
 
-    private protected CodecFailureSetup()
+    internal CodecFailureSetup()
     {
         peers = CreatePeers();
     }
 
-    private protected Peers CreatePeers()
+    internal Peers CreatePeers()
     {
         var created = new Peers(
             hub,
@@ -29,7 +29,7 @@ public abstract class CodecFailureSetup
         return created;
     }
 
-    private protected void CloseOnDecode(string payload, DuplexChannel channel)
+    internal void CloseOnDecode(string payload, DuplexChannel channel)
     {
         channel.OnClose += _ => throw error;
         codec.OnDecode = name =>
@@ -41,7 +41,7 @@ public abstract class CodecFailureSetup
         };
     }
 
-    private protected Task Start(string payload)
+    internal Task Start(string payload)
     {
         switch (payload.Split('.')[0])
         {

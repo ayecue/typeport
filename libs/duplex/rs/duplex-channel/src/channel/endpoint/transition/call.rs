@@ -48,7 +48,7 @@ impl<'a, P: Peer, D: Driver> TransitionCall<'a, P, D> {
 
     /// Whether no attempt is claimed and no session is installed.
     pub(super) fn is_idle(&self) -> bool {
-        !self.channel.lifecycle.has_active() && self.channel.lifecycle.claimed_id().is_none()
+        !self.channel.lifecycle.has_active() && self.channel.lifecycle.client_request_id().is_none()
     }
 
     pub(in crate::channel::endpoint) fn start(channel: &'a ChannelEndpoint<P, D>) {
@@ -102,7 +102,7 @@ impl<P: Peer, D: Driver> TransitionHost for TransitionCall<'_, P, D> {
     fn is_current(&self) -> bool {
         self.is_valid()
             && (!matches!(self.event, Event::Decision)
-                || self.channel.lifecycle.claimed_id().is_some())
+                || self.channel.lifecycle.client_request_id().is_some())
     }
 
     fn connection(&self) -> Option<ConnectionId> {
@@ -112,7 +112,7 @@ impl<P: Peer, D: Driver> TransitionHost for TransitionCall<'_, P, D> {
 
 impl<P: Peer, D: Driver> Resume for ChannelEndpoint<P, D> {
     fn is_pending(&self, epoch: u64) -> bool {
-        self.lifecycle.claimed_id().is_some()
+        self.lifecycle.client_request_id().is_some()
             && self.lifecycle.is_attempt(epoch)
             && self
                 .transport

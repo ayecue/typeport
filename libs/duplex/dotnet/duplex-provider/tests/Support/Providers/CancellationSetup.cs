@@ -6,9 +6,9 @@ using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 
 namespace Typeport.Duplex.Tests;
 
-public abstract class CancellationSetup : DecisionSetup
+internal sealed class CancellationSetup : DecisionSetup
 {
-    private protected readonly List<string> names = [];
+    internal readonly List<string> names = [];
 
     public static TheoryData<bool, bool, bool> CreatePayloadSubsets()
     {
@@ -19,7 +19,7 @@ public abstract class CancellationSetup : DecisionSetup
     }
 
     /// <summary>Copies the login protocol with only the selected payloads.</summary>
-    private protected static ProtocolDefinition CreateProtocol(
+    internal static ProtocolDefinition CreateProtocol(
         bool hasOpen = true,
         bool hasAck = true,
         bool hasRefusal = true,
@@ -44,7 +44,7 @@ public abstract class CancellationSetup : DecisionSetup
         );
     }
 
-    private protected HandshakeChannel CreateChannel(
+    internal HandshakeChannel CreateChannel(
         PendingRouter router,
         ProtocolDefinition? protocol = null,
         string name = "close"
@@ -57,7 +57,7 @@ public abstract class CancellationSetup : DecisionSetup
         return channel;
     }
 
-    private protected static byte[] EncodeOpen(ProtocolDefinition protocol)
+    internal static byte[] EncodeOpen(ProtocolDefinition protocol)
     {
         var writer = new BinaryWriter();
         if (protocol.Handshake?.Open != null)
@@ -80,7 +80,7 @@ public abstract class CancellationSetup : DecisionSetup
     }
 
     /// <summary>Ends the channel by closing it, closing every channel of the transport or disconnecting.</summary>
-    private protected void End(HandshakeChannel channel, string path)
+    internal void End(HandshakeChannel channel, string path)
     {
         if (path == "Close")
             channel.Close();
@@ -90,6 +90,6 @@ public abstract class CancellationSetup : DecisionSetup
             transport.Disconnect();
     }
 
-    private protected bool IsAttached(ProtocolDefinition protocol) =>
+    internal bool IsAttached(ProtocolDefinition protocol) =>
         transport.Endpoints.Find(protocol.ChannelId, Role.Provider) != null;
 }

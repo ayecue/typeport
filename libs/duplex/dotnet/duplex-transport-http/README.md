@@ -1,23 +1,13 @@
 # Typeport.Duplex.Transport.Http
 
-`Typeport.Duplex.IO.Http` contains the portable HTTP wire codecs for `netstandard2.1`.
-Choose `Typeport.Duplex.Client.Driver.Http` for `HttpClient` or
-`Typeport.Duplex.Provider.Driver.Http` to serve requests.
+Both peers must select the same `HttpMode` from `Typeport.Duplex.IO.Http`. All modes POST binary records to the base path.
 
-| `HttpMode` | Transport flavour | GET route | Response |
-| --- | --- | --- | --- |
-| `LongPoll` | `http` | base path | Binary records, also on POST |
-| `Events` | `sse` | base path + `/events` | UTF-8 server-sent events |
-| `Stream` | `http_stream` | base path + `/stream` | Binary records and zero-byte heartbeats |
+| Mode | GET path | Response |
+| --- | --- | --- |
+| `LongPoll` | Base path | Binary records on GET and POST |
+| `Events` | Append `/events` | UTF-8 server-sent events |
+| `Stream` | Append `/stream` | Binary records with zero-length heartbeats |
 
-Both ends must select the same mode. All modes POST binary records at the base path.
-`Headers.ParseCursor` returns a nullable `ulong`: a missing or invalid cursor starts at zero
-without acknowledging records. `Records.GetCapacity` includes the envelope overhead when
-calculating the largest batch that fits the remaining bytes.
+Use one `EventReader` per event response or `SequenceReader` per binary response. Enable `allowHeartbeat` only for `Stream`. Enumerate `Read(chunk, count)` fully before reusing the buffer. Call `Finish()` at EOF to detect truncation.
 
-For a downstream response, feed each HTTP chunk to one `SequenceReader` or `EventReader`.
-Consume its `Read` enumeration before reusing the input buffer. Suspension between yielded
-batches preserves the unread tail. Call `Finish()` at EOF to detect truncation.
-
-`Typeport.Duplex.Transport.Http.Sources` contains the same library as C# sources, for projects that
-compile it into their own assembly, such as Unity plugins.
+Only the peer's [receive cursor](https://github.com/ayecue/typeport/blob/main/docs/duplex-flow-control.md#http-receive-cursor) frees replay space. `Headers.ParseCursor` returns `null` for missing or invalid values, acknowledging nothing.

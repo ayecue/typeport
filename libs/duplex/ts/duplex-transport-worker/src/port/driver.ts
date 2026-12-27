@@ -27,7 +27,7 @@ export class PortDriver extends Driver {
   /** Reserves the port until opened or disposed, including when passed directly to Transport.prepare. */
   constructor(target: MessageTarget, attachments: readonly WorkerAttachment[]) {
     super();
-    // The field of the base class is writable, and a redefinition keeps every attribute it doesn't name.
+    // The field of the base class is writable, and a redefinition retains every attribute it doesn't name.
     Object.defineProperty(this, 'capabilities', {
       value: WorkerAttachment.combine(attachments),
       writable: false,
@@ -70,7 +70,7 @@ export class PortDriver extends Driver {
     return () => connection.close();
   }
 
-  /** Leaves the port itself to its owner. */
+  /** Releases the reservation and connection without disposing the port itself. */
   dispose(): void {
     this.#isDisposed = true;
     this.#reservation?.release();

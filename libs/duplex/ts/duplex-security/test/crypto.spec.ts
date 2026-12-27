@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('native and JavaScript crypto', () => {
   it.each([0, 1, 64, 90_000])(
-    'should_produce_identical_ciphertext_and_decrypt_%i_bytes_across_implementations',
+    'should produce identical ciphertext and decrypt %i bytes across implementations',
     (length) => {
       const plaintext = Uint8Array.from({ length }, (_, index) => index);
       const sealed = node.encrypt(key, nonce, ad, plaintext, ad);
@@ -22,14 +22,14 @@ describe('native and JavaScript crypto', () => {
     }
   );
 
-  it('should_return_transferable_batches', () => {
+  it('should return transferable batches', () => {
     const sealed = node.encrypt(key, nonce, ad, new Uint8Array(20), ad);
 
     expect(Object.getPrototypeOf(sealed)).toBe(Uint8Array.prototype);
     expect(sealed.buffer.byteLength).toBe(sealed.length);
   });
 
-  it('should_reject_modified_truncated_and_differently_bound_ciphertexts', () => {
+  it('should reject modified truncated and differently bound ciphertexts', () => {
     const sealed = noble.encrypt(key, nonce, ad, new Uint8Array(20), new Uint8Array(0));
     const changed = sealed.slice();
 
@@ -43,7 +43,7 @@ describe('native and JavaScript crypto', () => {
     }
   });
 
-  it('should_agree_on_keys_and_signatures_across_implementations', () => {
+  it('should agree on keys and signatures across implementations', () => {
     const publicKey = noble.deriveExchangeKey(otherKey);
     const identity = noble.deriveIdentityKey(key);
     const signature = node.sign(ad, key);
@@ -64,7 +64,7 @@ describe('native and JavaScript crypto', () => {
     ['process', {}],
     ['process', { getBuiltinModule: () => ({ getCiphers: () => ['aes-256-gcm'] }) }],
     ['process', { getBuiltinModule: () => ({ getCiphers: () => ['chacha20-poly1305'] }) }]
-  ])('should_refuse_to_load_without_native_support_%#', (name, value) => {
+  ])('should refuse to load without native support %#', (name, value) => {
     vi.stubGlobal(name, value);
     expect(NodeCrypto.load()).toBeUndefined();
   });

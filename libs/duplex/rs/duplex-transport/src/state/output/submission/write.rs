@@ -11,7 +11,7 @@ use crate::state::lifecycle::Startup;
 
 impl<D: Driver> TransportState<D> {
     pub(in crate::state::output) fn permits_output(&self) -> bool {
-        self.startup.get() != Startup::Prepared && self.security.can_send()
+        self.startup.get() != Startup::Ready && self.security.can_send()
     }
 
     pub(in crate::state::output) fn check_output(&self) -> Result<(), Error> {
@@ -58,7 +58,7 @@ impl<D: Driver> TransportState<D> {
             let mut teardown = Teardown::default();
 
             if failure == FailureCategory::Write {
-                teardown.run(|| self.record(|| TransportFact::WriteFailed));
+                teardown.run(|| self.record(|| TransportFact::WriteFailure));
             }
 
             teardown.run(|| self.finish(ErrorCode::ConnectionLoss, Some(failure)));
@@ -67,7 +67,7 @@ impl<D: Driver> TransportState<D> {
     }
 
     pub(crate) fn resume_writes(&self) {
-        if self.startup.get() == Startup::Prepared || self.reason().is_some() {
+        if self.startup.get() == Startup::Ready || self.reason().is_some() {
             return;
         }
 
@@ -78,7 +78,7 @@ impl<D: Driver> TransportState<D> {
         #[cfg(feature = "security")]
         teardown.run(|| self.resume_handshake());
 
-        let activate = self.startup.get() == Startup::Negotiating
+        let activate = self.startup.get() == Startup::SecurityHandshake
             && self.reason().is_none()
             && self.security.can_send();
 

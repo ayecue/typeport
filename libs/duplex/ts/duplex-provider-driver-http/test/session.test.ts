@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 describe('HttpDriver', () => {
-  it('should_advertise_persistent_provider_capabilities_and_untracked_writes', () => {
+  it('should advertise persistent provider capabilities and untracked writes', () => {
     const { driver } = setup();
 
     expect(driver.capabilities).toBe(Capabilities.PROVIDER | Capabilities.PERSISTENT);
@@ -18,7 +18,7 @@ describe('HttpDriver', () => {
     expect(driver.transport).toBe('http');
   });
 
-  it('should_block_writes_until_open_then_report_record_capacity', () => {
+  it('should block writes until open then report record capacity', () => {
     const { session, driver, receiver } = setup();
 
     expect([driver.isWritable, driver.notifiesCapacity]).toEqual([false, false]);
@@ -43,7 +43,7 @@ describe('HttpDriver', () => {
     expect(receiver.resumeWrites).toHaveBeenCalledTimes(2);
   });
 
-  it('should_reject_oversized_records_with_overload', () => {
+  it('should reject oversized records with overload', () => {
     const { driver, receiver } = setup(4);
 
     driver.open(receiver);
@@ -58,7 +58,7 @@ describe('HttpDriver', () => {
 });
 
 describe('a prepared transport', () => {
-  it('should_defer_output_until_transport_start', async () => {
+  it('should defer output until transport start', async () => {
     const { session, driver } = setup();
     const prepared = Transport.prepare(driver);
 
@@ -72,7 +72,7 @@ describe('a prepared transport', () => {
     expect(session.isEnded).toBe(true);
   });
 
-  it('should_release_unstarted_transports', () => {
+  it('should release unstarted transports', () => {
     const { session, driver } = setup();
     const prepared = Transport.prepare(driver);
 
@@ -82,7 +82,7 @@ describe('a prepared transport', () => {
     expect(prepared.transport.endReason).toBe(ErrorCode.ClosedChannel);
   });
 
-  it('should_end_the_transport_with_overload_when_a_record_can_never_fit', async () => {
+  it('should end the transport with overload when a record can never fit', async () => {
     const { session, driver } = setup(4);
     const prepared = Transport.prepare(driver);
 
@@ -94,7 +94,7 @@ describe('a prepared transport', () => {
 });
 
 describe('Session', () => {
-  it('should_exclude_records_delivered_by_post_from_polls', async () => {
+  it('should exclude records delivered by post from polls', async () => {
     const { session } = setup();
     const { signal } = new AbortController();
 
@@ -105,7 +105,7 @@ describe('Session', () => {
     expect(await session.waitForPoll(0n, 5, signal)).toBe(0n);
   });
 
-  it('should_hold_polls_during_post_handling', async () => {
+  it('should hold polls during post handling', async () => {
     const { session } = setup();
     const endPost = session.beginPost(0n);
     const finish = vi.fn();
@@ -121,7 +121,7 @@ describe('Session', () => {
     expect(finish).toHaveBeenCalledWith(0n);
   });
 
-  it('should_return_polls_early_when_post_records_block_writes', async () => {
+  it('should return polls early when post records block writes', async () => {
     const { session } = setup();
     const { signal } = new AbortController();
 
@@ -136,7 +136,7 @@ describe('Session', () => {
     expect(performance.now() - start).toBeGreaterThan(50);
   });
 
-  it('should_return_polls_early_at_any_capacity_only_while_post_records_are_retained', async () => {
+  it('should return polls early at any capacity only while post records are retained', async () => {
     const { session } = setup(64);
     const { signal } = new AbortController();
 
@@ -159,7 +159,7 @@ describe('Session', () => {
     expect(finish).toHaveBeenCalledWith(1n);
   });
 
-  it('should_allow_poll_responses_while_a_paused_transport_holds_a_post', async () => {
+  it('should allow poll responses while a paused transport holds a post', async () => {
     const { session, driver } = setup();
     const endPost = session.beginPost(0n);
     const finish = vi.fn();
@@ -176,7 +176,7 @@ describe('Session', () => {
     endPost();
   });
 
-  it('should_wake_an_idle_stream_when_a_post_blocks_its_acknowledgement', async () => {
+  it('should wake an idle stream when a post blocks its acknowledgement', async () => {
     const { session, driver } = setup();
     const { signal } = new AbortController();
 
@@ -191,7 +191,7 @@ describe('Session', () => {
     // An empty acknowledgement POST never needs the read gate.
     expect(session.shouldReleaseStream(1n)).toBe(false);
 
-    const reading = session.waitForReading(signal);
+    const reading = session.next(signal);
 
     await idle;
     expect(session.shouldReleaseStream(1n)).toBe(true);
@@ -205,7 +205,7 @@ describe('Session', () => {
     expect(session.shouldReleaseStream(2n)).toBe(false);
   });
 
-  it('should_expire_only_without_active_requests', () => {
+  it('should expire only without active requests', () => {
     vi.useFakeTimers();
 
     const { session } = setup();
@@ -219,7 +219,7 @@ describe('Session', () => {
     expect(session.isExpired(1_000)).toBe(true);
   });
 
-  it('should_dispose_the_scope_once_after_channel_cleanup', async () => {
+  it('should dispose the scope once after channel cleanup', async () => {
     const { session, driver } = setup();
     const { transport, start } = Transport.prepare(driver);
     const reasons: unknown[] = [];

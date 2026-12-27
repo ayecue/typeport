@@ -1,7 +1,13 @@
 import type { IncomingMessage } from 'node:http';
 import { setImmediate } from 'node:timers/promises';
 
-import { BATCHES_CONTENT_TYPE, CodecError, Records, type RequestHeaders } from '@typeport/duplex-transport-http';
+import {
+  Downstream,
+  BATCHES_CONTENT_TYPE,
+  CodecError,
+  Records,
+  type RequestHeaders
+} from '@typeport/duplex-transport-http';
 
 import type { HttpSettings } from '../../options.js';
 import type { Session } from '../../session.js';
@@ -26,14 +32,14 @@ export class PostRoute {
     const body = await readBody(request, this.#settings.maxBody);
 
     if (typeof body === 'number') return reply.sendStatus(body);
-    if (reply.closed.aborted) return;
+    if (reply.closeSignal.aborted) return;
     if (!PostRoute.#isValid(body)) return reply.sendStatus(Status.BadRequest);
 
-    const opened = this.#sessions.open();
+    const entry = this.#sessions.open();
 
-    if (opened === undefined) return reply.sendStatus(Status.ServiceUnavailable);
+    if (entry === undefined) return reply.sendStatus(Status.ServiceUnavailable);
 
-    const { id, session } = opened;
+    const { id, session } = entry;
 
     // Without this response the client doesn't know the ID, so it can't use or end the transport.
     const discard = (): void => {
@@ -41,7 +47,7 @@ export class PostRoute {
       session.disconnect();
     };
 
-    reply.closed.addEventListener('abort', discard, { once: true });
+    reply.closeSignal.addEventListener('abort', discard, { once: true });
     if (await this.#deliver(session, body, 0n, reply, id)) return;
     session.disconnect();
   }
@@ -53,7 +59,7 @@ export class PostRoute {
     await this.#deliver(session, body, headers.lastBatch, reply);
   }
 
-  /** Returns true if the transport received the whole body. */
+  /** Returns true if the transport received the entire body. */
   async #deliver(
     session: Session,
     body: Uint8Array,
@@ -65,9 +71,9 @@ export class PostRoute {
 
     try {
       const previous = session.backlog.lastSequence;
-      const failure = await PostRoute.#receive(session, body, reply.closed);
+      const failure = await PostRoute.#receive(session, body, reply.closeSignal);
 
-      if (reply.closed.aborted) return false;
+      if (reply.closeSignal.aborted) return false;
 
       if (failure !== undefined) {
         reply.sendStatus(failure);
@@ -75,7 +81,7 @@ export class PostRoute {
         return false;
       }
 
-      if (this.#settings.downstream !== 'long-poll') {
+      if (this.#settings.downstream !== Downstream.LongPoll) {
         reply.sendStatus(Status.NoContent, transportId);
 
         return true;
@@ -86,7 +92,7 @@ export class PostRoute {
         await setImmediate();
       }
 
-      if (reply.closed.aborted) return false;
+      if (reply.closeSignal.aborted) return false;
 
       const records = session.isEnded ? undefined : session.takeResponse(lastBatch);
 
@@ -101,14 +107,14 @@ export class PostRoute {
     }
   }
 
-  static async #receive(session: Session, body: Uint8Array, closed: AbortSignal): Promise<Status | undefined> {
+  static async #receive(session: Session, body: Uint8Array, closeSignal: AbortSignal): Promise<Status | undefined> {
     try {
       if (session.isEnded) return Status.ServiceUnavailable;
 
       // A body without batches only acknowledges records, so it doesn't wait.
       for (const batch of Records.split(body)) {
-        await session.waitForReading(closed);
-        if (closed.aborted) return undefined;
+        await session.next(closeSignal);
+        if (closeSignal.aborted) return undefined;
         if (!session.isEnded) session.receive(batch);
         if (session.isEnded) return Status.ServiceUnavailable;
       }

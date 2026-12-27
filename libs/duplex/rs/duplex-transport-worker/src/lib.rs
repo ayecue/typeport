@@ -18,7 +18,7 @@ pub use port::PortDriver;
 pub use setup::TransportSetup;
 #[cfg(all(feature = "worker", target_arch = "wasm32"))]
 pub use web::{
-    BootstrapError, BootstrapPorts, ClaimError, EventLoop, HostError, InvalidBootstrap,
+    BootstrapError, BootstrapPortTable, ClaimError, EventLoop, HostError, InvalidBootstrap,
     WorkerBootstrap, WorkerHost, WorkerListener, WorkerScope,
 };
 #[cfg(all(feature = "web", target_arch = "wasm32"))]

@@ -1,12 +1,12 @@
 import type { DetachedBatch } from '../../batch/index.js';
-import type { ProcessedBatch } from '../../processing/processed.js';
+import type { ProcessedBatch } from '../../processing/result.js';
 import { BatchProcessor } from '../../processing/processor.js';
 import { BoundedExportSink } from '../bounded.js';
 import type { CooperativeSinkOptions } from './options.js';
 
 /** Processes batches on the owner's event loop, for hosts without a worker. */
 export class CooperativeExportSink extends BoundedExportSink {
-  readonly #emit: (processed: ProcessedBatch, batch: DetachedBatch) => void;
+  readonly #emit: (result: ProcessedBatch, batch: DetachedBatch) => void;
   readonly #processor = new BatchProcessor();
   readonly #queue: { readonly slotId: number; readonly batch: DetachedBatch }[] = [];
   #isPaused = false;
@@ -22,7 +22,7 @@ export class CooperativeExportSink extends BoundedExportSink {
 
   resume(): void {
     this.#isPaused = false;
-    this.processQueued();
+    this.processQueue();
   }
 
   failSink(): void {
@@ -31,13 +31,13 @@ export class CooperativeExportSink extends BoundedExportSink {
   }
 
   /** Once the sink stops, its turns process the queue instead, so that the deadline applies. */
-  processQueued(): void {
+  processQueue(): void {
     while (this.isAvailable && this.#queue.length > 0 && !this.#isPaused) this.continueExport();
   }
 
   protected submitBatch(slotId: number, batch: DetachedBatch): void {
     this.#queue.push({ slotId, batch });
-    this.processQueued();
+    this.processQueue();
   }
 
   protected continueExport(): void {

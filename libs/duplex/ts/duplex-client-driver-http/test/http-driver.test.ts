@@ -1,15 +1,16 @@
+import { Downstream } from '@typeport/duplex-transport-http';
 import { describe, expect, it, vi } from 'vitest';
 import { ErrorCode } from '@typeport/duplex-core';
 import { Submission, Transport, WriteCompletion } from '@typeport/duplex-transport';
 
-import { createEventLog, takeLogReader } from '@typeport/duplex-event-log';
-import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
+import { LogLevel, createEventLog, takeLogReader } from '@typeport/duplex-event-log';
+import { SampleState, collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { HttpDriver } from '../src/index.js';
 import { UserChannel } from './calculator.client.generated.js';
 import { acknowledge, setupPosts as setup } from './support/requests.js';
 
 describe('HttpDriver', () => {
-  it('should_count_framed_bytes_until_completion_and_split_only_between_batches', async () => {
+  it('should count framed bytes until completion and split only between batches', async () => {
     const { driver, posts, close } = setup();
 
     expect(driver.submit(Uint8Array.of(1))).toBe(Submission.UNTRACKED);
@@ -31,7 +32,7 @@ describe('HttpDriver', () => {
     close();
   });
 
-  it('should_signal_capacity_after_post_completion_and_promise_notifications_only_while_posting', async () => {
+  it('should signal capacity after post completion and promise notifications only while posting', async () => {
     const { driver, posts, receiver, close } = setup();
 
     expect(driver.writeCompletion).toBe(WriteCompletion.Untracked);
@@ -58,7 +59,7 @@ describe('HttpDriver', () => {
     close();
   });
 
-  it('should_fail_with_overload_when_a_single_framed_batch_cannot_fit', () => {
+  it('should fail with overload when a single framed batch cannot fit', () => {
     const { driver, receiver, posts } = setup(129);
 
     expect(driver.submit(new Uint8Array(128))).toEqual(Submission.fail(ErrorCode.Overload));
@@ -67,10 +68,10 @@ describe('HttpDriver', () => {
     expect(posts).toHaveLength(0);
   });
 
-  it('should_end_transport_with_overload_when_record_exceeds_max_post_bytes', async () => {
+  it('should end transport with overload when record exceeds max post bytes', async () => {
     const driver = new HttpDriver({
       url: 'https://example.test',
-      downstream: 'long-poll',
+      downstream: Downstream.LongPoll,
       maxPostBytes: 4,
       fetch: () => new Promise<Response>(() => {})
     });
@@ -83,7 +84,7 @@ describe('HttpDriver', () => {
     expect(user.closeReason).toBe(ErrorCode.Overload);
   });
 
-  it('should_post_immediately_after_reopening_and_ignore_late_responses', async () => {
+  it('should post immediately after reopening and ignore late responses', async () => {
     const { driver, posts, receiver, close } = setup();
 
     expect(driver.submit(Uint8Array.of(1))).toBe(Submission.UNTRACKED);
@@ -108,16 +109,16 @@ describe('HttpDriver', () => {
     stop();
   });
 
-  it('should_omit_tracked_completion_and_submission_failure_metrics_on_http_transport', async () => {
+  it('should omit tracked completion and submission failure metrics on HTTP transport', async () => {
     const driver = new HttpDriver({
       url: 'https://example.test',
-      downstream: 'long-poll',
+      downstream: Downstream.LongPoll,
       maxPostBytes: 4,
       fetch: () => new Promise<Response>(() => {})
     });
     const { transport, start } = Transport.prepare(driver, {
       metrics: collectTransportMetrics,
-      logging: createEventLog({ level: 'warning', capacity: 8 })
+      logger: createEventLog({ level: LogLevel.Warning, capacity: 8 })
     });
     const metrics = getTransportMetrics(transport)!;
     const log = takeLogReader(transport)!;
@@ -128,7 +129,7 @@ describe('HttpDriver', () => {
 
     const final = metrics.read();
 
-    expect(final.state).toBe('ended');
+    expect(final.state).toBe(SampleState.End);
     expect(final.endReason).toBe(ErrorCode.Overload);
     expect(final.recordsSubmitted).toBe(1);
     expect(final.recordsCompleted).toBeUndefined();

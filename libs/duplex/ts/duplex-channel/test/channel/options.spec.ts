@@ -8,7 +8,7 @@ import { Login } from '../login.provider.generated.js';
 import { VALIDATION } from '../support/channel/options.js';
 
 describe('flavours', () => {
-  it('should_resolve_the_stream_window_from_options_then_flavour_then_driver', () => {
+  it('should resolve the stream window from options then flavour then driver', () => {
     const windows = [
       new ChannelSettings({ streamWindow: 8 }, { streamWindow: 64 }, 1024, VALIDATION),
       new ChannelSettings({}, { streamWindow: 64 }, 1024, VALIDATION),
@@ -18,7 +18,7 @@ describe('flavours', () => {
     expect(windows).toEqual([8, 64, 1024]);
   });
 
-  it('should_use_the_flavour_timeout', () => {
+  it('should use the flavour timeout', () => {
     const timeouts = [
       new ChannelSettings({}, { timeout: 2000 }, 1024, VALIDATION),
       new ChannelSettings({}, undefined, 1024, VALIDATION)
@@ -27,7 +27,7 @@ describe('flavours', () => {
     expect(timeouts).toEqual([2000, undefined]);
   });
 
-  it('should_resolve_the_message_limit_from_options_then_flavour_then_default', () => {
+  it('should resolve the message limit from options then flavour then default', () => {
     const most = [
       new ChannelSettings({ maxMessage: 16 }, { maxMessage: 1024 }, 1024, VALIDATION),
       new ChannelSettings({}, { maxMessage: 1024 }, 1024, VALIDATION),
@@ -37,7 +37,7 @@ describe('flavours', () => {
     expect(most).toEqual([16, 1024, DEFAULT_MAX_MESSAGE]);
   });
 
-  it('should_prefer_explicit_health_checks_over_flavour_defaults', () => {
+  it('should prefer explicit health checks over flavour defaults', () => {
     const { flavours } = Login;
     const checks = [
       new ChannelSettings({}, flavours.stdio, DEFAULT_STREAM_WINDOW, VALIDATION),

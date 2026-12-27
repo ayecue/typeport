@@ -14,7 +14,7 @@ internal sealed class AdvanceQueue : IDeliveryStrategy<int>
 
     public int Bind(object binding, int limit) => limit;
 
-    public void Offer(IOffer offer) => offer.Store(frames.Enqueue);
+    public void Submit(IDeliverySubmission submission) => submission.Store(frames.Enqueue);
 
     public void Advance(long now, Action<object> discard)
     {

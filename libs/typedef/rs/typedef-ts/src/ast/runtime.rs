@@ -32,15 +32,18 @@ impl<'a> Ts<'a> {
     pub fn import_runtime(&self, symbol: RuntimeSymbol) -> &'a str {
         let mut symbols = self.runtime_symbols.borrow_mut();
 
-        if let Some((existing, local)) = symbols.iter_mut().find(|(existing, _)| {
-            existing.package == symbol.package && existing.name == symbol.name
+        if let Some((entry, local)) = symbols.iter_mut().find(|(candidate, _)| {
+            candidate.package == symbol.package && candidate.name == symbol.name
         }) {
-            existing.type_only &= symbol.type_only;
+            entry.type_only &= symbol.type_only;
+
             return local;
         }
 
         let local = self.allocate_text(&self.allocate_name(symbol.name));
+
         symbols.push((symbol, local));
+
         local
     }
 

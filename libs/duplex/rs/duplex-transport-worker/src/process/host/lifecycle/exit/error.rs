@@ -21,7 +21,7 @@ pub enum ProcessError<F: Debug> {
 }
 
 impl<F: Debug> ProcessError<F> {
-    pub fn call_error(&self) -> &Error<F> {
+    pub fn transport_error(&self) -> &Error<F> {
         match self {
             Self::Exit { error, .. }
             | Self::Wait { error, .. }

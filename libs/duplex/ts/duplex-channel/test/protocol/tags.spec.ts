@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { FieldMetadata, Tag } from '@typeport/typedef-core';
+import { ValueKind, FieldMetadata, Tag } from '@typeport/typedef-core';
 import { Calibrate, Kind, Position, Reading, Sensor, Shape, Silence, Unit } from '../sensor.provider.generated.js';
 
 describe('tags', () => {
-  it('should_retain_protocol_and_message_tags', () => {
+  it('should retain protocol and message tags', () => {
     expect(Sensor.tags).toEqual([{ name: 'origin', value: 'lab' }]);
     expect(Reading.tags).toEqual([
       { name: 'origin', value: 'probe' },
@@ -14,7 +14,7 @@ describe('tags', () => {
     expect(Silence.tags).toEqual([]);
   });
 
-  it('should_preserve_message_field_tag_order', () => {
+  it('should preserve message field tag order', () => {
     expect(Reading.fields.map((field) => field.name)).toEqual([
       'value',
       'station',
@@ -35,7 +35,7 @@ describe('tags', () => {
     expect(Tag.findAll(Reading.fields[0]?.tags ?? [], 'alias')).toHaveLength(2);
   });
 
-  it('should_retain_type_variant_and_member_tags', () => {
+  it('should retain type variant and member tags', () => {
     expect(Position.tags).toEqual([{ name: 'kind', value: Kind.Plain }]);
     expect(Shape.tags).toEqual([{ name: 'kind', value: Kind.Sum }]);
     expect(Unit.tags).toEqual([{ name: 'kind', value: Kind.Plain }]);
@@ -53,25 +53,27 @@ describe('tags', () => {
     ]);
     expect(Shape.Point.tags).toEqual([{ name: 'alias', value: 'dot' }]);
     expect(Tag.find(Shape.Box.fields[0]?.tags ?? [], 'recipient')).toEqual({ name: 'recipient' });
-    expect(Shape.Circle.fields).toEqual([{ name: 'value', property: 'value', type: { kind: 'number' }, tags: [] }]);
+    expect(Shape.Circle.fields).toEqual([
+      { name: 'value', property: 'value', type: { kind: ValueKind.Number }, tags: [] }
+    ]);
   });
 
-  it('should_resolve_field_types_to_their_declarations', () => {
+  it('should resolve field types to their declarations', () => {
     const position = Reading.fields.find((field) => field.property === 'position')?.type;
     const unit = Reading.fields.find((field) => field.property === 'unit')?.type;
 
-    expect(position?.kind === 'struct' && position.resolve()).toBe(Position);
-    expect(unit?.kind === 'enumeration' && unit.resolve().members.map((member) => member.name)).toEqual([
+    expect(position?.kind === ValueKind.Struct && position.resolve()).toBe(Position);
+    expect(unit?.kind === ValueKind.Enumeration && unit.resolve().members.map((member) => member.name)).toEqual([
       'Celsius',
       'Kelvin'
     ]);
     expect(Reading.fields.find((field) => field.property === 'labels')?.type).toEqual({
-      kind: 'list',
-      item: { kind: 'string' }
+      kind: ValueKind.List,
+      item: { kind: ValueKind.String }
     });
   });
 
-  it('should_read_message_fields_by_property', () => {
+  it('should read message fields by property', () => {
     const message = new Reading({
       value: 1.5,
       station: 3,

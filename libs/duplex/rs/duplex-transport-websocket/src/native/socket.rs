@@ -65,3 +65,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Sink<Bytes> for Socket<S> {
             .map_err(|_| SendFailure::Disconnect)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/socket.rs"]
+mod tests;

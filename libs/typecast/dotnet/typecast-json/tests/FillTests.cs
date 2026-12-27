@@ -7,7 +7,7 @@ namespace Typeport.Typecast.Json.Tests;
 public class FillTest
 {
     [Fact]
-    public void ShouldFillMandatoryFieldsAbsentFromJson()
+    public void should_fill_mandatory_fields_absent_from_json()
     {
         var result = TaskCodec.Read(JsonReader.Parse("{\"client\":\"root\",\"level\":\"High\"}"));
 

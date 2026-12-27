@@ -9,3 +9,7 @@ pub use error::PortError;
 pub use port::Port;
 pub use receiver::{PortReceiver, ReceivedBatch};
 pub use sender::PortSender;
+
+#[cfg(test)]
+#[path = "tests/lib.rs"]
+mod tests;

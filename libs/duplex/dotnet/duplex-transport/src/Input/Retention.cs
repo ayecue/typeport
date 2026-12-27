@@ -82,7 +82,7 @@ internal sealed class InputRetention
             var source = entry.Body.Array;
             if (source == null)
                 continue;
-            if (entry.HasPrivateBody)
+            if (entry.HasExclusiveBody)
             {
                 chargedBytes += source.Length;
                 continue;
@@ -90,7 +90,7 @@ internal sealed class InputRetention
             if (source != buffer)
             {
                 if (buffer != null)
-                    Update(buffer, record);
+                    UpdateBufferRecord(buffer, record);
                 buffer = source;
                 if (!records.TryGetValue(buffer, out record))
                     chargedBytes += buffer.Length;
@@ -100,7 +100,7 @@ internal sealed class InputRetention
             record.Length += entry.Body.Count;
         }
         if (buffer != null)
-            Update(buffer, record);
+            UpdateBufferRecord(buffer, record);
     }
 
     private void Release(DispatchEntry entry)
@@ -108,7 +108,7 @@ internal sealed class InputRetention
         var buffer = entry.Body.Array;
         if (buffer == null)
             return;
-        if (entry.HasPrivateBody)
+        if (entry.HasExclusiveBody)
         {
             chargedBytes -= buffer.Length;
             return;
@@ -123,11 +123,11 @@ internal sealed class InputRetention
         else
         {
             record.Length -= entry.Body.Count;
-            Update(buffer, record);
+            UpdateBufferRecord(buffer, record);
         }
     }
 
-    private void Update(byte[] buffer, Record record)
+    private void UpdateBufferRecord(byte[] buffer, Record record)
     {
         records[buffer] = record;
         if (record.Length <= buffer.Length / 2 && buffer.Length > 0)
@@ -162,17 +162,17 @@ internal sealed class InputRetention
             var copy = new byte[end];
             // FIFO removal preserves the last position. Walk back only as far as the first remaining body.
             var last = head + (int)(record.Last - Position);
-            var remaining = record.Count;
-            for (var index = last; remaining > 0; index--)
+            var remainingCount = record.Count;
+            for (var index = last; remainingCount > 0; index--)
             {
                 var entry = entries[index];
-                if (entry.Body.Array != buffer || entry.HasPrivateBody)
+                if (entry.Body.Array != buffer || entry.HasExclusiveBody)
                     continue;
                 var start = end - entry.Body.Count;
                 Buffer.BlockCopy(buffer, entry.Body.Offset, copy, start, end - start);
                 entries[index] = entry.MoveBody(copy, start, end, record.Count == 1);
                 end = start;
-                remaining--;
+                remainingCount--;
             }
             chargedBytes -= buffer.Length - copy.Length;
             records.Remove(buffer);

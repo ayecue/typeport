@@ -1,3 +1,4 @@
+import { Role } from '@typeport/duplex-core';
 import { vi } from 'vitest';
 import type { Receiver } from '@typeport/duplex-transport';
 
@@ -33,8 +34,8 @@ export class Socket extends BrowserSocket {
   readonly terminate = vi.fn(() => this.close());
 }
 
-export const client = new WebSocketAttachment('client');
-export const provider = new WebSocketAttachment('provider');
+export const client = new WebSocketAttachment(Role.Client);
+export const provider = new WebSocketAttachment(Role.Provider);
 
 export function createReceiver() {
   return {

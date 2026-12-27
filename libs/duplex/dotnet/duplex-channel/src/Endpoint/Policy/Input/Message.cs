@@ -5,7 +5,7 @@ using Typeport.Duplex.Internal.Channel;
 
 namespace Typeport.Duplex.Integration;
 
-/// <summary>A decoded control or a prepared reply. The encoded payload never leaves its registration.</summary>
+/// <summary>A decoded control or a prepared reply. The encoded payload stays within its registration.</summary>
 public sealed class HandshakeMessage
 {
     internal HandshakeMessage(

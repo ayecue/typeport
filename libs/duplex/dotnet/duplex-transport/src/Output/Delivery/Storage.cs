@@ -36,13 +36,6 @@ internal sealed class DeliveryStorage
         frames.Remove(handle);
     }
 
-    public void AdvanceBoundary(SliceRoute route, int bytes)
-    {
-        foreach (var frame in frames.Values)
-            if (frame.Binding.Route.Equals(route))
-                frame.OrderedEnd += bytes;
-    }
-
     public void Release(SliceRoute route)
     {
         var discards = new List<object>();

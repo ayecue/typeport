@@ -1,8 +1,5 @@
 # Typeport.Duplex.Client.Sources
 
-The C# sources of [Typeport.Duplex.Client](https://www.nuget.org/packages/Typeport.Duplex.Client) as content files with
-the build action `Compile`, and no assembly: they compile into the project that references the package, for projects
-that ship one assembly, such as Unity plugins. The package depends on the source packages of its libraries, with the
-same version of Typeport.Duplex.Core.Sources. The referencing project sets `LangVersion` to `latest`.
+Compile `ClientChannel` into your assembly. Add the `.Sources` package for your client driver and keep `Typeport.Duplex.Core.Sources` at the same version as `Typeport.Duplex.Client.Sources`.
 
-[Source packages](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages) describes their use.
+Set `LangVersion` to `latest`. [Source package setup](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages)

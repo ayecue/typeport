@@ -1,16 +1,16 @@
 import { Security, SecurityRole } from '@typeport/duplex-security';
-import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
-import { createEventLog, takeLogReader } from '@typeport/duplex-event-log';
+import { SampleState, collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
+import { LogLevel, createEventLog, takeLogReader } from '@typeport/duplex-event-log';
 import { describe, expect, it, vi } from 'vitest';
 import { Submission, Transport, WriteCompletion } from '@typeport/duplex-transport';
 import { ErrorCode } from '@typeport/duplex-core';
 
 import { WebSocketConnector } from '../src/index.js';
 import { Log, UserChannel } from './calculator.client.generated.js';
-import { createDriver, FakeSocket, ResponderDriver, setUp } from './support/driver.js';
+import { createDriver, FakeSocket, ResponderDriver, createDriverFixture } from './support/driver.js';
 
 describe('WebSocketDriver', () => {
-  it('should_validate_options_before_dial_and_cancel_unstarted_connections', () => {
+  it('should validate options before dial and cancel unstarted connections', () => {
     const dial = vi.fn();
 
     class ClientSocket extends FakeSocket {
@@ -39,7 +39,7 @@ describe('WebSocketDriver', () => {
     owner.dispose();
   });
 
-  it('should_stop_an_adopted_socket_before_start_without_delivering_input', () => {
+  it('should stop an adopted socket before start without delivering input', () => {
     const socket = new FakeSocket();
     const observe = vi.spyOn(socket, 'addEventListener');
     const owner = WebSocketConnector.adopt(socket);
@@ -50,8 +50,8 @@ describe('WebSocketDriver', () => {
     expect(socket.close).toHaveBeenCalledOnce();
   });
 
-  it('should_report_a_single_disconnect_after_error_and_close', () => {
-    const { socket, receiver, close } = setUp();
+  it('should report a single disconnect after error and close', () => {
+    const { socket, receiver, close } = createDriverFixture();
 
     socket.dispatchEvent(new Event('error'));
     socket.dispatchEvent(new CloseEvent('close'));
@@ -62,8 +62,8 @@ describe('WebSocketDriver', () => {
     expect(socket.close).toHaveBeenCalledOnce();
   });
 
-  it('should_report_unwritable_while_connecting_and_wake_writer_on_open', () => {
-    const { driver, socket, receiver, close } = setUp();
+  it('should report unwritable while connecting and wake writer on open', () => {
+    const { driver, socket, receiver, close } = createDriverFixture();
 
     expect(driver.writeCompletion).toBe(WriteCompletion.Untracked);
     expect(driver.isWritable).toBe(false);
@@ -84,7 +84,7 @@ describe('WebSocketDriver', () => {
     expect(driver.isWritable).toBe(false);
   });
 
-  it('should_distinguish_hard_driver_limit_overload_from_socket_close', async () => {
+  it('should distinguish hard driver limit overload from socket close', async () => {
     const { driver: cappedDriver, socket: cappedSocket } = createDriver(10);
     const capped = Transport.prepare(cappedDriver);
     const cappedTransport = capped.transport;
@@ -108,7 +108,7 @@ describe('WebSocketDriver', () => {
     expect(closingUser.closeReason).toBe(ErrorCode.ConnectionLoss);
   });
 
-  it('should_resume_open_after_socket_opens_with_health_checks_disabled', async () => {
+  it('should resume open after socket opens with health checks disabled', async () => {
     const socket = new FakeSocket();
     const owner = WebSocketConnector.adopt(socket, { maxPendingBytes: 1024 });
     const { transport } = owner;
@@ -125,7 +125,7 @@ describe('WebSocketDriver', () => {
     owner.dispose();
   });
 
-  it('should_resume_first_secure_handshake_and_open_when_socket_opens_with_health_checks_disabled', async () => {
+  it('should resume first secure handshake and open when socket opens with health checks disabled', async () => {
     const { driver, socket } = createDriver(65_536);
     const responderDriver = new ResponderDriver();
     const responder = Transport.prepare(responderDriver, {
@@ -164,11 +164,11 @@ describe('WebSocketDriver', () => {
     responder.dispose();
   });
 
-  it('should_omit_tracked_completion_and_submission_failure_metrics_on_websocket_transport', async () => {
+  it('should omit tracked completion and submission failure metrics on WebSocket transport', async () => {
     const { driver, socket } = createDriver(10);
     const owner = Transport.prepare(driver, {
       metrics: collectTransportMetrics,
-      logging: createEventLog({ level: 'warning', capacity: 8 })
+      logger: createEventLog({ level: LogLevel.Warning, capacity: 8 })
     });
     const { transport } = owner;
     const metrics = getTransportMetrics(transport)!;
@@ -181,7 +181,7 @@ describe('WebSocketDriver', () => {
 
     const final = metrics.read();
 
-    expect(final.state).toBe('ended');
+    expect(final.state).toBe(SampleState.End);
     expect(final.endReason).toBe(ErrorCode.Overload);
     expect(final.recordsSubmitted).toBe(1);
     expect(final.recordsCompleted).toBeUndefined();
@@ -190,7 +190,7 @@ describe('WebSocketDriver', () => {
     expect(log.endDetails).toEqual({ reason: ErrorCode.Overload, failureCategory: undefined });
   });
 
-  it.each(['connect', 'adopt'])('should_install_the_transport_options_of_%s', async (method) => {
+  it.each(['connect', 'adopt'])('should install the transport options of %s', async (method) => {
     const socket = new FakeSocket();
 
     class ClientSocket {
@@ -202,7 +202,7 @@ describe('WebSocketDriver', () => {
     const transport = {
       security: new Security({ role: SecurityRole.Initiator }),
       metrics: collectTransportMetrics,
-      logging: createEventLog({ level: 'warning', capacity: 8 })
+      logger: createEventLog({ level: LogLevel.Warning, capacity: 8 })
     };
     const owner =
       method === 'connect'
@@ -224,7 +224,7 @@ describe('WebSocketDriver', () => {
     expect(user.closeReason).toBe(ErrorCode.Insecure);
   });
 
-  it('should_reject_misplaced_options_before_taking_the_socket', () => {
+  it('should reject misplaced options before taking the socket', () => {
     const socket = new FakeSocket();
     const createSecurity = new Security({ role: SecurityRole.Initiator });
     const adopt = WebSocketConnector.adopt as (...values: unknown[]) => { dispose(): void };
@@ -234,7 +234,7 @@ describe('WebSocketDriver', () => {
     for (const options of [
       { security: createSecurity },
       { metrics: collectTransportMetrics },
-      { logging: createEventLog({ level: 'warning', capacity: 8 }) },
+      { logger: createEventLog({ level: LogLevel.Warning, capacity: 8 }) },
       { scheduler: {} },
       Object.create({ security: createSecurity }) as object,
       { transport: { maxPayload: 1 } },

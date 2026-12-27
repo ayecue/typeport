@@ -10,4 +10,4 @@ export {
   TRANSPORT_HEADER
 } from './headers/request.js';
 export { TransportId } from './headers/transport-id.js';
-export { DOWNSTREAM_MODES, HTTP_STREAM_WINDOW, type Downstream, type DownstreamMode } from './mode.js';
+export { DOWNSTREAM_MODES, HTTP_STREAM_WINDOW, Downstream, type DownstreamMode } from './mode.js';

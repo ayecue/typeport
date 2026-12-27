@@ -39,18 +39,18 @@ impl Connection {
         self.context.generation()
     }
 
-    pub(in crate::channel) fn claimed_id(&self) -> Option<u32> {
-        self.context.claimed_id
+    pub(in crate::channel) fn client_request_id(&self) -> Option<u32> {
+        self.context.client_request_id
     }
 
     pub(in crate::channel) fn claim(&mut self, id: u32) -> u64 {
-        self.context.claimed_id = Some(id);
+        self.context.client_request_id = Some(id);
 
         self.context.advance_attempt()
     }
 
     pub(in crate::channel) fn reject(&mut self) {
-        self.context.claimed_id = None;
+        self.context.client_request_id = None;
         self.context.advance_attempt();
     }
 
@@ -61,7 +61,7 @@ impl Connection {
         deprecation: Option<(duplex_core::Version, String)>,
         detail: RoleDetail,
     ) -> EffectContainer {
-        self.context.claimed_id = None;
+        self.context.client_request_id = None;
 
         self.transition(|_, context| {
             ConnectionActive::connect(connection, session, deprecation, detail, context)

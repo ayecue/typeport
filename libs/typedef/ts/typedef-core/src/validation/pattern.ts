@@ -15,22 +15,29 @@ export class Pattern {
   ) {}
 
   static decode(base64: string): Pattern {
-    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const raw = atob(base64);
+    const bytes = new Uint8Array(raw.length);
+
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+
     const view = new DataView(bytes.buffer);
     const states = view.getUint32(STATE_COUNT_OFFSET, true);
     const slots = view.getUint32(SLOT_COUNT_OFFSET, true);
     let offset = CLASS_TABLE_OFFSET + CLASS_TABLE_LENGTH;
-    const readTable = (count: number, width: number, read: (byteOffset: number) => number): number[] => {
-      const values = Array.from({ length: count }, (_, index) => read(offset + index * width));
 
-      offset += count * width;
+    // Each state has a 32-bit base; each slot has a 16-bit target and owner.
+    const tableBytes = (states + slots) * Uint32Array.BYTES_PER_ELEMENT;
 
-      return values;
-    };
+    // Let DataView report truncated tables before allocating from the supplied counts.
+    if (tableBytes > 0) view.getUint8(offset + tableBytes - 1);
 
-    const base = Uint32Array.from(readTable(states, 4, (byteOffset) => view.getUint32(byteOffset, true)));
-    const next = Uint16Array.from(readTable(slots, 2, (byteOffset) => view.getUint16(byteOffset, true)));
-    const owner = Uint16Array.from(readTable(slots, 2, (byteOffset) => view.getUint16(byteOffset, true)));
+    const base = new Uint32Array(states);
+    const next = new Uint16Array(slots);
+    const owner = new Uint16Array(slots);
+
+    for (let i = 0; i < states; i++, offset += 4) base[i] = view.getUint32(offset, true);
+    for (let i = 0; i < slots; i++, offset += 2) next[i] = view.getUint16(offset, true);
+    for (let i = 0; i < slots; i++, offset += 2) owner[i] = view.getUint16(offset, true);
 
     return new Pattern(
       bytes.slice(CLASS_TABLE_OFFSET, CLASS_TABLE_OFFSET + CLASS_TABLE_LENGTH),

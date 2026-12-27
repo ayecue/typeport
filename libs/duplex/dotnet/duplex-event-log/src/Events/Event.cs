@@ -14,7 +14,7 @@ public readonly struct LogEvent
         VersionNumber? protocol = null,
         ErrorCode? reason = null,
         FailureCategory? failure = null,
-        OpeningState? state = null,
+        HandshakeState? state = null,
         long sequence = 0
     )
     {
@@ -27,7 +27,7 @@ public readonly struct LogEvent
         Protocol = protocol;
         Reason = reason;
         Failure = failure;
-        OpeningState = state;
+        HandshakeState = state;
         Sequence = sequence;
     }
 
@@ -55,7 +55,7 @@ public readonly struct LogEvent
     public FailureCategory? Failure { get; }
 
     /// <summary>The channel's state before it closed, failed to open or refused a client.</summary>
-    public OpeningState? OpeningState { get; }
+    public HandshakeState? HandshakeState { get; }
 
     internal LogEvent AssignSequence(long sequence) =>
         new LogEvent(
@@ -68,7 +68,7 @@ public readonly struct LogEvent
             Protocol,
             Reason,
             Failure,
-            OpeningState,
+            HandshakeState,
             sequence
         );
 }

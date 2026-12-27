@@ -4,7 +4,7 @@ import type { Transport } from "@typeport/duplex-transport";
 import { Router, type NextHandler, type RouteContext, type RouteResult, type IncomingStream, type ResponseWriter } from "@typeport/duplex-channel";
 import { ProviderChannel as DuplexProviderChannel, type ProviderOptions } from "../src/index.js";
 import { BinaryReader as DuplexBinaryReader, BinaryWriter as DuplexBinaryWriter, EncodeError as DuplexEncodeError, EncodeFailure as DuplexEncodeFailure } from "@typeport/typecast-binary";
-import { Pattern as DuplexPattern, type Tag as DuplexTag, BODY as DuplexBODY, type FieldMetadata as DuplexFieldMetadata, type MemberMetadata as DuplexMemberMetadata } from "@typeport/typedef-core";
+import { Pattern as DuplexPattern, ValueKind, type Tag as DuplexTag, BODY as DuplexBODY, type FieldMetadata as DuplexFieldMetadata, type MemberMetadata as DuplexMemberMetadata } from "@typeport/typedef-core";
 import { GENERATED_CODE_1_0 as DuplexDUPLEX_CORE_1_0 } from "@typeport/duplex-core";
 import { GENERATED_CODE_1_0 as DuplexDUPLEX_TRANSPORT_1_0 } from "@typeport/duplex-transport";
 import { GENERATED_CODE_1_0 as DuplexDUPLEX_CHANNEL_1_0 } from "@typeport/duplex-channel";
@@ -30,7 +30,7 @@ export class Tag {
   static readonly fields: ReadonlyArray<DuplexFieldMetadata> = [{
     name: "text",
     property: "text",
-    type: { kind: "string" },
+    type: { kind: ValueKind.String },
     tags: []
   }];
   protected readonly [DuplexBODY]: Tag.Fields;
@@ -273,7 +273,7 @@ export class Message extends DuplexMessage_2<CapabilitiesPeer.Client, Message.Fi
     name: "entry",
     property: "entry",
     type: {
-      kind: "struct",
+      kind: ValueKind.Struct,
       resolve: () => Tag
     },
     tags: []
@@ -281,9 +281,9 @@ export class Message extends DuplexMessage_2<CapabilitiesPeer.Client, Message.Fi
     name: "counts",
     property: "counts",
     type: {
-      kind: "record",
-      key: { kind: "string" },
-      value: { kind: "number" }
+      kind: ValueKind.Record,
+      key: { kind: ValueKind.String },
+      value: { kind: ValueKind.Number }
     },
     tags: []
   }];

@@ -2,6 +2,10 @@ use typedef_schema::{Field, Name};
 
 use crate::model::{Message, Peer, Protocol};
 
+#[cfg(test)]
+#[path = "tests/names.rs"]
+mod tests;
+
 const PEERS_SUFFIX: &str = "Peer";
 const HANDSHAKE_SUFFIX: &str = "Handshake";
 const ROUTER_SUFFIX: &str = "Router";

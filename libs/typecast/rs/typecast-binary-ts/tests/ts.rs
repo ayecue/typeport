@@ -1,24 +1,11 @@
 use std::path::Path;
 
 use typedef_schema::{Schema, SchemaLibrary, Version};
-use typedef_test_support::{DECLARATION_RENAMES, GeneratedFixture};
+use typedef_test_support::DECLARATION_RENAMES;
 use typeport_generator_core::{CodecSet, DefinitionGenerator, ModuleName, SchemaModule};
-use typeport_generator_ts::{TsGenerator, TsOptions};
+use typeport_generator_ts::TsGenerator;
 
-fn create_options() -> TsOptions {
-    TsOptions::default()
-        .with_package("@typeport/typecast-binary", "../src/index.js")
-        .with_suffix(".generated")
-}
-
-fn create_fixture(name: &str) -> GeneratedFixture {
-    GeneratedFixture::with_path(
-        name,
-        Path::new(env!("TYPECAST")).join(format!("ts/typecast-binary/test/{name}.generated.ts")),
-        "UPDATE_TS",
-        "typecast-binary-ts",
-    )
-}
+use crate::support::fixture::BinaryFixture;
 
 #[test]
 fn should_resolve_runtime_names_inside_generated_union_variants() {
@@ -36,25 +23,25 @@ fn should_resolve_runtime_names_inside_generated_union_variants() {
     let module = SchemaModule::from_schema(ModuleName::new("aliases"), &schema, "aliases")
         .with_codecs(CodecSet::new(["binary"]));
     let files = TsGenerator
-        .generate_schema(&module, &create_options())
+        .generate_schema(&module, &BinaryFixture::create_options())
         .unwrap();
 
-    create_fixture("aliases").assert_up_to_date(&files[0].text);
+    BinaryFixture::create("aliases").assert_up_to_date(&files[0].text);
 }
 
 #[test]
 fn should_generate_the_binary_codec_of_the_fixture() {
     for (name, renames) in [("declarations", DECLARATION_RENAMES), ("strings", &[])] {
-        let fixture = create_fixture(name);
+        let fixture = BinaryFixture::create(name);
         let schema = fixture.read_schema(renames);
         let module = SchemaModule::from_schema(
             ModuleName::new(name),
             &schema,
-            format!("libs/typedef/fixtures/{name}.schema"),
+            format!("tests/typedef/fixtures/{name}.schema"),
         )
         .with_codecs(CodecSet::new(["binary"]));
         let files = TsGenerator
-            .generate_schema(&module, &create_options())
+            .generate_schema(&module, &BinaryFixture::create_options())
             .unwrap();
 
         fixture.assert_up_to_date(&files[0].text);
@@ -63,7 +50,7 @@ fn should_generate_the_binary_codec_of_the_fixture() {
 
 #[test]
 fn should_generate_the_binary_codec_of_a_schema_with_cross_minor_imports() {
-    let fixtures = Path::new(env!("TYPEDEF")).join("fixtures");
+    let fixtures = Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures");
     let mut library = SchemaLibrary::new([fixtures.clone()]);
 
     for name in ["ruler", "gauge", "fill"] {
@@ -79,16 +66,16 @@ fn should_generate_the_binary_codec_of_a_schema_with_cross_minor_imports() {
         )
         .with_codecs(CodecSet::new(["binary"]));
         let files = TsGenerator
-            .generate_schema(&module, &create_options())
+            .generate_schema(&module, &BinaryFixture::create_options())
             .unwrap();
 
-        create_fixture(name).assert_up_to_date(&files[0].text);
+        BinaryFixture::create(name).assert_up_to_date(&files[0].text);
     }
 }
 
 #[test]
 fn should_generate_the_binary_codec_of_a_schema_whose_names_shadow_locals_and_globals() {
-    let fixtures = Path::new(env!("TYPEDEF")).join("fixtures");
+    let fixtures = Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures");
     let history = SchemaLibrary::new([fixtures])
         .build_versions::<Schema>(
             "shadowing",
@@ -125,8 +112,8 @@ fn should_generate_the_binary_codec_of_a_schema_whose_names_shadow_locals_and_gl
     )
     .with_codecs(CodecSet::new(["binary"]));
     let files = TsGenerator
-        .generate_schema(&module, &create_options())
+        .generate_schema(&module, &BinaryFixture::create_options())
         .unwrap();
 
-    create_fixture("shadowing").assert_up_to_date(&files[0].text);
+    BinaryFixture::create("shadowing").assert_up_to_date(&files[0].text);
 }

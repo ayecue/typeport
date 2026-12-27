@@ -30,7 +30,7 @@ export class RelayShutdown {
     try {
       this.#port.disconnect(reason);
     } finally {
-      // The port may release a shared reader immediately. Keep the route until its last write completes.
+      // The port may release a shared reader immediately. Retain the route until its last write completes.
       if (!forwarding) this.finish();
     }
   }

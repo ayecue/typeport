@@ -1,12 +1,13 @@
+import { FailureCategory } from '@typeport/duplex-transport';
 import { Relay } from '@typeport/duplex-relay';
 import { startTransport } from '../support/transport.js';
 import type { LogReader } from '@typeport/duplex-event-log';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
-import { createEventLog, takeLogReader } from '@typeport/duplex-event-log';
+import { LogLevel, LogEventKind, createEventLog, takeLogReader } from '@typeport/duplex-event-log';
 import { PortDriver } from '@typeport/duplex-transport-worker';
 import { clientWorkerAttachment } from '@typeport/duplex-client-driver-worker';
 import { providerWorkerAttachment } from '@typeport/duplex-provider-driver-worker';
-import { OpenDenial } from '@typeport/duplex-provider';
+import { HandshakeDenial } from '@typeport/duplex-provider';
 import { SecurityRole } from '@typeport/duplex-security';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -38,7 +39,7 @@ import {
   PROVIDER_IDENTITY
 } from '../../../duplex-security/test/support/security.js';
 
-describe('monitoring logging contract', () => {
+describe('monitoring logger contract', () => {
   beforeEach(() => {
     zeroRandomValues();
     vi.useFakeTimers();
@@ -46,9 +47,9 @@ describe('monitoring logging contract', () => {
 
   afterEach(restoreMocksAndTimers);
 
-  it('should_only_record_a_close_for_the_registered_channel_after_a_duplicate_attempt', async () => {
+  it('should only record a close for the registered channel after a duplicate attempt', async () => {
     const driver = new MemoryDriver();
-    const transport = startTransport(driver, { logging: createEventLog({ level: 'information', capacity: 8 }) });
+    const transport = startTransport(driver, { logger: createEventLog({ level: LogLevel.Information, capacity: 8 }) });
     const reader = takeLogReader(transport)!;
     const user = new UserChannel(transport, NO_CHECKS);
 
@@ -56,14 +57,14 @@ describe('monitoring logging contract', () => {
     expect(() => new UserChannel(transport, NO_CHECKS)).toThrow('already has a Client');
     expect(reader.read()).toEqual([]);
     user.close();
-    expect(reader.read()).toMatchObject([{ kind: 'channelClosed', reason: ErrorCode.ClosedChannel }]);
+    expect(reader.read()).toMatchObject([{ kind: LogEventKind.ChannelClosure, reason: ErrorCode.ClosedChannel }]);
     driver.disconnect();
   });
 
-  it('should_evict_oldest_events_with_exact_lost_count_and_sequence_gaps_at_capacity_two', async () => {
+  it('should evict oldest events with exact lost count and sequence gaps at capacity two', async () => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver, {
-      logging: createEventLog({ level: 'information', capacity: 2 })
+      logger: createEventLog({ level: LogLevel.Information, capacity: 2 })
     });
     const calculator = new CalculatorChannel(transport, HEALTH_CHECK);
 
@@ -89,16 +90,16 @@ describe('monitoring logging contract', () => {
 
     expect(events).toHaveLength(2);
     expect(events[0]!.sequence).toBe(4);
-    expect(events[0]!.kind).toBe('channelClosed');
+    expect(events[0]!.kind).toBe(LogEventKind.ChannelClosure);
     expect(events[1]!.sequence).toBe(5);
-    expect(events[1]!.kind).toBe('transportError');
+    expect(events[1]!.kind).toBe(LogEventKind.TransportError);
     expect(events[1]!.reason).toBe(ErrorCode.ConnectionLoss);
     expect(reader.lostEvents).toBe(3);
     expect(reader.unreadCount).toBe(0);
     expect(calculator.closeReason).toBe(ErrorCode.ConnectionLoss);
   });
 
-  it('should_preserve_end_details_when_level_excludes_normal_transport_end', async () => {
+  it('should preserve end details when level excludes normal transport end', async () => {
     let rawReceiver!: { handleDisconnect(reason?: ErrorCode): void };
     const captureDriver = new (class extends MemoryDriver {
       override open(receiver: { handleDisconnect(reason?: ErrorCode): void; receive(batch: Uint8Array): void }) {
@@ -108,7 +109,9 @@ describe('monitoring logging contract', () => {
       }
     })();
 
-    const transport = startTransport(captureDriver, { logging: createEventLog({ level: 'warning', capacity: 8 }) });
+    const transport = startTransport(captureDriver, {
+      logger: createEventLog({ level: LogLevel.Warning, capacity: 8 })
+    });
     const reader = takeLogReader(transport)!;
 
     new UserChannel(transport, NO_CHECKS);
@@ -122,15 +125,15 @@ describe('monitoring logging contract', () => {
     expect(reader.endDetails).toEqual({ reason: ErrorCode.ClosedChannel, failureCategory: undefined });
   });
 
-  it('should_log_handshake_refusal_and_opening_failure_without_leaking_payloads_or_secrets', async () => {
+  it('should log handshake refusal and handshake failure without leaking payloads or secrets', async () => {
     const link = new MemoryLink();
     const clientTransport = startTransport(link.client, {
       scheduler: link.scheduler,
-      logging: createEventLog({ level: 'information', capacity: 16 })
+      logger: createEventLog({ level: LogLevel.Information, capacity: 16 })
     });
     const providerTransport = startTransport(link.provider, {
       scheduler: link.scheduler,
-      logging: createEventLog({ level: 'information', capacity: 16 })
+      logger: createEventLog({ level: LogLevel.Information, capacity: 16 })
     });
     const clientLog = takeLogReader(clientTransport)!;
     const providerLog = takeLogReader(providerTransport)!;
@@ -140,10 +143,10 @@ describe('monitoring logging contract', () => {
     new MemberChannel(clientTransport, { ...NO_CHECKS, open: new Credentials({ user: 'alice', token: secretToken }) });
     new ServiceChannel(providerTransport, {
       ...NO_CHECKS,
-      openHandlers: [
+      handshakeHandlers: [
         {
-          routeOpen(): Session {
-            throw OpenDenial.create(Denial.WrongToken);
+          routeHandshake(): Session {
+            throw HandshakeDenial.create(Denial.WrongToken);
           }
         }
       ]
@@ -158,13 +161,13 @@ describe('monitoring logging contract', () => {
     const providerEvents = providerLog.read(16);
 
     expect(clientEvents).toHaveLength(1);
-    expect(clientEvents[0]!.kind).toBe('openingFailed');
-    expect(clientEvents[0]!.level).toBe('warning');
+    expect(clientEvents[0]!.kind).toBe(LogEventKind.HandshakeFailure);
+    expect(clientEvents[0]!.level).toBe(LogLevel.Warning);
     expect(clientEvents[0]!.reason).toBe(ErrorCode.Denial);
 
     expect(providerEvents).toHaveLength(1);
-    expect(providerEvents[0]!.kind).toBe('handshakeRefused');
-    expect(providerEvents[0]!.level).toBe('warning');
+    expect(providerEvents[0]!.kind).toBe(LogEventKind.HandshakeRefusal);
+    expect(providerEvents[0]!.level).toBe(LogLevel.Warning);
     expect(providerEvents[0]!.reason).toBe(ErrorCode.Denial);
 
     // Redaction check: zero sensitive strings, zero credentials, zero refusal payloads.
@@ -175,9 +178,9 @@ describe('monitoring logging contract', () => {
     expect(serialized).not.toContain('WrongToken');
   });
 
-  it('should_not_log_replayed_controls_incompatible_probes_or_busy_replies', async () => {
+  it('should not log replayed controls incompatible probes or busy replies', async () => {
     const driver = new MemoryDriver();
-    const transport = startTransport(driver, { logging: createEventLog({ level: 'information', capacity: 32 }) });
+    const transport = startTransport(driver, { logger: createEventLog({ level: LogLevel.Information, capacity: 32 }) });
     const reader = takeLogReader(transport)!;
     const calculator = new CalculatorChannel(transport, NO_CHECKS);
 
@@ -198,7 +201,7 @@ describe('monitoring logging contract', () => {
     // Accept Open(1) -> 1 sessionActivated event.
     driver.deliver(Role.Provider, NO_CONNECTION, open(1));
     await settle();
-    expect(reader.read(16).map((e) => e.kind)).toEqual(['sessionActivated']);
+    expect(reader.read(16).map((e) => e.kind)).toEqual([LogEventKind.SessionActivation]);
 
     // Replayed Open(1) (cached Ack replay) -> no event!
     driver.deliver(Role.Provider, NO_CONNECTION, open(1));
@@ -216,25 +219,25 @@ describe('monitoring logging contract', () => {
     const events = reader.read(16);
 
     expect(events.map((e) => [e.kind, e.sessionSequence, e.reason])).toEqual([
-      ['sessionEnded', 1, ErrorCode.Timeout],
-      ['sessionActivated', 2, undefined]
+      [LogEventKind.SessionEnd, 1, ErrorCode.Timeout],
+      [LogEventKind.SessionActivation, 2, undefined]
     ]);
     expect(calculator.connection).toBeDefined();
   });
 
-  it('should_log_security_failure_category_and_keep_bounded_storage_under_sustained_malformed_traffic', async () => {
+  it('should log security failure category and keep bounded storage under sustained malformed traffic', async () => {
     const link = new MemoryLink();
     const clientTransport = startTransport(link.client, {
       scheduler: link.scheduler,
       security: createIdentifiedSecurity(SecurityRole.Initiator, CLIENT_IDENTITY, PROVIDER_IDENTITY),
       metrics: collectTransportMetrics,
-      logging: createEventLog({ level: 'warning', capacity: 4 })
+      logger: createEventLog({ level: LogLevel.Warning, capacity: 4 })
     });
     const providerTransport = startTransport(link.provider, {
       scheduler: link.scheduler,
       security: createIdentifiedSecurity(SecurityRole.Responder, PROVIDER_IDENTITY, CLIENT_IDENTITY),
       metrics: collectTransportMetrics,
-      logging: createEventLog({ level: 'warning', capacity: 4 })
+      logger: createEventLog({ level: LogLevel.Warning, capacity: 4 })
     });
     const providerLog = takeLogReader(providerTransport)!;
 
@@ -248,15 +251,15 @@ describe('monitoring logging contract', () => {
     const events = providerLog.read(16);
 
     expect(events).toHaveLength(1);
-    expect(events[0]!.kind).toBe('transportError');
+    expect(events[0]!.kind).toBe(LogEventKind.TransportError);
     expect(events[0]!.reason).toBe(ErrorCode.Insecure);
-    expect(events[0]!.failureCategory).toBe('security');
+    expect(events[0]!.failureCategory).toBe(FailureCategory.Security);
 
     // Sustained malformed traffic on a plain transport keeps fixed log storage (zero warning spam per bad batch!).
     const plainDriver = new MemoryDriver();
     const plainTransport = startTransport(plainDriver, {
       metrics: collectTransportMetrics,
-      logging: createEventLog({ level: 'warning', capacity: 4 })
+      logger: createEventLog({ level: LogLevel.Warning, capacity: 4 })
     });
     const plainMetrics = getTransportMetrics(plainTransport)!;
     const plainLog = takeLogReader(plainTransport)!;
@@ -298,7 +301,10 @@ describe('monitoring logging contract', () => {
       });
 
       const opts = withMonitoring
-        ? { metrics: collectTransportMetrics, logging: createEventLog({ level: 'information' as const, capacity: 16 }) }
+        ? {
+            metrics: collectTransportMetrics,
+            logger: createEventLog({ level: LogLevel.Information as const, capacity: 16 })
+          }
         : {};
       const tClient = startTransport(new PortDriver(pairPorts.port1, [clientWorkerAttachment]), {
         ...opts,
@@ -328,13 +334,13 @@ describe('monitoring logging contract', () => {
     expect(await runRelay(true)).toEqual(await runRelay(false));
   });
 
-  it('should_detach_the_reader_of_a_collected_transport_that_did_not_end', async () => {
+  it('should detach the reader of a collected transport that did not end', async () => {
     vi.useRealTimers();
 
     const collector = new Collector();
     const createReader = (isEnded: boolean): LogReader => {
       const driver = new MemoryDriver();
-      const transport = startTransport(driver, { logging: createEventLog() });
+      const transport = startTransport(driver, { logger: createEventLog() });
 
       if (isEnded) {
         new UserChannel(transport, NO_CHECKS);
@@ -352,9 +358,9 @@ describe('monitoring logging contract', () => {
     expect(readers.map((reader) => reader.isEnded)).toEqual([false, true]);
   });
 
-  it('should_log_synchronous_install_then_close_as_two_ordered_records', async () => {
+  it('should log synchronous install then close as two ordered records', async () => {
     const driver = new MemoryDriver();
-    const transport = startTransport(driver, { logging: createEventLog({ level: 'information', capacity: 8 }) });
+    const transport = startTransport(driver, { logger: createEventLog({ level: LogLevel.Information, capacity: 8 }) });
     const reader = takeLogReader(transport)!;
     const user = new UserChannel(transport, NO_CHECKS);
     let ackCallbackRan = false;
@@ -381,8 +387,8 @@ describe('monitoring logging contract', () => {
 
     expect(ackCallbackRan).toBe(false);
     expect(events.map((event) => [event.sequence, event.kind])).toEqual([
-      [1, 'sessionActivated'],
-      [2, 'channelClosed']
+      [1, LogEventKind.SessionActivation],
+      [2, LogEventKind.ChannelClosure]
     ]);
   });
 });

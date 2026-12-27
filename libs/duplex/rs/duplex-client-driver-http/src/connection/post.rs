@@ -13,12 +13,12 @@ impl Connection {
         receiver: &WeakTransport<HttpDriver<M>>,
         id: TransportId,
     ) -> Result<(), ErrorCode> {
-        let mut acknowledged = (M::MODE != Mode::LongPoll).then_some(0);
+        let mut ackd_idx = (M::MODE != Mode::LongPoll).then_some(0);
 
         loop {
-            let body = flow.next_post(acknowledged).await?;
+            let body = flow.next_post(ackd_idx).await?;
 
-            acknowledged = acknowledged.map(|_| flow.cursor.sequence());
+            ackd_idx = ackd_idx.map(|_| flow.cursor.sequence());
             self.post(flow, receiver, Some(id), body).await?;
         }
     }

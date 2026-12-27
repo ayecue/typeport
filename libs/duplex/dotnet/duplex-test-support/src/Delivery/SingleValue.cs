@@ -18,8 +18,8 @@ internal sealed class SingleValue : IDeliveryStrategy<int>
 
     public Action? OnBind { get; set; }
 
-    /// <summary>Runs after requesting storage and before final admission.</summary>
-    public Action? OnOffer { get; set; }
+    /// <summary>Runs after requesting storage and before the final storage check.</summary>
+    public Action? OnSubmit { get; set; }
 
     public int Bind(object binding, int limit)
     {
@@ -29,21 +29,21 @@ internal sealed class SingleValue : IDeliveryStrategy<int>
         return limit;
     }
 
-    public void Offer(IOffer offer)
+    public void Submit(IDeliverySubmission submission)
     {
-        if (pending != null && (owner != offer.Binding || key != offer.Key))
-            throw offer.Reject();
-        offer.Store(
+        if (pending != null && (owner != submission.Binding || key != submission.Key))
+            throw submission.Reject();
+        submission.Store(
             handle =>
             {
                 pending = handle;
-                owner = offer.Binding;
-                key = offer.Key;
+                owner = submission.Binding;
+                key = submission.Key;
             },
             pending
         );
-        var callback = OnOffer;
-        OnOffer = null;
+        var callback = OnSubmit;
+        OnSubmit = null;
         callback?.Invoke();
     }
 

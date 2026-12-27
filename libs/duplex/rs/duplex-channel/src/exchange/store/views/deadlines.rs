@@ -31,23 +31,53 @@ impl<'a> DeadlineView<'a> {
             .collect()
     }
 
-    pub(crate) fn recheck_due_entry(
+    pub(crate) fn is_due(self, id: EntryId, now: Duration) -> bool {
+        self.inner
+            .borrow()
+            .slots
+            .get(id)
+            .and_then(Entry::deadline)
+            .is_some_and(|at| at <= now)
+    }
+
+    pub(crate) fn pause_timeout(
         self,
         id: EntryId,
-        now: Duration,
-        find_timeout: impl FnOnce(u32) -> Option<Duration>,
-    ) -> bool {
-        let mut store = self.inner.borrow_mut();
-        let Some(entry) = store.slots.get_mut(id) else {
-            return false;
-        };
-        let waits = entry.awaits_output_credit();
-
-        if waits && let Some(timeout) = find_timeout(entry.type_id()) {
-            entry.set_deadline(now + timeout);
+        current_time: impl FnOnce() -> Option<Duration>,
+    ) {
+        // Reading the driver clock can cancel the exchange or grant credit.
+        if self
+            .inner
+            .borrow()
+            .slots
+            .get(id)
+            .and_then(Entry::deadline)
+            .is_none()
+        {
+            return;
         }
 
-        !waits
+        if let Some(now) = current_time()
+            && let Some(entry) = self.inner.borrow_mut().slots.get_mut(id)
+        {
+            entry.pause_timeout(now);
+        }
+    }
+
+    pub(crate) fn resume_timeout(
+        self,
+        id: EntryId,
+        current_time: impl FnOnce() -> Option<Duration>,
+    ) -> Option<Duration> {
+        self.inner.borrow().slots.get(id)?.timeout_budget()?;
+
+        let now = current_time()?;
+
+        self.inner
+            .borrow_mut()
+            .slots
+            .get_mut(id)?
+            .resume_timeout(now)
     }
 
     pub(crate) fn next_deadline(self) -> Option<Duration> {

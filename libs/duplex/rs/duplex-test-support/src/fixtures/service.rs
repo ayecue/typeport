@@ -7,7 +7,7 @@ use duplex_channel::{
 use duplex_transport::{Driver, Transport};
 use tokio::task;
 
-use super::CalculatorStreams;
+use super::CalculatorStreamFixture;
 use super::calculator_v2_provider::{
     Add, Calculator, CalculatorRouter, Count, Divide, DivisionFailure, Log, LogRef, Phase,
     Progress, Quotient, Sum,
@@ -65,7 +65,7 @@ impl<D: Driver> CalculatorRouter for CalculatorService<D> {
         responder: StreamResponder<Phase, u64, u32>,
         _next: NextMessage<Count>,
     ) {
-        task::spawn_local(CalculatorStreams::count_to(
+        task::spawn_local(CalculatorStreamFixture::count_to(
             message.to,
             Phase::Active,
             responder,
@@ -78,7 +78,7 @@ impl<D: Driver> CalculatorRouter for CalculatorService<D> {
         stream_pair: (IncomingStream<(), i64>, Responder<i64>),
         _next: NextMessage<Sum>,
     ) {
-        task::spawn_local(CalculatorStreams::sum_terms(stream_pair));
+        task::spawn_local(CalculatorStreamFixture::sum_terms(stream_pair));
     }
 }
 

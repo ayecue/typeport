@@ -79,8 +79,8 @@ impl<'a> MigrationBuilder<'a> {
 
                     quote! {{
                         #failure::convert(|| {
-                            let converted = #value;
-                            #std_ok(converted)
+                            let result = #value;
+                            #std_ok(result)
                         })
                     }}
                 });

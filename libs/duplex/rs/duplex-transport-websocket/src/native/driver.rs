@@ -8,8 +8,8 @@ use duplex_tokio::{RandomBytes, ReadGate};
 #[cfg(feature = "security")]
 use duplex_transport::Security;
 use duplex_transport::{
-    CompletionMode, Driver, DriverRoles, PreparedTransport, StartError, Submission, Transport,
-    TransportOptions, WeakTransport,
+    CompletionMode, Driver, DriverCapabilities, PreparedTransport, StartError, Submission,
+    Transport, TransportOptions, WeakTransport,
 };
 use tokio::sync::mpsc::error::TrySendError;
 use tokio::sync::{mpsc, watch};
@@ -29,7 +29,7 @@ struct TaskPair {
 }
 
 /// Sends one binary WebSocket message per Duplex batch.
-pub struct WebSocketDriver<R: DriverRoles<Family = WebSocketFamily>> {
+pub struct WebSocketDriver<R: DriverCapabilities<TransportKind = WebSocketFamily>> {
     roles: PhantomData<R>,
     limits: MessageLimits,
     connection: Cell<Option<WebSocketConnection>>,
@@ -41,7 +41,7 @@ pub struct WebSocketDriver<R: DriverRoles<Family = WebSocketFamily>> {
     end_signal: watch::Sender<bool>,
 }
 
-impl<R: DriverRoles<Family = WebSocketFamily>> WebSocketDriver<R> {
+impl<R: DriverCapabilities<TransportKind = WebSocketFamily>> WebSocketDriver<R> {
     /// Start the prepared transport inside a Tokio `LocalSet` or local runtime.
     pub fn prepare(
         _roles: R,
@@ -80,7 +80,7 @@ impl<R: DriverRoles<Family = WebSocketFamily>> WebSocketDriver<R> {
     }
 
     /// After an orderly end, waits for deliveries preceding a peer Close to finish.
-    pub fn disconnect_event(&self) -> impl Future<Output = ()> + 'static + use<R> {
+    pub fn await_disconnect(&self) -> impl Future<Output = ()> + 'static + use<R> {
         let mut end_signal = self.end_signal.subscribe();
 
         async move {
@@ -109,7 +109,7 @@ impl<R: DriverRoles<Family = WebSocketFamily>> WebSocketDriver<R> {
     }
 }
 
-impl<R: DriverRoles<Family = WebSocketFamily>> Driver for WebSocketDriver<R> {
+impl<R: DriverCapabilities<TransportKind = WebSocketFamily>> Driver for WebSocketDriver<R> {
     type Scheduler = TokioScheduler;
 
     const CAPABILITIES: Capabilities = R::CAPABILITIES.with(Capabilities::PERSISTENT);
@@ -161,18 +161,18 @@ impl<R: DriverRoles<Family = WebSocketFamily>> Driver for WebSocketDriver<R> {
 
     fn submit(&self, batch: OutboundRecord, sequence: u64) -> Submission {
         if self.has_ended() {
-            return Submission::Failed(ErrorCode::ConnectionLoss);
+            return Submission::Failure(ErrorCode::ConnectionLoss);
         }
 
         let length = batch.len();
 
         if length > self.limits.max_pending_bytes || self.pending_bytes.get() != 0 {
-            return Submission::Failed(ErrorCode::Overload);
+            return Submission::Failure(ErrorCode::Overload);
         }
 
         let batches = self.batches.borrow();
         let Some(batch_sender) = batches.as_ref() else {
-            return Submission::Failed(ErrorCode::ClosedChannel);
+            return Submission::Failure(ErrorCode::ClosedChannel);
         };
         let bytes = if length < ZERO_COPY_MIN {
             Bytes::copy_from_slice(batch.as_slice())
@@ -186,8 +186,8 @@ impl<R: DriverRoles<Family = WebSocketFamily>> Driver for WebSocketDriver<R> {
 
                 Submission::Pending
             }
-            Err(TrySendError::Full(_)) => Submission::Failed(ErrorCode::Overload),
-            Err(TrySendError::Closed(_)) => Submission::Failed(ErrorCode::ConnectionLoss),
+            Err(TrySendError::Full(_)) => Submission::Failure(ErrorCode::Overload),
+            Err(TrySendError::Closed(_)) => Submission::Failure(ErrorCode::ConnectionLoss),
         }
     }
 
@@ -212,7 +212,7 @@ impl<R: DriverRoles<Family = WebSocketFamily>> Driver for WebSocketDriver<R> {
     }
 }
 
-impl<R: DriverRoles<Family = WebSocketFamily>> Drop for WebSocketDriver<R> {
+impl<R: DriverCapabilities<TransportKind = WebSocketFamily>> Drop for WebSocketDriver<R> {
     fn drop(&mut self) {
         self.stop();
     }

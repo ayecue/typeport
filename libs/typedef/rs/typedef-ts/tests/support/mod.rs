@@ -1,3 +1,5 @@
+pub mod ts;
+
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{ClassElement, Statement};
 use oxc_span::SPAN;

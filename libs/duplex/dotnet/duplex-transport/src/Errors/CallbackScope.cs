@@ -7,20 +7,20 @@ namespace Typeport.Duplex.Integration;
 // own failure from an exception in a nested callback on either peer.
 public readonly ref struct CallbackScope
 {
-    private readonly int entered;
+    private readonly int entryDepth;
 
     [ThreadStatic]
     private static int depth;
 
     public static int Depth => depth;
 
-    private CallbackScope(int entered) => this.entered = entered;
+    private CallbackScope(int entryDepth) => this.entryDepth = entryDepth;
 
     public static CallbackScope Enter() => new(++depth);
 
     public void Dispose()
     {
-        if (entered == 0 || entered != depth)
+        if (entryDepth == 0 || entryDepth != depth)
             throw new InvalidOperationException("Callback scopes must close in reverse order.");
         depth--;
     }

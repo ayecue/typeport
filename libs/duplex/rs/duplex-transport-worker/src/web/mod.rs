@@ -9,8 +9,8 @@ mod target;
 
 #[cfg(feature = "worker")]
 pub use bootstrap::{
-    BootstrapError, BootstrapPorts, ClaimError, InvalidBootstrap, WorkerBootstrap, WorkerListener,
-    WorkerScope,
+    BootstrapError, BootstrapPortTable, ClaimError, InvalidBootstrap, WorkerBootstrap,
+    WorkerListener, WorkerScope,
 };
 #[cfg(feature = "worker")]
 pub use event_loop::EventLoop;

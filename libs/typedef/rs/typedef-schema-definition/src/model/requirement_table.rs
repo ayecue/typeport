@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use super::{Payload, Schema, TypeKind, TypeRef, TypeShape};
 
@@ -16,31 +16,43 @@ impl<'s> RequirementTable<'s> {
             patterns: Vec::new(),
         };
 
+        let mut dependents = HashMap::<&str, Vec<&str>>::new();
+        let mut worklist = Vec::new();
+
         for declaration in schema.types() {
+            let name = declaration.name.as_str();
+
+            if let TypeKind::Struct {
+                parent: Some(parent),
+                ..
+            } = &declaration.kind
+            {
+                dependents.entry(parent).or_default().push(name);
+            }
+
             for ty in Self::collect_contents(&declaration.kind) {
                 table.add_patterns_of(ty);
-            }
-        }
 
-        loop {
-            let previous_type_count = table.types.len();
-
-            for declaration in schema.types() {
-                let is_parent_required = schema
-                    .find_parent(declaration)
-                    .is_some_and(|parent| table.types.contains(parent.name.as_str()));
-
-                if is_parent_required
-                    || Self::collect_contents(&declaration.kind).any(|ty| table.requires_type(ty))
-                {
-                    table.types.insert(declaration.name.as_str());
+                if ty.has_requirements() {
+                    if table.types.insert(name) {
+                        worklist.push(name);
+                    }
+                } else {
+                    Self::record_dependencies(ty, name, &mut dependents);
                 }
             }
+        }
 
-            if table.types.len() == previous_type_count {
-                return table;
+        // Pattern indices follow source order. Only validation requirements propagate.
+        while let Some(name) = worklist.pop() {
+            for dependent in dependents.remove(name).into_iter().flatten() {
+                if table.types.insert(dependent) {
+                    worklist.push(dependent);
+                }
             }
         }
+
+        table
     }
 
     /// For a type outside the schema's declarations, such as a message field's.
@@ -84,16 +96,21 @@ impl<'s> RequirementTable<'s> {
         self.patterns.iter().position(|source| *source == pattern)
     }
 
-    fn requires_type(&self, ty: &TypeRef) -> bool {
+    fn record_dependencies(
+        ty: &'s TypeRef,
+        name: &'s str,
+        dependents: &mut HashMap<&'s str, Vec<&'s str>>,
+    ) {
         match ty {
-            TypeRef::Declaration(name) => self.types.contains(name.as_str()),
-            TypeRef::List(item, _) | TypeRef::Nullable(item) if self.requires_type(item) => true,
-            TypeRef::Record { key, value, .. }
-                if self.requires_type(key) || self.requires_type(value) =>
-            {
-                true
+            TypeRef::Declaration(target) => dependents.entry(target).or_default().push(name),
+            TypeRef::List(item, _) | TypeRef::Nullable(item) => {
+                Self::record_dependencies(item, name, dependents);
             }
-            ty => ty.has_requirements(),
+            TypeRef::Record { key, value, .. } => {
+                Self::record_dependencies(key, name, dependents);
+                Self::record_dependencies(value, name, dependents);
+            }
+            _ => {}
         }
     }
 

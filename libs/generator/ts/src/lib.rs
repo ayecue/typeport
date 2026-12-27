@@ -3,7 +3,8 @@ mod schema;
 
 use duplex_protocol::{MigrationPlan, Plan, Status};
 use duplex_ts::Module;
-use typedef_ts::TsImportTable;
+use typecast_binary_ts::TYPECAST_BINARY;
+use typedef_ts::{TYPEDEF_CORE, TsImportTable};
 use typeport_generator_core::{
     DefinitionGenerator, GenerationError, ModuleName, OutputFile, ProtocolMigrationModule,
     ProtocolModule, Role, SchemaMigrationModule, SchemaModule, Support,
@@ -22,7 +23,7 @@ pub const DUPLEX_PROVIDER: &str = "@typeport/duplex-provider";
 pub struct TsGenerator;
 
 impl TsGenerator {
-    /// Internal generation job for wire codecs whose values live in a separate module.
+    /// Internal generation job for binary codecs whose values live in a separate module.
     pub fn generate_binary_codec(
         &self,
         module: &SchemaModule<'_>,
@@ -99,7 +100,7 @@ impl DefinitionGenerator for TsGenerator {
     ) -> Result<Vec<OutputFile>, GenerationError> {
         Ok(vec![OutputFile::new(
             self.name_file(&module.module, options),
-            TsSchemaModule { module, options }.generate(),
+            TsSchemaModule { module, options }.generate()?,
         )])
     }
 
@@ -118,6 +119,8 @@ impl DefinitionGenerator for TsGenerator {
             .with_channel(options.resolve_package(DUPLEX_CHANNEL))
             .with_client(options.resolve_package(DUPLEX_CLIENT))
             .with_provider(options.resolve_package(DUPLEX_PROVIDER))
+            .with_typecast_binary(options.resolve_package(TYPECAST_BINARY))
+            .with_typedef_core(options.resolve_package(TYPEDEF_CORE))
             .with_imports(&imports);
 
         Ok(vec![Self::create_file(

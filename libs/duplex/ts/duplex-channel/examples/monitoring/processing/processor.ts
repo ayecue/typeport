@@ -1,11 +1,11 @@
 import type { LogEvent } from '@typeport/duplex-event-log';
 import type { DetachedBatch } from '../batch/index.js';
 import type { DetachedTransportSample } from '../batch/transport-sample.js';
-import type { ProcessedBatch } from './processed.js';
+import type { ProcessedBatch } from './result.js';
 import type { TransportRate } from './rate.js';
 
 /**
- * Calculates rates and formats log records. Every sample carries its previous counters, so the processor keeps no state
+ * Calculates rates and formats log records. Every sample carries its previous counters, so the processor retains no state
  * per registration. The worker loads this file directly: import only types.
  */
 export class BatchProcessor {
@@ -56,7 +56,7 @@ export class BatchProcessor {
       channel: event.channel,
       role: event.role,
       sessionSequence: event.sessionSequence,
-      openingState: event.openingState,
+      handshakeState: event.handshakeState,
       reason: event.reason,
       failureCategory: event.failureCategory,
       coreVersion: event.coreVersion,

@@ -17,6 +17,9 @@ clap.workspace = true
 toml.workspace = true
 typedef-schema.workspace = true
 
+[dev-dependencies]
+typedef-test-support.workspace = true
+
 [lints]
 workspace = true
 

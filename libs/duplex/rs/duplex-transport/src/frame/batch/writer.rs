@@ -1,9 +1,9 @@
 use typecast_binary::{BinaryReader, BinaryWriter};
 
 use super::{LAST_FRAME, SliceKey};
+use crate::codec::BatchHeaderCodec;
 use crate::definition::{BatchHeader, FrameKind};
 use crate::error::Error;
-use crate::wire::BatchHeaderCodec;
 
 const FRAGMENT_HEAD: usize = 2;
 

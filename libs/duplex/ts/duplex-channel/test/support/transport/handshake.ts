@@ -1,3 +1,4 @@
+import { SecurityLevel } from '@typeport/duplex-core';
 import { ReceiveOutcomeKind, Transport, type RecordSecurity } from '@typeport/duplex-transport';
 import { vi } from 'vitest';
 
@@ -27,7 +28,7 @@ export function prepareHandshake() {
 
   const owner = Transport.prepare(driver, {
     scheduler,
-    security: { level: 'encrypted', signsBatches: false, batchOverhead: 0, createSession: () => session }
+    security: { level: SecurityLevel.Encrypted, signsBatches: false, batchOverhead: 0, createSession: () => session }
   });
 
   return { owner, driver, scheduler, capacity, readCapacity, session };

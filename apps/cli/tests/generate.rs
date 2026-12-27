@@ -1,0 +1,209 @@
+use std::path::PathBuf;
+
+use crate::support::command::Typeport;
+#[cfg(any(feature = "ts", feature = "cs", feature = "greyscript"))]
+use crate::support::fixture::Fixture;
+
+#[cfg(feature = "ts")]
+#[test]
+fn should_reject_conflicting_targets_before_writing() {
+    let project = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("typeport-cli/conflict");
+    let _ = std::fs::remove_dir_all(&project);
+
+    std::fs::create_dir_all(&project).unwrap();
+
+    let target = |codec: &str, output: &str| {
+        format!(
+            "[[target]]\nlanguage = \"ts\"\nfolders = [{:?}]\noutput = \"{output}\"\ncodecs = [\"{codec}\"]\n",
+            Fixture::find("tests/typedef/fixtures/gauge"),
+        )
+    };
+
+    std::fs::write(
+        project.join("typeport.toml"),
+        target("json", "out") + &target("binary", "unused/../out"),
+    )
+    .unwrap();
+    for args in [&["generate"][..], &["generate", "--check"]] {
+        let output = Typeport::run_in(&project, args);
+
+        assert!(!output.status.success());
+        assert!(
+            Typeport::read_errors(&output).contains("gauge.ts: conflicting output"),
+            "{}",
+            Typeport::read_errors(&output)
+        );
+        assert!(!project.join("out").exists());
+    }
+
+    std::fs::write(
+        project.join("typeport.toml"),
+        target("json", "out").repeat(2),
+    )
+    .unwrap();
+
+    let output = Typeport::run_in(&project, &["generate"]);
+
+    assert!(
+        output.status.success(),
+        "{}",
+        Typeport::read_errors(&output)
+    );
+    assert_eq!(String::from_utf8_lossy(&output.stdout).lines().count(), 1);
+}
+
+#[cfg(feature = "ts")]
+#[test]
+fn should_generate_the_targets_of_typeport_toml_and_check_them() {
+    let project = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("typeport-cli/project");
+
+    let _ = std::fs::remove_dir_all(&project);
+
+    std::fs::create_dir_all(&project).expect("the project folder is created");
+    std::fs::write(
+        project.join("typeport.toml"),
+        format!(
+            "[[target]]\nlanguage = \"ts\"\nfolders = [{gauge:?}, {ruler:?}]\noutput = \"generated\"\ncodecs = [\"json\"]\n",
+            gauge = Fixture::find("tests/typedef/fixtures/gauge"),
+            ruler = Fixture::find("tests/typedef/fixtures/ruler"),
+        ),
+    )
+    .expect("the configuration is written");
+
+    let generate = Typeport::run_in(&project, &["generate"]);
+    let file = project.join("generated/gauge.ts");
+
+    assert!(
+        generate.status.success(),
+        "{}",
+        Typeport::read_errors(&generate)
+    );
+    assert!(
+        std::fs::read_to_string(&file)
+            .expect("the module is written")
+            .contains("from \"./ruler.js\"")
+    );
+    assert!(
+        Typeport::run_in(&project, &["generate", "--check"])
+            .status
+            .success()
+    );
+
+    std::fs::write(&file, "stale").expect("the edit");
+
+    let check = Typeport::run_in(&project, &["generate", "--check"]);
+
+    assert!(!check.status.success());
+    assert!(
+        Typeport::read_errors(&check).contains("run `typeport generate` to update 1 file(s)"),
+        "{}",
+        Typeport::read_errors(&check)
+    );
+}
+
+#[cfg(feature = "cs")]
+#[test]
+fn should_set_language_options_from_flags() {
+    let output_folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("typeport-cli/options");
+
+    let _ = std::fs::remove_dir_all(&output_folder);
+
+    let output = Typeport::run(&[
+        "generate",
+        "cs",
+        &Fixture::find("tests/typedef/fixtures/gauge")
+            .display()
+            .to_string(),
+        "--codec",
+        "binary",
+        "--option",
+        "namespace=App.{Name}",
+        "--out",
+        &output_folder.display().to_string(),
+    ]);
+
+    assert!(
+        output.status.success(),
+        "{}",
+        Typeport::read_errors(&output)
+    );
+
+    let text =
+        std::fs::read_to_string(output_folder.join("Gauge.g.cs")).expect("the file is written");
+
+    assert!(text.contains("namespace App.Gauge;"), "{text}");
+    assert!(text.contains("using App.Ruler;"), "{text}");
+}
+
+#[cfg(feature = "greyscript")]
+#[test]
+fn should_generate_greyscript_codecs_of_typeport_toml() {
+    let project = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("typeport-cli/greyscript");
+
+    let _ = std::fs::remove_dir_all(&project);
+
+    std::fs::create_dir_all(&project).expect("the project folder is created");
+    std::fs::write(
+        project.join("typeport.toml"),
+        format!(
+            "[[target]]\nlanguage = \"greyscript\"\nfolders = [{minors:?}]\noutput = \"codecs\"\ncodecs = [\"termbase\"]\n\n\
+             [target.options]\nencoders = [\"Shape\"]\ndecoders = [\"Report\"]\n",
+            minors = Fixture::find("tests/typecast/fixtures/minors"),
+        ),
+    )
+    .expect("the configuration is written");
+
+    let generate = Typeport::run_in(&project, &["generate"]);
+
+    assert!(
+        generate.status.success(),
+        "{}",
+        Typeport::read_errors(&generate)
+    );
+
+    let text =
+        std::fs::read_to_string(project.join("codecs/minors.src")).expect("the file is written");
+
+    assert!(
+        text.starts_with("// Generated by typeport from minors 1.1; do not edit.\n"),
+        "{text}"
+    );
+    assert!(text.contains("\nexport MINOR = 1\n"), "{text}");
+    assert!(text.contains("\nexport encode_ring = function("), "{text}");
+}
+
+#[test]
+fn should_name_the_languages_for_an_unknown_language_of_typeport_toml() {
+    let project = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("typeport-cli/unknown");
+
+    let _ = std::fs::remove_dir_all(&project);
+
+    std::fs::create_dir_all(&project).expect("the project folder is created");
+    std::fs::write(
+        project.join("typeport.toml"),
+        "[[target]]\nlanguage = \"go\"\nfolders = []\noutput = \".\"\n",
+    )
+    .expect("the configuration is written");
+
+    let output = Typeport::run_in(&project, &["generate"]);
+    let languages: &[&str] = &[
+        #[cfg(feature = "ts")]
+        "`ts`",
+        #[cfg(feature = "cs")]
+        "`cs`",
+        #[cfg(feature = "rs")]
+        "`rs`",
+        #[cfg(feature = "greyscript")]
+        "`greyscript`",
+    ];
+    let expected = format!(
+        "unknown language `go`; the languages are {}",
+        languages.join(", ")
+    );
+
+    assert!(!output.status.success());
+    assert_eq!(
+        Typeport::read_errors(&output).trim_end(),
+        expected.trim_end()
+    );
+}

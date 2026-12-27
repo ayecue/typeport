@@ -8,8 +8,7 @@ import {
   type Control,
   NO_LIMIT,
   type WritePermit,
-  type CapacityAccess,
-  type FrameWriter,
+  type EndpointRegistration,
   type CommitListener
 } from '@typeport/duplex-transport/endpoint';
 
@@ -29,21 +28,21 @@ import { RejectionFrame } from './exchange/rejection.js';
 
 const NO_TRANSITION: ControlTransition = { isCurrent: () => true, apply: () => undefined };
 
+type OutputAccess = Pick<
+  EndpointRegistration['writer'],
+  'tryBegin' | 'tryWriteSegment' | 'release' | 'requestCapacity'
+>;
+
 /** Writes a channel's frames in order. Frames deferred by an overload precede any other. */
 export class ChannelOutput {
   readonly #settings: ChannelSettings;
-  readonly #transport: FrameWriter & CapacityAccess;
+  readonly #transport: OutputAccess;
   readonly #connection: Connection;
   readonly #remoteClose: RemoteClose;
   #deferredFrames: ExchangeFrameQueue | undefined;
   #waitingForCapacity = false;
 
-  constructor(
-    settings: ChannelSettings,
-    transport: FrameWriter & CapacityAccess,
-    connection: Connection,
-    remoteClose: RemoteClose
-  ) {
+  constructor(settings: ChannelSettings, transport: OutputAccess, connection: Connection, remoteClose: RemoteClose) {
     this.#settings = settings;
     this.#transport = transport;
     this.#connection = connection;
@@ -84,11 +83,15 @@ export class ChannelOutput {
   }
 
   /** Fails once the session ended, even if a later one has the same connection ID. */
-  beginFrame(session: Session, bundle: Bundle, validates = false, limit = NO_LIMIT): WritePermit {
+  #prepareFrame(session: Session): void {
     const isFlushed = this.flushDeferredFrames();
 
     this.requireSession(session);
     if (!isFlushed) throw ChannelError.reject(ErrorCode.Overload);
+  }
+
+  beginFrame(session: Session, bundle: Bundle, validates = false, limit = NO_LIMIT): WritePermit {
+    this.#prepareFrame(session);
 
     const permit = this.#transport.tryBegin(
       this.#connection.activeId!,
@@ -302,19 +305,34 @@ export class ChannelOutput {
   ): void {
     const { bundle, validates } = this.#settings;
     const limit = this.#settings.getBodyLimit(type);
-    const permit = this.beginFrame(session, bundle, validates, limit);
 
-    try {
-      session.writeSegment(permit.encoder, segment, exchangeId, type, value);
+    this.#prepareFrame(session);
 
+    // Both the driver's capacity probe and reading the codec's bytes can settle this exchange.
+    const verify = () => {
       const error = writeState?.writeError;
 
       if (error !== undefined) throw error;
-    } catch (error) {
-      permit.discard();
-      throw error;
-    }
+      this.requireSession(session);
+    };
 
-    this.commitFrame(permit, session, type.hasMessageStream || type.hasResponseStream);
+    const didWrite = this.#transport.tryWriteSegment(
+      this.#connection.activeId!,
+      bundle,
+      session.minor,
+      this.#settings.maxMessage,
+      (writer) => {
+        verify();
+        writer.validate(validates);
+        session.writeSegment(writer, limit, segment, exchangeId, type, value);
+
+        return type.hasMessageStream || type.hasResponseStream;
+      },
+      verify
+    );
+
+    if (didWrite) return;
+    verify();
+    throw ChannelError.reject(ErrorCode.Overload);
   }
 }

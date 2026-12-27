@@ -1,7 +1,7 @@
 import { expect, vi } from 'vitest';
 import type { Receiver } from '@typeport/duplex-transport';
 
-import { HttpDriver, type Downstream, type HttpOptions } from '../../src/index.js';
+import { HttpDriver, Downstream, type HttpOptions } from '../../src/index.js';
 
 export const TRANSPORT_ID = '0123456789abcdef0123456789abcdef';
 export const BINARY = 'application/octet-stream';
@@ -10,7 +10,7 @@ export function setupPosts(maxPostBytes = 6) {
   const posts: { body: Uint8Array; resolve: (response: Response) => void }[] = [];
   const driver = new HttpDriver({
     url: 'https://example.test',
-    downstream: 'long-poll',
+    downstream: Downstream.LongPoll,
     maxPostBytes,
     fetch: (_url, init) =>
       new Promise<Response>((resolve) => {

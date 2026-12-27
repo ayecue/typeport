@@ -14,11 +14,16 @@ public sealed partial class EndpointRoute
     private bool attached;
     private bool secure;
 
-    public EndpointRoute(Transport transport, uint channel, Role role, Capabilities required)
+    public EndpointRoute(
+        Transport transport,
+        uint channel,
+        Role role,
+        Capabilities requiredCapabilities
+    )
     {
         transport.Hub.VerifyOwner();
         transport.ValidateRegistration();
-        transport.Profile.Validate(role, required);
+        transport.Profile.Validate(role, requiredCapabilities);
         this.transport = transport;
         this.channel = channel;
         this.role = role;
@@ -85,7 +90,7 @@ public sealed partial class EndpointRoute
             failure.Invoke(wait.Dispose);
         failure.Invoke(Dispatch.Revoke);
         failure.Invoke(slot.Release);
-        failure.ThrowIfFailed();
+        failure.ThrowOnFailure();
     }
 
     public void CheckShutdown()

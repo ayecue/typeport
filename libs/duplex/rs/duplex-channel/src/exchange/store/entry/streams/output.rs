@@ -1,5 +1,4 @@
 use std::task::{Context, Poll, ready};
-use std::time::Duration;
 
 use duplex_core::ConnectionId;
 use duplex_core::definition::ErrorCode;
@@ -61,7 +60,6 @@ impl Entry {
     pub(in crate::exchange::store) fn acquire_response_target(
         &mut self,
         context: Option<&mut Context<'_>>,
-        refresh_deadline: impl FnOnce(u32) -> Option<Duration>,
     ) -> Poll<Result<(u32, u32, ConnectionId, u32), Error>> {
         if let Some(context) = context {
             let output = self
@@ -69,10 +67,6 @@ impl Entry {
                 .ok_or(Error::ChannelEnd(ErrorCode::ClosedChannel))?;
 
             ready!(output.poll_take(context))?;
-        }
-
-        if let Some(at) = refresh_deadline(self.type_id) {
-            self.set_deadline(at);
         }
 
         let connection = self
@@ -92,7 +86,6 @@ impl Entry {
         stream: usize,
         remaining_credit: u32,
         item_count: u32,
-        refresh_deadline: impl FnOnce(u32) -> Option<Duration>,
     ) {
         if let Some(streams) = self.streams.as_mut() {
             if let Some(output) = &mut streams.output {
@@ -100,10 +93,6 @@ impl Entry {
             }
 
             streams.items[stream] = item_count;
-        }
-
-        if let Some(at) = refresh_deadline(self.type_id) {
-            self.set_deadline(at);
         }
     }
 

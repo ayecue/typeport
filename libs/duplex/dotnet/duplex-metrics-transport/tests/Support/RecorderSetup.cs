@@ -21,7 +21,7 @@ internal sealed class RecorderSetup : IObservedTransport
 
     public IEventSink? Events => null;
 
-    public MetricsReader Reader
+    public TransportMetricsReader Reader
     {
         get
         {

@@ -111,7 +111,7 @@ internal sealed class EventLog : IEventSink
     {
         Append(
             new LogEvent(
-                LogEventKind.TransportEnded,
+                LogEventKind.TransportEnd,
                 failure == null ? LogSeverity.Information : LogSeverity.Warning,
                 reason: endReason,
                 failure: failure

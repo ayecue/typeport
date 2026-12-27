@@ -18,7 +18,7 @@ public struct ChannelCounters
     public readonly long SessionsEnded => sessionsEnded;
 
     /// <summary>
-    /// Sends, offers, requests and stream writes that failed locally with <see cref="ErrorCode.Overload"/>. Excludes the
+    /// Sends, snapshot submissions, requests and stream writes that failed locally with <see cref="ErrorCode.Overload"/>. Excludes the
     /// peer's rejections.
     /// </summary>
     public readonly long OverloadReturns => overloadReturns;

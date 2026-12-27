@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { Submission, SubmissionKind, WriteCompletion } from '@typeport/duplex-transport';
 import { RelayRegistration } from '@typeport/duplex-transport/relay';
-import { CORE, ErrorCode, Role } from '@typeport/duplex-core';
+import { SecurityLevel, CORE, ErrorCode, Role } from '@typeport/duplex-core';
 import * as client from '../calculator.client.generated.js';
 import { Login } from '../login.client.generated.js';
 import * as provider from '../calculator.provider.generated.js';
@@ -36,7 +36,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('RecordSubmission and driver submit contract', () => {
-  it('should_assign_monotonic_sequences_and_ignore_duplicate_for_a_after_b_starts', async () => {
+  it('should assign monotonic sequences and ignore duplicate for a after b starts', async () => {
     const driver = new MemoryDriver();
     const sequences: number[] = [];
 
@@ -76,7 +76,7 @@ describe('RecordSubmission and driver submit contract', () => {
     }
   });
 
-  it('should_end_transport_with_connection_loss_on_premature_completion_during_submit', async () => {
+  it('should end transport on premature completion', async () => {
     const { transport, driver, user } = await createConnectedClient();
 
     vi.spyOn(driver, 'submit').mockImplementation((batch, sequence) => {
@@ -92,7 +92,7 @@ describe('RecordSubmission and driver submit contract', () => {
     expect(user.closeReason).toBe(ErrorCode.ConnectionLoss);
   });
 
-  it('should_end_transport_on_premature_completion_during_handshake_submit', () => {
+  it('should end transport on premature completion during handshake submit', () => {
     const driver = new MemoryDriver();
 
     vi.spyOn(driver, 'submit').mockImplementation((batch, sequence) => {
@@ -108,7 +108,7 @@ describe('RecordSubmission and driver submit contract', () => {
     expect(driver.postedBatches).toHaveLength(1);
   });
 
-  it('should_ignore_stale_completion_arriving_during_a_later_submit', async () => {
+  it('should ignore stale completion arriving during a later submit', async () => {
     const { transport, driver, user } = await createConnectedClient();
     const submit = driver.submit.bind(driver);
     let firstSequence = 0;
@@ -132,7 +132,7 @@ describe('RecordSubmission and driver submit contract', () => {
     driver.disconnect();
   });
 
-  it('should_allow_synchronous_reply_without_starting_a_second_submission', async () => {
+  it('should allow synchronous reply without starting a second submission', async () => {
     const { driver, calculator } = await createProvider();
     const submit = driver.submit.bind(driver);
     let activeDepth = 0;
@@ -170,7 +170,7 @@ describe('RecordSubmission and driver submit contract', () => {
     driver.disconnect();
   });
 
-  it('should_queue_synchronous_handshake_reply_without_reentering_submit', () => {
+  it('should queue synchronous handshake reply without reentering submit', () => {
     const clientDriver = new MemoryDriver();
     const providerDriver = new MemoryDriver();
     const submitClient = clientDriver.submit.bind(clientDriver);
@@ -215,7 +215,7 @@ describe('RecordSubmission and driver submit contract', () => {
     providerDriver.disconnect();
   });
 
-  it('should_let_nested_disconnect_win_over_submission_outcome', async () => {
+  it('should let nested disconnect win over submission outcome', async () => {
     for (const returned of [Submission.COMPLETE, Submission.PENDING, Submission.fail(ErrorCode.Overload)]) {
       const { transport, driver, user } = await createConnectedClient();
 
@@ -230,7 +230,7 @@ describe('RecordSubmission and driver submit contract', () => {
     }
   });
 
-  it('should_preserve_explicit_failure_reason_without_retrying', async () => {
+  it('should preserve explicit failure reason without retrying', async () => {
     const { transport, driver, user } = await createConnectedClient();
     const submit = vi.spyOn(driver, 'submit').mockReturnValue(Submission.fail(ErrorCode.Overload));
 
@@ -241,7 +241,7 @@ describe('RecordSubmission and driver submit contract', () => {
     expect(user.closeReason).toBe(ErrorCode.Overload);
   });
 
-  it('should_end_transport_without_retry_when_submit_throws_or_violates_declared_mode', async () => {
+  it('should end transport without retry when submit throws or violates declared mode', async () => {
     const { driver: throwingDriver, transport: throwingTransport, user: throwingUser } = await createConnectedClient();
     const throwingSubmit = vi.spyOn(throwingDriver, 'submit').mockImplementation(() => {
       throw new Error('driver crash');
@@ -269,7 +269,7 @@ describe('RecordSubmission and driver submit contract', () => {
     expect(untrackedUser.closeReason).toBe(ErrorCode.ConnectionLoss);
   });
 
-  it('should_allow_ordinary_traffic_on_untracked_drivers_and_reject_drain_and_relay', async () => {
+  it('should allow ordinary traffic on untracked drivers and reject drain and relay', async () => {
     const clientDriver = new UntrackedMemoryDriver();
     const providerDriver = new UntrackedMemoryDriver();
 
@@ -300,7 +300,7 @@ describe('RecordSubmission and driver submit contract', () => {
     providerDriver.disconnect();
   });
 
-  it('should_not_acknowledge_a_queued_relay_before_its_reentrant_submission_completes', async () => {
+  it('should not acknowledge a queued relay before its reentrant submission completes', async () => {
     const driver = new MemoryDriver();
     const sequences: number[] = [];
 
@@ -357,7 +357,7 @@ describe('RecordSubmission and driver submit contract', () => {
     }
   });
 
-  it('should_preserve_synchronous_disconnect_over_malformed_submit_outcome_or_throwing_getter', () => {
+  it('should preserve synchronous disconnect over malformed submit outcome or throwing getter', () => {
     const scenarios: readonly ((disconnect: () => void) => unknown)[] = [
       (disconnect) => {
         disconnect();
@@ -371,7 +371,7 @@ describe('RecordSubmission and driver submit contract', () => {
         }
       }),
       (disconnect) => ({
-        kind: SubmissionKind.Failed,
+        kind: SubmissionKind.Failure,
         get reason(): ErrorCode {
           disconnect();
 
@@ -383,7 +383,7 @@ describe('RecordSubmission and driver submit contract', () => {
     for (const produceOutcome of scenarios) {
       const driver = new UntrackedMemoryDriver();
       const transport = startTransport(driver, {
-        security: createStubFactory('encrypted', false, { repliesToHandshake: true })
+        security: createStubFactory(SecurityLevel.Encrypted, false, { repliesToHandshake: true })
       });
       const user = new client.UserChannel(transport, NO_CHECKS);
       const disconnect = (): void => driver.disconnect(ErrorCode.Panic);

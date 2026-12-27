@@ -123,15 +123,32 @@ impl BinaryOutput<'_> {
     }
 
     pub(crate) fn write_utf16_le(&mut self, value: &str) -> Result<(), Error> {
-        let length = value
-            .encode_utf16()
-            .count()
-            .checked_mul(2)
-            .ok_or(Error::Encode(ERR_TOO_LONG))?;
+        let ascii = value.is_ascii();
+        let units = if ascii {
+            value.len()
+        } else {
+            value.encode_utf16().count()
+        };
+        let length = units.checked_mul(2).ok_or(Error::Encode(ERR_TOO_LONG))?;
+
         self.write_length(length)?;
+
         // As with UTF-8, the enclosing writer reports insufficient space separately from invalid lengths.
-        self.0
-            .write_iter(length, value.encode_utf16().flat_map(u16::to_le_bytes));
+        let Some(bytes) = self.0.write_zeroes(length) else {
+            return Ok(());
+        };
+        let (pairs, _) = bytes.as_chunks_mut::<2>();
+
+        if ascii {
+            for (pair, &byte) in pairs.iter_mut().zip(value.as_bytes()) {
+                *pair = [byte, 0];
+            }
+        } else {
+            for (pair, unit) in pairs.iter_mut().zip(value.encode_utf16()) {
+                *pair = unit.to_le_bytes();
+            }
+        }
+
         Ok(())
     }
 

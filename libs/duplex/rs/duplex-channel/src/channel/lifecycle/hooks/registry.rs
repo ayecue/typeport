@@ -13,7 +13,7 @@ type Listener<S> = dyn Fn(&S);
 
 #[derive(Default)]
 pub(in crate::channel) struct HookRegistry {
-    open: HookTable<Listener<ConnectionInit>>,
+    handshake: HookTable<Listener<ConnectionInit>>,
     ack: HookTable<Listener<ConnectionActive>>,
     failure: HookTable<Listener<ConnectionFailure>>,
     close: HookTable<Listener<ConnectionEnd>>,
@@ -21,11 +21,11 @@ pub(in crate::channel) struct HookRegistry {
 }
 
 impl HookRegistry {
-    pub(in crate::channel) fn subscribe_open(
+    pub(in crate::channel) fn subscribe_handshake(
         &self,
         listener: Rc<Listener<ConnectionInit>>,
     ) -> HookId {
-        Self::create_id(Hook::Open, self.open.add(listener))
+        Self::create_id(Hook::Handshake, self.handshake.add(listener))
     }
 
     pub(in crate::channel) fn subscribe_ack(
@@ -55,7 +55,7 @@ impl HookRegistry {
 
     pub(in crate::channel) fn remove(&self, id: HookId) {
         match id.hook() {
-            Hook::Open => self.open.remove(id.handle()),
+            Hook::Handshake => self.handshake.remove(id.handle()),
             Hook::Ack => self.ack.remove(id.handle()),
             Hook::Failure => self.failure.remove(id.handle()),
             Hook::Close => self.close.remove(id.handle()),
@@ -65,7 +65,9 @@ impl HookRegistry {
 
     pub(in crate::channel) fn enter(&self, state: &ConnectionState) {
         match state {
-            ConnectionState::Init(init) => self.open.snapshot().iter().for_each(|hook| hook(init)),
+            ConnectionState::Init(init) => {
+                self.handshake.snapshot().iter().for_each(|hook| hook(init));
+            }
             ConnectionState::Active(active) => {
                 self.ack.snapshot().iter().for_each(|hook| hook(active));
             }

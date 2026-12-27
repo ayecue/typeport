@@ -110,7 +110,7 @@ internal sealed class ConnectionPool : IDisposable
                 failure.Add(error);
             if (owner != null)
                 failure.Invoke(() => Close(owner));
-            failure.ThrowIfFailed();
+            failure.ThrowOnFailure();
         }
     }
 

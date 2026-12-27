@@ -90,7 +90,10 @@ impl<P: Peer, D: Driver> SliceInput<'_, P, D> {
                 self.exchange
                     .store
                     .streams()
-                    .grant_credit(for_message, id, count);
+                    .grant_credit(for_message, id, count, |id| {
+                        self.exchange
+                            .resume_timeout(id, self.callbacks.schedule_deadline);
+                    });
             }
             Frame::Cancel { id } => {
                 if let Some(id) = self.exchange.store.find_inbound_id(id) {

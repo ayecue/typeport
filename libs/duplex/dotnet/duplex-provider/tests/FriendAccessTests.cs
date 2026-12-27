@@ -6,5 +6,5 @@ public class FriendAccessTests
 {
     [Fact]
     public void should_use_only_public_integration_contracts() =>
-        CoreInternals.VerifyReferences(typeof(ProviderChannel).Assembly, []);
+        CoreReferenceCheck.VerifyReferences(typeof(ProviderChannel).Assembly, []);
 }

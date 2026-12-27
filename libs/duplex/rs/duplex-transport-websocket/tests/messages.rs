@@ -98,7 +98,7 @@ fn should_reject_messages_beyond_the_limit() {
                 peer.send(message).await.unwrap();
             }
 
-            timeout(DEADLINE, transport.driver().disconnect_event())
+            timeout(DEADLINE, transport.driver().await_disconnect())
                 .await
                 .unwrap();
             assert_eq!(

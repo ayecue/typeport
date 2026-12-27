@@ -1,12 +1,12 @@
 import { Health } from '@typeport/duplex-channel';
 import type { ErrorCode, Role } from '@typeport/duplex-core';
 import type { ChannelGauges, ChannelObserver } from '@typeport/duplex-channel/observation';
-import type { ChannelMetrics, SampleState } from './snapshot.js';
+import { type ChannelMetrics, SampleState } from './snapshot.js';
 
 export class ChannelMetricsState implements ChannelObserver {
   readonly #channel: string;
   readonly #role: Role;
-  #state: SampleState = 'live';
+  #state: SampleState = SampleState.Live;
   #closeReason: ErrorCode | undefined;
   #health = Health.Healthy;
   #isSaturated = false;
@@ -26,55 +26,55 @@ export class ChannelMetricsState implements ChannelObserver {
     return this.#state;
   }
 
-  recordSessionStarted(): void {
-    if (this.#state === 'ended') return;
+  recordSessionStart(): void {
+    if (this.#state === SampleState.End) return;
     this.#health = Health.Healthy;
     this.#sessionsStarted = this.#increment(this.#sessionsStarted);
   }
 
-  recordSessionEnded(): void {
-    if (this.#state === 'ended') return;
-    if (this.#state === 'live') this.#health = Health.Healthy;
+  recordSessionEnd(): void {
+    if (this.#state === SampleState.End) return;
+    if (this.#state === SampleState.Live) this.#health = Health.Healthy;
     this.#sessionsEnded = this.#increment(this.#sessionsEnded);
   }
 
   recordHealth(health: Health): void {
-    if (this.#state !== 'live') return;
+    if (this.#state !== SampleState.Live) return;
     this.#health = health;
   }
 
   recordOverloadReturn(): void {
-    if (this.#state === 'ended') return;
+    if (this.#state === SampleState.End) return;
     this.#overloadReturns = this.#increment(this.#overloadReturns);
   }
 
   recordOverloadClose(): void {
-    if (this.#state === 'ended') return;
+    if (this.#state === SampleState.End) return;
     this.#overloadCloses = this.#increment(this.#overloadCloses);
   }
 
   recordInvalidNotification(): void {
-    if (this.#state === 'ended') return;
+    if (this.#state === SampleState.End) return;
     this.#invalidNotifications = this.#increment(this.#invalidNotifications);
   }
 
   beginEnd(reason: ErrorCode, gauges: ChannelGauges): void {
-    if (this.#state !== 'live') return;
-    this.#state = 'ending';
+    if (this.#state !== SampleState.Live) return;
+    this.#state = SampleState.EndTransition;
     this.#closeReason = reason;
     this.#teardownGauges = gauges;
   }
 
   finishEnd(): void {
-    if (this.#state !== 'ending') return;
-    this.#state = 'ended';
+    if (this.#state !== SampleState.EndTransition) return;
+    this.#state = SampleState.End;
   }
 
   createSnapshot(liveGauges: ChannelGauges | undefined): ChannelMetrics {
-    const isFinalizing = this.#state === 'ending' || this.#state === 'ended';
+    const isFinalizing = this.#state === SampleState.EndTransition || this.#state === SampleState.End;
     let state: SampleState = this.#state;
 
-    if (!isFinalizing) state = liveGauges === undefined ? 'detached' : 'live';
+    if (!isFinalizing) state = liveGauges === undefined ? SampleState.Detached : SampleState.Live;
 
     const gauges = isFinalizing ? this.#teardownGauges : liveGauges;
 
@@ -91,12 +91,12 @@ export class ChannelMetricsState implements ChannelObserver {
       overloadReturns: this.#overloadReturns,
       overloadCloses: this.#overloadCloses,
       invalidNotifications: this.#invalidNotifications,
-      openingState: gauges?.openingState,
+      handshakeState: gauges?.handshakeState,
       health: gauges === undefined ? undefined : this.#health,
       preconnectionMessages: gauges?.preconnectionMessages,
       outboundRequests: gauges?.outboundRequests,
       inboundRequests: gauges?.inboundRequests,
-      waitingForCredit: gauges?.waitingForCredit
+      awaitingCredit: gauges?.awaitingCredit
     };
   }
 

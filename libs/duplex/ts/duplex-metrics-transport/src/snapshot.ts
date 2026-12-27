@@ -1,7 +1,8 @@
+import type { SampleState } from '@typeport/duplex-transport/observation';
 import type { ErrorCode } from '@typeport/duplex-core';
 import type { FailureCategory } from '@typeport/duplex-transport';
 
-export type SampleState = 'live' | 'ending' | 'ended' | 'detached';
+export { SampleState } from '@typeport/duplex-transport/observation';
 
 export interface TransportMetrics {
   readonly transport: string;

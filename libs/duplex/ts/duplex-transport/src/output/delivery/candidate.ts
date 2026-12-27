@@ -1,11 +1,11 @@
-import { MAX_BUFFERED_BYTES, type DeliveryStatus, type Offer } from '@typeport/duplex-strategy';
+import { MAX_BUFFERED_BYTES, DeliveryStatus, type DeliverySubmission } from '@typeport/duplex-strategy';
 
 import { ErrorCode } from '@typeport/duplex-core';
 import { ChannelError } from '../../errors/channel.js';
 import type { Binding, DeliveryStorage } from './storage.js';
 
 /** A driver capacity check can re-enter the transport and change the proposed replacement. */
-export class OfferCandidate {
+export class SubmissionCandidate {
   readonly #storage: DeliveryStorage;
   readonly #binding: Binding;
   readonly #key: number;
@@ -32,21 +32,21 @@ export class OfferCandidate {
     this.#getOutputBytes = getOutputBytes;
   }
 
-  offer(now: number): DeliveryStatus {
+  submit(now: number): DeliveryStatus {
     const binding = this.#binding;
     const key = this.#key;
     const bytes = this.#bytes;
-    const offer: Offer = {
+    const submission: DeliverySubmission = {
       binding: binding.id,
       key,
       now,
       bytes: bytes.length,
       store: (commit, previous) => this.#store(commit, previous),
-      reject: OfferCandidate.#reject
+      reject: SubmissionCandidate.#reject
     };
 
     try {
-      binding.strategy.offer(offer);
+      binding.strategy.submit(submission);
     } finally {
       this.#isActive = false;
     }
@@ -70,12 +70,12 @@ export class OfferCandidate {
 
     this.#storage.add(handle, { binding, key, bytes, orderedEnd: previousFrame?.orderedEnd });
 
-    return previousFrame === undefined ? 'stored' : 'replaced';
+    return previousFrame === undefined ? DeliveryStatus.Stored : DeliveryStatus.Replaced;
   }
 
   #store(commit: (handle: symbol) => void, previous?: symbol): void {
     if (!this.#isActive || this.#commit !== undefined) throw ChannelError.createUnavailable();
-    if (typeof commit !== 'function') throw new TypeError('Offer.store requires a commit callback');
+    if (typeof commit !== 'function') throw new TypeError('DeliverySubmission.store requires a commit callback');
     this.#validate(previous, this.#getOutputBytes());
     if (this.#commit !== undefined) throw ChannelError.createUnavailable();
     this.#previous = previous;
@@ -93,7 +93,7 @@ export class OfferCandidate {
 
     if (growth <= 0 || (strategyBytes < MAX_BUFFERED_BYTES && outputBytes + strategyBytes <= MAX_BUFFERED_BYTES))
       return;
-    OfferCandidate.#reject();
+    SubmissionCandidate.#reject();
   }
 
   static #reject(this: void): never {

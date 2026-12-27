@@ -1,7 +1,7 @@
 import type { Writable } from 'node:stream';
 
 import { ErrorCode } from '@typeport/duplex-core';
-import { Submission, type Receiver } from '@typeport/duplex-transport';
+import { FailureCategory, Submission, type Receiver } from '@typeport/duplex-transport';
 import { CONTINUATION, LengthEnvelope } from '@typeport/typecast-binary';
 import { RecordStream } from '@typeport/typecast-stream';
 
@@ -16,7 +16,7 @@ export class StreamWriter {
   constructor(
     private readonly binding: StreamBinding,
     private readonly receiver: Receiver,
-    private readonly disconnect: (category?: 'write') => void
+    private readonly disconnect: (category?: FailureCategory.Write) => void
   ) {
     this.#output = binding.output;
   }
@@ -63,16 +63,16 @@ export class StreamWriter {
     if (this.needsDrain || batch.length > RecordStream.DEFAULT_MAX_RECORD_BYTES)
       return Submission.fail(ErrorCode.Overload);
 
-    const completion = new RecordCompletion((inline, failed) => {
+    const completion = new RecordCompletion((inline, isFailure) => {
       this.binding.finishWrite();
       if (this.#closed) {
-        if (!this.binding.hasPendingWrites && !failed) this.#detach();
+        if (!this.binding.hasPendingWrites && !isFailure) this.#detach();
 
         return;
       }
 
       if (inline) return;
-      if (failed) this.disconnect('write');
+      if (isFailure) this.disconnect(FailureCategory.Write);
       else this.receiver.completeWrite?.(sequence);
     });
 
@@ -102,7 +102,7 @@ export class StreamWriter {
 
     const header = LengthEnvelope.instance.createHeader(batch.length);
 
-    // Keep the record in one write if the prefix alone would reach the high water mark.
+    // Combine the prefix and record into one write if the prefix alone would reach the high water mark.
     if (
       batch.length >= Buffer.poolSize / 2 &&
       StreamBinding.isSocket(stream) &&

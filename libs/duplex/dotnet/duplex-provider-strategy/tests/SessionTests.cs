@@ -20,12 +20,12 @@ public class SessionTests : SessionSetup
     {
         var session = tracker.GetSession();
         session.Bind<SingleValue, int>(Status.MessageType, 80);
-        session.Offer(new Status("first", 1));
-        session.Offer(new Status("second", 1));
+        session.Submit(new Status("first", 1));
+        session.Submit(new Status("second", 1));
         Assert.False(session.Invalidate(Status.MessageType, 2));
         session.Flush();
         pair.Transports.Run();
-        Assert.Equal(["status:1:second"], pair.Received);
+        Assert.Equal(["status:1:second"], pair.Trace);
     }
 
     [Fact]
@@ -35,12 +35,12 @@ public class SessionTests : SessionSetup
         Assert.Throws<ArgumentException>(() =>
             session.Bind<SingleValue, int>(Position.MessageType, 80)
         );
-        Assert.Throws<ArgumentException>(() => session.Offer(new Position(1, "foreign")));
+        Assert.Throws<ArgumentException>(() => session.Submit(new Position(1, "foreign")));
         Assert.Throws<ArgumentException>(() => session.Invalidate(Position.MessageType, 1));
         Assert.Throws<ChannelException>(() =>
             session.Bind<SingleValue, int>(Notice.MessageType, 80)
         );
-        Assert.Throws<ChannelException>(() => session.Offer(new Status("unbound", 1)));
+        Assert.Throws<ChannelException>(() => session.Submit(new Status("unbound", 1)));
     }
 
     [Fact]
@@ -48,24 +48,24 @@ public class SessionTests : SessionSetup
     {
         var stale = tracker.GetSession();
         stale.Bind<SingleValue, int>(Status.MessageType, 80);
-        stale.Offer(new Status("stale", 1));
+        stale.Submit(new Status("stale", 1));
         var session = Reconnect().GetSession();
         Assert.Equal(stale.Connection, session.Connection);
         Assert.False(stale.IsCurrent);
         Assert.Equal(1, strategy.ReleaseCount);
         session.Bind<SingleValue, int>(Status.MessageType, 80);
-        session.Offer(new Status("current", 1));
+        session.Submit(new Status("current", 1));
 
         Assert.Throws<ChannelException>(() => stale.Bind<SingleValue, int>(Status.MessageType, 80));
-        Assert.Throws<ChannelException>(() => stale.Offer(new Status("late", 1)));
+        Assert.Throws<ChannelException>(() => stale.Submit(new Status("late", 1)));
         Assert.False(stale.Invalidate(Status.MessageType, 1));
         stale.Flush();
         pair.Transports.Run();
-        Assert.Empty(pair.Received);
+        Assert.Empty(pair.Trace);
 
         session.Flush();
         pair.Transports.Run();
-        Assert.Equal(["status:1:current"], pair.Received);
+        Assert.Equal(["status:1:current"], pair.Trace);
     }
 
     [Fact]
@@ -84,11 +84,11 @@ public class SessionTests : SessionSetup
     {
         var session = tracker.GetSession();
         session.Bind<SingleValue, int>(Status.MessageType, 80);
-        session.Offer(new Status("previous", 1));
-        strategy.OnOffer = () => throw new InvalidOperationException("strategy");
-        Assert.Throws<InvalidOperationException>(() => session.Offer(new Status("failed", 1)));
+        session.Submit(new Status("previous", 1));
+        strategy.OnSubmit = () => throw new InvalidOperationException("strategy");
+        Assert.Throws<InvalidOperationException>(() => session.Submit(new Status("failed", 1)));
         session.Flush();
         pair.Transports.Run();
-        Assert.Equal(["status:1:previous"], pair.Received);
+        Assert.Equal(["status:1:previous"], pair.Trace);
     }
 }

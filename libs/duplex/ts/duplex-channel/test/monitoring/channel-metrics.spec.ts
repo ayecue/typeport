@@ -1,9 +1,11 @@
+import { SampleState } from '@typeport/duplex-transport/observation';
+import { HandshakeState } from '@typeport/duplex-transport';
 import { startTransport } from '../support/transport.js';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { collectChannelMetrics, getChannelMetrics } from '@typeport/duplex-metrics-channel';
-import { MAX_BUFFERED_BYTES } from '@typeport/duplex-strategy';
+import { DeliveryStatus, MAX_BUFFERED_BYTES } from '@typeport/duplex-strategy';
 import { ChannelErrorKind } from '@typeport/duplex-transport';
-import { Snapshots } from '@typeport/duplex-strategy-snapshot';
+import { SnapshotStrategy } from '@typeport/duplex-strategy-snapshot';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
@@ -47,7 +49,7 @@ describe('channel metrics', () => {
 
   afterEach(restoreMocksAndTimers);
 
-  it('should_report_close_during_a_sibling_capacity_check_without_recording_overload', async () => {
+  it('should report close during a sibling capacity check without recording overload', async () => {
     const driver = new CapacityDriver();
     const transport = startTransport(driver);
     const user = new UserChannel(transport, { ...NO_CHECKS, metrics: collectChannelMetrics });
@@ -66,7 +68,7 @@ describe('channel metrics', () => {
   });
 
   it.each([ErrorCode.Panic, ErrorCode.ClosedChannel])(
-    'should_preserve_close_reason_%s_during_a_capacity_check_without_recording_overload',
+    'should preserve close reason %s during a capacity check without recording overload',
     async (code) => {
       for (const streamItem of [false, true]) {
         const driver = new CapacityDriver();
@@ -107,7 +109,7 @@ describe('channel metrics', () => {
     }
   );
 
-  it('should_count_bytes_once_per_transport_with_two_roles_reverse_requests_and_reused_ids', async () => {
+  it('should count bytes once per transport with two roles reverse requests and reused ids', async () => {
     const link = new MemoryLink();
     const transportA = startTransport(link.client, { metrics: collectTransportMetrics, scheduler: link.scheduler });
     const transportB = startTransport(link.provider, { metrics: collectTransportMetrics, scheduler: link.scheduler });
@@ -156,7 +158,7 @@ describe('channel metrics', () => {
     userB.close(ErrorCode.ClosedChannel);
     await deliverAll(link);
     expect(calculatorAMetrics.read().sessionsEnded).toBe(1);
-    expect(calculatorAMetrics.read().openingState).toBe('listening');
+    expect(calculatorAMetrics.read().handshakeState).toBe(HandshakeState.Idle);
 
     const replacementUserB = new UserChannel(transportB, NO_CHECKS);
 
@@ -178,7 +180,7 @@ describe('channel metrics', () => {
     expect(metricsA.read().bytesReceived).toBeGreaterThan(0);
   });
 
-  it('should_track_opening_states_and_synchronous_close_on_session_install', async () => {
+  it('should track handshake states and synchronous close on session activation', async () => {
     const link = new MemoryLink();
     const clientTransport = startTransport(link.client, {
       metrics: collectTransportMetrics,
@@ -192,9 +194,9 @@ describe('channel metrics', () => {
     const service = new ServiceChannel(providerTransport, {
       ...NO_CHECKS,
       metrics: collectChannelMetrics,
-      openHandlers: [
+      handshakeHandlers: [
         {
-          routeOpen(): Promise<Session> {
+          routeHandshake(): Promise<Session> {
             return new Promise((resolve) => {
               resolveAuth = resolve;
             });
@@ -205,16 +207,16 @@ describe('channel metrics', () => {
     const metrics = getChannelMetrics(service)!;
 
     await deliverAll(link);
-    expect(metrics.read().openingState).toBe('listening');
+    expect(metrics.read().handshakeState).toBe(HandshakeState.Idle);
 
     new MemberChannel(clientTransport, { ...NO_CHECKS, open: new Credentials({ user: 'ada', token: 't0k' }) });
     await deliverAll(link);
-    expect(metrics.read().openingState).toBe('pendingDecision');
+    expect(metrics.read().handshakeState).toBe(HandshakeState.Validating);
 
     vi.spyOn(link.provider, 'getQueuedBytes').mockReturnValue(MAX_BUFFERED_BYTES);
     resolveAuth(new Session({ greeting: 'hello' }));
     await deliverAll(link);
-    expect(metrics.read().openingState).toBe('preparedControl');
+    expect(metrics.read().handshakeState).toBe(HandshakeState.Processing);
     expect(metrics.read().sessionsStarted).toBe(0);
     expect(getTransportMetrics(providerTransport)!.read().waitingForCapacity).toBe(true);
 
@@ -225,15 +227,15 @@ describe('channel metrics', () => {
 
     const final = metrics.read();
 
-    expect(final.state).toBe('ended');
+    expect(final.state).toBe(SampleState.End);
     expect(final.sessionsStarted).toBe(1);
     expect(final.sessionsEnded).toBe(1);
     expect(final.sessionSequence).toBe(1);
-    expect(final.openingState).toBe('active');
+    expect(final.handshakeState).toBe(HandshakeState.Success);
     expect(final.closeReason).toBe(ErrorCode.ClosedChannel);
   });
 
-  it('should_distinguish_overload_returns_overload_closes_policy_replacement_and_remote_rejections', async () => {
+  it('should distinguish overload returns overload closes policy replacement and remote rejections', async () => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver);
     const user = new UserChannel(transport, {
@@ -278,7 +280,7 @@ describe('channel metrics', () => {
     const limits = { keys: 3, bytes: 160, updateBytes: 80 };
     const monitoredDriver = new MemoryDriver();
     const monitoredTransport = startTransport(monitoredDriver);
-    const snapshots = new Snapshots(limits);
+    const snapshots = new SnapshotStrategy(limits);
 
     monitoredTransport.registerStrategy(snapshots);
 
@@ -287,9 +289,9 @@ describe('channel metrics', () => {
 
     deliverTracking(monitoredDriver, Role.Client, NO_CONNECTION, open());
     await settle();
-    monitoredTracker.bindDelivery(Status, Snapshots, { limits, maxAge: 100 });
-    expect(monitoredTracker.offerDelivery(new Status({ entityId: 1, text: 'a' }))).toBe('stored');
-    expect(monitoredTracker.offerDelivery(new Status({ entityId: 1, text: 'b' }))).toBe('replaced');
+    monitoredTracker.bindDelivery(Status, SnapshotStrategy, { limits, maxAge: 100 });
+    expect(monitoredTracker.submitDelivery(new Status({ entityId: 1, text: 'a' }))).toBe(DeliveryStatus.Stored);
+    expect(monitoredTracker.submitDelivery(new Status({ entityId: 1, text: 'b' }))).toBe(DeliveryStatus.Replaced);
     expect(trackerMetrics.read().overloadReturns).toBe(0);
     expect(tracker.connection).toBeDefined();
 
@@ -318,10 +320,10 @@ describe('channel metrics', () => {
       { kind: FrameKind.Message, typeId: Log.id, id: undefined, body: encodeBody(new Log({ text: '2' })) }
     );
     expect(overloadedMetrics.read().overloadCloses).toBe(1);
-    expect(overloadedMetrics.read().state).toBe('ended');
+    expect(overloadedMetrics.read().state).toBe(SampleState.End);
   });
 
-  it('should_count_invalid_notifications_only_on_decode_or_validation_failure', async () => {
+  it('should count invalid notifications only on decode or validation failure', async () => {
     let routerInvoked = false;
     const driver = new MemoryDriver();
     const transport = startTransport(driver, { metrics: collectTransportMetrics });
@@ -374,7 +376,7 @@ describe('channel metrics', () => {
     expect(metrics.read().invalidNotifications).toBe(1);
   });
 
-  it('should_compute_waiting_for_credit_only_on_detailed_read_and_allow_reentrant_reads', async () => {
+  it('should compute waiting for credit only on detailed read and allow reentrant reads', async () => {
     let readDuringQueuedBytes = false;
     let readDuringCodec = false;
     let readDuringStrategy = false;
@@ -398,7 +400,7 @@ describe('channel metrics', () => {
       if (reentrantGuard) return;
       reentrantGuard = true;
       try {
-        expect(transportMetrics.read().state).toBe('live');
+        expect(transportMetrics.read().state).toBe(SampleState.Live);
         readDuringQueuedBytes = true;
       } finally {
         reentrantGuard = false;
@@ -409,7 +411,7 @@ describe('channel metrics', () => {
     const codec: PayloadCodec = {
       encodeMessage(message, writer) {
         if (!readDuringCodec) {
-          expect(transportMetrics.read().state).toBe('live');
+          expect(transportMetrics.read().state).toBe(SampleState.Live);
           readDuringCodec = true;
         }
 
@@ -423,14 +425,14 @@ describe('channel metrics', () => {
     };
 
     const limits = { keys: 3, bytes: 160, updateBytes: 80 };
-    const snapshots = new Snapshots(limits);
-    const originalOffer = snapshots.offer.bind(snapshots);
+    const snapshots = new SnapshotStrategy(limits);
+    const originalSubmit = snapshots.submit.bind(snapshots);
 
-    snapshots.offer = (...args) => {
-      expect(transportMetrics.read().state).toBe('live');
+    snapshots.submit = (...args) => {
+      expect(transportMetrics.read().state).toBe(SampleState.Live);
       readDuringStrategy = true;
 
-      return originalOffer(...args);
+      return originalSubmit(...args);
     };
 
     transport.registerStrategy(snapshots);
@@ -452,33 +454,33 @@ describe('channel metrics', () => {
 
     blockedWrite.catch(() => {});
 
-    // Constant-time read() omits waitingForCredit; readDetailed() computes it.
+    // Constant-time read() omits awaitingCredit; readDetailed() computes it.
     const fast = userMetrics.read();
     const detailed = userMetrics.readDetailed();
 
     expect(fast.outboundRequests).toBe(1);
-    expect(fast.waitingForCredit).toBeUndefined();
-    expect(detailed.waitingForCredit).toBe(1);
+    expect(fast.awaitingCredit).toBeUndefined();
+    expect(detailed.awaitingCredit).toBe(1);
 
     // Strategy reentrant read check on another channel of same transport.
     const tracker = new TrackerChannel(transport, NO_CHECKS);
 
     deliverTracking(driver, Role.Client, NO_CONNECTION, open());
     await settle();
-    tracker.bindDelivery(Status, Snapshots, { limits, maxAge: 100 });
-    tracker.offerDelivery(new Status({ entityId: 1, text: 'hi' }));
+    tracker.bindDelivery(Status, SnapshotStrategy, { limits, maxAge: 100 });
+    tracker.submitDelivery(new Status({ entityId: 1, text: 'hi' }));
 
     expect(readDuringQueuedBytes).toBe(true);
     expect(readDuringCodec).toBe(true);
     expect(readDuringStrategy).toBe(true);
 
-    // Closing channel preserves waitingForCredit in final Ended snapshot.
+    // Closing channel preserves awaitingCredit in final Ended snapshot.
     user.close(ErrorCode.ClosedChannel);
-    expect(userMetrics.read().state).toBe('ended');
-    expect(userMetrics.read().waitingForCredit).toBe(1);
+    expect(userMetrics.read().state).toBe(SampleState.End);
+    expect(userMetrics.read().awaitingCredit).toBe(1);
   });
 
-  it('should_preserve_session_and_overload_counts_after_collecting_a_live_channel', async () => {
+  it('should preserve session and overload counts after collecting a live channel', async () => {
     vi.useRealTimers();
 
     const collector = new Collector();
@@ -501,18 +503,18 @@ describe('channel metrics', () => {
 
     const reader = createReader();
 
-    expect(reader.read().state).toBe('live');
+    expect(reader.read().state).toBe(SampleState.Live);
     await collector.collect();
     expect(reader.read()).toMatchObject({
-      state: 'detached',
+      state: SampleState.Detached,
       sessionsStarted: 1,
       overloadReturns: 1,
-      openingState: undefined,
+      handshakeState: undefined,
       closeReason: undefined
     });
   });
 
-  it('should_record_client_opening_failure_and_preserve_pre_cleanup_gauges', async () => {
+  it('should record client handshake failure and preserve pre cleanup gauges', async () => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver);
     const user = new UserChannel(transport, { ...HEALTH_CHECK, metrics: collectChannelMetrics });
@@ -520,7 +522,7 @@ describe('channel metrics', () => {
 
     user.send(new Log({ text: 'queued-before-failure' }));
     await settle();
-    expect(metrics.read().openingState).toBe('opening');
+    expect(metrics.read().handshakeState).toBe(HandshakeState.InFlight);
     expect(metrics.read().preconnectionMessages).toBe(1);
 
     driver.deliver(Role.Client, NO_CONNECTION, {
@@ -536,9 +538,9 @@ describe('channel metrics', () => {
 
     const final = metrics.read();
 
-    expect(final.state).toBe('ended');
+    expect(final.state).toBe(SampleState.End);
     expect(final.closeReason).toBe(ErrorCode.Denial);
-    expect(final.openingState).toBe('opening');
+    expect(final.handshakeState).toBe(HandshakeState.InFlight);
     expect(final.preconnectionMessages).toBe(1);
   });
 });

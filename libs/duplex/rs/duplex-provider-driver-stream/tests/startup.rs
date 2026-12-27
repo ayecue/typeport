@@ -7,7 +7,7 @@ use duplex_core::{Capabilities, ErrorCode};
 use duplex_provider_driver_stream::{ProviderStream, StreamDriver, StreamOptions};
 use duplex_test_support::fixtures::calculator_client::User;
 use duplex_test_support::local::LocalRuntime;
-use duplex_transport::{Driver, FailureCategory, Mixed, Submission, TransportOptions};
+use duplex_transport::{ClientProviderPair, Driver, FailureCategory, Submission, TransportOptions};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::time::timeout;
 use typecast_stream::OutboundRecord;
@@ -26,7 +26,7 @@ fn should_require_both_descriptors_for_mixed_permissions() {
         Capabilities::PROVIDER.with(Capabilities::PERSISTENT)
     );
     assert_eq!(
-        StreamDriver::<Mixed<ClientStream, ProviderStream>>::CAPABILITIES,
+        StreamDriver::<ClientProviderPair<ClientStream, ProviderStream>>::CAPABILITIES,
         Capabilities::DUPLEX
     );
 }
@@ -57,7 +57,7 @@ fn should_release_unstarted_pipes_even_with_retained_handles() {
     LocalRuntime::run(async {
         let (stream, mut peer) = tokio::io::duplex(64);
         let (reader, writer) = tokio::io::split(stream);
-        let owner = StreamDriver::prepare_named(
+        let owner = StreamDriver::prepare_with_name(
             ClientStream,
             "stdio",
             reader,
@@ -70,7 +70,7 @@ fn should_release_unstarted_pipes_even_with_retained_handles() {
         peer.write_all(&[0x80]).await.unwrap();
         peer.shutdown().await.unwrap();
         assert!(
-            timeout(SETTLE_DELAY, clone.driver().disconnect_event())
+            timeout(SETTLE_DELAY, clone.driver().await_disconnect())
                 .await
                 .is_err()
         );
@@ -123,7 +123,7 @@ fn should_refuse_a_second_write_without_retaining_its_bytes() {
         tokio::task::yield_now().await;
         assert!(matches!(
             driver.submit(OutboundRecord::from(vec![3]), 2),
-            Submission::Failed(ErrorCode::Overload)
+            Submission::Failure(ErrorCode::Overload)
         ));
         assert_eq!(driver.queued_bytes(), 3);
 
@@ -147,7 +147,7 @@ fn should_report_a_truncated_length_prefix_as_framing_failure() {
                 .start()
                 .unwrap();
 
-        timeout(DEADLINE, transport.driver().disconnect_event())
+        timeout(DEADLINE, transport.driver().await_disconnect())
             .await
             .unwrap();
         assert_eq!(

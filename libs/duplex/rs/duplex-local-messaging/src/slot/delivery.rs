@@ -36,7 +36,7 @@ impl PortSlot {
         }
 
         if slot.batch.is_some() || slot.awaiting_ack {
-            return Err(PortError::Rejected(ErrorCode::Overload));
+            return Err(PortError::Rejection(ErrorCode::Overload));
         }
 
         slot.batch = Some(batch);

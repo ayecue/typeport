@@ -11,7 +11,7 @@ use duplex_scheduler::Clock;
 use duplex_test_support::ManualScheduler;
 use duplex_test_support::fixtures::calculator_client;
 use duplex_test_support::future::Executor;
-use duplex_transport::{Driver, Mixed, TransportOptions};
+use duplex_transport::{ClientProviderPair, Driver, TransportOptions};
 use duplex_transport_worker::{MemoryDriver, MemoryPair};
 
 use crate::support::local::{ClientEnd, LocalPair, ProviderEnd};
@@ -26,7 +26,7 @@ fn should_limit_each_end_to_the_roles_of_its_attachment() {
     assert!(provider.supports(Role::Provider, Capabilities::PERSISTENT));
     assert!(!provider.contains(Capabilities::CLIENT));
     assert_eq!(
-        MemoryDriver::<ManualScheduler, Mixed<ClientWorker, ProviderWorker>>::CAPABILITIES,
+        MemoryDriver::<ManualScheduler, ClientProviderPair<ClientWorker, ProviderWorker>>::CAPABILITIES,
         Capabilities::DUPLEX
     );
 }
@@ -57,8 +57,8 @@ fn should_run_both_roles_on_one_pair_with_mixed_attachments() {
     let (scheduler, queue) = LocalPair::create_scheduler();
     let (first, second) = MemoryPair::new(
         scheduler,
-        Mixed::new(ClientWorker, ProviderWorker),
-        Mixed::new(ClientWorker, ProviderWorker),
+        ClientProviderPair::new(ClientWorker, ProviderWorker),
+        ClientProviderPair::new(ClientWorker, ProviderWorker),
     )
     .prepare(TransportOptions::default(), TransportOptions::default());
     let first_provider = LocalPair::listen(first.transport());

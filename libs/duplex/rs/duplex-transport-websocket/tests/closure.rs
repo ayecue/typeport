@@ -29,7 +29,7 @@ fn should_distinguish_an_orderly_close_from_a_lost_connection() {
             }
 
             drop(peer);
-            timeout(DEADLINE, transport.driver().disconnect_event())
+            timeout(DEADLINE, transport.driver().await_disconnect())
                 .await
                 .unwrap();
             assert_eq!(

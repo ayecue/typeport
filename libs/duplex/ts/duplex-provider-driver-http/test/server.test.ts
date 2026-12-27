@@ -1,3 +1,4 @@
+import { Downstream } from '@typeport/duplex-transport-http';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
@@ -11,7 +12,7 @@ import { serveCalculator } from './support/calculator.js';
 import { createBody, post, startServer } from './support/server.js';
 
 describe('HttpServer', () => {
-  it('should_reject_invalid_http_server_options_before_listening', async () => {
+  it('should reject invalid HTTP server options before listening', async () => {
     const invalid: Partial<HttpOptions>[] = [
       { path: 'duplex' },
       { path: '/a?b' },
@@ -22,17 +23,17 @@ describe('HttpServer', () => {
       { maxBody: 0 },
       { maxBacklog: 1.5 },
       { preflightMaxAge: -1 },
-      { downstream: 'mixed' as 'stream' }
+      { downstream: 'mixed' as unknown as Downstream }
     ];
 
     for (const options of invalid)
       await expect(
-        HttpServer.listen({ downstream: 'stream', configure: serveCalculator, ...options })
+        HttpServer.listen({ downstream: Downstream.Stream, configure: serveCalculator, ...options })
       ).rejects.toThrow();
   });
 
-  it('should_limit_request_bodies_and_transport_count', async () => {
-    const { server, url } = await startServer('stream', { maxBody: 8, maxTransports: 1 });
+  it('should limit request bodies and transport count', async () => {
+    const { server, url } = await startServer(Downstream.Stream, { maxBody: 8, maxTransports: 1 });
 
     expect((await post(url, new Uint8Array(9))).status).toBe(413);
     expect(server.size).toBe(0);
@@ -54,12 +55,12 @@ describe('HttpServer', () => {
     expect(server.size).toBe(1);
   });
 
-  it('should_refuse_and_release_transports_on_configuration_failure', async () => {
+  it('should refuse and release transports on configuration failure', async () => {
     const transports: Transport[] = [];
     const failure = new Error('configure');
     const report = vi.fn(() => true);
     const handler = new HttpHandler({
-      downstream: 'stream',
+      downstream: Downstream.Stream,
       configure: (transport) => {
         transports.push(transport);
         serveCalculator(transport);
@@ -83,11 +84,11 @@ describe('HttpServer', () => {
     server.closeAllConnections();
   });
 
-  it('should_reject_async_configuration_and_dispose_the_late_scope', async () => {
+  it('should reject async configuration and dispose the late scope', async () => {
     const dispose = vi.fn();
     const report = vi.fn(() => true);
     const handler = new HttpHandler({
-      downstream: 'stream',
+      downstream: Downstream.Stream,
       configure: (async () => ({ dispose })) as unknown as HttpOptions['configure']
     });
 
@@ -107,10 +108,10 @@ describe('HttpServer', () => {
     server.closeAllConnections();
   });
 
-  it('should_report_a_rejected_async_configuration_once', async () => {
+  it('should report a rejected async configuration once', async () => {
     const report = vi.fn(() => true);
     const handler = new HttpHandler({
-      downstream: 'stream',
+      downstream: Downstream.Stream,
       configure: (() => Promise.reject(new Error('late'))) as unknown as HttpOptions['configure']
     });
 
@@ -129,7 +130,7 @@ describe('HttpServer', () => {
     server.closeAllConnections();
   });
 
-  it.each([false, true])('should_report_a_late_disposer_failure_once_with_async_rejection_%s', async (rejects) => {
+  it.each([false, true])('should report a late disposer failure once with async rejection %s', async (rejects) => {
     const failure = new Error('late cleanup');
     const report = vi.fn(() => true);
     const configure = async () => ({
@@ -139,7 +140,7 @@ describe('HttpServer', () => {
       }
     });
     const handler = new HttpHandler({
-      downstream: 'stream',
+      downstream: Downstream.Stream,
       configure: configure as unknown as HttpOptions['configure']
     });
 
@@ -158,11 +159,11 @@ describe('HttpServer', () => {
     server.closeAllConnections();
   });
 
-  it.each([false, true])('should_report_a_scope_disposal_failure_once_with_async_rejection_%s', async (rejects) => {
+  it.each([false, true])('should report a scope disposal failure once with async rejection %s', async (rejects) => {
     const failure = new Error('cleanup');
     const report = vi.fn(() => true);
     const handler = new HttpHandler({
-      downstream: 'stream',
+      downstream: Downstream.Stream,
       configure: () => ({
         dispose() {
           if (rejects) return Promise.reject(failure);
@@ -189,9 +190,9 @@ describe('HttpServer', () => {
     server.closeAllConnections();
   });
 
-  it('should_end_idle_transports_and_dispose_their_scopes', async () => {
+  it('should end idle transports and dispose their scopes', async () => {
     const dispose = vi.fn();
-    const { server, url } = await startServer('stream', { idleTimeout: 10, configure: () => ({ dispose }) });
+    const { server, url } = await startServer(Downstream.Stream, { idleTimeout: 10, configure: () => ({ dispose }) });
 
     await post(url);
     expect(server.size).toBe(1);
@@ -199,8 +200,12 @@ describe('HttpServer', () => {
     expect(server.size).toBe(0);
   });
 
-  it('should_keep_streaming_transports_alive_with_heartbeats', async () => {
-    const { server, url } = await startServer('stream', { idleTimeout: 10, heartbeat: 20, configure: () => {} });
+  it('should keep streaming transports alive with heartbeats', async () => {
+    const { server, url } = await startServer(Downstream.Stream, {
+      idleTimeout: 10,
+      heartbeat: 20,
+      configure: () => {}
+    });
     const id = (await post(url)).headers.get('duplex-transport')!;
     const response = await fetch(`${url}/stream`, { headers: { 'duplex-transport': id } });
     const reader = response.body!.getReader();
@@ -212,8 +217,8 @@ describe('HttpServer', () => {
     await vi.waitFor(() => expect(server.size).toBe(0), 3_000);
   });
 
-  it('should_return_an_empty_body_for_idle_polls', async () => {
-    const { url } = await startServer('long-poll', { pollTimeout: 10, configure: () => {} });
+  it('should return an empty body for idle polls', async () => {
+    const { url } = await startServer(Downstream.LongPoll, { pollTimeout: 10, configure: () => {} });
     const id = (await post(url)).headers.get('duplex-transport')!;
     const poll = await fetch(url, { headers: { 'duplex-transport': id } });
 
@@ -221,38 +226,38 @@ describe('HttpServer', () => {
     expect(poll.headers.has('content-length')).toBe(false);
   });
 
-  it('should_hold_posts_while_transport_reads_are_paused', async () => {
+  it('should hold posts while transport reads are paused', async () => {
     let transport!: Transport;
-    const { url } = await startServer('stream', { configure: (created) => void (transport = created) });
+    const { url } = await startServer(Downstream.Stream, { configure: (created) => void (transport = created) });
     const id = (await post(url)).headers.get('duplex-transport')!;
     const finish = vi.fn();
 
-    transport.pauseReading();
+    transport.pause();
 
     const response = post(url, createBody(), { 'duplex-transport': id }).then(finish);
 
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(finish).not.toHaveBeenCalled();
-    transport.resumeReading();
+    transport.resume();
     await response;
     expect(finish).toHaveBeenCalledTimes(1);
   });
 
-  it('should_accept_standalone_acknowledgements_while_reads_are_paused', async () => {
+  it('should accept standalone acknowledgements while reads are paused', async () => {
     let transport!: Transport;
-    const { url } = await startServer('stream', { configure: (created) => void (transport = created) });
+    const { url } = await startServer(Downstream.Stream, { configure: (created) => void (transport = created) });
     const id = (await post(url)).headers.get('duplex-transport')!;
 
-    transport.pauseReading();
+    transport.pause();
     expect((await post(url, new Uint8Array(0), { 'duplex-transport': id })).status).toBe(204);
-    transport.resumeReading();
+    transport.resume();
   });
 
-  it('should_end_the_transport_if_the_first_response_never_arrives', async () => {
+  it('should end the transport if the first response never arrives', async () => {
     const dispose = vi.fn();
-    const { server, url } = await startServer('stream', {
+    const { server, url } = await startServer(Downstream.Stream, {
       configure: (transport) => {
-        transport.pauseReading();
+        transport.pause();
 
         return { dispose };
       }
@@ -267,9 +272,9 @@ describe('HttpServer', () => {
     expect(server.size).toBe(0);
   });
 
-  it('should_disconnect_all_transports_on_server_close', async () => {
+  it('should disconnect all transports on server close', async () => {
     const dispose = vi.fn();
-    const { server, url } = await startServer('events', { configure: () => ({ dispose }) });
+    const { server, url } = await startServer(Downstream.Events, { configure: () => ({ dispose }) });
 
     await post(url);
     await Promise.all([server.close(), server.close()]);

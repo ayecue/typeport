@@ -1,7 +1,7 @@
 export { ClientSnapshotBinding } from './binding.js';
-export { ClientSnapshots } from './offers.js';
+export { ClientSnapshotBinder } from './binder.js';
 export {
-  Snapshots,
+  SnapshotStrategy,
   type SnapshotOptions,
   type SnapshotLimits,
   type SnapshotStats

@@ -11,8 +11,8 @@ internal sealed class BatchSender
     private enum State
     {
         Idle,
-        Preparing,
-        Submitting,
+        InFlight,
+        Send,
         Pending,
     }
 
@@ -53,8 +53,8 @@ internal sealed class BatchSender
 
     public bool IsActive { get; private set; }
 
-    // Keep the write visible to the terminal metrics snapshot until the writer is cleared.
-    public bool IsPending => state is State.Submitting or State.Pending;
+    // Retain this write for the terminal metrics snapshot until the writer is cleared.
+    public bool IsPending => state is State.Send or State.Pending;
 
     public bool HasPendingOutput => state != State.Idle || handshake != null;
 
@@ -96,17 +96,17 @@ internal sealed class BatchSender
 
     private RecordCapacity? GetRecordCapacity()
     {
-        if (driver is not IRecordCapacity bounded)
+        if (driver is not IRecordCapacity capacity)
             return null;
-        var pending = handshake;
+        var priorHandshake = handshake;
         var depth = CallbackScope.Depth;
         try
         {
-            return bounded.RecordCapacity;
+            return capacity.RecordCapacity;
         }
         catch (Exception error) when (CallbackScope.Depth == depth && IsDriverError(error))
         {
-            if (state == State.Idle && handshake == pending && session.EndReason == null)
+            if (state == State.Idle && handshake == priorHandshake && session.EndReason == null)
                 disconnect(ErrorCode.ConnectionLoss, FailureCategory.Write);
             return null;
         }
@@ -130,17 +130,20 @@ internal sealed class BatchSender
         // A peer may reply synchronously, before Submit returns or its write completes.
         while (IsActive && state == State.Idle && handshake != null && session.EndReason == null)
         {
-            var pending = handshake;
+            var priorHandshake = handshake;
             var capacity = GetRecordCapacity();
-            if (handshake != pending || session.EndReason != null)
+            if (handshake != priorHandshake || session.EndReason != null)
                 return;
-            if (capacity is RecordCapacity limit && RequiresWait(pending.Bytes.Length, limit))
+            if (
+                capacity is RecordCapacity limit
+                && RequiresWait(priorHandshake.Bytes.Length, limit)
+            )
             {
                 requestCapacity?.Invoke();
                 return;
             }
             handshake = null;
-            Submit(pending.Bytes);
+            Submit(priorHandshake.Bytes);
         }
     }
 
@@ -152,7 +155,7 @@ internal sealed class BatchSender
     {
         if (!IsActive || HasPendingOutput || session.EndReason != null)
             return;
-        state = State.Preparing;
+        state = State.InFlight;
         try
         {
             var record = Seal(batch);
@@ -167,7 +170,7 @@ internal sealed class BatchSender
         }
         finally
         {
-            if (state == State.Preparing)
+            if (state == State.InFlight)
                 state = State.Idle;
         }
         ResumeWrites();
@@ -183,7 +186,7 @@ internal sealed class BatchSender
         }
         catch
         {
-            // Egress has committed this batch. Even a nested exception leaves a gap in the record stream.
+            // Egress has committed this batch. Even a nested exception creates a gap in the record stream.
             try
             {
                 if (session.EndReason == null)
@@ -201,7 +204,7 @@ internal sealed class BatchSender
     {
         if (!tracked || session.EndReason != null || number != sequence)
             return;
-        if (state == State.Submitting)
+        if (state == State.Send)
         {
             // A synchronous failure returned by Submit takes precedence.
             earlyCompletion = true;
@@ -234,7 +237,7 @@ internal sealed class BatchSender
             sequence++;
         }
         earlyCompletion = false;
-        state = State.Submitting;
+        state = State.Send;
         try
         {
             metrics?.RecordSubmitted(record.Length);
@@ -243,7 +246,7 @@ internal sealed class BatchSender
             var result = SubmitToDriver(record);
             if (session.EndReason != null)
                 return;
-            if (result.Kind == SubmissionKind.Failed)
+            if (result.Kind == SubmissionKind.Failure)
             {
                 disconnect(result.Reason!.Value, result.Failure);
                 return;
@@ -267,7 +270,7 @@ internal sealed class BatchSender
         }
         finally
         {
-            if (state == State.Submitting)
+            if (state == State.Send)
                 state = State.Idle;
         }
     }

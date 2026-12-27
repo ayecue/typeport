@@ -1,8 +1,8 @@
 mod derive_set;
 pub(crate) mod names;
 
-use std::cell::RefCell;
-use std::collections::HashSet;
+use std::cell::OnceCell;
+use std::collections::HashMap;
 
 pub use derive_set::DeriveSet;
 use proc_macro2::{Literal, TokenStream};
@@ -35,7 +35,7 @@ pub struct RustTypeMapper<'s> {
     type_module: Option<&'s Path>,
     imports: Option<&'s ImportModuleTable>,
     runtime: &'s RuntimeImportTable,
-    path_names: RefCell<HashSet<&'s str>>,
+    derives: OnceCell<HashMap<&'s str, DeriveSet>>,
 }
 
 impl<'s> RustTypeMapper<'s> {
@@ -50,7 +50,7 @@ impl<'s> RustTypeMapper<'s> {
             type_module,
             imports: None,
             runtime,
-            path_names: RefCell::default(),
+            derives: OnceCell::new(),
         }
     }
 

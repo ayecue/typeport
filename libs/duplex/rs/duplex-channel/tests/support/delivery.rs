@@ -7,7 +7,7 @@ use std::time::Duration;
 use duplex_channel::{Channel, ChannelOptions, SendOptions};
 use duplex_client_strategy::{Delivery as _, Sender as _};
 use duplex_core::Role;
-use duplex_strategy_snapshot::{SnapshotLimits, SnapshotOptions, Snapshots};
+use duplex_strategy_snapshot::{SnapshotLimits, SnapshotOptions, SnapshotStrategy};
 use duplex_test_support::fixtures::tracking_client::{Event, Observer, Position};
 use duplex_test_support::fixtures::tracking_provider::{self, Status, Tracker};
 use duplex_test_support::{Memory, Recorder};
@@ -66,13 +66,13 @@ impl DeliveryFixture {
 
         queue.deliver();
         transport
-            .register_strategy(Snapshots::new(Self::LIMITS))
+            .register_strategy(SnapshotStrategy::new(Self::LIMITS))
             .unwrap();
 
         let updates = observer.sender().unwrap();
 
         updates
-            .bind_delivery::<Position, Snapshots>(Self::MANUAL)
+            .bind_delivery::<Position, SnapshotStrategy>(Self::MANUAL)
             .unwrap();
         queue.defer_completion(Role::Client);
 
@@ -92,7 +92,7 @@ impl DeliveryFixture {
             send(index);
         }
 
-        updates.offer(&Self::create_position(1, "update")).unwrap();
+        updates.submit(&Self::create_position(1, "update")).unwrap();
         updates.flush_delivery().unwrap();
         for index in 5..55 {
             for _ in 0..2 {
@@ -114,7 +114,7 @@ impl DeliveryFixture {
 
         assert_eq!(
             transport
-                .delivery_stats::<Snapshots>()
+                .delivery_stats::<SnapshotStrategy>()
                 .unwrap()
                 .unwrap()
                 .committed,

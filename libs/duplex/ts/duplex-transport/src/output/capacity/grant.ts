@@ -1,5 +1,5 @@
 /** Grants each endpoint a turn in which it can write once. */
-export class WriteGrants {
+export class WriteTurnTracker {
   #turnCounter = 0;
   /** The turn counter when the current endpoint's turn began. Each turn can accept at most one write. */
   #turn: number | undefined;

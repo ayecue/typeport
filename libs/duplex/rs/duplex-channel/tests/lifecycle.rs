@@ -257,10 +257,10 @@ fn should_commit_ack_before_activation() {
                 .listen()
                 .unwrap();
 
-        channel.subscribe_open({
+        channel.subscribe_handshake({
             let events = Rc::clone(&events);
 
-            move |_| events.borrow_mut().push("onOpen".to_owned())
+            move |_| events.borrow_mut().push("onHandshake".to_owned())
         });
         channel.subscribe_ack({
             let events = Rc::clone(&events);
@@ -328,7 +328,7 @@ fn should_commit_ack_before_activation() {
         assert_eq!(driver.random_calls(), 1, "mode={mode}");
         assert_eq!(
             *events.borrow(),
-            ["onOpen", "Listen", "onAck", "Ack:7:1"],
+            ["onHandshake", "Listen", "onAck", "Ack:7:1"],
             "mode={mode}"
         );
 
@@ -344,12 +344,12 @@ fn should_commit_ack_before_activation() {
         assert_eq!(
             *events.borrow(),
             [
-                "onOpen",
+                "onHandshake",
                 "Listen",
                 "onAck",
                 "Ack:7:1",
                 "onClose:Denial",
-                "onOpen",
+                "onHandshake",
                 "Listen"
             ],
             "mode={mode}"
@@ -370,10 +370,10 @@ fn should_cancel_acceptance_on_disconnect() {
                 .listen()
                 .unwrap();
 
-        channel.subscribe_open({
+        channel.subscribe_handshake({
             let events = Rc::clone(&events);
 
-            move |_| events.borrow_mut().push("onOpen".to_owned())
+            move |_| events.borrow_mut().push("onHandshake".to_owned())
         });
         channel.subscribe_ack({
             let events = Rc::clone(&events);
@@ -406,7 +406,7 @@ fn should_cancel_acceptance_on_disconnect() {
         assert_eq!(channel.close_reason(), Some(ErrorCode::ConnectionLoss));
         assert_eq!(
             *events.borrow(),
-            ["onOpen", "Listen", "onClose:ConnectionLoss"]
+            ["onHandshake", "Listen", "onClose:ConnectionLoss"]
         );
     }
 
@@ -421,10 +421,10 @@ fn should_cancel_acceptance_on_disconnect() {
                 .listen()
                 .unwrap();
 
-        channel.subscribe_open({
+        channel.subscribe_handshake({
             let events = Rc::clone(&events);
 
-            move |_| events.borrow_mut().push("onOpen".to_owned())
+            move |_| events.borrow_mut().push("onHandshake".to_owned())
         });
         channel.subscribe_ack({
             let events = Rc::clone(&events);
@@ -464,7 +464,7 @@ fn should_cancel_acceptance_on_disconnect() {
         assert_eq!(channel.close_reason(), Some(ErrorCode::ClosedChannel));
         assert_eq!(
             *events.borrow(),
-            ["onOpen", "Listen", "onClose:ClosedChannel"]
+            ["onHandshake", "Listen", "onClose:ClosedChannel"]
         );
     }
 
@@ -479,10 +479,10 @@ fn should_cancel_acceptance_on_disconnect() {
                 .listen()
                 .unwrap();
 
-        channel.subscribe_open({
+        channel.subscribe_handshake({
             let events = Rc::clone(&events);
 
-            move |_| events.borrow_mut().push("onOpen".to_owned())
+            move |_| events.borrow_mut().push("onHandshake".to_owned())
         });
         channel.subscribe_ack({
             let events = Rc::clone(&events);
@@ -739,10 +739,10 @@ fn should_skip_listen_after_close() {
                 .unwrap(),
         );
 
-        channel.subscribe_open({
+        channel.subscribe_handshake({
             let events = Rc::clone(&events);
 
-            move |_| events.borrow_mut().push("onOpen".to_owned())
+            move |_| events.borrow_mut().push("onHandshake".to_owned())
         });
         channel.subscribe_ack({
             let events = Rc::clone(&events);
@@ -822,7 +822,7 @@ fn should_skip_listen_after_close() {
                 assert_eq!(
                     *events.borrow(),
                     [
-                        "onOpen",
+                        "onHandshake",
                         "Listen",
                         "onAck",
                         "Ack:7:1",
@@ -837,7 +837,7 @@ fn should_skip_listen_after_close() {
                 assert_eq!(
                     *events.borrow(),
                     [
-                        "onOpen",
+                        "onHandshake",
                         "Listen",
                         "onAck",
                         "Ack:7:1",
@@ -852,7 +852,7 @@ fn should_skip_listen_after_close() {
                 assert_eq!(
                     *events.borrow(),
                     [
-                        "onOpen",
+                        "onHandshake",
                         "Listen",
                         "onAck",
                         "Ack:7:1",
@@ -868,7 +868,7 @@ fn should_skip_listen_after_close() {
                 assert_eq!(
                     *events.borrow(),
                     [
-                        "onOpen",
+                        "onHandshake",
                         "Listen",
                         "onAck",
                         "Ack:7:1",
@@ -1215,7 +1215,6 @@ fn should_ignore_stale_close_work_when_connection_id_is_reused() {
         },
     );
 
-    // Queue Close(Denial) on session 1 (ConnectionId(1)): held behind the sibling's fragment mark.
     driver.receive_calculator(
         1,
         Frame::Close {
@@ -1235,7 +1234,6 @@ fn should_ignore_stale_close_work_when_connection_id_is_reused() {
     LifecycleDriver::drain_tasks(&clock);
     assert_eq!(channel.connection(), Some(ConnectionId::FIRST));
 
-    // Queue notification "s2" + Close(ClosedChannel) on session 2 (held behind Work::Close(token_1)!).
     driver.receive_slice(
         Calculation::CHANNEL_ID,
         Role::Client,
@@ -2147,7 +2145,7 @@ fn should_advertise_the_listener_after_an_incompatible_open_during_retirement() 
 
     let (starts, record) = Recorder::create();
 
-    channel.subscribe_open(move |_| record(()));
+    channel.subscribe_handshake(move |_| record(()));
     channel.subscribe_close({
         let transport = transport.clone();
 

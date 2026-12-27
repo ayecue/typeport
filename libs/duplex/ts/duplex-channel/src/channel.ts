@@ -70,18 +70,18 @@ export abstract class Channel<
     policy: SendPolicy<IMessage>,
     routers: readonly MessageRouter<P, L>[] = []
   ) {
-    const role: Role = peer;
+    const localRole: Role = peer;
 
-    if (connectionRole.role !== role)
-      throw new TypeError(`role mismatch for "${protocol.channel}": expected ${role}, got ${connectionRole.role}`);
-    Channel.checkSupport(transport.driver, protocol, role);
+    if (connectionRole.role !== localRole)
+      throw new TypeError(`role mismatch for "${protocol.channel}": expected ${localRole}, got ${connectionRole.role}`);
+    Channel.checkSupport(transport.driver, protocol, localRole);
     if (routers.length > 0) this.#routerChain.add(routers);
 
     this.closeEvent = this.#events.closeEvent;
     this.#endpoint = new ChannelEndpoint(
       this,
       protocol,
-      role,
+      localRole,
       transport,
       settings,
       policy,
@@ -132,7 +132,7 @@ export abstract class Channel<
     return this;
   }
 
-  subscribeOpen(hook: Callback<[StateOf<State, ConnectionStateKind.Init>]>): Disposable {
+  subscribeHandshake(hook: Callback<[StateOf<State, ConnectionStateKind.Init>]>): Disposable {
     return this.#events.subscribeState(ConnectionStateKind.Init, hook);
   }
 
@@ -181,8 +181,8 @@ export abstract class Channel<
     this.#endpoint.delivery.bind(type, strategy, options);
   }
 
-  offerDelivery(message: InstanceType<SnapshotType<P, L>>): DeliveryStatus {
-    return this.#endpoint.delivery.offer(message);
+  submitDelivery(message: InstanceType<SnapshotType<P, L>>): DeliveryStatus {
+    return this.#endpoint.delivery.submit(message);
   }
 
   invalidateDelivery(type: SnapshotType<P, L>, key: number): boolean {

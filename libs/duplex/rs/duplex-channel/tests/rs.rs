@@ -46,7 +46,7 @@ fn should_generate_the_core_definition_for_the_rust_core() {
     GeneratedFixture::with_path(
         "core wire codec",
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../duplex-transport/src/wire/codec.generated.rs"),
+            .join("../duplex-transport/src/codec/codec.generated.rs"),
         "UPDATE_RS",
         "duplex-channel",
     )

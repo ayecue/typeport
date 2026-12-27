@@ -3,25 +3,19 @@ using Typeport.Typecast.Core.Envelope;
 using Typeport.Typecast.Json.Envelope;
 using Typeport.Typecast.Stream.Read;
 using Typeport.Typecast.Stream.Tests.Support;
+using static Typeport.Typecast.Stream.Tests.Support.RecordBufferFixture;
 using static Typeport.Typecast.Stream.Tests.Support.RecordStreamFixture;
 
 namespace Typeport.Typecast.Stream.Tests.Read;
 
 public class RecordBufferTests
 {
-    private const int ReadBytes = 64 * 1024;
-    private const int MaxRetainedBytes = 256 * 1024;
-    private const int MaxRecordBytes = 1024 * 1024;
-
-    private readonly BufferTracingEnvelope envelope = new(LengthEnvelope.Instance);
-    private readonly RecordStream stream;
-
-    public RecordBufferTests() => stream = new RecordStream(envelope, MaxRecordBytes);
-
     [Fact]
     public void should_limit_the_buffer_to_one_record_and_one_read()
     {
-        var records = ReadAll(EncloseAll(new byte[MaxRecordBytes]));
+        var envelope = new BufferTracingEnvelope(LengthEnvelope.Instance);
+        var stream = new RecordStream(envelope, MaxRecordBytes);
+        var records = ReadAll(stream, EncloseAll(new byte[MaxRecordBytes]));
 
         Assert.Equal(MaxRecordBytes, Assert.Single(records).Length);
         Assert.InRange(
@@ -34,7 +28,9 @@ public class RecordBufferTests
     [Fact]
     public void should_release_the_buffer_of_a_long_record_before_the_next_record()
     {
-        var records = ReadAll(EncloseAll(new byte[MaxRecordBytes], [1, 2], [3]));
+        var envelope = new BufferTracingEnvelope(LengthEnvelope.Instance);
+        var stream = new RecordStream(envelope, MaxRecordBytes);
+        var records = ReadAll(stream, EncloseAll(new byte[MaxRecordBytes], [1, 2], [3]));
 
         Assert.Equal([MaxRecordBytes, 2, 1], records.Select(record => record.Length));
         Assert.Equal([1, 2], records[1]);
@@ -56,17 +52,16 @@ public class RecordBufferTests
     }
 
     [Fact]
-    public void should_keep_the_buffer_of_repeated_records_up_to_the_retained_size()
+    public void should_reuse_the_buffer_of_repeated_records_up_to_the_retained_size()
     {
-        ReadAll(EncloseAll(new byte[200_000]));
+        var envelope = new BufferTracingEnvelope(LengthEnvelope.Instance);
+        var stream = new RecordStream(envelope, MaxRecordBytes);
+        ReadAll(stream, EncloseAll(new byte[200_000]));
         var size = envelope.BufferSizes[^1];
 
-        ReadAll(EncloseAll(new byte[200_000]));
+        ReadAll(stream, EncloseAll(new byte[200_000]));
 
         Assert.InRange(size, 200_000, MaxRetainedBytes);
         Assert.Equal(size, envelope.BufferSizes[^1]);
     }
-
-    private List<byte[]> ReadAll(byte[] input) =>
-        input.Chunk(ReadBytes).SelectMany(chunk => ReadRecords(stream, chunk)).ToList();
 }

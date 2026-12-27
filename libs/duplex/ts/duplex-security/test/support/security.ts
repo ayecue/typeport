@@ -20,7 +20,7 @@ export const SECURE_FIXTURES = [
 ];
 
 export const fixtures: Record<string, string> = JSON.parse(
-  readFileSync(join(inject('duplex'), 'fixtures/binary.json'), 'utf8')
+  readFileSync(join(inject('tests'), 'fixtures/binary.json'), 'utf8')
 );
 
 export function fillZeros(bytes: Uint8Array): void {

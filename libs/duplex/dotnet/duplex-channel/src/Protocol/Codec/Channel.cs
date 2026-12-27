@@ -47,35 +47,46 @@ internal sealed class ChannelCodec
             : (T)codec.DecodePayload(operations, reader)!;
     }
 
+    public PayloadOperations GetPayload(PayloadType type) => binding.GetPayload(type);
+
     public void WriteSegment<T>(
         FrameEncoder encoder,
         FrameKind kind,
         uint id,
         PayloadType? type,
         T value
+    ) =>
+        WriteBoundSegment(encoder, kind, id, type == null ? null : binding.GetPayload(type), value);
+
+    public void WriteBoundSegment<T>(
+        FrameEncoder encoder,
+        FrameKind kind,
+        uint id,
+        PayloadOperations? operations,
+        T value
     )
     {
-        var operations = type == null ? null : binding.GetPayload(type);
         try
         {
             encoder.WriteSegment(
                 kind,
                 id,
-                writer =>
+                (channel: this, operations, value),
+                static (state, writer) =>
                 {
-                    if (IsBinary && operations is PayloadOperations<T> typed)
-                        typed.WriteValue(value, writer);
-                    else if (operations != null)
-                        codec.EncodePayload(operations, value, writer);
+                    if (state.channel.IsBinary && state.operations is PayloadOperations<T> payload)
+                        payload.WriteValue(state.value, writer);
+                    else if (state.operations != null)
+                        state.channel.codec.EncodePayload(state.operations, state.value, writer);
                 }
             );
         }
         catch (Exception error)
         {
-            var converted = ChannelException.ConvertError(error);
-            if (converted == error)
+            var exception = ChannelException.ConvertError(error);
+            if (exception == error)
                 throw;
-            throw converted;
+            throw exception;
         }
     }
 }

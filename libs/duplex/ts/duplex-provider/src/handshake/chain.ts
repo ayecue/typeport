@@ -2,21 +2,22 @@ import { ChannelError } from '@typeport/duplex-transport';
 import { ErrorCode } from '@typeport/duplex-core';
 import type { NextHandler } from '@typeport/duplex-channel';
 
-export interface OpenHandler<Open, Ack> {
-  routeOpen(open: Open, next: NextHandler<Ack>): Ack | Promise<Ack>;
+export interface HandshakeHandler<Open, Ack> {
+  routeHandshake(open: Open, next: NextHandler<Ack>): Ack | Promise<Ack>;
 }
 
-export class OpenHandlerChain {
-  readonly #handlers: readonly OpenHandler<unknown, unknown>[];
+export class HandshakeHandlerChain {
+  readonly #handlers: readonly HandshakeHandler<unknown, unknown>[];
 
-  constructor(handlers: readonly OpenHandler<unknown, unknown>[] = []) {
+  constructor(handlers: readonly HandshakeHandler<unknown, unknown>[] = []) {
     this.#handlers = [...handlers];
     for (const handler of this.#handlers) {
-      if (typeof handler?.routeOpen !== 'function') throw new TypeError('opening handlers must implement routeOpen');
+      if (typeof handler?.routeHandshake !== 'function')
+        throw new TypeError('handshake handlers must implement routeHandshake');
     }
   }
 
-  routeOpen(open: unknown): Promise<unknown> {
+  routeHandshake(open: unknown): Promise<unknown> {
     return this.#routeAt(0, open);
   }
 
@@ -25,7 +26,7 @@ export class OpenHandlerChain {
 
     if (handler === undefined) return Promise.reject(ChannelError.reject(ErrorCode.UnhandledMessage));
 
-    return OpenHandlerChain.#toPromise(() => handler.routeOpen(open, () => this.#routeAt(index + 1, open)));
+    return HandshakeHandlerChain.#toPromise(() => handler.routeHandshake(open, () => this.#routeAt(index + 1, open)));
   }
 
   static #toPromise<T>(run: () => T | Promise<T>): Promise<T> {

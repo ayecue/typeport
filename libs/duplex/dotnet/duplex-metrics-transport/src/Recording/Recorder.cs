@@ -24,10 +24,10 @@ internal sealed class TransportRecorder : ITransportObserver
     {
         this.access = access;
         counters = new TransportCounters(tracksCompletion, reportsFailures);
-        Reader = new MetricsReader(this);
+        Reader = new TransportMetricsReader(this);
     }
 
-    public MetricsReader Reader { get; }
+    public TransportMetricsReader Reader { get; }
 
     public TransportMetrics Read()
     {
@@ -35,11 +35,11 @@ internal sealed class TransportRecorder : ITransportObserver
             return sample;
         access.Owner.Verify();
         // Another thread passes the check as soon as the end is published.
-        if (final is TransportMetrics ended)
-            return ended;
+        if (final is TransportMetrics finalMetrics)
+            return finalMetrics;
         if (snapshot != null)
             return Create(
-                access.Owner.IsAlive ? TransportPhase.Ending : TransportPhase.Detached,
+                access.Owner.IsAlive ? TransportPhase.EndTransition : TransportPhase.Detached,
                 snapshot
             );
         return access.Read(false) is { } occupancy
@@ -79,7 +79,7 @@ internal sealed class TransportRecorder : ITransportObserver
             counters.AddSubmissionFailure();
     }
 
-    public void FinishEnd() => final = Create(TransportPhase.Ended, snapshot);
+    public void FinishEnd() => final = Create(TransportPhase.End, snapshot);
 
     private TransportMetrics Create(TransportPhase phase, TransportGauges? gauges) =>
         new TransportMetrics(phase, counters, gauges, endReason, failure);

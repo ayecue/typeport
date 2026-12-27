@@ -1,7 +1,7 @@
 {
   "name": "@typeport/duplex-client",
   "version": "1.0.0",
-  "description": "Client channels for duplex protocols: opening, retries, Ack checks and refusal classification over @typeport/duplex-core",
+  "description": "Client channels for duplex protocols: handshakes, retries, Ack checks and refusal classification over @typeport/duplex-core",
   "license": "MIT",
   "repository": {
     "type": "git",

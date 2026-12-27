@@ -18,10 +18,10 @@ internal sealed class ResponseTerminal : WriteWork
     {
         try
         {
-            if (result is ICallResult declared)
+            if (result is ICallResult callResult)
             {
-                failure = declared.IsFailure;
-                value = declared.Payload;
+                failure = callResult.IsFailure;
+                value = callResult.Payload;
             }
             else
                 value = result;

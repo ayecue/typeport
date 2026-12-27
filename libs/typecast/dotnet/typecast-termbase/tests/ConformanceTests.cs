@@ -7,7 +7,7 @@ namespace Typeport.Typecast.Termbase.Tests;
 public class ConformanceTest
 {
     [Fact]
-    public void ShouldReadTheRustFixtureAndWriteTheIdenticalText()
+    public void should_read_the_rust_fixture_and_write_the_identical_text()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Scene.termbase");
         var text = File.ReadAllText(path);
@@ -36,7 +36,7 @@ public class ConformanceTest
     }
 
     [Fact]
-    public void ShouldNameTheVariantAndFieldPathOfAFailingValue()
+    public void should_name_the_variant_and_field_path_of_a_failing_value()
     {
         var error = Assert.Throws<FieldException>(() => Decode(ShapeCodec.Read, "2,1,2.5,2|hi"));
 

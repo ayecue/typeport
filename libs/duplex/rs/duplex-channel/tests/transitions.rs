@@ -17,7 +17,7 @@ use crate::support::lifecycle::{LifecycleDriver, MAX_BUFFERED_BYTES};
 fn should_observe_installation_before_disconnect_inside_ack_submission() {
     let options = TransportOptions::new()
         .with_metrics()
-        .with_logging(duplex_event_log::LogLevel::Information, 16)
+        .with_logger(duplex_event_log::LogLevel::Information, 16)
         .unwrap();
     let (transport, clock) =
         LifecycleDriver::create_with_options(Rc::default(), Rc::default(), options);
@@ -63,7 +63,7 @@ fn should_observe_installation_before_disconnect_inside_ack_submission() {
         let last = channel.metrics().unwrap().read();
 
         assert_eq!((last.sessions_started, last.sessions_ended), (1, 1));
-        assert_eq!(last.state, duplex_metrics_channel::SampleState::Ended);
+        assert_eq!(last.state, duplex_metrics_channel::SampleState::End);
 
         let records = transport.metrics().unwrap().read();
 
@@ -83,7 +83,7 @@ fn should_observe_installation_before_disconnect_inside_ack_submission() {
 
         assert!(matches!(
             events.last().unwrap().kind,
-            EventKind::TransportEnded(_)
+            EventKind::TransportEnd(_)
         ));
 
         let local: Vec<_> = events
@@ -93,14 +93,14 @@ fn should_observe_installation_before_disconnect_inside_ack_submission() {
 
         assert_eq!(local.len(), 3);
         assert!(local.iter().all(|event| event.session == Some(1)));
-        assert!(matches!(local[0].kind, EventKind::SessionActivated { .. }));
+        assert!(matches!(local[0].kind, EventKind::SessionActivation { .. }));
         assert_eq!(
             local[1].kind,
-            EventKind::SessionEnded(ErrorCode::ConnectionLoss)
+            EventKind::SessionEnd(ErrorCode::ConnectionLoss)
         );
         assert_eq!(
             local[2].kind,
-            EventKind::ChannelClosed(ErrorCode::ConnectionLoss)
+            EventKind::ChannelClosure(ErrorCode::ConnectionLoss)
         );
     }
 }
@@ -109,7 +109,7 @@ fn should_observe_installation_before_disconnect_inside_ack_submission() {
 fn should_not_install_a_prepared_ack_after_close_or_count_late_capacity_signals() {
     let options = TransportOptions::new()
         .with_metrics()
-        .with_logging(duplex_event_log::LogLevel::Information, 8)
+        .with_logger(duplex_event_log::LogLevel::Information, 8)
         .unwrap();
     let (transport, clock) =
         LifecycleDriver::create_with_options(Rc::default(), Rc::default(), options);
@@ -148,8 +148,8 @@ fn should_not_install_a_prepared_ack_after_close_or_count_late_capacity_signals(
 
         assert_eq!((last.sessions_started, last.sessions_ended), (0, 0));
         assert_eq!(
-            last.gauges.unwrap().opening_state,
-            Ok(duplex_transport::OpeningState::PreparedAck)
+            last.gauges.unwrap().handshake_state,
+            Ok(duplex_transport::HandshakeState::Processing)
         );
 
         let last = transport.metrics().unwrap().read();
@@ -168,12 +168,12 @@ fn should_not_install_a_prepared_ack_after_close_or_count_late_capacity_signals(
         assert_eq!(events.len(), 2);
         assert_eq!(
             events[0].kind,
-            EventKind::ChannelClosed(ErrorCode::ConnectionLoss)
+            EventKind::ChannelClosure(ErrorCode::ConnectionLoss)
         );
         assert_eq!(
             events[0].phase,
-            Some(duplex_transport::OpeningState::PreparedAck)
+            Some(duplex_transport::HandshakeState::Processing)
         );
-        assert!(matches!(events[1].kind, EventKind::TransportEnded(_)));
+        assert!(matches!(events[1].kind, EventKind::TransportEnd(_)));
     }
 }

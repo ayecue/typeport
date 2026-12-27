@@ -4,12 +4,12 @@ using Typeport.Duplex.TestSupport;
 
 namespace Typeport.Duplex.Tests.Pressure;
 
-public abstract class CapacityRetrySetup
+internal sealed class CapacityRetrySetup
 {
-    private protected readonly Hub hub;
-    private protected long now;
+    internal readonly Hub hub;
+    internal long now;
 
-    private protected CapacityRetrySetup() => hub = new Hub(() => now);
+    internal CapacityRetrySetup() => hub = new Hub(() => now);
 
     private sealed class Endpoint : IEndpoint
     {
@@ -25,7 +25,7 @@ public abstract class CapacityRetrySetup
         public void Close(ErrorCode reason) => Assert.Fail();
     }
 
-    private protected static CapacityRetry CreateRetry(Hub hub)
+    internal static CapacityRetry CreateRetry(Hub hub)
     {
         var owner = Transport.Prepare(hub, new MemoryDriver());
         var route = new EndpointRoute(owner.Transport, 1, Role.Client, Capabilities.None);

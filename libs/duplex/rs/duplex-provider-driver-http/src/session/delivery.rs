@@ -30,16 +30,16 @@ impl Session {
     }
 
     pub(crate) fn acknowledge(&self, sequence: u64) {
-        let released = {
+        let did_release = {
             let mut backlog = self.backlog.borrow_mut();
-            let released = backlog.acknowledge(sequence);
+            let did_release = backlog.acknowledge(sequence);
 
             backlog.record_handoff(sequence);
 
-            released
+            did_release
         };
 
-        if released {
+        if did_release {
             self.resume_writes();
         }
     }
@@ -96,7 +96,7 @@ impl Session {
             }
 
             // A poll opened before a POST response cannot acknowledge that response.
-            let wake_at = if can_respond && self.backlog().needs_acknowledgement(last_response) {
+            let wake_at = if can_respond && self.backlog().requires_ack(last_response) {
                 let release = self.next_poll_release.get();
 
                 if now >= release {
@@ -114,7 +114,7 @@ impl Session {
         }
     }
 
-    pub(crate) async fn wait_for_input(&self) {
+    pub(crate) async fn await_input(&self) {
         if self.read_gate.is_paused() && self.backlog().has_retained_records() {
             self.batch_signal.notify_waiters();
         }
@@ -123,10 +123,10 @@ impl Session {
     }
 
     // The client serializes POSTs. A fresh GET can acknowledge records while a POST waits.
-    pub(crate) fn should_release_stream(&self, last_batch: u64) -> bool {
+    pub(crate) fn should_end_stream(&self, last_batch: u64) -> bool {
         self.post_count.get() != 0
             && self.read_gate.is_paused()
-            && self.backlog().needs_acknowledgement(last_batch)
+            && self.backlog().requires_ack(last_batch)
     }
 
     pub(crate) async fn open_record_stream(&self, last_batch: u64, heartbeat: &mut time::Interval) {
@@ -135,7 +135,7 @@ impl Session {
         if self.ended.get()
             || self.backlog.borrow().is_overloaded()
             || self.backlog.borrow().has_pending_records(last_batch)
-            || self.should_release_stream(last_batch)
+            || self.should_end_stream(last_batch)
         {
             return;
         }

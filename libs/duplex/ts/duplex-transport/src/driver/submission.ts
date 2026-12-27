@@ -1,3 +1,4 @@
+import { FailureCategory } from '../monitoring/events.js';
 import type { ErrorCode } from '@typeport/duplex-core';
 
 export enum WriteCompletion {
@@ -9,13 +10,13 @@ export enum SubmissionKind {
   Complete,
   Pending,
   Untracked,
-  Failed
+  Failure
 }
 
 interface FailedSubmission {
-  readonly kind: SubmissionKind.Failed;
+  readonly kind: SubmissionKind.Failure;
   readonly reason: ErrorCode;
-  readonly failureCategory?: 'write';
+  readonly failureCategory?: FailureCategory.Write;
 }
 
 export type Submission =
@@ -29,8 +30,8 @@ export const Submission = {
   PENDING: Object.freeze({ kind: SubmissionKind.Pending as const }),
   UNTRACKED: Object.freeze({ kind: SubmissionKind.Untracked as const }),
 
-  /** Supply 'write' only when the write itself failed, never for a refusal or a closed peer. */
-  fail(reason: ErrorCode, failureCategory?: 'write'): FailedSubmission {
-    return { kind: SubmissionKind.Failed, reason, failureCategory };
+  /** Supply FailureCategory.Write only when the write itself failed, never for a refusal or a closed peer. */
+  fail(reason: ErrorCode, failureCategory?: FailureCategory.Write): FailedSubmission {
+    return { kind: SubmissionKind.Failure, reason, failureCategory };
   }
 } as const;

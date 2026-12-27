@@ -1,11 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const loadCodec = async (hasNodeBuffer: boolean) => {
-  vi.resetModules();
-  if (!hasNodeBuffer) vi.stubGlobal('Buffer', undefined);
-
-  return import('../../src/encoding/base64.js');
-};
+import { loadCodec } from '../support/base64.js';
 
 describe('base64', () => {
   afterEach(() => {

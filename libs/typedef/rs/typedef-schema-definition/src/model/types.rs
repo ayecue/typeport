@@ -242,7 +242,7 @@ impl TypeRef {
         matches!(self, Self::Nullable(_))
     }
 
-    /// Whether a constant has the required value type, independent of wire encoding and bounds.
+    /// Whether a constant has the required value type, independent of encoding and bounds.
     #[must_use]
     pub fn is_same_type(&self, other: &Self) -> bool {
         match (self, other) {

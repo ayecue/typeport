@@ -1,7 +1,7 @@
 import { Role } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { Relay } from '@typeport/duplex-relay';
-import { Snapshots } from '@typeport/duplex-strategy-snapshot';
+import { SnapshotStrategy } from '@typeport/duplex-strategy-snapshot';
 import { expect } from 'vitest';
 
 import { Position } from '../../tracking.client.generated.js';
@@ -26,16 +26,16 @@ export function createTwoSliceBatch(): Uint8Array {
 export async function createRelay(room: number) {
   const { driver, transport, observer } = await createObserver();
   const limits = { keys: 5, bytes: LIMIT - 1, updateBytes: 4 * 1024 * 1024 };
-  const getPendingBytes = () => transport.getDeliveryStats(Snapshots)!.pendingBytes;
-  const offer = (entityId: number, text: string) => observer.offerDelivery(new Position({ entityId, text }));
+  const getPendingBytes = () => transport.getDeliveryStats(SnapshotStrategy)!.pendingBytes;
+  const submit = (entityId: number, text: string) => observer.submitDelivery(new Position({ entityId, text }));
 
-  transport.registerStrategy(new Snapshots(limits));
-  observer.bindDelivery(Position, Snapshots, { limits, maxAge: 60_000 });
-  for (let id = 1; id <= 4; id++) offer(id, LARGE_TEXT);
+  transport.registerStrategy(new SnapshotStrategy(limits));
+  observer.bindDelivery(Position, SnapshotStrategy, { limits, maxAge: 60_000 });
+  for (let id = 1; id <= 4; id++) submit(id, LARGE_TEXT);
 
   const usedBytes = getPendingBytes();
 
-  offer(5, 'y'.repeat(LIMIT - usedBytes - room - (usedBytes / 4 - LARGE_TEXT.length)));
+  submit(5, 'y'.repeat(LIMIT - usedBytes - room - (usedBytes / 4 - LARGE_TEXT.length)));
   expect(getPendingBytes()).toBe(LIMIT - room);
 
   const relay = Relay.attach(transport, RELAY_CHANNEL_ID, Role.Provider);

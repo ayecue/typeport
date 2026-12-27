@@ -16,7 +16,7 @@ export interface SessionDefinition {
 }
 
 /** Every operation of a scope returns false once its phase ended. */
-export interface OpeningScope {
+export interface HandshakeScope {
   readonly session: undefined;
   readonly isCurrent: boolean;
   readonly pendingControl: HandshakeControl | undefined;
@@ -55,7 +55,7 @@ export interface AttemptScope {
   requestCapacity(): void;
   createRandomBytes(): Uint8Array;
   createCompletion<T>(onComplete: (outcome: T) => void): AttemptCompletion<T> | undefined;
-  /** Returns false without capacity, which leaves the attempt current, or once the attempt ended. */
+  /** Returns false without capacity, with the attempt still current, or once the attempt ended. */
   tryInstall(ack: AckControl, session: SessionDefinition): boolean;
   finish(refuse: RefuseControl): boolean;
 }

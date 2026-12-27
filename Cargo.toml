@@ -1,6 +1,15 @@
 [workspace]
 resolver = "3"
-members = ["apps/cli", "examples/*", "libs/generator/*", "libs/typedef/rs/*", "libs/typecast/rs/*", "libs/duplex/rs/*"]
+members = [
+    "apps/cli",
+    "bench/*/rs",
+    "examples/*",
+    "libs/generator/*",
+    "libs/typedef/rs/*",
+    "libs/typecast/rs/*",
+    "libs/duplex/rs/*",
+    "tests/*/rs",
+]
 
 [workspace.package]
 version = "1.0.0"
@@ -44,6 +53,7 @@ duplex-metrics-channel = { version = "1.0.0", path = "libs/duplex/rs/duplex-metr
 duplex-metrics-transport = { version = "1.0.0", path = "libs/duplex/rs/duplex-metrics-transport" }
 duplex-protocol = { version = "1.0.0", path = "libs/duplex/rs/duplex-protocol" }
 duplex-provider = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider" }
+duplex-provider-driver-stream = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider-driver-stream" }
 duplex-rs = { version = "1.0.0", path = "libs/duplex/rs/duplex-rs" }
 duplex-scheduler = { version = "1.0.0", path = "libs/duplex/rs/duplex-scheduler" }
 duplex-strategy = { version = "1.0.0", path = "libs/duplex/rs/duplex-strategy" }
@@ -153,6 +163,9 @@ debug = false
 [profile.release]
 lto = "fat"
 codegen-units = 1
+
+[profile.bench]
+debug = "line-tables-only"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

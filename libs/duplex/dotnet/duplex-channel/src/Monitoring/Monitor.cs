@@ -11,7 +11,7 @@ internal sealed class ChannelMonitor
     private readonly Role role;
     private readonly IGaugeSource<ChannelOccupancy> source;
     private readonly IRouteEvents? events;
-    private bool hasOpened;
+    private bool hasEstablishedSession;
     private bool hasSession;
     private Health health;
 
@@ -48,7 +48,7 @@ internal sealed class ChannelMonitor
 
     public void StartSession(VersionNumber core, VersionNumber protocol)
     {
-        hasOpened = true;
+        hasEstablishedSession = true;
         hasSession = true;
         health = Health.Healthy;
         using var scope = new ObservationScope(hub);
@@ -81,20 +81,20 @@ internal sealed class ChannelMonitor
             events?.RecordRecovery();
     }
 
-    public void HandleOpeningFailure(OpeningState state, ErrorCode? reason)
+    public void HandleHandshakeFailure(HandshakeState state, ErrorCode? reason)
     {
         using var scope = new ObservationScope(hub);
-        events?.RecordOpeningFailure(state, reason);
+        events?.RecordHandshakeFailure(state, reason);
     }
 
-    public void HandleRefusal(OpeningState state, ErrorCode reason)
+    public void HandleRefusal(HandshakeState state, ErrorCode reason)
     {
         using var scope = new ObservationScope(hub);
         events?.RecordRefusal(state, reason);
     }
 
     /// <summary>Requires the state before the cleanup.</summary>
-    public void BeginClose(ErrorCode reason, OpeningState state, bool isLocal, bool isRequested)
+    public void BeginClose(ErrorCode reason, HandshakeState state, bool isLocal, bool isRequested)
     {
         if (Observer != null)
         {
@@ -104,8 +104,8 @@ internal sealed class ChannelMonitor
         }
         // Cleanup can end the transport and with it the events, so both precede it.
         EndSession(reason);
-        if (role == Role.Client && !hasOpened && !isRequested)
-            HandleOpeningFailure(state, reason);
+        if (role == Role.Client && !hasEstablishedSession && !isRequested)
+            HandleHandshakeFailure(state, reason);
         else
         {
             using var scope = new ObservationScope(hub);

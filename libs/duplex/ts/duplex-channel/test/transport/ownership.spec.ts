@@ -1,8 +1,8 @@
 import { startTransport } from '../support/transport.js';
-import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
+import { SampleState, collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ErrorCode } from '@typeport/duplex-core';
+import { SecurityLevel, ErrorCode } from '@typeport/duplex-core';
 import { type Receiver, type SecurityFactory, type TransportOptions } from '@typeport/duplex-transport';
 import * as provider from '../calculator.provider.generated.js';
 import { NO_CHECKS, restoreMocksAndTimers, settle, zeroRandomValues } from '../support/channel.js';
@@ -15,7 +15,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('driver ownership during construction', () => {
-  it('should_release_the_driver_even_if_resuming_reads_at_shutdown_throws', () => {
+  it('should release the driver even if resuming reads at shutdown throws', () => {
     const driver = new IdleDriver();
     const transport = startTransport(driver);
     const failure = new Error('resume failed');
@@ -26,16 +26,16 @@ describe('driver ownership during construction', () => {
       replacement = tryCreateTransport(driver);
       throw failure;
     });
-    transport.pauseReading();
+    transport.pause();
     expect(() => driver.disconnect()).toThrow(failure);
     expect(replacement).toBeInstanceOf(TypeError);
     expect(startTransport(driver).endReason).toBeUndefined();
   });
 
-  it('should_fail_closed_when_the_security_factory_creates_a_second_transport', () => {
+  it('should fail closed when the security factory creates a second transport', () => {
     const driver = new ReentrantDriver();
     const security: SecurityFactory = {
-      level: 'encrypted',
+      level: SecurityLevel.Encrypted,
       signsBatches: false,
       batchOverhead: 0,
       createSession: () => {
@@ -52,8 +52,8 @@ describe('driver ownership during construction', () => {
     expect(startTransport(driver).endReason).toBeUndefined();
   });
 
-  it.each(['security', 'scheduler', 'metrics', 'logging'] as const)(
-    'should_own_the_driver_while_the_%s_option_is_read',
+  it.each(['security', 'scheduler', 'metrics', 'logger'] as const)(
+    'should own the driver while the %s option is read',
     (name) => {
       const driver = new ReentrantDriver();
       const nested: unknown[] = [];
@@ -73,15 +73,15 @@ describe('driver ownership during construction', () => {
     }
   );
 
-  it('should_own_the_driver_while_the_security_level_is_read', () => {
+  it('should own the driver while the security level is read', () => {
     const driver = new ReentrantDriver();
     const nested: unknown[] = [];
     const transport = startTransport(driver, {
       security: {
-        get level(): 'encrypted' {
+        get level(): SecurityLevel.Encrypted {
           nested.push(tryCreateTransport(driver));
 
-          return 'encrypted';
+          return SecurityLevel.Encrypted;
         },
         signsBatches: false,
         batchOverhead: 0,
@@ -94,7 +94,7 @@ describe('driver ownership during construction', () => {
     expect(driver.subscriptionCount).toBe(1);
   });
 
-  it('should_release_the_driver_when_reading_an_option_throws', () => {
+  it('should release the driver when reading an option throws', () => {
     const driver = new ReentrantDriver();
     const options: TransportOptions = {
       get scheduler(): never {
@@ -108,7 +108,7 @@ describe('driver ownership during construction', () => {
 });
 
 describe('driver ownership after a failed startup', () => {
-  it('should_ignore_the_driver_callbacks_of_a_failed_transport', () => {
+  it('should ignore the driver callbacks of a failed transport', () => {
     const driver = new IdleDriver();
     let staleReceiver!: Receiver;
 
@@ -119,7 +119,7 @@ describe('driver ownership after a failed startup', () => {
     });
 
     const security: SecurityFactory = {
-      level: 'encrypted',
+      level: SecurityLevel.Encrypted,
       signsBatches: false,
       batchOverhead: 0,
       createSession: () => new HandshakeSession()
@@ -130,7 +130,7 @@ describe('driver ownership after a failed startup', () => {
     expect(driver.postedBatches).toEqual([]);
   });
 
-  it('should_keep_the_startup_error_when_closing_the_subscription_also_fails', () => {
+  it('should keep the startup error when closing the subscription also fails', () => {
     const driver = new IdleDriver();
     const closeFailure = new Error('close failed');
     const { emit } = captureReportedErrors(closeFailure);
@@ -151,7 +151,7 @@ describe('driver ownership after a failed startup', () => {
 });
 
 describe('driver ownership during teardown', () => {
-  it('should_own_the_driver_until_an_interrupted_open_returns', () => {
+  it('should own the driver until an interrupted open returns', () => {
     const driver = new ReentrantDriver();
     const nested: unknown[] = [];
     const transport = startTransport(driver);
@@ -172,7 +172,7 @@ describe('driver ownership during teardown', () => {
     expect(startTransport(driver).endReason).toBeUndefined();
   });
 
-  it('should_close_every_channel_when_the_subscription_fails_to_close', async () => {
+  it('should close every channel when the subscription fails to close', async () => {
     const driver = new ReentrantDriver();
     const transport = startTransport(driver, { metrics: collectTransportMetrics });
     const calculator = new provider.CalculatorChannel(transport, NO_CHECKS);
@@ -184,11 +184,11 @@ describe('driver ownership during teardown', () => {
 
     expect(() => driver.disconnect()).toThrow('close failed');
     await expect(calculator.closeEvent).resolves.toBe(ErrorCode.ConnectionLoss);
-    expect(getTransportMetrics(transport)?.read().state).toBe('ended');
+    expect(getTransportMetrics(transport)?.read().state).toBe(SampleState.End);
     expect(startTransport(driver).endReason).toBeUndefined();
   });
 
-  it('should_close_a_channel_when_the_driver_fails_to_become_idle', async () => {
+  it('should close a channel when the driver fails to become idle', async () => {
     const driver = new IdleDriver();
     const transport = startTransport(driver);
     const calculator = new provider.CalculatorChannel(transport, NO_CHECKS);

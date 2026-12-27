@@ -48,3 +48,7 @@ impl RelayForwarder {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/connection.rs"]
+mod tests;

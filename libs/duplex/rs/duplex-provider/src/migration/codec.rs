@@ -71,3 +71,7 @@ impl<C: Codec, M: Migration<C>> MigrationStep for CodecMigration<M, C> {
         Migration::find_older_message(&self.0, receiver, type_id)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/codec.rs"]
+mod tests;

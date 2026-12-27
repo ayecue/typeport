@@ -1,23 +1,23 @@
 import { ConnectionStateKind, type ConnectionInit } from '@typeport/duplex-channel';
-import { FrameKind, type OpeningScope, type SessionScope } from '@typeport/duplex-channel/endpoint';
+import { FrameKind, type HandshakeScope, type SessionScope } from '@typeport/duplex-channel/endpoint';
 
-const LISTENING_ID = 0;
+const INIT_ID = 0;
 
 export class ProviderInit {
-  #waitingToListen: OpeningScope | undefined;
+  #pendingScope: HandshakeScope | undefined;
 
   get hasPendingOutput(): boolean {
-    return this.#waitingToListen !== undefined;
+    return this.#pendingScope !== undefined;
   }
 
   createInitialState(): ConnectionInit {
-    return { kind: ConnectionStateKind.Init, id: LISTENING_ID, reason: undefined };
+    return { kind: ConnectionStateKind.Init, id: INIT_ID, reason: undefined };
   }
 
-  start(scope: OpeningScope): void {
-    // An early refusal keeps the single handshake slot until it commits.
+  start(scope: HandshakeScope): void {
+    // An early refusal retains the single handshake slot until it commits.
     if (scope.pendingControl?.kind === FrameKind.Refuse) {
-      this.#waitingToListen = scope;
+      this.#pendingScope = scope;
 
       return;
     }
@@ -25,18 +25,18 @@ export class ProviderInit {
     scope.postControl({ kind: FrameKind.Listen });
   }
 
-  deferListen(scope: OpeningScope | SessionScope): void {
+  deferListen(scope: HandshakeScope | SessionScope): void {
     // The refusal can arrive while Listen itself awaits its first writer turn.
     if (scope.session !== undefined || scope.pendingControl?.kind !== FrameKind.Listen) return;
-    this.#waitingToListen = scope;
+    this.#pendingScope = scope;
   }
 
-  isWaiting(scope: OpeningScope | SessionScope): boolean {
-    return this.#waitingToListen === scope;
+  isWaiting(scope: HandshakeScope | SessionScope): boolean {
+    return this.#pendingScope === scope;
   }
 
-  takePendingScope(): OpeningScope | undefined {
-    const scope = this.#waitingToListen;
+  takePendingScope(): HandshakeScope | undefined {
+    const scope = this.#pendingScope;
 
     this.clear();
 
@@ -44,6 +44,6 @@ export class ProviderInit {
   }
 
   clear(): void {
-    this.#waitingToListen = undefined;
+    this.#pendingScope = undefined;
   }
 }

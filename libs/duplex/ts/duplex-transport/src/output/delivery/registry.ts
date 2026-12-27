@@ -1,7 +1,7 @@
 import {
   MAX_BUFFERED_BYTES,
   type Bundle,
-  type DeliveryStatus,
+  DeliveryStatus,
   type DeliveryStrategy,
   type StrategyType
 } from '@typeport/duplex-strategy';
@@ -9,15 +9,22 @@ import { handleError } from '@typeport/handle-error';
 
 import { ChannelError } from '../../errors/channel.js';
 import { Route } from '../../frame/route.js';
-import { OfferCandidate } from './candidate.js';
+import { SubmissionCandidate } from './candidate.js';
 import { DeliverySelection, type DeliveryOutput } from './selection.js';
 import { DeliveryStorage, type Binding } from './storage.js';
 
 const MAX_KEY = 0xffff_ffff;
 
+enum AdvanceDisposition {
+  Normal,
+  WriteDuringAdvance,
+  AdvanceDue,
+  SkipRepeat
+}
+
 interface Advance {
   advancedThrough: number;
-  status: 'normal' | 'afterSelection' | 'rescheduled' | 'suppressed';
+  status: AdvanceDisposition;
 }
 
 export class DeliveryRegistry {
@@ -25,7 +32,7 @@ export class DeliveryRegistry {
 
   readonly #strategies: DeliveryStrategy[] = [];
   readonly #advances = new Map<DeliveryStrategy, Advance>();
-  readonly #advancing = new Set<DeliveryStrategy>();
+  readonly #strategySet = new Set<DeliveryStrategy>();
   readonly #bindings = new Map<number, Map<number, Binding>>();
   readonly #storage = new DeliveryStorage();
   #cursor = 0;
@@ -56,7 +63,7 @@ export class DeliveryRegistry {
 
       const last = this.#advances.get(strategy);
 
-      if (last !== undefined && last.status !== 'rescheduled' && due <= last.advancedThrough) continue;
+      if (last !== undefined && last.status !== AdvanceDisposition.AdvanceDue && due <= last.advancedThrough) continue;
       deadline = Math.min(deadline, due);
     }
 
@@ -68,7 +75,7 @@ export class DeliveryRegistry {
   }
 
   get isAdvancing(): boolean {
-    return this.#advancing.size !== 0;
+    return this.#strategySet.size !== 0;
   }
 
   bind<O>(route: Route, type: number, bundle: Bundle, implementation: StrategyType<O>, options: O): void {
@@ -96,7 +103,7 @@ export class DeliveryRegistry {
         throw ChannelError.createUnavailable();
       }
 
-      bindings.set(type, { id, strategy, route, bundle, limit });
+      bindings.set(type, { id, strategy, route, bundle, limit, isReleased: false });
     } catch (error) {
       try {
         strategy.release(id);
@@ -128,7 +135,7 @@ export class DeliveryRegistry {
     return this.#requireBinding(route, type).id;
   }
 
-  offer(
+  submit(
     route: Route,
     type: number,
     key: number,
@@ -141,7 +148,7 @@ export class DeliveryRegistry {
     const isBound = (): boolean => this.#findBinding(route, type) === binding;
 
     if (!this.isAdvancing) this.advance(now);
-    else if (!this.#advancing.has(strategy)) this.#advanceStrategy(strategy, now);
+    else if (!this.#strategySet.has(strategy)) this.#advanceStrategy(strategy, now);
 
     if (!isBound()) throw ChannelError.createUnavailable();
 
@@ -149,7 +156,7 @@ export class DeliveryRegistry {
     let status: DeliveryStatus | undefined;
 
     try {
-      status = new OfferCandidate(this.#storage, binding, key, bytes, isBound, getOutputBytes).offer(now);
+      status = new SubmissionCandidate(this.#storage, binding, key, bytes, isBound, getOutputBytes).submit(now);
 
       return status;
     } finally {
@@ -184,13 +191,13 @@ export class DeliveryRegistry {
     console.error(error);
   }
 
-  // The write's own flush is not progress on any of the strategy's handles.
-  recordWrite(): void {
-    for (const strategy of this.#advancing) {
+  // An advance can schedule its own flush. Repeating the advance on that flush alone could loop at the same deadline.
+  handleWriteDuringAdvance(): void {
+    for (const strategy of this.#strategySet) {
       const advance = this.#advances.get(strategy)!;
 
-      if (advance.status !== 'normal') continue;
-      advance.status = 'afterSelection';
+      if (advance.status !== AdvanceDisposition.Normal) continue;
+      advance.status = AdvanceDisposition.WriteDuringAdvance;
     }
   }
 
@@ -208,15 +215,15 @@ export class DeliveryRegistry {
 
     if (
       last !== undefined &&
-      last.status !== 'rescheduled' &&
-      (now <= last.advancedThrough || (deadline <= last.advancedThrough && last.status !== 'normal'))
+      last.status !== AdvanceDisposition.AdvanceDue &&
+      (now <= last.advancedThrough || (deadline <= last.advancedThrough && last.status !== AdvanceDisposition.Normal))
     )
       return;
 
-    const advance: Advance = { advancedThrough: now, status: 'normal' };
+    const advance: Advance = { advancedThrough: now, status: AdvanceDisposition.Normal };
 
     this.#advances.set(strategy, advance);
-    this.#advancing.add(strategy);
+    this.#strategySet.add(strategy);
 
     let isActive = true;
 
@@ -226,30 +233,31 @@ export class DeliveryRegistry {
         this.#storage.remove(id);
       });
       // One immediate follow-up is enough. A callback can clear and recreate the same deadline on every call.
-      if (last?.status === 'rescheduled' && advance.status === 'rescheduled') advance.status = 'suppressed';
+      if (last?.status === AdvanceDisposition.AdvanceDue && advance.status === AdvanceDisposition.AdvanceDue)
+        advance.status = AdvanceDisposition.SkipRepeat;
     } catch (error) {
-      advance.status = 'suppressed';
+      advance.status = AdvanceDisposition.SkipRepeat;
       throw error;
     } finally {
       isActive = false;
-      this.#advancing.delete(strategy);
+      this.#strategySet.delete(strategy);
     }
   }
 
   #refreshDeadline(strategy: DeliveryStrategy, previousDeadline?: number, status?: DeliveryStatus): void {
     if (this.isAdvancing) {
       if (previousDeadline === undefined) return;
-      // An offer to a sibling can schedule a flush of its own.
-      this.recordWrite();
+      // A submission to a sibling can schedule a flush of its own.
+      this.handleWriteDuringAdvance();
     }
 
-    if (this.#advancing.has(strategy)) {
+    if (this.#strategySet.has(strategy)) {
       const last = this.#advances.get(strategy)!;
 
       // The callback may have tested readiness before the first handle was stored.
-      if (strategy.deadline !== previousDeadline || (status === 'stored' && !strategy.isReady))
-        last.status = 'rescheduled';
-      else if (last.status !== 'rescheduled') last.status = 'suppressed';
+      if (strategy.deadline !== previousDeadline || (status === DeliveryStatus.Stored && !strategy.isReady))
+        last.status = AdvanceDisposition.AdvanceDue;
+      else if (last.status !== AdvanceDisposition.AdvanceDue) last.status = AdvanceDisposition.SkipRepeat;
 
       return;
     }
@@ -323,6 +331,7 @@ export class DeliveryRegistry {
   }
 
   #releaseBindings(bindings: Binding[]): void {
+    for (const binding of bindings) binding.isReleased = true;
     for (const { id, strategy } of bindings) {
       try {
         strategy.release(id);
@@ -372,14 +381,14 @@ export class DeliveryRegistry {
   }
 
   #updateAfterSelection(strategy: DeliveryStrategy, last: Advance, previousDeadline: number): void {
-    if (last.status !== 'normal' && last.status !== 'afterSelection') return;
+    if (last.status !== AdvanceDisposition.Normal && last.status !== AdvanceDisposition.WriteDuringAdvance) return;
 
     const due = strategy.deadline;
 
     if (due > last.advancedThrough) return;
     // Only this strategy's remaining handles can require a second advance at the same deadline.
     if (due !== previousDeadline || this.#storage.hasPending(strategy)) this.#advances.delete(strategy);
-    else last.status = 'suppressed';
+    else last.status = AdvanceDisposition.SkipRepeat;
   }
 
   #findBinding(route: Route, type: number): Binding | undefined {

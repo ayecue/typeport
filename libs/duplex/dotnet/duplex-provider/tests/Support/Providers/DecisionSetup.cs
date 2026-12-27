@@ -7,22 +7,19 @@ using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 
 namespace Typeport.Duplex.Tests;
 
-public abstract class DecisionSetup : TransportSetup
+internal class DecisionSetup : TransportSetup
 {
-    private protected static readonly OpenDecision<Session, Denial> acceptance = OpenDecision<
+    internal static readonly HandshakeDecision<Session, Denial> acceptance = HandshakeDecision<
         Session,
         Denial
     >.Accept(new Session("hello"));
 
     private readonly TestFrames.Reader reader = new();
 
-    private protected DecisionSetup(TransportOptions? options = null)
+    internal DecisionSetup(TransportOptions? options = null)
         : base(options) { }
 
-    private protected ServiceChannel CreateService(
-        ServiceRouter router,
-        IPayloadCodec? codec = null
-    )
+    internal ServiceChannel CreateService(ServiceRouter router, IPayloadCodec? codec = null)
     {
         var channel = new ServiceChannel(
             transport,
@@ -39,7 +36,7 @@ public abstract class DecisionSetup : TransportSetup
         return channel;
     }
 
-    private protected static byte[] EncodeOpen(uint id = 0, string? payload = null)
+    internal static byte[] EncodeOpen(uint id = 0, string? payload = null)
     {
         var writer = new BinaryWriter();
         CredentialsCodec.Write(writer, new Credentials("ada", "t0k"));
@@ -55,7 +52,7 @@ public abstract class DecisionSetup : TransportSetup
         );
     }
 
-    private protected static byte[] EncodeControl(Control control, uint connection = 0) =>
+    internal static byte[] EncodeControl(Control control, uint connection = 0) =>
         TestFrames.Encode(
             Login.Definition.ChannelId,
             Role.Client,
@@ -63,16 +60,13 @@ public abstract class DecisionSetup : TransportSetup
             (_, encoder) => encoder.WriteControl(control)
         );
 
-    private protected static string DescribeAck(uint id = 0, string payload = "0568656c6c6f") =>
+    internal static string DescribeAck(uint id = 0, string payload = "0568656c6c6f") =>
         $"Ack(id {id}, connection 1, core 1.0, protocol 1.0, fingerprint {Login.Definition.GetVersion(0)!.Fingerprint}, deprecation null, payload {payload})";
 
-    private protected static string DescribeRefusal(
-        ErrorCode reason,
-        string payload = "",
-        uint id = 0
-    ) => $"Refuse(id {id}, reason {reason}, core 1.0, protocol 1.0, majors [1], payload {payload})";
+    internal static string DescribeRefusal(ErrorCode reason, string payload = "", uint id = 0) =>
+        $"Refuse(id {id}, reason {reason}, core 1.0, protocol 1.0, majors [1], payload {payload})";
 
-    private protected List<string> TakeFrames()
+    internal List<string> TakeFrames()
     {
         hub.RunReadyWork();
         var frames = driver

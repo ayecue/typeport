@@ -6,6 +6,7 @@ export interface Binding {
   readonly id: symbol;
   readonly strategy: DeliveryStrategy;
   readonly route: Route;
+  isReleased: boolean;
   readonly bundle: Bundle;
   readonly limit: number;
 }
@@ -14,8 +15,8 @@ export interface PendingFrame {
   readonly binding: Binding;
   readonly key: number;
   readonly bytes: Uint8Array;
-  /** The position in the peer's ordered output that must be sent before this frame. */
-  orderedEnd: number | undefined;
+  /** Position in the peer's ordered output at the first selection attempt. */
+  orderedEnd: bigint | undefined;
 }
 
 /** The frames the strategies refer to with opaque symbols. */
@@ -37,7 +38,7 @@ export class DeliveryStorage {
     return false;
   }
 
-  /** A custom strategy can keep several frames for one key, but can replace at most one. */
+  /** A custom strategy can store several frames for one key, but can replace at most one. */
   getReplacementLimit(binding: Binding, key: number): number {
     let bytes = 0;
 
@@ -62,13 +63,6 @@ export class DeliveryStorage {
     this.#bytes -= frame.bytes.length;
 
     return frame;
-  }
-
-  advanceBoundaries(route: Route, size: number): void {
-    for (const frame of this.#frames.values()) {
-      if (frame.orderedEnd === undefined || !Route.equals(route, frame.binding.route)) continue;
-      frame.orderedEnd += size;
-    }
   }
 
   releaseRoute(route: Route): void {

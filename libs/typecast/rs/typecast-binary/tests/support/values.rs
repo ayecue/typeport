@@ -20,15 +20,19 @@ impl Encode<Binary> for FailingValue {
         assert_eq!(output.minor(), 7);
         assert!(matches!(output.layout(), StringLayout::Utf16Le));
         output.write_zeroes(128).unwrap().fill(42);
+
         let mut writer = BinaryWriter::start_append(output);
+
         writer.write_at_minor(1, |writer| {
             assert_eq!(writer.minor(), 1);
             writer.write_value("a")?;
+
             match self {
                 Self::Unavailable => Err(Error::Encode(EncodeFailure::Unavailable)),
                 Self::Panic => panic!("append failed"),
                 Self::Overflow => {
                     writer.write_raw(&[0; 512]);
+
                     panic!("overflow")
                 }
             }

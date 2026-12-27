@@ -1,7 +1,3 @@
 # duplex-client-strategy-batch
 
-`duplex-client` installs this ordered policy automatically. A call to `send_with`
-can override the channel bundle. `send_prompt` requests an earlier flush after
-admission. Before activation the channel keeps its existing bounded message queue
-and checks the negotiated minor on admission. The transport shares one ordered
-planner across all channels.
+Clients [batch sends](https://github.com/ayecue/typeport/blob/main/docs/duplex-flow-control.md#batching-and-completion) automatically. `send_with` overrides the bundle for one message. `send_prompt` requests an earlier flush only after connection. Before `Ack`, sends wait in a bounded queue for the negotiated minor check.

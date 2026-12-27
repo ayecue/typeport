@@ -5,6 +5,11 @@ import { Cycle, CYCLE_ITEM_LIMIT, type Schedulable } from './cycle.js';
 const NO_SUBMISSION = Symbol();
 const NO_CALLBACK_ERROR = Symbol();
 
+enum CycleKind {
+  Deferred,
+  NextTurn
+}
+
 export class Hub {
   static readonly current = new Hub();
 
@@ -18,12 +23,12 @@ export class Hub {
 
   readonly #deferredTask = (): void => {
     // An intervening read can run the cycle inline and exhaust its budget.
-    if (this.#pendingCycle !== 'deferred') return;
+    if (this.#pendingCycle !== CycleKind.Deferred) return;
     this.#cycleTask();
   };
 
   #eventDepth = 0;
-  #pendingCycle: 'deferred' | 'nextTurn' | undefined;
+  #pendingCycle: CycleKind | undefined;
   /** Changes when a cycle is scheduled or a scheduled cycle starts. */
   #revision = 0;
   #callbackError: unknown = NO_SUBMISSION;
@@ -75,7 +80,7 @@ export class Hub {
   processAfterBatch(transport: Schedulable): void {
     const { isActive, queuedCount } = this.#cycle;
 
-    if (isActive || this.#pendingCycle === 'nextTurn' || queuedCount === 0) return;
+    if (isActive || this.#pendingCycle === CycleKind.NextTurn || queuedCount === 0) return;
     if (queuedCount <= CYCLE_ITEM_LIMIT) this.#runCycle();
     else this.#schedule(transport);
   }
@@ -119,23 +124,23 @@ export class Hub {
   }
 
   #schedule(transport: Schedulable): void {
-    if (this.#pendingCycle !== undefined || this.#trySchedule(transport, 'deferred')) return;
+    if (this.#pendingCycle !== undefined || this.#trySchedule(transport, CycleKind.Deferred)) return;
 
     // The other transports can have schedulers of their own, so their work doesn't have to wait for this one.
     for (const other of this.#cycle.listTransports()) {
       if (this.#pendingCycle !== undefined) return;
-      if (other !== transport && this.#trySchedule(other, 'deferred')) return;
+      if (other !== transport && this.#trySchedule(other, CycleKind.Deferred)) return;
     }
   }
 
   /** Returns false if the scheduler failed before the cycle started. A later error can come from the cycle. */
-  #trySchedule(transport: Schedulable, kind: 'deferred' | 'nextTurn'): boolean {
+  #trySchedule(transport: Schedulable, kind: CycleKind): boolean {
     const previous = this.#pendingCycle;
     const revision = ++this.#revision;
 
     this.#pendingCycle = kind;
     try {
-      if (kind === 'deferred') transport.defer(this.#deferredTask);
+      if (kind === CycleKind.Deferred) transport.defer(this.#deferredTask);
       else transport.scheduleNextTurn(this.#cycleTask);
 
       return true;
@@ -161,7 +166,7 @@ export class Hub {
 
       try {
         // If this fails, the end of the event schedules the remaining work.
-        if (cycle.queuedCount > 0 && front !== undefined) this.#trySchedule(front, 'nextTurn');
+        if (cycle.queuedCount > 0 && front !== undefined) this.#trySchedule(front, CycleKind.NextTurn);
       } finally {
         this.endEvent();
       }

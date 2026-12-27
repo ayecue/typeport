@@ -3,7 +3,7 @@ using System;
 
 namespace Typeport.Duplex.Internal.Channel;
 
-internal sealed class ChannelEvents
+internal sealed class ChannelEventSource
 {
     public event Action<ErrorCode>? OnEnd;
 

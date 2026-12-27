@@ -2,7 +2,7 @@
 namespace Typeport.Duplex.Strategy;
 
 /// <summary>
-/// The keyed output of one connection. After the connection ends, <see cref="Bind"/> and <see cref="Offer"/> throw,
+/// The keyed output of one connection. After the connection ends, <see cref="Bind"/> and <see cref="Submit"/> throw,
 /// <see cref="Invalidate"/> returns false and <see cref="Flush"/> has no effect, even if a later connection reuses its number.
 /// </summary>
 public interface IDeliverySender<in TMessage, in TType>
@@ -18,7 +18,7 @@ public interface IDeliverySender<in TMessage, in TType>
     void Bind<TStrategy, TOptions>(TType type, TOptions options)
         where TStrategy : class, IDeliveryStrategy<TOptions>;
 
-    DeliveryStatus Offer(TMessage message);
+    DeliveryStatus Submit(TMessage message);
 
     bool Invalidate(TType type, uint key);
 

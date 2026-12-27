@@ -10,6 +10,7 @@ pub mod declarations;
 #[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "migration.generated.rs"]
 pub mod migration;
+pub mod task;
 pub mod upgrade;
 
 pub struct RuleConversion;

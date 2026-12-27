@@ -1,14 +1,18 @@
-import type { Offer } from './offer.js';
+import type { DeliverySubmission } from './submission.js';
 
-export type Selection = 'accepted' | 'blocked' | 'full';
+export enum Selection {
+  Accepted,
+  Blocked,
+  Full
+}
 
 export interface DeliveryStrategy<Options = unknown, Stats = unknown> {
   readonly deadline: number;
   readonly isReady: boolean;
   getStats(): Stats;
   bind(binding: symbol, options: Options): number;
-  /** Transport advances due strategies through offer.now and releases discarded bytes first. An expired key starts a new slot. */
-  offer(offer: Offer): void;
+  /** Transport advances due strategies through submission.now and releases discarded bytes first. An expired key starts a new slot. */
+  submit(submission: DeliverySubmission): void;
   advance(now: number, discard: (handle: symbol) => void): void;
   flush(binding: symbol): void;
   invalidate(binding: symbol, key: number): symbol | undefined;

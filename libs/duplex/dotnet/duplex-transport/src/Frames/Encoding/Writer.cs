@@ -107,7 +107,10 @@ public sealed class FrameEncoder
         FinishFrame(start);
     }
 
-    public void WriteSegment(FrameKind kind, uint id, Action<BinaryWriter> write)
+    public void WriteSegment(FrameKind kind, uint id, Action<BinaryWriter> write) =>
+        WriteSegment(kind, id, write, static (encode, writer) => encode(writer));
+
+    public void WriteSegment<T>(FrameKind kind, uint id, T value, Action<T, BinaryWriter> write)
     {
         var start = StartFrame(kind);
         try
@@ -116,7 +119,7 @@ public sealed class FrameEncoder
             if (kind == FrameKind.Failure)
                 writer.WriteU32(FrameLayout.DeclaredFailure);
             var body = writer.Size;
-            write(writer);
+            write(value, writer);
             EnforceLimit(body);
             FinishFrame(start);
         }

@@ -1,4 +1,4 @@
-import type { PlannedSlice } from '@typeport/duplex-strategy';
+import { RoutePlan, type PlannedSlice } from '@typeport/duplex-strategy';
 import { BatchPlanner } from '../../src/index.js';
 import type { MetadataOutbox } from './outbox.js';
 
@@ -35,7 +35,7 @@ export class Flush {
   }
 
   commitRoute(outbox: MetadataOutbox): readonly SliceRange[] {
-    if (this.planner.planRoute(outbox) === 'direct') throw new Error('Expected planned slices');
+    if (this.planner.planRoute(outbox) === RoutePlan.Direct) throw new Error('Expected planned slices');
 
     return this.#commit([]);
   }

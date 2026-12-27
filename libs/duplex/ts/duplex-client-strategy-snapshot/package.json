@@ -1,7 +1,7 @@
 {
   "name": "@typeport/duplex-client-strategy-snapshot",
   "version": "1.0.0",
-  "description": "Typeport Duplex client typed snapshot bindings and offers",
+  "description": "Typed snapshot bindings and submissions for Typeport Duplex clients",
   "license": "MIT",
   "repository": {
     "type": "git",

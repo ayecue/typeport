@@ -56,9 +56,9 @@ impl<'p, 'd> Handshake<'p, 'd> {
             "default".to_owned()
         };
 
-        code.write_line(format!("public virtual {TASKS}.ValueTask<{DUPLEX}.OpenDecision<{ack}, {refusal}>> HandleOpen({open} open, {TOKEN} cancellation) => throw new {DUPLEX}.UnhandledRequestException();"));
+        code.write_line(format!("public virtual {TASKS}.ValueTask<{DUPLEX}.HandshakeDecision<{ack}, {refusal}>> HandleHandshake({open} open, {TOKEN} cancellation) => throw new {DUPLEX}.UnhandledRequestException();"));
         code.write_line("");
-        code.write_line(format!("public override async {TASKS}.ValueTask<{DUPLEX}.OpeningDecision> DecideAsync(object? open, {TOKEN} cancellation) => await HandleOpen({argument}, cancellation).ConfigureAwait(false);"));
+        code.write_line(format!("public override async {TASKS}.ValueTask<{DUPLEX}.HandshakeValidationOutcome> ValidateAsync(object? open, {TOKEN} cancellation) => await HandleHandshake({argument}, cancellation).ConfigureAwait(false);"));
         code.write_line("");
     }
 

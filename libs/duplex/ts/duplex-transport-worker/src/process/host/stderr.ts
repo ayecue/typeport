@@ -4,7 +4,7 @@ import { StringDecoder } from 'node:string_decoder';
 const CONTINUATION_MASK = 0b1100_0000;
 const CONTINUATION_BYTE = 0b1000_0000;
 
-/** Keeps the end of standard error. The pipe must be read, or the child blocks once it is full. */
+/** Retains the end of standard error. The pipe must be read, or the child blocks once it is full. */
 export class StderrReader {
   readonly #decoder = new StringDecoder('utf8');
   readonly #limit: number;

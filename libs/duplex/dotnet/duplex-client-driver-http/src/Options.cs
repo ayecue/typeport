@@ -4,9 +4,9 @@ using Typeport.Duplex.IO.Http;
 
 namespace Typeport.Duplex.Client.Driver.Http;
 
-public sealed class HttpOptions
+public sealed class ClientHttpOptions
 {
-    public HttpOptions(
+    public ClientHttpOptions(
         Uri address,
         HttpMode mode,
         int maxPostBytes = Records.DefaultLimit,

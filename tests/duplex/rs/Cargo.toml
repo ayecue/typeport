@@ -1,0 +1,14 @@
+[package]
+name = "typeport-tests-duplex"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dev-dependencies]
+duplex-core.workspace = true
+duplex-test-support.workspace = true
+typecast-binary.workspace = true
+typecast-core.workspace = true
+
+[lints]
+workspace = true

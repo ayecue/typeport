@@ -62,8 +62,8 @@ impl NameTable {
             ("RefusalOperations", handshake.refusal.is_some()),
         ];
 
-        for (member, emitted) in members {
-            if emitted
+        for (member, present) in members {
+            if present
                 && (protocol.name.to_pascal_name() == member
                     || protocol
                         .messages()

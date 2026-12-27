@@ -15,14 +15,15 @@ use crate::schema::CsSchemaModule;
 pub struct CsGenerator;
 
 impl CsGenerator {
-    /// Internal wire schema job: the definition and binary operations live in different assemblies.
-    pub fn generate_wire_schema(
+    /// Generates type definitions and binary codecs into separate assemblies.
+    pub fn generate_definitions_and_codecs(
         &self,
         module: &SchemaModule<'_>,
         options: &CsOptions,
         codec_file: &str,
     ) -> Result<(OutputFile, OutputFile), GenerationError> {
-        let (definitions, codecs) = CsSchemaModule { module, options }.generate_wire()?;
+        let (definitions, codecs) =
+            CsSchemaModule { module, options }.generate_definitions_and_codecs()?;
 
         Ok((
             OutputFile::new(self.name_file(&module.module, options), definitions),

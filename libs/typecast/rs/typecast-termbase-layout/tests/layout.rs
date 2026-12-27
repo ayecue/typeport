@@ -1,14 +1,15 @@
 use typecast_termbase_layout::{TermbaseLayout, TypeContent};
-use typedef_schema::{AdditionTable, TypeKind};
+use typedef_schema::{Schema, VersionHistory};
+use typedef_test_support::{SchemaFixture, TempRoot};
 
-use crate::support::{UNIT_LIST, create_layout, find_error, parse_schema, record_history};
+use crate::support::{TermbaseFixture, UNIT_LIST};
 
 #[test]
 fn should_list_fields_in_recorded_order_and_mark_unit_lists() {
-    let schema = parse_schema(&format!(
+    let schema = SchemaFixture::parse(&format!(
         "{UNIT_LIST}enum Side {{ Top, Bottom }}\nstruct Point {{ x: i32, y: i32 }}\nstruct S {{ a: u8, b: i64, c: bool, d: Side, e: list<list<Point>>, f: string, @unit_list g: list<u16> }}"
     ));
-    let layout = create_layout(&schema).expect("a termbase schema");
+    let layout = TermbaseFixture::create_layout(&schema);
     let fields: Vec<(&str, bool)> = layout
         .find_struct_fields("S")
         .fields()
@@ -30,68 +31,78 @@ fn should_list_fields_in_recorded_order_and_mark_unit_lists() {
 }
 
 #[test]
-fn should_give_unit_variants_no_fields() {
-    let schema = parse_schema("union U { A, B { x: u32 } }");
-    let layout = create_layout(&schema).expect("a termbase schema");
-    let TypeContent::Union(variants) = &layout.types()[0].content else {
-        panic!("a union");
-    };
-
-    assert!(variants[0].fields.is_empty());
-    assert_eq!(variants[1].index, 1);
-    assert!(!variants[1].fields.is_empty());
-}
-
-#[test]
 fn should_reject_items_without_a_termbase_form() {
+    for (ty, fragment) in [
+        ("char", "the char of `S.a`"),
+        ("list<char>", "the char of `S.a`"),
+        ("bytes", "the bytes of `S.a`"),
+        ("fixed32", "the number type of `S.a`; use integers or f64"),
+        ("fixed64", "the number type of `S.a`; use integers or f64"),
+        ("list<f32>", "the number type of `S.a`; use integers or f64"),
+        ("record<string, u32>", "the record of `S.a`"),
+        ("u32(1..)", "the requirements of `S.a`"),
+        ("string(1..)", "the requirements of `S.a`"),
+        ("bytes(2..)", "the requirements of `S.a`"),
+    ] {
+        assert_eq!(
+            TermbaseFixture::find_error(&format!("struct S {{ a: {ty} }}")),
+            format!("termbase doesn't support {fragment}"),
+            "{ty}"
+        );
+    }
+
     assert_eq!(
-        find_error("struct S { a?: u32 }"),
-        "termbase doesn't support the optional field `S.a`"
-    );
-    assert_eq!(
-        find_error("union U { A { a: list<f32>? } }"),
+        TermbaseFixture::find_error("union U { A { a: list<f32>? } }"),
         "termbase doesn't support the number type of `U.A.a`; use integers or f64"
     );
     assert_eq!(
-        find_error("struct S { a: list<f32> }"),
-        "termbase doesn't support the number type of `S.a`; use integers or f64"
-    );
-    assert_eq!(
-        find_error("struct S { a: u32(1..) }"),
-        "termbase doesn't support the requirements of `S.a`"
-    );
-    assert_eq!(
-        find_error("union U { A(u32) }"),
+        TermbaseFixture::find_error("union U { A(u32) }"),
         "termbase doesn't support the value of variant `U.A`; give it fields"
-    );
-    assert_eq!(
-        find_error("struct S { a: record<string, u32> }"),
-        "termbase doesn't support the record of `S.a`"
     );
 }
 
 #[test]
 fn should_accept_nullable_fields() {
-    let schema = parse_schema(
-        "struct Point { x: i32, y: i32 }\nstruct S { a: u32?, b: Point?, c: list<string?> }",
+    let schema = SchemaFixture::parse(
+        "struct Point { x: f64, y: f64 }\nstruct S { a: u32?, b: Point?, c: list<string?>, d: list<u64>? }",
     );
 
-    assert!(create_layout(&schema).is_ok());
+    let layout = TermbaseFixture::create_layout(&schema);
+
+    assert_eq!(layout.find_struct_fields("S").fields().count(), 4);
 }
 
 #[test]
 fn should_accept_unit_lists_of_unsigned_integers_only() {
     for ty in ["u8", "u16", "u32"] {
-        let schema = parse_schema(&format!(
+        let schema = SchemaFixture::parse(&format!(
             "{UNIT_LIST}struct S {{ @unit_list a: list<{ty}> }}"
         ));
 
-        assert!(create_layout(&schema).is_ok(), "{ty}");
+        let layout = TermbaseFixture::create_layout(&schema);
+
+        assert!(
+            layout
+                .find_struct_fields("S")
+                .fields()
+                .next()
+                .unwrap()
+                .is_unit_list,
+            "{ty}"
+        );
     }
 
-    for ty in ["list<i32>", "list<u64>", "string", "u16"] {
+    for ty in [
+        "list<i32>",
+        "list<u64>",
+        "string",
+        "u16",
+        "list<u8>(1..)",
+        "list<u8>(0..=10)",
+        "list<u32(0..=10)>",
+    ] {
         assert_eq!(
-            find_error(&format!("{UNIT_LIST}struct S {{ @unit_list a: {ty} }}")),
+            TermbaseFixture::find_error(&format!("{UNIT_LIST}struct S {{ @unit_list a: {ty} }}")),
             "termbase doesn't support `@unit_list` on `S.a`, which isn't a list of u8, u16 or u32",
             "{ty}"
         );
@@ -100,7 +111,8 @@ fn should_accept_unit_lists_of_unsigned_integers_only() {
 
 #[test]
 fn should_give_fields_members_and_variants_the_minor_that_adds_them() {
-    let history = record_history(
+    let root = TempRoot::new(env!("CARGO_TARGET_TMPDIR"));
+    let folder = root.record_schema(
         "minor_items",
         &[
             (
@@ -113,6 +125,7 @@ fn should_give_fields_members_and_variants_the_minor_that_adds_them() {
             ),
         ],
     );
+    let history = VersionHistory::<Schema>::load(&folder).expect("the recorded schema loads");
     let version = history.latest().expect("a version");
     let layout =
         TermbaseLayout::new(&version.definition, &version.additions).expect("a termbase schema");
@@ -150,31 +163,5 @@ fn should_give_fields_members_and_variants_the_minor_that_adds_them() {
             .map(|variant| (variant.variant.name.as_str(), variant.since))
             .collect::<Vec<_>>(),
         [("A", 0), ("B", 1)]
-    );
-}
-
-#[test]
-fn should_require_a_default_or_a_fill_for_a_field_of_a_later_minor() {
-    let schema = parse_schema("struct S { a: u32, b: u32 }\nstruct T { a: u32, b: u32 = 1 }");
-    let mut additions = AdditionTable::default();
-
-    for name in ["S", "T"] {
-        let Some(TypeKind::Struct { fields, .. }) = schema
-            .find_declaration(name)
-            .map(|declaration| &declaration.kind)
-        else {
-            panic!("a struct");
-        };
-
-        additions.set_field(fields[1].id, 1);
-    }
-
-    let error = TermbaseLayout::new(&schema, &additions)
-        .expect_err("`S.b` has no default")
-        .to_string();
-
-    assert_eq!(
-        error,
-        "termbase doesn't support the field `S.b` of minor 1 without a default or a fill"
     );
 }

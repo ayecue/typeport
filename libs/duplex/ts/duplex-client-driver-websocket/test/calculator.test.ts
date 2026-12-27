@@ -16,14 +16,14 @@ afterEach(() => {
 });
 
 describe('the Rust calculator over a WebSocket', () => {
-  it('should_respond_to_a_message', async () => {
+  it('should respond to a message', async () => {
     const { user } = await calculate();
     const sum = await user.send(new Add({ a: 20n, b: 22n }));
 
     expect(sum).toBe(42n);
   });
 
-  it('should_match_concurrent_responses_to_requests', async () => {
+  it('should match concurrent responses to requests', async () => {
     const { user } = await calculate();
     const sums = await Promise.all(
       Array.from({ length: 50 }, (_, index) => user.send(new Add({ a: BigInt(index), b: 1n })))
@@ -32,7 +32,7 @@ describe('the Rust calculator over a WebSocket', () => {
     expect(sums).toEqual(Array.from({ length: 50 }, (_, index) => BigInt(index + 1)));
   });
 
-  it('should_fail_division_by_zero_with_its_declared_failure', async () => {
+  it('should fail division by zero with its declared failure', async () => {
     const { user } = await calculate();
     const quotient = user.send(new Divide({ dividend: 7n, divisor: 0n }));
 
@@ -42,7 +42,7 @@ describe('the Rust calculator over a WebSocket', () => {
     );
   });
 
-  it('should_stream_a_response_longer_than_its_window', async () => {
+  it('should stream a response longer than its window', async () => {
     const { user } = await calculate();
     const stream = user.send(new Count({ to: 100 }));
     const start = await stream.start();
@@ -54,7 +54,7 @@ describe('the Rust calculator over a WebSocket', () => {
     expect(await stream.end()).toBe(5050n);
   });
 
-  it('should_respond_to_streamed_terms', async () => {
+  it('should respond to streamed terms', async () => {
     const { user } = await calculate();
     const { stream, response } = user.send(new Sum());
 
@@ -63,7 +63,7 @@ describe('the Rust calculator over a WebSocket', () => {
     expect(await response).toBe(5050n);
   });
 
-  it('should_notify_the_user_without_a_request', async () => {
+  it('should notify the user without a request', async () => {
     const { user, notes } = await calculate();
     const waitForNote = notes.waitForNote();
 

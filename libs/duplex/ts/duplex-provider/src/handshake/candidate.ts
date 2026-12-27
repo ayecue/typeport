@@ -2,7 +2,7 @@ import type { Deprecation } from '@typeport/duplex-channel';
 import type { VersionNumber } from '@typeport/duplex-core';
 import type { AckControl, MessageCatalog, SessionDefinition } from '@typeport/duplex-channel/endpoint';
 
-export interface OpenCandidate {
+export interface HandshakeCandidate {
   readonly id: number;
   readonly core: VersionNumber;
   readonly protocol: VersionNumber;

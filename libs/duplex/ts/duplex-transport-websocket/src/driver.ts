@@ -1,5 +1,6 @@
 import { ErrorCode, type Capabilities } from '@typeport/duplex-core';
 import {
+  FailureCategory,
   Driver,
   Submission,
   SubmissionKind,
@@ -16,7 +17,7 @@ import { isNativeSocket, type WebSocketFactory, type WebSocketLike } from './io/
 import { WebSocketLimits, type WebSocketOptions } from './limits.js';
 
 export class WebSocketDriver extends Driver {
-  static readonly #owned = new WeakSet<WebSocketLike>();
+  static readonly #ownedSockets = new WeakSet<WebSocketLike>();
   readonly transport = 'websocket';
   override readonly capabilities: Capabilities;
   override readonly writeCompletion: WriteCompletion;
@@ -53,8 +54,8 @@ export class WebSocketDriver extends Driver {
 
   #bind(socket: WebSocketLike): void {
     if (socket.readyState !== 0 && socket.readyState !== 1) throw new TypeError('WebSocket has closed');
-    if (WebSocketDriver.#owned.has(socket)) throw new TypeError('WebSocket already adopted');
-    WebSocketDriver.#owned.add(socket);
+    if (WebSocketDriver.#ownedSockets.has(socket)) throw new TypeError('WebSocket already adopted');
+    WebSocketDriver.#ownedSockets.add(socket);
     this.#socket = socket;
 
     const native = isNativeSocket(socket) ? socket : undefined;
@@ -82,14 +83,14 @@ export class WebSocketDriver extends Driver {
 
         this.#createSocket = undefined;
 
-        const connected = create();
+        const newSocket = create();
 
         if (this.#disposed) {
-          closeSocket(connected, true);
+          closeSocket(newSocket, true);
           throw new Error('WebSocket driver disposed during connection');
         }
 
-        this.#bind(connected);
+        this.#bind(newSocket);
       }
 
       const socket = this.#socket;
@@ -152,11 +153,11 @@ export class WebSocketDriver extends Driver {
       if (this.#sender) {
         const result = this.#sender.submit(bytes, (error) => {
           if (this.#receiver !== receiver) return;
-          if (error) this.#disconnect(ErrorCode.ConnectionLoss, 'write');
+          if (error) this.#disconnect(ErrorCode.ConnectionLoss, FailureCategory.Write);
           else receiver.completeWrite?.(sequence);
         });
 
-        if (result.kind === SubmissionKind.Failed) this.dispose();
+        if (result.kind === SubmissionKind.Failure) this.dispose();
 
         return result;
       }
@@ -165,7 +166,10 @@ export class WebSocketDriver extends Driver {
     } catch {
       this.dispose();
 
-      return Submission.fail(ErrorCode.ConnectionLoss, this.reportsSubmissionFailures ? 'write' : undefined);
+      return Submission.fail(
+        ErrorCode.ConnectionLoss,
+        this.reportsSubmissionFailures ? FailureCategory.Write : undefined
+      );
     }
 
     return Submission.UNTRACKED;
@@ -207,7 +211,7 @@ export class WebSocketDriver extends Driver {
     else receiver?.handleDisconnect(ErrorCode.ConnectionLoss);
   };
 
-  #disconnect(reason: ErrorCode, failure?: 'write'): void {
+  #disconnect(reason: ErrorCode, failure?: FailureCategory.Write): void {
     const receiver = this.#receiver;
 
     this.dispose();

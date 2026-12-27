@@ -127,7 +127,10 @@ impl EndOfStreamFixture {
         if let Some(reader) = self.transport.metrics() {
             let sample = reader.read();
 
-            assert_eq!(sample.state, duplex_metrics_transport::SampleState::Ending);
+            assert_eq!(
+                sample.state,
+                duplex_metrics_transport::SampleState::EndTransition
+            );
             assert_eq!(sample.end_details, self.transport.end_details());
         }
 

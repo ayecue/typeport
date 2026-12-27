@@ -10,7 +10,7 @@ export type {
   AckScope,
   AttemptCompletion,
   AttemptScope,
-  OpeningScope,
+  HandshakeScope,
   SessionDefinition,
   SessionScope
 } from './transition/scope.js';

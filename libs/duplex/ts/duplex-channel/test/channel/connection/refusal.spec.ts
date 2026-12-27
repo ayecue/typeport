@@ -15,140 +15,144 @@ import {
 } from '../../support/channel.js';
 import { LoginProvider } from '../../support/login-provider.js';
 
-beforeEach(zeroRandomValues);
+describe('connection refusal', () => {
+  beforeEach(zeroRandomValues);
 
-afterEach(restoreMocksAndTimers);
+  afterEach(restoreMocksAndTimers);
 
-describe('a refusal that awaits capacity', () => {
-  it('should_answer_a_repeated_open_once', async () => {
-    const provider = await LoginProvider.create(1);
-    const open = LoginProvider.createOpen(7);
-
-    provider.blocksDenials = true;
-    await provider.receiveOpen(open);
-    await provider.receiveOpen(open);
-    expect(provider.takeFrames()).toEqual([]);
-    await provider.resume();
-    expect(provider.takeFrames()).toMatchObject([{ kind: FrameKind.Refuse, id: 7, reason: ErrorCode.Denial }]);
-    expect(provider.doorman.connectCount).toBe(1);
-    expect(provider.service.connection).toBeUndefined();
-
-    await provider.receiveOpen(open);
-    expect(provider.takeFrames()).toMatchObject([{ kind: FrameKind.Ack, id: 7 }]);
-    provider.driver.disconnect();
-  });
-
-  it('should_answer_a_repeated_open_once_after_an_incompatible_one', async () => {
-    const provider = await LoginProvider.create();
-    const open = LoginProvider.createOpen(7);
-
-    provider.block();
-    await provider.receiveOpen({ ...open, fingerprint: open.fingerprint + 1 });
-    await provider.receiveOpen(open);
-    await provider.resume();
-    expect(provider.takeFrames()).toMatchObject([{ kind: FrameKind.Refuse, id: 7, reason: ErrorCode.VersionMismatch }]);
-    expect(provider.doorman.connectCount).toBe(0);
-    provider.driver.disconnect();
-  });
-
-  it('should_still_accept_another_open', async () => {
-    const provider = await LoginProvider.create(1);
-
-    provider.blocksDenials = true;
-    await provider.receiveOpen(LoginProvider.createOpen(7));
-    await provider.receiveOpen(LoginProvider.createOpen(8));
-    await provider.resume();
-    expect(provider.takeFrames()).toMatchObject([
-      { kind: FrameKind.Refuse, id: 7 },
-      { kind: FrameKind.Ack, id: 8 }
-    ]);
-    expect(provider.service.connection).toBeDefined();
-    provider.driver.disconnect();
-  });
-
-  it('should_give_a_client_one_outcome', async () => {
-    const provider = await LoginProvider.create(1);
-    const driver = new MemoryDriver();
-    const credentials = new member.Credentials({ user: 'ada', token: 't0k' });
-    const client = new member.MemberChannel(startTransport(driver), { ...NO_CHECKS, open: credentials });
-
-    await settle();
-
-    const [openBatch] = driver.postedBatches.splice(0);
-
-    provider.blocksDenials = true;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      provider.driver.dispatch(openBatch!.slice());
-      await waitForSettlement();
-    }
-
-    await provider.resume();
-    for (const batch of provider.driver.postedBatches.splice(0)) driver.dispatch(batch);
-    await waitForSettlement();
-    expect(client.state.kind).toBe(ConnectionStateKind.Failure);
-    expect(client.closeReason).toBe(ErrorCode.Denial);
-    // Another outcome would leave the provider with a connection that no client uses.
-    expect(provider.service.connection).toBeUndefined();
-    provider.driver.disconnect();
-  });
-});
-
-it('should_not_refuse_the_open_whose_handler_decides', async () => {
-  const provider = await LoginProvider.create();
-  const open = LoginProvider.createOpen(7);
-  const fingerprint = open.fingerprint + 1;
-
-  provider.dispatchOpen(open);
-  provider.dispatchOpen({ ...open, fingerprint });
-  provider.dispatchOpen({ ...LoginProvider.createOpen(8), fingerprint });
-  await waitForSettlement();
-  expect(provider.takeFrames()).toMatchObject([
-    { kind: FrameKind.Refuse, id: 8, reason: ErrorCode.VersionMismatch },
-    { kind: FrameKind.Ack, id: 7 }
-  ]);
-  provider.driver.disconnect();
-});
-
-describe('an entropy source that fails', () => {
-  it.each([{ isBlocked: false }, { isBlocked: true }])(
-    'should_refuse_the_open_and_accept_the_next (blocked: $isBlocked)',
-    async ({ isBlocked }) => {
-      const provider = await LoginProvider.create();
+  describe('a refusal that awaits capacity', () => {
+    it('should refuse duplicate Opens once', async () => {
+      const provider = await LoginProvider.create(1);
       const open = LoginProvider.createOpen(7);
 
-      provider.failEntropyOnce();
-      if (isBlocked) provider.block();
+      provider.blocksDenials = true;
       await provider.receiveOpen(open);
+      await provider.receiveOpen(open);
+      expect(provider.takeFrames()).toEqual([]);
       await provider.resume();
-      expect(provider.takeFrames()).toMatchObject([
-        { kind: FrameKind.Refuse, id: 7, reason: ErrorCode.HandlerFailure }
-      ]);
+      expect(provider.takeFrames()).toMatchObject([{ kind: FrameKind.Refuse, id: 7, reason: ErrorCode.Denial }]);
+      expect(provider.doorman.connectCount).toBe(1);
       expect(provider.service.connection).toBeUndefined();
-      expect(provider.service.closeReason).toBeUndefined();
-      expect(provider.driver.isOpen).toBe(true);
 
       await provider.receiveOpen(open);
       expect(provider.takeFrames()).toMatchObject([{ kind: FrameKind.Ack, id: 7 }]);
-      expect(provider.doorman.connectCount).toBe(2);
       provider.driver.disconnect();
-    }
-  );
+    });
 
-  it('should_keep_the_reason_of_a_denial', async () => {
-    const provider = await LoginProvider.create(1);
+    it('should keep first refusal reason on duplicate Open', async () => {
+      const provider = await LoginProvider.create();
+      const open = LoginProvider.createOpen(7);
 
-    provider.failEntropyOnce();
-    await provider.receiveOpen(LoginProvider.createOpen(7));
-    expect(provider.takeFrames()).toMatchObject([{ kind: FrameKind.Refuse, id: 7, reason: ErrorCode.Denial }]);
+      provider.block();
+      await provider.receiveOpen({ ...open, fingerprint: open.fingerprint + 1 });
+      await provider.receiveOpen(open);
+      await provider.resume();
+      expect(provider.takeFrames()).toMatchObject([
+        { kind: FrameKind.Refuse, id: 7, reason: ErrorCode.VersionMismatch }
+      ]);
+      expect(provider.doorman.connectCount).toBe(0);
+      provider.driver.disconnect();
+    });
+
+    it('should still accept another open', async () => {
+      const provider = await LoginProvider.create(1);
+
+      provider.blocksDenials = true;
+      await provider.receiveOpen(LoginProvider.createOpen(7));
+      await provider.receiveOpen(LoginProvider.createOpen(8));
+      await provider.resume();
+      expect(provider.takeFrames()).toMatchObject([
+        { kind: FrameKind.Refuse, id: 7 },
+        { kind: FrameKind.Ack, id: 8 }
+      ]);
+      expect(provider.service.connection).toBeDefined();
+      provider.driver.disconnect();
+    });
+
+    it('should give a client one outcome', async () => {
+      const provider = await LoginProvider.create(1);
+      const driver = new MemoryDriver();
+      const credentials = new member.Credentials({ user: 'ada', token: 't0k' });
+      const client = new member.MemberChannel(startTransport(driver), { ...NO_CHECKS, open: credentials });
+
+      await settle();
+
+      const [openBatch] = driver.postedBatches.splice(0);
+
+      provider.blocksDenials = true;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        provider.driver.dispatch(openBatch!.slice());
+        await waitForSettlement();
+      }
+
+      await provider.resume();
+      for (const batch of provider.driver.postedBatches.splice(0)) driver.dispatch(batch);
+      await waitForSettlement();
+      expect(client.state.kind).toBe(ConnectionStateKind.Failure);
+      expect(client.closeReason).toBe(ErrorCode.Denial);
+      // Another outcome would leave the provider with a connection that no client uses.
+      expect(provider.service.connection).toBeUndefined();
+      provider.driver.disconnect();
+    });
+  });
+
+  it('should not refuse the open whose handler decides', async () => {
+    const provider = await LoginProvider.create();
+    const open = LoginProvider.createOpen(7);
+    const fingerprint = open.fingerprint + 1;
+
+    provider.dispatchOpen(open);
+    provider.dispatchOpen({ ...open, fingerprint });
+    provider.dispatchOpen({ ...LoginProvider.createOpen(8), fingerprint });
+    await waitForSettlement();
+    expect(provider.takeFrames()).toMatchObject([
+      { kind: FrameKind.Refuse, id: 8, reason: ErrorCode.VersionMismatch },
+      { kind: FrameKind.Ack, id: 7 }
+    ]);
     provider.driver.disconnect();
   });
-});
 
-it('should_ignore_a_failed_entropy_source_after_disconnect', async () => {
-  const provider = await LoginProvider.create();
+  describe('an entropy source that fails', () => {
+    it.each([{ isBlocked: false }, { isBlocked: true }])(
+      'should refuse the open and accept the next (blocked: $isBlocked)',
+      async ({ isBlocked }) => {
+        const provider = await LoginProvider.create();
+        const open = LoginProvider.createOpen(7);
 
-  provider.failEntropyOnce(() => provider.driver.disconnect());
-  await provider.receiveOpen(LoginProvider.createOpen(7));
-  expect(provider.takeFrames()).toEqual([]);
-  expect(provider.service.closeReason).toBe(ErrorCode.ConnectionLoss);
+        provider.failEntropyOnce();
+        if (isBlocked) provider.block();
+        await provider.receiveOpen(open);
+        await provider.resume();
+        expect(provider.takeFrames()).toMatchObject([
+          { kind: FrameKind.Refuse, id: 7, reason: ErrorCode.HandlerFailure }
+        ]);
+        expect(provider.service.connection).toBeUndefined();
+        expect(provider.service.closeReason).toBeUndefined();
+        expect(provider.driver.isOpen).toBe(true);
+
+        await provider.receiveOpen(open);
+        expect(provider.takeFrames()).toMatchObject([{ kind: FrameKind.Ack, id: 7 }]);
+        expect(provider.doorman.connectCount).toBe(2);
+        provider.driver.disconnect();
+      }
+    );
+
+    it('should keep the reason of a denial', async () => {
+      const provider = await LoginProvider.create(1);
+
+      provider.failEntropyOnce();
+      await provider.receiveOpen(LoginProvider.createOpen(7));
+      expect(provider.takeFrames()).toMatchObject([{ kind: FrameKind.Refuse, id: 7, reason: ErrorCode.Denial }]);
+      provider.driver.disconnect();
+    });
+  });
+
+  it('should ignore a failed entropy source after disconnect', async () => {
+    const provider = await LoginProvider.create();
+
+    provider.failEntropyOnce(() => provider.driver.disconnect());
+    await provider.receiveOpen(LoginProvider.createOpen(7));
+    expect(provider.takeFrames()).toEqual([]);
+    expect(provider.service.closeReason).toBe(ErrorCode.ConnectionLoss);
+  });
 });

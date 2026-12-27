@@ -7,16 +7,16 @@ using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 
 namespace Typeport.Duplex.Tests.Support;
 
-public abstract class RequestOverloadSetup
+internal sealed class RequestOverloadSetup
 {
     // Both fit every frame of their test except the large number.
-    private protected const long MaxStreamMessage = 5;
-    private protected const long MaxResponseMessage = 8;
-    private protected const long LargeItem = 1_000_000;
+    internal const long MaxStreamMessage = 5;
+    internal const long MaxResponseMessage = 8;
+    internal const long LargeItem = 1_000_000;
 
-    private protected readonly Handlers handlers = new();
+    internal readonly Handlers handlers = new();
 
-    private protected static byte[] Encode(Peers peers, Action<BinaryWriter, FrameEncoder> write) =>
+    internal static byte[] Encode(Peers peers, Action<BinaryWriter, FrameEncoder> write) =>
         TestFrames.Encode(
             Calculation.Definition.ChannelId,
             Role.Provider,
@@ -24,7 +24,7 @@ public abstract class RequestOverloadSetup
             write
         );
 
-    private protected Peers Connect(ChannelOptions options)
+    internal Peers Connect(ChannelOptions options)
     {
         var peers = new Peers(
             new Hub(() => 0),
@@ -36,7 +36,7 @@ public abstract class RequestOverloadSetup
         return peers;
     }
 
-    private protected static void AssertCounts(Peers peers, long client, long provider)
+    internal static void AssertCounts(Peers peers, long client, long provider)
     {
         Assert.Equal(client, MonitorSetup.ReadDetailed(peers.UserChannel).Counters.OverloadReturns);
         Assert.Equal(

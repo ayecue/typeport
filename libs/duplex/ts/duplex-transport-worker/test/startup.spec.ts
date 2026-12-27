@@ -9,7 +9,7 @@ import { WorkerChannel } from './support/echo.provider.generated.js';
 import { FakeThread } from './support/thread.js';
 
 describe('worker startup', () => {
-  it('should_serve_a_local_worker_with_one_role_on_each_side', async () => {
+  it('should serve a local worker with one role on each side', async () => {
     const worker = new LocalWorker();
     const accepted = WorkerBootstrap.accept(worker.scope, (ports) => {
       return new WorkerChannel(ports.claimMain([PROVIDER]), { ...NO_CHECKS, routers: [new Echoer()] });
@@ -27,7 +27,7 @@ describe('worker startup', () => {
     await expect(sessionEnd).resolves.toMatchObject({ reason: ErrorCode.Panic });
   });
 
-  it('should_transfer_the_ports_in_the_order_of_their_unsorted_channels', async () => {
+  it('should transfer the ports in the order of their unsorted channels', async () => {
     const worker = createFakeWorker();
     const pairs = [new MessageChannel(), new MessageChannel()];
     const post = vi.spyOn(worker, 'postMessage');
@@ -54,7 +54,7 @@ describe('worker startup', () => {
     ['duplicate', Uint32Array.of(1, 1), 3],
     ['missing', Uint32Array.of(1), 1],
     ['additional', new Uint32Array(), 2]
-  ])('should_reject_a_bootstrap_with_a_%s_channel_and_close_its_ports', async (_, channelIds, count) => {
+  ])('should reject a bootstrap with a %s channel and close its ports', async (_, channelIds, count) => {
     const worker = createFakeWorker();
     const pairs = Array.from({ length: count }, () => new MessageChannel());
     const closes = pairs.map(({ port2 }) => vi.spyOn(port2, 'close'));
@@ -72,7 +72,7 @@ describe('worker startup', () => {
   });
 
   it.each(['unclaimed', 'asynchronous', 'throwing', 'twice'])(
-    'should_release_every_port_of_an_%s_setup',
+    'should release every port of an %s setup',
     async (kind) => {
       const worker = createFakeWorker();
       const [main, channel] = [new MessageChannel(), new MessageChannel()];
@@ -96,7 +96,7 @@ describe('worker startup', () => {
     }
   );
 
-  it('should_stop_the_started_ports_if_a_later_port_cannot_start', async () => {
+  it('should stop the started ports if a later port cannot start', async () => {
     const worker = createFakeWorker();
     const [main, channel] = [new MessageChannel(), new MessageChannel()];
     const transports: { endReason: ErrorCode | undefined }[] = [];
@@ -113,7 +113,7 @@ describe('worker startup', () => {
     expect(transports.map(({ endReason }) => endReason)).toEqual([ErrorCode.ClosedChannel, ErrorCode.ConnectionLoss]);
   });
 
-  it('should_reject_a_second_listener_and_claims_after_the_setup', async () => {
+  it('should reject a second listener and claims after the setup', async () => {
     const worker = createFakeWorker();
     let claimLate = (): unknown => undefined;
     const accepted = WorkerBootstrap.accept(worker.scope, (ports) => {
@@ -132,7 +132,7 @@ describe('worker startup', () => {
     WorkerBootstrap.listen(worker.scope, { setup: claimAll })();
   });
 
-  it('should_pass_the_error_of_a_failed_bootstrap_to_its_handler_and_keep_listening', async () => {
+  it('should pass the error of a failed bootstrap to its handler and keep listening', async () => {
     const worker = createFakeWorker();
     const handleError = vi.fn();
     const handleScope = vi.fn();
@@ -147,7 +147,7 @@ describe('worker startup', () => {
     expect(handleError).toHaveBeenCalledExactlyOnceWith(new Error('setup failed'));
   });
 
-  it.each(['error', 'exit'])('should_not_start_if_the_thread_emits_%s_during_the_transfer', async (event) => {
+  it.each(['error', 'exit'])('should not start if the thread emits %s during the transfer', async (event) => {
     const thread = new FakeThread();
     const owner = { close: vi.fn() };
     const { port1, port2 } = new MessageChannel();
@@ -172,7 +172,7 @@ describe('worker startup', () => {
     expect(() => host.open()).toThrow('closed');
   });
 
-  it('should_keep_the_ports_if_the_thread_exited_before_the_transfer', () => {
+  it('should keep the ports if the thread exited before the transfer', () => {
     const thread = new FakeThread();
     const { port1, port2 } = new MessageChannel();
     const close = vi.spyOn(port2, 'close');
@@ -184,7 +184,7 @@ describe('worker startup', () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it('should_reject_a_factory_that_returns_no_channel', () => {
+  it('should reject a factory that returns no channel', () => {
     const create = () => createHost(createFakeWorker(), { echo: (() => Promise.resolve()) as never });
 
     expect(create).toThrow("didn't return a channel");

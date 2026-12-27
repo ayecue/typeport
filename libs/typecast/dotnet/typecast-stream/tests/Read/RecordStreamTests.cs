@@ -2,6 +2,7 @@ using Typeport.Typecast.Binary.Envelope;
 using Typeport.Typecast.Core.Envelope;
 using Typeport.Typecast.Json.Envelope;
 using Typeport.Typecast.Stream.Read;
+using Typeport.Typecast.Stream.Tests.Support;
 using static Typeport.Typecast.Stream.Tests.Support.RecordStreamFixture;
 
 namespace Typeport.Typecast.Stream.Tests.Read;
@@ -9,7 +10,7 @@ namespace Typeport.Typecast.Stream.Tests.Read;
 public class RecordStreamTests
 {
     [Fact]
-    public void ShouldResumeOnlyTheIncompleteLineAfterGrowingTheBuffer()
+    public void should_resume_only_the_incomplete_line_after_growing_the_buffer()
     {
         var envelope = new TracingEnvelope(NewlineEnvelope.Instance);
         var stream = new RecordStream(envelope);
@@ -30,7 +31,7 @@ public class RecordStreamTests
     }
 
     [Fact]
-    public void ShouldLimitLineLengthAcrossReadsAndResetAfterOverflow()
+    public void should_limit_line_length_across_reads_and_reset_after_overflow()
     {
         var stream = new RecordStream(NewlineEnvelope.Instance, 3);
         Assert.Empty(ReadRecords(stream, [1, 2, 3]));
@@ -50,13 +51,13 @@ public class RecordStreamTests
     }
 
     [Fact]
-    public void ShouldWriteALongRecordAfterItsLengthAsAVaruint()
+    public void should_write_a_long_record_after_its_length_as_a_varuint()
     {
         Assert.Equal([0xac, 0x02], LengthEnvelope.Instance.CreateHeader(300));
     }
 
     [Fact]
-    public void ShouldReadBackTheRecordsOfOneRead()
+    public void should_read_back_the_records_of_one_read()
     {
         var records = ReadRecords(
             new RecordStream(LengthEnvelope.Instance),
@@ -74,7 +75,7 @@ public class RecordStreamTests
     }
 
     [Fact]
-    public void ShouldWaitForTheRemainderOfARecordSplitAcrossReads()
+    public void should_wait_for_the_remainder_of_a_record_split_across_reads()
     {
         var stream = new RecordStream(LengthEnvelope.Instance);
         var data = EncloseAll([1, 2, 3], Enumerable.Repeat((byte)4, 200).ToArray());
@@ -91,7 +92,7 @@ public class RecordStreamTests
     }
 
     [Fact]
-    public void ShouldReadARecordLongerThanItsBuffer()
+    public void should_read_a_record_longer_than_its_buffer()
     {
         var stream = new RecordStream(LengthEnvelope.Instance);
         var data = EncloseAll(Enumerable.Repeat((byte)9, 200_000).ToArray(), [8]);
@@ -102,7 +103,7 @@ public class RecordStreamTests
     }
 
     [Fact]
-    public void ShouldRejectALengthPastTheLongestRecord()
+    public void should_reject_a_length_past_the_longest_record()
     {
         var error = Assert.Throws<StreamException>(() =>
             ReadRecords(new RecordStream(LengthEnvelope.Instance, 100), EncloseAll(new byte[101]))
@@ -112,7 +113,7 @@ public class RecordStreamTests
     }
 
     [Fact]
-    public void ShouldRejectALengthOfMoreThanFourBytes()
+    public void should_reject_a_length_of_more_than_four_bytes()
     {
         var error = Assert.Throws<StreamException>(() =>
             ReadRecords(new RecordStream(LengthEnvelope.Instance), [0x80, 0x80, 0x80, 0x80, 0x01])
@@ -122,7 +123,7 @@ public class RecordStreamTests
     }
 
     [Fact]
-    public void ShouldDropTheBufferedBytesOfAMalformedRecord()
+    public void should_drop_the_buffered_bytes_of_a_malformed_record()
     {
         var stream = new RecordStream(LengthEnvelope.Instance);
 
@@ -136,35 +137,10 @@ public class RecordStreamTests
     }
 
     [Fact]
-    public void ShouldRefuseAHeaderForALengthItCannotFrame()
+    public void should_refuse_a_header_for_a_length_it_cannot_frame()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             LengthEnvelope.Instance.CreateHeader(1 << 28)
         );
-    }
-
-    private sealed class TracingEnvelope(IResumableEnvelope inner) : IResumableEnvelope
-    {
-        public List<int> PrefixLengths { get; } = [];
-        public int MaxHeaderBytes => inner.MaxHeaderBytes;
-        public int MaxRecordBytes => inner.MaxRecordBytes;
-        public byte[] Footer => inner.Footer;
-
-        public byte[] CreateHeader(int length) => inner.CreateHeader(length);
-
-        public RecordSpan? FindRecord(byte[] bytes, int start, int end, int maxLength) =>
-            inner.FindRecord(bytes, start, end, maxLength);
-
-        public RecordSpan? ResumeRecord(
-            byte[] bytes,
-            int start,
-            int end,
-            int maxLength,
-            int previousLength
-        )
-        {
-            PrefixLengths.Add(previousLength);
-            return inner.ResumeRecord(bytes, start, end, maxLength, previousLength);
-        }
     }
 }

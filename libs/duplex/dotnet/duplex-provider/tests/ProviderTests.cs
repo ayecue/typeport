@@ -234,6 +234,6 @@ public class ProviderTests : CalculatorSetup
         Assert.Throws<ArgumentException>(() => provider.Send(new Log("inbound")));
         Assert.Throws<ArgumentException>(() => provider.SendPrompt(new Add(1, 2)));
         Assert.Throws<ArgumentException>(() => provider.Send(new Notice("other")));
-        Assert.Throws<ArgumentException>(() => provider.OfferDelivery(new Position(1, "other")));
+        Assert.Throws<ArgumentException>(() => provider.SubmitDelivery(new Position(1, "other")));
     }
 }

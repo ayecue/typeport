@@ -24,8 +24,8 @@ internal sealed class ScenarioVerifier
         expectation.Compare("received", () => TakeAll(connection.Local.ReceivedMessages));
         expectation.Compare(
             "settled",
-            expected => DescribeOutcomes(expected, calls),
-            expected => expected
+            outcomeSpec => DescribeOutcomes(outcomeSpec, calls),
+            node => node
         );
         expectation.Compare("health", () => Channel.Health.ToString().ToLowerInvariant());
         expectation.Compare("deprecated", () => TakeAll(deprecations));
@@ -78,11 +78,11 @@ internal sealed class ScenarioVerifier
         );
 
     private static JsonObject DescribeOutcomes(
-        JsonNode? expected,
+        JsonNode? outcomeSpec,
         IReadOnlyDictionary<string, ScenarioCall> calls
     ) =>
         new(
-            expected!
+            outcomeSpec!
                 .AsObject()
                 .Select(entry =>
                     KeyValuePair.Create<string, JsonNode?>(
@@ -94,8 +94,8 @@ internal sealed class ScenarioVerifier
 
     private static JsonNode TakeAll(JsonArray values)
     {
-        var taken = values.DeepClone();
+        var snapshot = values.DeepClone();
         values.Clear();
-        return taken;
+        return snapshot;
     }
 }

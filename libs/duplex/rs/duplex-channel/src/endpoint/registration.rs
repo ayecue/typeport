@@ -76,8 +76,8 @@ impl<P: Peer, D: Driver, C: Codec> Registration<P, D, C> {
         Ok(Channel(attachment, PhantomData))
     }
 
-    pub fn subscribe_open(&self, hook: impl Fn(&ConnectionInit) + 'static) -> HookId {
-        self.events.subscribe_open(Rc::new(hook))
+    pub fn subscribe_handshake(&self, hook: impl Fn(&ConnectionInit) + 'static) -> HookId {
+        self.events.subscribe_handshake(Rc::new(hook))
     }
 
     pub fn subscribe_ack(&self, hook: impl Fn(&ConnectionActive) + 'static) -> HookId {

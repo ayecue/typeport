@@ -144,16 +144,21 @@ fn should_size_varuints_as_they_are_encoded() {
 #[test]
 fn should_write_short_varuints_without_partial_output() {
     let mut writer = BinaryWriter::with_capacity(3);
+
     for value in 0..=16_384 {
         let expected = Varuint::new(u64::from(value));
         let length = expected.as_bytes().len();
+
         writer.clear();
         writer.write_byte(42);
+
         let result = writer.write_with_limit(length - 1, |writer| writer.write_u32(value));
+
         assert_eq!(result, Err(length + 1));
         assert_eq!(writer.as_slice(), [42]);
 
         let result = writer.write_with_limit(length, |writer| writer.write_u32(value));
+
         assert_eq!(result, Ok(()));
         assert_eq!(&writer.as_slice()[1..], expected.as_bytes());
     }

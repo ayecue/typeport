@@ -43,7 +43,7 @@ async fn main() -> io::Result<()> {
         .run_until(async {
             let options = TransportOptions::new()
                 .with_metrics()
-                .with_logging(LogLevel::Warning, 64)
+                .with_logger(LogLevel::Warning, 64)
                 .unwrap();
             let (stream, peer) = tokio::io::duplex(8192);
             let (reader, writer) = tokio::io::split(stream);
@@ -57,7 +57,7 @@ async fn main() -> io::Result<()> {
             .unwrap();
             let registration = worker
                 .as_ref()
-                .map_err(|_| worker::Status::Failed)
+                .map_err(|_| worker::Status::Failure)
                 .and_then(ExportWorker::register)
                 .and_then(|mut sampler| {
                     sampler.add_transport(transport.metrics(), transport.take_log_reader())?;
@@ -75,7 +75,7 @@ async fn main() -> io::Result<()> {
             let mut sampler = match registration {
                 Ok(sampler) => sampler,
                 Err(status) => {
-                    transport.driver().disconnect_event().await;
+                    transport.driver().await_disconnect().await;
 
                     return Err(status);
                 }
@@ -86,13 +86,13 @@ async fn main() -> io::Result<()> {
             ticks.set_missed_tick_behavior(MissedTickBehavior::Skip);
             loop {
                 tokio::select! {
-                    () = transport.driver().disconnect_event() => break,
+                    () = transport.driver().await_disconnect() => break,
                     _ = ticks.tick() => {
                         if matches!(
                             sampler.tick(Instant::now()),
-                            worker::Status::Failed | worker::Status::Idle
+                            worker::Status::Failure | worker::Status::Idle
                         ) {
-                            transport.driver().disconnect_event().await;
+                            transport.driver().await_disconnect().await;
                             break;
                         }
                     }
@@ -123,7 +123,7 @@ async fn main() -> io::Result<()> {
         io::stdout(),
         "failed: {}, discarded: {}, outstanding: {}",
         status.failures,
-        status.discarded,
+        status.discards,
         status.outstanding
     )
 }

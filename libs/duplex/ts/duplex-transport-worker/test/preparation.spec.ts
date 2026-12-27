@@ -1,7 +1,7 @@
 import { ErrorCode, Role } from '@typeport/duplex-core';
 import { Transport } from '@typeport/duplex-transport';
 import { defineObservation } from '@typeport/duplex-transport/observation';
-import { BATCH_RECEIVED } from '@typeport/duplex-local-messaging';
+import { BATCH_RECEIVE_TAG } from '@typeport/duplex-local-messaging';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { PortDriver } from '../src/index.js';
@@ -14,7 +14,7 @@ import { createPorts } from './support/ports.js';
 import { TestTarget } from './support/target.js';
 
 describe('PortDriver.prepare', () => {
-  it.each(['reserved', 'direct'])('should_start_a_%s_port_paused_without_reading_or_acknowledging', async (mode) => {
+  it.each(['reserved', 'direct'])('should start a %s port paused without reading or acknowledging', async (mode) => {
     const target = new TestTarget();
     const options = { metrics: collectTransportMetrics };
     const owner =
@@ -24,35 +24,35 @@ describe('PortDriver.prepare', () => {
     const metrics = getTransportMetrics(owner.transport)!;
 
     target.start.mockImplementationOnce(() => target.dispatch(Uint8Array.of(1, 0)));
-    owner.transport.pauseReading();
-    owner.transport.pauseReading();
+    owner.transport.pause();
+    owner.transport.pause();
     owner.start();
     await Promise.resolve();
-    owner.transport.resumeReading();
+    owner.transport.resume();
     expect(metrics.read().recordsReceived).toBe(0);
     expect(target.postMessage).not.toHaveBeenCalled();
     expect(() => PortDriver.prepare(target, [CLIENT])).toThrow('active transport');
-    owner.transport.resumeReading();
+    owner.transport.resume();
     expect(metrics.read().recordsReceived).toBe(1);
-    expect(target.postMessage).toHaveBeenCalledExactlyOnceWith(BATCH_RECEIVED);
+    expect(target.postMessage).toHaveBeenCalledExactlyOnceWith(BATCH_RECEIVE_TAG);
     owner.dispose();
   });
 
-  it('should_discard_a_batch_held_during_startup_on_disposal', () => {
+  it('should discard a batch held during startup on disposal', () => {
     const target = new TestTarget();
     const owner = PortDriver.prepare(target, [PROVIDER], { metrics: collectTransportMetrics });
 
-    owner.transport.pauseReading();
+    owner.transport.pause();
     owner.start();
     target.dispatch(Uint8Array.of(1, 0));
     owner.dispose();
-    owner.transport.resumeReading();
+    owner.transport.resume();
     expect(getTransportMetrics(owner.transport)!.read().recordsReceived).toBe(0);
-    expect(target.postMessage).not.toHaveBeenCalledWith(BATCH_RECEIVED);
+    expect(target.postMessage).not.toHaveBeenCalledWith(BATCH_RECEIVE_TAG);
     PortDriver.prepare(target, [CLIENT]).dispose();
   });
 
-  it('should_process_receipts_on_a_real_port_while_the_first_inbound_batch_waits', async () => {
+  it('should process receipts on a real port while the first inbound batch waits', async () => {
     const { port1, port2 } = createPorts();
     const driver = new PortDriver(port1, [CLIENT]);
     const owner = Transport.prepare(driver, { metrics: collectTransportMetrics });
@@ -63,23 +63,23 @@ describe('PortDriver.prepare', () => {
     port2.onmessage = ({ data }) => {
       received(data);
       if (!(data instanceof Uint8Array)) return;
-      port2.postMessage(BATCH_RECEIVED);
+      port2.postMessage(BATCH_RECEIVE_TAG);
     };
 
     port2.postMessage(Uint8Array.of(1, 0));
-    owner.transport.pauseReading();
+    owner.transport.pause();
     new PageChannel(owner.transport, NO_CHECKS);
     owner.start();
     await owner.transport.drain();
     expect(driver.isWritable).toBe(true);
     expect(received).toHaveBeenCalledExactlyOnceWith(expect.any(Uint8Array));
     expect(metrics.read().recordsReceived).toBe(0);
-    owner.transport.resumeReading();
+    owner.transport.resume();
     expect(metrics.read().recordsReceived).toBe(1);
-    await vi.waitFor(() => expect(received).toHaveBeenLastCalledWith(BATCH_RECEIVED));
+    await vi.waitFor(() => expect(received).toHaveBeenLastCalledWith(BATCH_RECEIVE_TAG));
   });
 
-  it('should_reserve_a_constructed_driver_before_preparation_and_refuse_transfer_until_disposal', () => {
+  it('should reserve a constructed driver before preparation and refuse transfer until disposal', () => {
     const { port1 } = createPorts();
     const worker = createFakeWorker();
     const driver = new PortDriver(port1, [CLIENT]);
@@ -95,7 +95,7 @@ describe('PortDriver.prepare', () => {
     PortDriver.prepare(port1, [PROVIDER]).dispose();
   });
 
-  it('should_prevent_replacement_until_the_receipt_deferred_during_start_is_posted', async () => {
+  it('should prevent replacement until the receipt deferred during start is posted', async () => {
     const target = new TestTarget();
     const owner = Transport.prepare(new PortDriver(target, [CLIENT]));
 
@@ -103,7 +103,7 @@ describe('PortDriver.prepare', () => {
     owner.start();
     expect(() => new PortDriver(target, [PROVIDER])).toThrow('active transport');
     await Promise.resolve();
-    expect(target.postMessage).toHaveBeenCalledExactlyOnceWith(BATCH_RECEIVED);
+    expect(target.postMessage).toHaveBeenCalledExactlyOnceWith(BATCH_RECEIVE_TAG);
 
     const next = new PortDriver(target, [PROVIDER]);
 
@@ -112,7 +112,7 @@ describe('PortDriver.prepare', () => {
     next.dispose();
   });
 
-  it('should_not_transfer_a_port_claimed_by_a_channel_factory', () => {
+  it('should not transfer a port claimed by a channel factory', () => {
     const { port1 } = createPorts();
     const worker = createFakeWorker();
     const close = vi.fn();
@@ -133,7 +133,7 @@ describe('PortDriver.prepare', () => {
     expect(() => new PortDriver(port1, [PROVIDER])).toThrow('active transport');
   });
 
-  it('should_own_the_port_but_stay_silent_until_start', async () => {
+  it('should own the port but stay silent until start', async () => {
     const target = new TestTarget();
     const owner = PortDriver.prepare(target, [CLIENT]);
 
@@ -152,7 +152,7 @@ describe('PortDriver.prepare', () => {
     expect(target.listeners.size).toBe(0);
   });
 
-  it('should_return_an_unstarted_port_without_telling_its_peer', () => {
+  it('should return an unstarted port without telling its peer', () => {
     const target = new TestTarget();
     const owner = PortDriver.prepare(target, [CLIENT]);
 
@@ -163,17 +163,17 @@ describe('PortDriver.prepare', () => {
     PortDriver.prepare(target, [PROVIDER]).dispose();
   });
 
-  it('should_return_the_port_if_the_transport_options_are_invalid', () => {
+  it('should return the port if the transport options are invalid', () => {
     const target = new TestTarget();
-    const logging = defineObservation('events', () => {
+    const logger = defineObservation('events', () => {
       throw new RangeError('invalid log');
     });
 
-    expect(() => PortDriver.prepare(target, [CLIENT], { logging })).toThrow(RangeError);
+    expect(() => PortDriver.prepare(target, [CLIENT], { logger })).toThrow(RangeError);
     PortDriver.prepare(target, [CLIENT]).dispose();
   });
 
-  it('should_deliver_input_that_arrives_during_start_to_the_registered_channel', async () => {
+  it('should deliver input that arrives during start to the registered channel', async () => {
     const { port1, port2 } = createPorts();
     const client = PortDriver.prepare(port1, [CLIENT]);
     const reply = new PageChannel(client.transport, NO_CHECKS).send(new Shout({ text: 'early' }));
@@ -188,7 +188,7 @@ describe('PortDriver.prepare', () => {
     await expect(reply).resolves.toBe('early');
   });
 
-  it('should_keep_a_full_sender_waiting_until_the_reader_resumes', async () => {
+  it('should keep a full sender waiting until the reader resumes', async () => {
     const { port1, port2 } = createPorts();
     const driver = new PortDriver(port1, [CLIENT]);
     const client = Transport.prepare(driver, { metrics: collectTransportMetrics });
@@ -199,7 +199,7 @@ describe('PortDriver.prepare', () => {
     provider.start();
     client.start();
     await page.send(new Shout({ text: 'open' }));
-    provider.transport.pauseReading();
+    provider.transport.pause();
 
     const before = getTransportMetrics(provider.transport)!.read().recordsReceived;
     const replies: Promise<string>[] = [];
@@ -211,12 +211,12 @@ describe('PortDriver.prepare', () => {
 
     expect(getTransportMetrics(provider.transport)!.read().recordsReceived - before).toBeLessThanOrEqual(1);
     expect(driver.isWritable).toBe(false);
-    provider.transport.resumeReading();
+    provider.transport.resume();
     await expect(Promise.all(replies)).resolves.toEqual(Array.from({ length: 20 }, (_, index) => String(index)));
     expect(client.transport.endReason).toBeUndefined();
   });
 
-  it('should_withhold_the_receipt_of_a_relayed_batch_until_its_destination_takes_it', async () => {
+  it('should withhold the receipt of a relayed batch until its destination takes it', async () => {
     const { port1, port2 } = createPorts();
     const driver = new PortDriver(port1, [CLIENT]);
     const client = Transport.prepare(driver);
@@ -235,7 +235,7 @@ describe('PortDriver.prepare', () => {
     await vi.waitFor(() => expect(received).toHaveBeenCalledOnce());
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(driver.isWritable).toBe(false);
-    port.postMessage(BATCH_RECEIVED);
+    port.postMessage(BATCH_RECEIVE_TAG);
     await vi.waitFor(() => expect(driver.isWritable).toBe(true));
   });
 });

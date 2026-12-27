@@ -22,10 +22,10 @@ public class SendTests : SendSetup
         Assert.Equal(ErrorCode.Overload, error.Code);
         pair.Transports.Unblock();
         pair.Transports.Advance(1_000);
-        Assert.Empty(pair.Received);
+        Assert.Empty(pair.Trace);
         tracker.Send(new Notice("accepted"));
         pair.Transports.Run();
-        Assert.Equal(["notice:accepted"], pair.Received);
+        Assert.Equal(["notice:accepted"], pair.Trace);
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public class SendTests : SendSetup
         tracker.SendPrompt(new Status("second", 2));
         pair.CreateObserver(pair.Transports.Remote);
         pair.Transports.Run();
-        Assert.Equal(["notice:first", "status:2:second"], pair.Received);
+        Assert.Equal(["notice:first", "status:2:second"], pair.Trace);
     }
 
     [Fact]
@@ -51,6 +51,6 @@ public class SendTests : SendSetup
         pair.Transports.Run();
         tracker.Send(new Notice("next"));
         pair.Transports.Run();
-        Assert.Equal(["notice:next"], pair.Received);
+        Assert.Equal(["notice:next"], pair.Trace);
     }
 }

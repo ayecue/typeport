@@ -1,22 +1,11 @@
 # duplex-client-driver-worker
 
-Runs Duplex clients over worker transports. `ClientWorker` permits only client channels; attaching a
-provider to its transport fails to compile. The worker's location doesn't matter: either side of a port can
-be the client.
+Either end of a port can initiate a connection. Enable `port` and run the native client on a Tokio `LocalSet`:
 
 ```rust
-let prepared = ClientWorker::prepare_port(port, TransportOptions::default());
-// Register channels on prepared.transport() here.
-let transport = prepared.start()?;
+let owner = ClientWorker::prepare_port(port, TransportOptions::default());
+let user = Client::<User, _>::new(owner.transport(), ChannelOptions::default()).connect()?;
+let transport = owner.start()?;
 ```
 
-| Feature | Adds |
-|---|---|
-| `local` | `MemoryPair` for two ends on one thread |
-| `port` | `ClientWorker::prepare_port` for native ports, on a Tokio `LocalSet` |
-| `web` | `ClientWorker::prepare_message_port` for browser and Node message ports |
-| `worker` | `WorkerHost` and `WorkerBootstrap` for WebAssembly workers |
-| `security` | `TransportSetup::with_security` |
-
-To run both roles on one port, pass `Mixed::new(ClientWorker, ProviderWorker)` to the adapter instead.
-See `duplex-transport-worker` for the startup sequence and the ownership of transferred ports.
+`ClientWorker` accepts only client channels. On Wasm, enable `web` and call `ClientWorker::prepare_message_port(target, options)` for an existing port. See [worker adapters](https://github.com/ayecue/typeport/blob/main/libs/duplex/rs/duplex-transport-worker/README.md) for mixed roles and worker startup.

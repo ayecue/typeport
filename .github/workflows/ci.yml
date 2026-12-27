@@ -56,13 +56,12 @@ jobs:
         run: cargo nextest run --workspace --no-tests=warn
       - name: Histories
         run: >-
-          cargo run --quiet -p typeport-cli -- check libs/duplex/core libs/duplex/fixtures/*/
-          libs/duplex/ts/duplex-transport-worker/test/support/*/ libs/typedef/fixtures/*/
-          libs/typecast/rs/typecast-termbase/tests/fixtures/*/
+          cargo run --quiet -p typeport-cli -- check libs/duplex/core tests/duplex/fixtures/*/
+          libs/duplex/ts/duplex-transport-worker/test/support/*/ tests/typedef/fixtures/*/
+          tests/typecast/fixtures/*/
       - name: Generated files
         run: |
-          UPDATE_RS=1 UPDATE_TS=1 UPDATE_CS=1 UPDATE_GREYSCRIPT=1 cargo nextest run --workspace --no-tests=pass --test '*' \
-            -E 'test(/^(rs|ts|cs|greyscript)::/)'
+          make generate
           git diff --exit-code
           test -z "$(git status --porcelain)"
 
@@ -117,7 +116,7 @@ jobs:
           }
 
           for crate in duplex-core duplex-local-messaging duplex-relay duplex-event-log \
-              duplex-metrics-{channel,transport} duplex-{client,provider} \
+              duplex-metrics-{channel,transport} duplex-opentelemetry duplex-{client,provider} \
               duplex-{,client-,provider-}strategy{,-batch,-snapshot} duplex-transport-http; do
             native "$crate" none
             wasm "$crate" ""
@@ -167,7 +166,7 @@ jobs:
       - uses: actions/setup-node@v7
         if: runner.os == 'Linux'
         with:
-          node-version: 24
+          node-version: 26
       - name: Wasm driver tests in Node
         if: runner.os == 'Linux'
         run: |
@@ -243,7 +242,7 @@ jobs:
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
       - name: Packages
         run: pnpm install --frozen-lockfile
@@ -271,11 +270,11 @@ jobs:
       - name: ESLint and Prettier
         run: pnpm format:check
       - name: Typecheck
-        run: pnpm -r typecheck
+        run: pnpm typecheck
       - name: Tests
         run: pnpm -r test
       - name: Script tests
-        run: node --test scripts/*.test.mjs
+        run: make test-scripts
 
   dotnet:
     name: .NET (${{ matrix.os }})
@@ -344,12 +343,18 @@ jobs:
           fi
 
   packages:
-    name: Packages (${{ matrix.test }})
+    name: ${{ matrix.test == 'test-integration' && format('Integration ({0})', matrix.os) || format('Packages ({0})', matrix.test) }}
     strategy:
       fail-fast: false
       matrix:
-        test: [test-npm, test-nuget, test-cargo, test-packages]
-    runs-on: ubuntu-24.04
+        os: [ubuntu-24.04, macos-15, windows-2025]
+        test: [test-integration]
+        include:
+          - { os: ubuntu-24.04, test: test-npm }
+          - { os: ubuntu-24.04, test: test-nuget }
+          - { os: ubuntu-24.04, test: test-cargo }
+          - { os: ubuntu-24.04, test: test-packages }
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - name: Rust
@@ -363,7 +368,7 @@ jobs:
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
       - uses: actions/setup-dotnet@v6
         with:

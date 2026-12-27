@@ -1,5 +1,5 @@
 import { Role } from '@typeport/duplex-core';
-import { BATCH_RECEIVED } from '@typeport/duplex-local-messaging';
+import { BATCH_RECEIVE_TAG } from '@typeport/duplex-local-messaging';
 import { Relay } from '@typeport/duplex-relay';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -24,7 +24,7 @@ afterEach(restoreMocksAndTimers);
 
 describe('a transport whose driver bounds records', () => {
   it.each(['immediate', 'deferred'] as const)(
-    'should_acknowledge_a_relayed_batch_only_after_its_record_is_sent (%s completion)',
+    'should acknowledge a relayed batch only after its record is sent (%s completion)',
     async (completion) => {
       const pending = completion === 'deferred';
       const driver = new BoundedDriver(pending);
@@ -65,7 +65,7 @@ describe('a transport whose driver bounds records', () => {
         driver.completeWrite();
       }
 
-      await vi.waitFor(() => expect(events).toEqual([BATCH_RECEIVED]));
+      await vi.waitFor(() => expect(events).toEqual([BATCH_RECEIVE_TAG]));
       expect(submit).toHaveBeenCalledOnce();
       expect(driver.take()).toEqual([batch]);
       expect(readGauges()).toMatchObject({ orderedBytes: 0, submittedRecordPending: false });

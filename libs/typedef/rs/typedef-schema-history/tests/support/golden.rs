@@ -174,3 +174,31 @@ pub fn status_bytes() -> Vec<u8> {
 
     bytes
 }
+
+pub struct FixtureFile;
+
+impl FixtureFile {
+    pub fn write_golden(name: &str, data: &MajorData, golden: &[u8]) {
+        let bytes = data.to_bytes();
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(name);
+
+        if std::env::var_os("UPDATE_GOLDEN").is_some() {
+            std::fs::write(path, &bytes).expect("the golden update");
+        } else {
+            assert_eq!(
+                bytes, golden,
+                "history format changed; add format 5 with a converter: {name}"
+            );
+        }
+    }
+
+    pub fn read_golden(name: &str, bytes: &[u8]) -> MajorData {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(name);
+
+        MajorData::parse(&file, bytes).expect("the format 4 golden")
+    }
+}

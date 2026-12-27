@@ -9,7 +9,7 @@ use duplex_test_support::fixtures::calculator_client::{Add, User};
 use duplex_test_support::fixtures::calculator_provider::{Calculator, Log};
 use duplex_test_support::fixtures::tracking_provider::Tracker;
 use duplex_test_support::frames::{Frame, Key, Slice};
-use duplex_transport::{FailureCategory, OpeningState, Submission, TransportOptions};
+use duplex_transport::{FailureCategory, HandshakeState, Submission, TransportOptions};
 
 use crate::support::CalculatorFixture;
 use crate::support::lifecycle::{LifecycleDriver, MAX_BUFFERED_BYTES};
@@ -65,11 +65,11 @@ fn should_report_busy_only_for_exchange_gauges_during_waker_replacement() {
     for (sample, credit) in [(normal, None), (detailed, Some(Err(Busy)))] {
         let gauges = sample.gauges.unwrap();
 
-        assert_eq!(gauges.opening_state, Ok(OpeningState::Opening));
+        assert_eq!(gauges.handshake_state, Ok(HandshakeState::InFlight));
         assert_eq!(gauges.preconnection_messages, Err(Busy));
         assert_eq!(gauges.outbound_requests, Err(Busy));
         assert_eq!(gauges.inbound_requests, Err(Busy));
-        assert_eq!(gauges.waiting_for_credit, credit);
+        assert_eq!(gauges.awaiting_credit, credit);
     }
 
     assert_eq!(reader.read_detailed(), before);
@@ -217,9 +217,9 @@ fn should_distinguish_waiting_for_credit_from_waiting_for_capacity() {
     let mut second = pin!(writer.send(&2));
 
     assert!(Executor::poll(&mut second).is_pending());
-    assert_eq!(reader.read().gauges.unwrap().waiting_for_credit, None);
+    assert_eq!(reader.read().gauges.unwrap().awaiting_credit, None);
     assert_eq!(
-        reader.read_detailed().gauges.unwrap().waiting_for_credit,
+        reader.read_detailed().gauges.unwrap().awaiting_credit,
         Some(Ok(1))
     );
     driver.set_pressure(MAX_BUFFERED_BYTES);
@@ -231,7 +231,7 @@ fn should_distinguish_waiting_for_credit_from_waiting_for_capacity() {
     );
     assert!(Executor::poll(&mut second).is_pending());
     assert_eq!(
-        reader.read_detailed().gauges.unwrap().waiting_for_credit,
+        reader.read_detailed().gauges.unwrap().awaiting_credit,
         Some(Ok(0))
     );
     assert_eq!(reader.read().overload_returns, 0);
@@ -257,9 +257,9 @@ fn should_count_only_attributed_submission_failures() {
             TransportOptions::new().with_metrics(),
         );
 
-        transport
-            .driver()
-            .set_submit_hook(move |_, _| rejection.map_or(Submission::Pending, Submission::Failed));
+        transport.driver().set_submit_hook(move |_, _| {
+            rejection.map_or(Submission::Pending, Submission::Failure)
+        });
 
         let _provider = duplex_provider::Provider::<Calculator, _>::new(
             &transport,
@@ -320,8 +320,8 @@ fn should_observe_prepared_ack_without_repeating_the_handshake() {
     transport.driver().open_calculator(7);
     transport.driver().open_calculator(7);
     assert_eq!(
-        reader.read().gauges.unwrap().opening_state,
-        Ok(OpeningState::PreparedAck)
+        reader.read().gauges.unwrap().handshake_state,
+        Ok(HandshakeState::Processing)
     );
     assert_eq!(reader.read().sessions_started, 0);
     assert!(
@@ -451,10 +451,10 @@ fn should_preserve_precleanup_gauges_on_unwind_and_release_owners() {
         let local = local.clone();
 
         move |_| {
-            assert_eq!(reader.read().state, SampleState::Ending);
+            assert_eq!(reader.read().state, SampleState::EndTransition);
             assert_eq!(
                 local.read().state,
-                duplex_metrics_channel::SampleState::Ending
+                duplex_metrics_channel::SampleState::EndTransition
             );
             panic!("test callback");
         }
@@ -463,11 +463,8 @@ fn should_preserve_precleanup_gauges_on_unwind_and_release_owners() {
     drop(channel);
     drop(transport);
     assert!(weak.upgrade().is_none());
-    assert_eq!(
-        local.read().state,
-        duplex_metrics_channel::SampleState::Ended
-    );
-    assert_eq!(reader.read().state, SampleState::Ended);
+    assert_eq!(local.read().state, duplex_metrics_channel::SampleState::End);
+    assert_eq!(reader.read().state, SampleState::End);
     assert_eq!(reader.read().gauges, Some(before));
 }
 
@@ -573,8 +570,8 @@ fn should_sample_two_protocols_across_relisten_and_drop_close() {
         },
     );
     assert_eq!(
-        readers[0].read().gauges.unwrap().opening_state,
-        Ok(OpeningState::Listening)
+        readers[0].read().gauges.unwrap().handshake_state,
+        Ok(HandshakeState::Idle)
     );
     driver.open_calculator(7);
     drop(channel);
@@ -585,7 +582,7 @@ fn should_sample_two_protocols_across_relisten_and_drop_close() {
     assert!(
         readers
             .iter()
-            .all(|reader| reader.read().state == duplex_metrics_channel::SampleState::Ended)
+            .all(|reader| reader.read().state == duplex_metrics_channel::SampleState::End)
     );
 }
 
@@ -672,7 +669,7 @@ fn should_hide_the_observed_driver_bytes_only_when_detached() {
         assert_eq!(
             sample.state,
             if ended {
-                SampleState::Ended
+                SampleState::End
             } else {
                 SampleState::Detached
             }
@@ -730,6 +727,6 @@ fn should_capture_published_health_before_reentrant_disconnect_with_only_channel
 
     let sample = reader.read();
 
-    assert_eq!(sample.state, duplex_metrics_channel::SampleState::Ended);
+    assert_eq!(sample.state, duplex_metrics_channel::SampleState::End);
     assert_eq!(sample.gauges.unwrap().health, Health::Unhealthy);
 }

@@ -7,6 +7,11 @@ import type { Scheduler } from '../scheduler/contract.js';
 export const SETTLE_ROUNDS = 1024;
 
 /** Delays a flush so that writes made in quick succession share a batch. */
+enum StreamFlush {
+  Requested,
+  Scheduled
+}
+
 export class FlushSchedule {
   readonly #driver: Driver;
   readonly #scheduler: Scheduler;
@@ -16,7 +21,7 @@ export class FlushSchedule {
   #isScheduled = false;
   #isAfterEvent = false;
   #isPrompt = false;
-  #streamFlush: 'requested' | 'scheduled' | undefined;
+  #streamFlush: StreamFlush | undefined;
   #writeCount = 0;
   #settledWriteCount = 0;
   #settleRounds = 0;
@@ -24,7 +29,7 @@ export class FlushSchedule {
   #revision = 0;
   readonly #settleTask = (): void => this.#settle();
   readonly #streamTask = (): void => {
-    if (this.#streamFlush !== 'scheduled') return;
+    if (this.#streamFlush !== StreamFlush.Scheduled) return;
     this.#revision++;
     this.#flush(this.#scheduleDepth === 0);
   };
@@ -42,14 +47,17 @@ export class FlushSchedule {
   }
 
   recordStreamWrite(): void {
-    this.#streamFlush ??= 'requested';
+    this.#streamFlush ??= StreamFlush.Requested;
   }
 
   recordWrite(isFull: boolean): void {
     this.#writeCount++;
     // A chain of awaited sends can defer the driver's flush indefinitely by
     // adding microtasks, so limit the number of deferrals too.
-    if (isFull || (this.#streamFlush === 'scheduled' && this.#writeCount - this.#settledWriteCount >= SETTLE_ROUNDS))
+    if (
+      isFull ||
+      (this.#streamFlush === StreamFlush.Scheduled && this.#writeCount - this.#settledWriteCount >= SETTLE_ROUNDS)
+    )
       this.#flush(false);
     else if (this.#hub.inEvent) {
       if (this.#isScheduled || this.#isAfterEvent) return;
@@ -108,8 +116,8 @@ export class FlushSchedule {
     const revision = ++this.#revision;
 
     if (this.#streamFlush !== undefined && this.#driver.deferStreamFlush !== undefined) {
-      if (this.#streamFlush === 'scheduled') return;
-      this.#streamFlush = 'scheduled';
+      if (this.#streamFlush === StreamFlush.Scheduled) return;
+      this.#streamFlush = StreamFlush.Scheduled;
       try {
         this.#driver.deferStreamFlush(this.#streamTask);
       } catch (error) {
@@ -140,7 +148,7 @@ export class FlushSchedule {
   #handleFailure(error: unknown, revision: number): void {
     if (this.#revision !== revision) throw error;
     this.#isScheduled = false;
-    if (this.#streamFlush === 'scheduled') this.#streamFlush = 'requested';
+    if (this.#streamFlush === StreamFlush.Scheduled) this.#streamFlush = StreamFlush.Requested;
     handleError(error, this);
   }
 }

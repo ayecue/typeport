@@ -16,6 +16,7 @@ impl<D: Driver> EndpointTransport<D> {
         self.state().has_item_capacity() && self.reason().is_none()
     }
 
+    #[inline]
     pub fn can_resume_item(&self) -> bool {
         self.endpoint
             .id

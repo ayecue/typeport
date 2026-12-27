@@ -47,7 +47,7 @@ export class DeliverySchedule {
 
     if (Math.max(1, outputBytes) + this.registry.pendingBytes + limit <= MAX_BUFFERED_BYTES) return limit;
 
-    // At capacity, expiry may release space before a new offer needs the codec.
+    // At capacity, expiry may release space before a new submission needs the codec.
     if (this.registry.getDeadline() <= this.#scheduler.getTime()) {
       const before = this.registry.pendingBytes;
 
@@ -61,7 +61,7 @@ export class DeliverySchedule {
     return this.registry.getLimit(route, type, key, outputBytes);
   }
 
-  offer(route: Route, type: number, key: number, frame: Uint8Array): DeliveryStatus {
+  submit(route: Route, type: number, key: number, frame: Uint8Array): DeliveryStatus {
     const binding = this.registry.getBindingId(route, type);
     const { pendingBytes, isReady } = this.registry;
     const getOutputBytes = (): number => {
@@ -75,7 +75,7 @@ export class DeliverySchedule {
 
       if (this.registry.getBindingId(route, type) !== binding) throw ChannelError.createUnavailable();
 
-      return this.registry.offer(route, type, key, frame, now, getOutputBytes);
+      return this.registry.submit(route, type, key, frame, now, getOutputBytes);
     } finally {
       this.schedule();
       if (pendingBytes > this.registry.pendingBytes || (isReady && !this.registry.isReady)) this.#handleRelease();

@@ -132,7 +132,7 @@ impl<S: Scheduler> LinkEnd<S> {
         let output = self.output();
 
         if self.is_closed.get() || output.record.borrow().is_some() {
-            return Submission::Failed(ErrorCode::ConnectionLoss);
+            return Submission::Failure(ErrorCode::ConnectionLoss);
         }
 
         output.pending_bytes.set(bytes.len());

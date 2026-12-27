@@ -16,7 +16,7 @@ internal sealed class HubRunner
     private readonly TurnBudget budget;
     private readonly DispatchCycle cycle;
     private readonly LifetimeRegistry lifetimes;
-    public HubConnections Connections { get; } = new();
+    public ConnectionTracker Connections { get; } = new();
     private Exception? callbackFailure;
     private readonly TaskCompletionSource<Thread> exit = new(
         TaskCreationOptions.RunContinuationsAsynchronously
@@ -109,7 +109,7 @@ internal sealed class HubRunner
             {
                 if (mailbox.TryCompleteStop())
                 {
-                    StopScheduling();
+                    Stop();
                     Connections.Abort();
                 }
                 break;
@@ -149,7 +149,7 @@ internal sealed class HubRunner
             owner.Verify();
     }
 
-    private void StopScheduling()
+    private void Stop()
     {
         budget.Stop();
         cycle.Stop();
@@ -180,7 +180,7 @@ internal sealed class HubRunner
                 Run(task);
             Run(Connections.Abort);
             mailbox.CompleteStop();
-            StopScheduling();
+            Stop();
         }
 
         async Task WaitForExit()

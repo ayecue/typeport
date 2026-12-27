@@ -20,6 +20,7 @@ impl<'t, 'a> TsRequirementBuilder<'t, 'a> {
         let patterns = (0..requirements.patterns().len())
             .map(|index| ts.allocate_name(&format!("{PATTERN}{index}")))
             .collect();
+
         Self {
             ts,
             requirements,

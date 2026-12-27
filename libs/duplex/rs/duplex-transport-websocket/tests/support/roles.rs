@@ -6,14 +6,14 @@ use duplex_transport_websocket::WebSocketFamily;
 pub struct TestClientRole;
 
 impl RoleAttachment for TestClientRole {
-    type Family = WebSocketFamily;
     type Side = ClientSide;
+    type TransportKind = WebSocketFamily;
 }
 
 #[derive(Debug, Default, Clone, Copy)]
 pub struct TestProviderRole;
 
 impl RoleAttachment for TestProviderRole {
-    type Family = WebSocketFamily;
     type Side = ProviderSide;
+    type TransportKind = WebSocketFamily;
 }

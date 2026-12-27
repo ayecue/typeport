@@ -4,6 +4,7 @@ mod channel;
 mod codec;
 mod collectors;
 mod cs;
+mod deadlines;
 mod delivery;
 mod dispatch;
 mod end_of_stream;

@@ -24,7 +24,7 @@ public struct CallbackFailure
         }
     }
 
-    public void ThrowIfFailed()
+    public void ThrowOnFailure()
     {
         if (errors == null)
             return;

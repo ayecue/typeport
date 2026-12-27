@@ -209,8 +209,8 @@ impl GenerateCommand {
                 Component::CurDir => {}
                 _ => {
                     destination.push(part);
-                    if let Ok(resolved) = destination.canonicalize() {
-                        destination = resolved;
+                    if let Ok(canonical_path) = destination.canonicalize() {
+                        destination = canonical_path;
                     }
                 }
             }

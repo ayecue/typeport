@@ -13,7 +13,7 @@ use duplex_test_support::fixtures::calculator_provider::{
     Add, Calculator, Confirm, Count, Divide, DivisionFailure, Phase, Quotient, Sum,
 };
 use duplex_test_support::fixtures::login_provider::{Service, ServiceRouter};
-use duplex_test_support::fixtures::{CalculatorStreams, Directory};
+use duplex_test_support::fixtures::{CalculatorStreamFixture, Directory};
 use duplex_test_support::local::LocalRuntime;
 use duplex_transport::{PreparedTransport, Security, SecurityRole, Transport};
 use tokio::net::TcpListener;
@@ -61,14 +61,14 @@ impl CalculatorService {
             }
         });
         calculator.handle(|count: Count, response, _| {
-            task::spawn_local(CalculatorStreams::count_to(
+            task::spawn_local(CalculatorStreamFixture::count_to(
                 count.to,
                 Phase::Active,
                 response,
             ));
         });
         calculator.handle(|_: Sum, stream, _| {
-            task::spawn_local(CalculatorStreams::sum_terms(stream));
+            task::spawn_local(CalculatorStreamFixture::sum_terms(stream));
         });
 
         calculator.listen().unwrap()
@@ -80,12 +80,12 @@ struct Server;
 impl Server {
     async fn serve(owner: PreparedTransport<StreamDriver<ProviderStream>>) {
         let mut service = Provider::<Service, _>::new(owner.transport(), ChannelOptions::default());
-        let pending = RefCell::new(None);
+        let stalled_connection = RefCell::new(None);
 
         Directory.attach(&mut service);
         service.handle_connect(move |credentials, connection| {
             if credentials.user == "stall" {
-                pending.replace(Some(connection));
+                stalled_connection.replace(Some(connection));
                 println!("pending");
             } else {
                 Directory::sign_in(credentials, connection);
@@ -93,9 +93,9 @@ impl Server {
         });
 
         let login = Rc::new(Notify::new());
-        let accepted = Rc::clone(&login);
+        let login_signal = Rc::clone(&login);
 
-        service.subscribe_ack(move |_| accepted.notify_one());
+        service.subscribe_ack(move |_| login_signal.notify_one());
 
         let _service = service.listen().unwrap();
         let transport = owner.start().unwrap();
@@ -103,12 +103,12 @@ impl Server {
         // A calculator Open sent before login needs a retry on Listen.
         tokio::select! {
             () = login.notified() => {}
-            () = transport.driver().disconnect_event() => return,
+            () = transport.driver().await_disconnect() => return,
         }
 
         let _calculator = CalculatorService::listen(&transport);
 
-        transport.driver().disconnect_event().await;
+        transport.driver().await_disconnect().await;
     }
 }
 

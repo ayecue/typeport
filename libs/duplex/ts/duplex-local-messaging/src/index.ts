@@ -1,1 +1,1 @@
-export { BATCH_RECEIVED, PORT_DISCONNECTED, PortRecordCodec } from './protocol.js';
+export { BATCH_RECEIVE_TAG, PORT_DISCONNECT_TAG, PortRecordCodec } from './protocol.js';

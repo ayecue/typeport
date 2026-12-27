@@ -2,14 +2,14 @@ use duplex_client_driver_worker::ClientWorker;
 use duplex_core::{ErrorCode, Role};
 use duplex_provider_driver_worker::ProviderWorker;
 use duplex_relay::Relay;
-use duplex_transport::{Driver, Mixed, Transport, TransportOptions};
+use duplex_transport::{ClientProviderPair, Driver, Transport, TransportOptions};
 #[cfg(feature = "security")]
 use duplex_transport::{Security, SecurityRole};
 use duplex_transport_worker::{MessageTarget, PostMessageDriver, TransportSetup};
 use wasm_bindgen::prelude::*;
 use web_sys::MessagePort;
 
-type MixedWorker = Mixed<ClientWorker, ProviderWorker>;
+type MixedWorker = ClientProviderPair<ClientWorker, ProviderWorker>;
 pub type PortTransport = Transport<PostMessageDriver<MixedWorker>>;
 
 #[wasm_bindgen(module = "/tests/support/web/port.js")]
@@ -95,7 +95,7 @@ impl Port {
     fn open_with(&self, setup: impl Into<TransportSetup>) -> PortTransport {
         let prepared = setup.into().prepare(PostMessageDriver::new(
             self.clone().into(),
-            Mixed::new(ClientWorker, ProviderWorker),
+            ClientProviderPair::new(ClientWorker, ProviderWorker),
         ));
         let transport = prepared.transport().clone();
         let result = prepared.start();

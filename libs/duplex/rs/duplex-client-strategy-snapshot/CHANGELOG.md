@@ -4,4 +4,4 @@
 
 ### Minor changes
 
-- Offer keyed snapshots from a Duplex client. Import `SnapshotExt`, call `register_snapshots` once per transport, and call `bind_snapshot` for a notification after each connection. The returned `Offers` replaces pending values by key and can flush or invalidate them.
+- Submit keyed snapshots from a Duplex client. Import `SnapshotExt`, call `register_snapshots` once per transport, and call `bind_snapshot` for a notification after each connection. The returned `ClientSnapshotBinding` replaces pending values by key and can flush or invalidate them.

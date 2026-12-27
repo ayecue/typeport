@@ -5,7 +5,7 @@ import { LengthEnvelope } from '@typeport/typecast-binary';
 import { RecordStream } from '@typeport/typecast-stream';
 
 import { ClientStreamDriver } from '@typeport/duplex-client-driver-stream';
-import { createEventLog } from '@typeport/duplex-event-log';
+import { LogLevel, createEventLog } from '@typeport/duplex-event-log';
 import { collectTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { providerStreamAttachment } from '@typeport/duplex-provider-driver-stream';
 import { TurnScheduler } from '../../../../duplex-transport/test/support/scheduler.js';
@@ -22,7 +22,7 @@ export function createStream() {
   const scheduler = new TurnScheduler();
   const { transport, start } = ClientStreamDriver.adopt(input, output, {
     additionalAttachments: [providerStreamAttachment],
-    transport: { scheduler, metrics: collectTransportMetrics, logging: createEventLog({ level: 'information' }) }
+    transport: { scheduler, metrics: collectTransportMetrics, logger: createEventLog({ level: LogLevel.Information }) }
   });
   const calculator = new CalculatorChannel(transport, NO_CHECKS);
   const user = new UserChannel(transport, NO_CHECKS);
@@ -45,7 +45,7 @@ export function createStream() {
     })()
   );
   calculator.subscribeClose(({ reason }) => events.push(reason));
-  calculator.subscribeOpen(() => events.push('open'));
+  calculator.subscribeHandshake(() => events.push('handshake'));
 
   return { input, scheduler, transport, calculator, user, events, write };
 }

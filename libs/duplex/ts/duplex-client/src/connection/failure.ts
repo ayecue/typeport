@@ -9,7 +9,7 @@ export interface ConnectionFailure<Refusal = unknown> {
   readonly versionRefusal?: VersionRefusal;
 }
 
-export class OpenFailure {
+export class HandshakeFailure {
   static create(reason: ErrorCode): ConnectionFailure {
     return { kind: ConnectionStateKind.Failure, reason, refusal: undefined };
   }

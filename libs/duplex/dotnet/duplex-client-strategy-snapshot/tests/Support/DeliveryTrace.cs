@@ -5,10 +5,12 @@ namespace Typeport.Duplex.Client.Strategy.Snapshot.Tests;
 
 internal static class DeliveryTrace
 {
-    internal static void Offer(ClientSnapshotBinding<Position> binding, JsonArray offers)
+    internal static void Submit(ClientSnapshotBinding<Position> binding, JsonArray submissions)
     {
-        foreach (var offer in offers)
-            binding.Offer(CreateMessage(offer![0]!.GetValue<uint>(), offer[1]!.GetValue<int>()));
+        foreach (var submission in submissions)
+            binding.Submit(
+                CreateMessage(submission![0]!.GetValue<uint>(), submission[1]!.GetValue<int>())
+            );
     }
 
     internal static Position CreateMessage(uint key, int value) =>

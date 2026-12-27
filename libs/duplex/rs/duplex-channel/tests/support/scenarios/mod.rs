@@ -2,13 +2,11 @@ pub mod requirements;
 pub mod runner;
 pub mod values;
 
-pub const SCENARIOS: &str = "scenarios";
-
 pub struct ScenarioReader;
 
 impl ScenarioReader {
     pub fn read_all() -> Vec<(String, serde_json::Value)> {
-        let folder = std::path::Path::new(env!("DUPLEX")).join(SCENARIOS);
+        let folder = std::path::Path::new(env!("TYPEPORT_TESTS")).join("duplex/scenarios");
         let mut paths: Vec<_> = std::fs::read_dir(&folder)
             .expect("the scenario directory is readable")
             .map(|entry| {

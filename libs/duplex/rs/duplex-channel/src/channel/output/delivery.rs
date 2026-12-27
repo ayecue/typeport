@@ -51,7 +51,7 @@ impl<'a, P: Peer, D: Driver> DeliveryBinding<'a, P, D> {
             .bind_delivery::<S>(connection, M::ID, self.settings.bundle, options)
     }
 
-    pub(in crate::channel) fn offer<C, M>(
+    pub(in crate::channel) fn submit<C, M>(
         self,
         message: &M,
         verify: impl Fn() -> Result<(), Error>,
@@ -86,7 +86,8 @@ impl<'a, P: Peer, D: Driver> DeliveryBinding<'a, P, D> {
 
         verify()?;
 
-        self.transport.offer(connection, M::ID, binding, key, bytes)
+        self.transport
+            .submit(connection, M::ID, binding, key, bytes)
     }
 
     pub(in crate::channel) fn invalidate<M: SnapshotMessage<Sender = P>>(self, key: u32) -> bool {

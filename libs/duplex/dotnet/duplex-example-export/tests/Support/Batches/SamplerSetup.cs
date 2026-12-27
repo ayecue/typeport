@@ -3,15 +3,15 @@ using static Typeport.Duplex.Example.Export.Tests.Support.RecordingSink;
 
 namespace Typeport.Duplex.Example.Export.Tests.Support.Batches;
 
-public abstract class SamplerSetup : WorkerSetup, IDisposable
+internal sealed class SamplerSetup : WorkerSetup, IDisposable
 {
-    private protected const int Interval = 1000;
+    internal const int Interval = 1000;
 
-    private protected readonly ExportWorker worker;
-    private protected readonly ExportSlot slot;
-    private protected readonly ExportSampler sampler;
+    internal readonly ExportWorker worker;
+    internal readonly ExportSlot slot;
+    internal readonly ExportSampler sampler;
 
-    private protected SamplerSetup(int? capacity = null, bool isBlocked = false)
+    internal SamplerSetup(int? capacity = null, bool isBlocked = false)
     {
         sink.IsBlocked = isBlocked;
         worker = new ExportWorker(sink);
@@ -29,10 +29,9 @@ public abstract class SamplerSetup : WorkerSetup, IDisposable
 
     // Separate, so that no local variable of the test can retain the transport.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private protected void RegisterTemporaryTransport() =>
-        sampler.TryRegister(target.CreateTransport());
+    internal void RegisterTemporaryTransport() => sampler.TryRegister(target.CreateTransport());
 
-    private protected Copy ReadSample()
+    internal Copy ReadSample()
     {
         sampler.Sample();
         var record = sink.TakeNext();

@@ -8,7 +8,7 @@ internal sealed class ScenarioExpectation(JsonObject expectation)
     private readonly List<string> failures = [];
 
     public void Compare(string name, Func<JsonNode?> read) =>
-        Compare(name, _ => read(), expected => expected);
+        Compare(name, _ => read(), node => node);
 
     public void Compare(
         string name,

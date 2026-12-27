@@ -1,6 +1,6 @@
 import { ErrorCode } from '@typeport/duplex-core';
 import { Submission } from '@typeport/duplex-transport';
-import { BATCH_RECEIVED, PORT_DISCONNECTED } from '@typeport/duplex-local-messaging';
+import { BATCH_RECEIVE_TAG, PORT_DISCONNECT_TAG } from '@typeport/duplex-local-messaging';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { createDriver, startTransport } from './support/attach.js';
@@ -9,7 +9,7 @@ import { NO_CHECKS } from './support/echo.js';
 import { createPorts } from './support/ports.js';
 
 describe('PortDriver', () => {
-  it('should_transfer_only_the_submitted_range_and_detach_exact_buffers', async () => {
+  it('should transfer only the submitted range and detach exact buffers', async () => {
     const { port1, port2 } = createPorts();
     const driver = createDriver(port1);
     const completeWrite = vi.fn();
@@ -19,7 +19,7 @@ describe('PortDriver', () => {
     onTestFinished(close);
     port2.onmessage = ({ data }: MessageEvent<Uint8Array>) => {
       received.push(data);
-      port2.postMessage(BATCH_RECEIVED);
+      port2.postMessage(BATCH_RECEIVE_TAG);
     };
 
     const storage = Uint8Array.of(9, 1, 2, 9);
@@ -39,7 +39,7 @@ describe('PortDriver', () => {
     expect(received[1]).toEqual(Uint8Array.of(3, 4));
   });
 
-  it('should_keep_a_closed_channel_exclusive_until_drained_and_resumed', async () => {
+  it('should keep a closed channel exclusive until drained and resumed', async () => {
     const { port1, port2 } = createPorts();
     const driver = createDriver(port1);
     const transport = startTransport(driver);
@@ -49,16 +49,16 @@ describe('PortDriver', () => {
     await vi.waitFor(() => expect(driver.isWritable).toBe(false));
     page.close();
     expect(replace).toThrow('active transport');
-    transport.pauseReading();
-    port2.onmessage = () => port2.postMessage(BATCH_RECEIVED);
+    transport.pause();
+    port2.onmessage = () => port2.postMessage(BATCH_RECEIVE_TAG);
     await transport.drain();
     expect(replace).toThrow('active transport');
-    transport.resumeReading();
+    transport.resume();
     expect(replace().endReason).toBeUndefined();
     expect(transport.endReason).toBe(ErrorCode.ConnectionLoss);
   });
 
-  it('should_reserve_ownership_before_start_and_release_it_on_failure', () => {
+  it('should reserve ownership before start and release it on failure', () => {
     const { port1 } = createPorts();
     const open = () => startTransport(createDriver(port1));
     const remove = vi.spyOn(port1, 'removeEventListener');
@@ -72,7 +72,7 @@ describe('PortDriver', () => {
       throw new Error('start failed');
     });
     expect(open).toThrow('start failed');
-    expect(post).toHaveBeenCalledExactlyOnceWith([PORT_DISCONNECTED, ErrorCode.ConnectionLoss]);
+    expect(post).toHaveBeenCalledExactlyOnceWith([PORT_DISCONNECT_TAG, ErrorCode.ConnectionLoss]);
     expect(remove).toHaveBeenCalledWith('message', expect.any(Function));
     expect(remove).toHaveBeenCalledWith('close', expect.any(Function));
     expect(open().endReason).toBeUndefined();

@@ -9,7 +9,7 @@ namespace Typeport.Duplex.Internal.Channel;
 internal sealed class ResponseBuilder<R> : WriteWork
 {
     private readonly Operation<R> operation = new();
-    private int claimed;
+    private int buildGuard;
     private Func<R>? build;
     private R result = default!;
 
@@ -20,7 +20,7 @@ internal sealed class ResponseBuilder<R> : WriteWork
 
     public ValueTask<R> Build(Func<R> builder)
     {
-        if (Interlocked.Exchange(ref claimed, 1) != 0)
+        if (Interlocked.Exchange(ref buildGuard, 1) != 0)
             return new ValueTask<R>(
                 Task.FromException<R>(ChannelException.CreateRejection(ErrorCode.Cancellation))
             );

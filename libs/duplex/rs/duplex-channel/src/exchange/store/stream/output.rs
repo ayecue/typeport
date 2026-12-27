@@ -6,6 +6,7 @@ use duplex_transport::Error;
 pub(crate) struct OutputHandle {
     available: u32,
     is_open: bool,
+    waiting: bool,
     waker: Option<Waker>,
     error: Option<Error>,
 }
@@ -20,13 +21,19 @@ impl OutputHandle {
     }
 
     pub(crate) fn grant(&mut self, count: u32) -> Option<Waker> {
+        if count == 0 {
+            return None;
+        }
+
         self.available = self.available.saturating_add(count);
-        self.is_open |= count > 0;
+        self.is_open = true;
+        self.waiting = false;
 
         self.waker.take()
     }
 
     pub(crate) fn fail(&mut self, error: Error) -> Option<Waker> {
+        self.waiting = false;
         self.error.get_or_insert(error);
 
         self.waker.take()
@@ -52,6 +59,7 @@ impl OutputHandle {
         }
 
         if self.available == 0 {
+            self.waiting = true;
             self.waker = Some(context.waker().clone());
 
             return Poll::Pending;
@@ -66,6 +74,7 @@ impl OutputHandle {
         }
 
         if !self.is_open {
+            self.waiting = true;
             self.waker = Some(context.waker().clone());
 
             return Poll::Pending;
@@ -86,6 +95,11 @@ impl OutputHandle {
     }
 
     pub(crate) fn awaits_credit(&self) -> bool {
-        self.available == 0 && self.error.is_none() && self.waker.is_some()
+        self.waiting
+    }
+
+    pub(in crate::exchange::store) fn cancel_credit_wait(&mut self) -> bool {
+        // Cancellation of the exchange must still wake the registered task.
+        std::mem::take(&mut self.waiting)
     }
 }

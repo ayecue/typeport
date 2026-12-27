@@ -7,7 +7,6 @@ use duplex_transport::{Driver, Error};
 
 use super::{RejectionSender, ResponseSender};
 use crate::channel::context::ExchangeContext;
-use crate::channel::dispatch::DeadlineTimer;
 use crate::channel::output::FrameOutput;
 use crate::channel::session::SegmentWrite;
 use crate::exchange::{ItemSource, RESPONSE_STREAM};
@@ -52,6 +51,8 @@ impl<'a, P: Peer, D: Driver> ResponseItemWriter<'a, P, D> {
 
         while credit > 0 && transport.has_item_capacity() {
             let next = items.write_next(&mut |value| {
+                // Refresh at each yield. Waiting for the iterator to report exhaustion counts as idle time.
+                self.exchange.record_activity(id, target.type_id)?;
                 FrameOutput::<P, D>::validate_segment(
                     self.exchange.settings,
                     target.requirements,
@@ -92,25 +93,10 @@ impl<'a, P: Peer, D: Driver> ResponseItemWriter<'a, P, D> {
             }
         }
 
-        let advanced = item_count > target.item_count;
-
-        self.exchange.store.streams().finish_bulk_items(
-            id,
-            RESPONSE_STREAM,
-            credit,
-            item_count,
-            |type_id| {
-                advanced
-                    .then(|| {
-                        DeadlineTimer::<D>::compute_deadline::<P>(
-                            self.exchange.transport,
-                            self.exchange.settings,
-                            type_id,
-                        )
-                    })
-                    .flatten()
-            },
-        );
+        self.exchange
+            .store
+            .streams()
+            .finish_bulk_items(id, RESPONSE_STREAM, credit, item_count);
 
         if let Err(error) = &result {
             RejectionSender::new(self.exchange, self.close_on_overload)

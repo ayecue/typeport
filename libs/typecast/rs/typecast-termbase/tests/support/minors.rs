@@ -8,6 +8,10 @@ mod schema;
 
 pub use schema::*;
 
+pub const MINOR_0_TEXT: &str = "2,0,1,-2,1,3,4,1,1,0,4,0,1,1,5,6|a~tb";
+pub const MINOR_1_TEXT: &str =
+    "3,0,1,-2,-9,5,1,3,4,7,2,2,0,0,1,16384,2,0,4,0,0,5,9,0,0,1,4,1,5,6,7,0,1,3|a~tbotherhot";
+
 pub fn encode_at<T: Encode<Termbase>>(value: &T, minor: u16) -> Result<String, Error> {
     let mut writer = Termbase::create_writer(Vec::new(), minor);
 

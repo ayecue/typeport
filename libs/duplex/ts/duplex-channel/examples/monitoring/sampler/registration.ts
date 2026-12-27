@@ -1,4 +1,9 @@
-export type RegistrationStatus = 'registered' | 'full' | 'disabled' | 'retired';
+export enum RegistrationStatus {
+  Registered,
+  Full,
+  Disabled,
+  Retired
+}
 
 export interface RegistrationHandle {
   /**
@@ -14,7 +19,7 @@ export interface RegistrationHandle {
 export class Registration implements RegistrationHandle {
   readonly localId: number;
   readonly #unregister: (registration: Registration) => void;
-  #status: RegistrationStatus = 'registered';
+  #status: RegistrationStatus = RegistrationStatus.Registered;
 
   constructor(localId: number, unregister: (registration: Registration) => void) {
     this.localId = localId;
@@ -26,11 +31,11 @@ export class Registration implements RegistrationHandle {
   }
 
   retire(): void {
-    this.#status = 'retired';
+    this.#status = RegistrationStatus.Retired;
   }
 
   disable(): void {
-    this.#status = 'disabled';
+    this.#status = RegistrationStatus.Disabled;
   }
 
   unregister(): void {

@@ -51,8 +51,8 @@ impl<P: Peer<Side = ProviderSide>, D: Driver, C: Codec> Provider<P, D, C> {
         self.registration.weak_channel()
     }
 
-    pub fn subscribe_open(&self, hook: impl Fn(&ConnectionInit) + 'static) -> HookId {
-        self.registration.subscribe_open(hook)
+    pub fn subscribe_handshake(&self, hook: impl Fn(&ConnectionInit) + 'static) -> HookId {
+        self.registration.subscribe_handshake(hook)
     }
 
     pub fn subscribe_ack(&self, hook: impl Fn(&ConnectionActive) + 'static) -> HookId {

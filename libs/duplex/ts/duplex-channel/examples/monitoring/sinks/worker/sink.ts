@@ -33,7 +33,7 @@ export class NodeWorkerExportSink extends BoundedExportSink {
     const request: WorkerRequest = {
       slotId,
       batch,
-      returnsProcessed: this.#options.onProcessed !== undefined,
+      includeResult: this.#options.onAfterProcess !== undefined,
       simulateDelayMs: this.#options.simulateDelayMs ?? 0,
       simulateFailure: this.#options.simulateFailure ?? false
     };
@@ -53,7 +53,7 @@ export class NodeWorkerExportSink extends BoundedExportSink {
     void this.#worker.terminate();
   }
 
-  #handleResponse({ slotId, ok, processed }: WorkerResponse): void {
+  #handleResponse({ slotId, ok, processed: result }: WorkerResponse): void {
     if (!ok) {
       this.failBatch(slotId);
 
@@ -61,8 +61,8 @@ export class NodeWorkerExportSink extends BoundedExportSink {
     }
 
     this.completeBatch(slotId, () => {
-      if (processed === undefined) return;
-      this.#options.onProcessed?.(processed);
+      if (result === undefined) return;
+      this.#options.onAfterProcess?.(result);
     });
   }
 

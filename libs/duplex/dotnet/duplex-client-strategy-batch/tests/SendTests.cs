@@ -22,10 +22,10 @@ public class SendTests : SendSetup
         Assert.Equal(ErrorCode.Overload, error.Code);
         pair.Transports.Unblock();
         pair.Transports.Advance(1_000);
-        Assert.Empty(pair.Received);
+        Assert.Empty(pair.Trace);
         observer.Send(new Event("accepted"));
         pair.Transports.Run();
-        Assert.Equal(["event:accepted"], pair.Received);
+        Assert.Equal(["event:accepted"], pair.Trace);
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public class SendTests : SendSetup
         observer.SendPrompt(new Position(3, "third"));
         pair.CreateTracker(pair.Transports.Remote);
         pair.Transports.Run();
-        Assert.Equal(["event:first", "echo:2", "position:3:third"], pair.Received);
+        Assert.Equal(["event:first", "echo:2", "position:3:third"], pair.Trace);
         Assert.Equal(2u, await echo);
     }
 

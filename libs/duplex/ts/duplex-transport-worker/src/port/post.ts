@@ -3,7 +3,7 @@ import { shareInRealm } from '../realm.js';
 // A synchronous target can invoke a different port's receiver, which can itself post a reply.
 export const PortPost = shareInRealm('post', () => {
   const idle = Symbol();
-  const posting = Symbol();
+  const active = Symbol();
   let callbackError: unknown = idle;
 
   return {
@@ -15,7 +15,7 @@ export const PortPost = shareInRealm('post', () => {
     run(post: () => void): boolean {
       let previous = callbackError;
 
-      callbackError = posting;
+      callbackError = active;
       try {
         post();
 

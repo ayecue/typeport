@@ -5,7 +5,7 @@ import { MigrationTable } from '../src/migration/table.js';
 import { createProtocol, StubMigration } from './support/migration.js';
 
 describe('migration graph validation', () => {
-  it('should_accept_a_1_to_2_to_3_chain_in_both_registration_orders', () => {
+  it('should accept a 1 to 2 to 3 chain in both registration orders', () => {
     const v1 = createProtocol('calc', 10, 1);
     const v2 = createProtocol('calc', 10, 2);
     const v3 = createProtocol('calc', 10, 3);
@@ -22,7 +22,7 @@ describe('migration graph validation', () => {
     expect(forward.findPath(2, 3)?.migrations).toEqual([m23]);
   });
 
-  it('should_reject_duplicate_edges', () => {
+  it('should reject duplicate edges', () => {
     const v1 = createProtocol('calc', 10, 1);
     const v2 = createProtocol('calc', 10, 2);
     const first = new StubMigration(v1, v2);
@@ -31,7 +31,7 @@ describe('migration graph validation', () => {
     expect(() => new MigrationTable(v2, Role.Provider, [first, duplicate])).toThrow(/duplicate migration/);
   });
 
-  it('should_reject_gaps_in_the_migration_chain', () => {
+  it('should reject gaps in the migration chain', () => {
     const v0 = createProtocol('calc', 10, 0);
     const v1 = createProtocol('calc', 10, 1);
     const v2 = createProtocol('calc', 10, 2);
@@ -43,7 +43,7 @@ describe('migration graph validation', () => {
     );
   });
 
-  it('should_reject_mismatched_intermediate_and_final_protocol_descriptors', () => {
+  it('should reject mismatched intermediate and final protocol descriptors', () => {
     const v1 = createProtocol('calc', 10, 1);
     const v2CopyA = createProtocol('calc', 10, 2);
     const v2CopyB = createProtocol('calc', 10, 2);
@@ -58,7 +58,7 @@ describe('migration graph validation', () => {
     );
   });
 
-  it('should_reject_wrong_channel_non_adjacent_majors_and_client_role', () => {
+  it('should reject wrong channel non adjacent majors and client role', () => {
     const v1 = createProtocol('calc', 10, 1);
     const v2 = createProtocol('calc', 10, 2);
     const v3 = createProtocol('calc', 10, 3);

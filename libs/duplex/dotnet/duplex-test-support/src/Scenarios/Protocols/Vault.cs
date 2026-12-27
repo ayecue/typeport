@@ -18,8 +18,12 @@ internal sealed class VaultProtocol : ScenarioProtocol
     ) =>
         role == Role.Client
             ? new AskerPeer(new Client.AskerChannel(transport, settings.CreateOptions()))
-            : new RespondingPeer(
-                new KeeperChannel(transport, new KeeperHandlers(settings), settings.CreateOptions())
+            : new ResponsePeer(
+                new KeeperChannel(
+                    transport,
+                    new KeeperScenarioRouter(settings),
+                    settings.CreateOptions()
+                )
             );
 
     public override Message CreateMessage(string name, JsonNode? fields) =>

@@ -25,7 +25,7 @@ describe('endpoint registration', () => {
   afterEach(restoreMocksAndTimers);
 
   it.each([ErrorCode.ClosedChannel, ErrorCode.ConnectionLoss])(
-    'should_report_transport_end_%s_during_an_earlier_endpoint_close_callback',
+    'should report transport end %s during an earlier endpoint close callback',
     async (code) => {
       zeroRandomValues();
 
@@ -60,7 +60,7 @@ describe('endpoint registration', () => {
     }
   );
 
-  it('should_recheck_attachment_after_inspecting_other_waiting_writers', () => {
+  it('should recheck attachment after inspecting other waiting writers', () => {
     const driver = new CapacityDriver();
     const { attach, transport } = createEndpointTransport(driver);
     const original = attach(Role.Client);
@@ -72,7 +72,7 @@ describe('endpoint registration', () => {
     expect(original.isAttached).toBe(false);
   });
 
-  it('should_preserve_blocked_dispatch_when_a_duplicate_channel_fails_to_attach', () => {
+  it('should preserve blocked dispatch when a duplicate channel fails to attach', () => {
     const { attach, driver, scheduler, transport } = createEndpointTransport();
     const user = new UserChannel(transport, NO_CHECKS);
     const sibling = attach(Role.Provider);
@@ -103,7 +103,7 @@ describe('endpoint registration', () => {
     user.close();
   });
 
-  it('should_revoke_queued_work_and_fragment_marks_before_reusing_a_route', () => {
+  it('should revoke queued work and fragment marks before reusing a route', () => {
     const { attach, driver, scheduler } = createEndpointTransport();
     const handled: string[] = [];
     const original = attach(Role.Client, CHANNEL, () => {
@@ -136,7 +136,7 @@ describe('endpoint registration', () => {
     expect(handled).toEqual(['sibling', 'replacement']);
   });
 
-  it('should_resume_dispatch_when_the_endpoint_waiting_for_capacity_detaches', () => {
+  it('should resume dispatch when the endpoint waiting for capacity detaches', () => {
     const { attach, driver, scheduler } = createEndpointTransport();
     const original = attach(Role.Client);
     const sibling = attach(Role.Provider);
@@ -159,7 +159,7 @@ describe('endpoint registration', () => {
     expect(handled).toEqual(['sibling', 'replacement']);
   });
 
-  it('should_withhold_the_permit_if_a_driver_capacity_probe_detaches_the_endpoint', () => {
+  it('should withhold the permit if a driver capacity probe detaches the endpoint', () => {
     const driver = new CapacityDriver();
     const { attach } = createEndpointTransport(driver);
     const original = attach(Role.Client);
@@ -173,7 +173,7 @@ describe('endpoint registration', () => {
     expect(driver.take()).toEqual([]);
   });
 
-  it('should_report_an_unavailable_writer_when_the_route_is_reused_during_begin', () => {
+  it('should report an unavailable writer when the route is reused during begin', () => {
     const driver = new CapacityDriver();
     const { attach } = createEndpointTransport(driver);
     const original = attach(Role.Client);
@@ -189,7 +189,7 @@ describe('endpoint registration', () => {
     expect(driver.take()).toEqual([]);
   });
 
-  it('should_preserve_the_sibling_build_slot_acquired_during_a_capacity_probe', () => {
+  it('should preserve the sibling build slot acquired during a capacity probe', () => {
     const driver = new CapacityDriver();
     const { attach } = createEndpointTransport(driver);
     const original = attach(Role.Client);

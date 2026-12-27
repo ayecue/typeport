@@ -42,7 +42,7 @@ internal sealed class TransportSession
         || (
             security != null
             && security.Level >= minimum
-            && signed is { } required
-            && (!required || security.SignsBatches)
+            && signed is { } mustSign
+            && (!mustSign || security.SignsBatches)
         );
 }

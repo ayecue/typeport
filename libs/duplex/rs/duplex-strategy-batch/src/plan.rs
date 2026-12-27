@@ -43,6 +43,7 @@ impl<'a, F: OrderedFrames> RangePlanner<'a, F> {
             .runs()
             .iter()
             .take_while(|run| run.bundle == bundle);
+
         if let Some(fragment_start) = self.frames.next_fragment_start() {
             if let Some(run) = runs.next() {
                 self.plan_next_fragment(run, self.frames.unsent_start(), fragment_start);
@@ -157,3 +158,7 @@ impl<'a, F: OrderedFrames> RangePlanner<'a, F> {
         self.has_frames = true;
     }
 }
+
+#[cfg(test)]
+#[path = "tests/plan.rs"]
+mod tests;

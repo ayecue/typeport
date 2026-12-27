@@ -53,7 +53,7 @@ public class SubmissionTests
 
         var refusal = driver.Submit(new byte[20], 2);
 
-        Assert.Equal(SubmissionKind.Failed, refusal.Kind);
+        Assert.Equal(SubmissionKind.Failure, refusal.Kind);
         Assert.Equal(ErrorCode.Overload, refusal.Reason);
         Assert.Null(refusal.Failure);
         Assert.Equal(0, capacity.RecordCapacity.Available);
@@ -112,7 +112,7 @@ public class SubmissionTests
 
         var failure = driver.Submit([1], 1);
 
-        Assert.Equal(SubmissionKind.Failed, failure.Kind);
+        Assert.Equal(SubmissionKind.Failure, failure.Kind);
         Assert.Equal(ErrorCode.ConnectionLoss, failure.Reason);
         Assert.Equal(FailureCategory.Write, failure.Failure);
         RunUntil(hub, () => !receiver.Events.IsEmpty);

@@ -19,9 +19,9 @@ export interface TransportGaugeSource {
 
 export interface TransportObserver {
   observeDriverBytes(bytes: number): void;
-  recordReceived(bytes: number): void;
-  recordSubmitted(bytes: number): void;
-  recordCompleted(): void;
+  recordReceival(bytes: number): void;
+  recordSubmit(bytes: number): void;
+  recordCompletion(): void;
   recordSubmissionFailure(): void;
   recordInvalidBatch(): void;
   recordMalformedSlice(): void;

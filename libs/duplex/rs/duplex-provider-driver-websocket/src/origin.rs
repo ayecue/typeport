@@ -25,3 +25,7 @@ impl OriginPolicy {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/origin.rs"]
+mod tests;

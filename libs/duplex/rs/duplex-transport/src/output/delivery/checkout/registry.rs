@@ -80,9 +80,9 @@ impl<'a, D: Driver> Checkout<'a, D> {
                 return;
             }
 
-            let wrote = &self.schedule.wrote_during_advance;
+            let write_flag = &self.schedule.wrote_during_advance;
 
-            self.registry_mut().advance_owner(owner, now, wrote);
+            self.registry_mut().advance_owner(owner, now, write_flag);
         }
     }
 }

@@ -5,3 +5,7 @@ mod server;
 
 pub use acceptor::Acceptor;
 pub use server::Server;
+
+#[cfg(test)]
+#[path = "tests/support/shared.rs"]
+mod test_support;

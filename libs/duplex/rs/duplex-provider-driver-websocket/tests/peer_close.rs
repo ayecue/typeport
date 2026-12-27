@@ -83,7 +83,7 @@ fn should_deliver_everything_before_a_peer_close_when_the_socket_closes() {
             .await
             .unwrap();
         client.close(None).await.unwrap();
-        timeout(DEADLINE, transport.driver().disconnect_event())
+        timeout(DEADLINE, transport.driver().await_disconnect())
             .await
             .unwrap();
 

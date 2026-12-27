@@ -1,3 +1,4 @@
+import { HandshakeState } from '@typeport/duplex-transport';
 import { vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
@@ -49,7 +50,7 @@ export function createConnectionMocks() {
     handleClose: vi.fn(),
     handleEndBegin: vi.fn(),
     handleEndFinish: vi.fn(),
-    getOpeningState: () => 'opening',
+    getHandshakeState: () => HandshakeState.InFlight,
     handleEnter: vi.fn(),
     handleHealth: vi.fn()
   };

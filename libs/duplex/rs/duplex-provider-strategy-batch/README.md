@@ -1,7 +1,3 @@
 # duplex-provider-strategy-batch
 
-`duplex-provider` installs this ordered policy automatically. A call to `send_with`
-can override the channel bundle. `send_prompt` requests an earlier flush after
-admission. Before activation the channel keeps its existing bounded message queue
-and checks the negotiated minor on admission. The transport shares one ordered
-planner across all channels.
+Providers [batch ordered sends](https://github.com/ayecue/typeport/blob/main/docs/duplex-flow-control.md#batching-and-completion) by default. Use `send_with` to choose a bundle or `send_prompt` to flush sooner on an active session. Queued messages use the negotiated minor or the older major’s migration.

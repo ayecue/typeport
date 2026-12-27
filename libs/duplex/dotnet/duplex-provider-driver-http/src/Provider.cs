@@ -11,7 +11,7 @@ namespace Typeport.Duplex.Provider.Driver.Http;
 public sealed partial class HttpProvider : IDisposable
 {
     private readonly Hub hub;
-    private readonly HttpOptions options;
+    private readonly ProviderHttpOptions options;
     private readonly Action<Transport> configure;
     private readonly TransportOptions? transportOptions;
     private readonly ITransportSecurity? security;
@@ -26,7 +26,7 @@ public sealed partial class HttpProvider : IDisposable
 
     public HttpProvider(
         Hub hub,
-        HttpOptions options,
+        ProviderHttpOptions options,
         Action<Transport> configure,
         TransportOptions? transportOptions = null,
         ITransportSecurity? security = null
@@ -85,17 +85,17 @@ public sealed partial class HttpProvider : IDisposable
 
     private void Expire()
     {
-        Connection[] expired;
+        Connection[] idleConnections;
         lock (sync)
         {
             var deadline = clock.ElapsedMilliseconds - options.IdleMilliseconds;
-            expired = sessions
+            idleConnections = sessions
                 .Values.Where(s => s.Requests == 0 && s.LastActivity <= deadline)
                 .ToArray();
-            foreach (var session in expired)
+            foreach (var session in idleConnections)
                 sessions.Remove(session.Id);
         }
-        foreach (var session in expired)
+        foreach (var session in idleConnections)
             session.Close();
     }
 

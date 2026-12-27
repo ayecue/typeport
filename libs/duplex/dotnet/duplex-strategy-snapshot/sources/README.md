@@ -1,8 +1,5 @@
 # Typeport.Duplex.Strategy.Snapshot.Sources
 
-The C# sources of [Typeport.Duplex.Strategy.Snapshot](https://www.nuget.org/packages/Typeport.Duplex.Strategy.Snapshot)
-as content files with the build action `Compile`, and no assembly: they compile into the project that references the
-package, for projects that ship one assembly, such as Unity plugins. The referencing project sets `LangVersion` to
-`latest`.
+Compile [SnapshotStrategy](https://www.nuget.org/packages/Typeport.Duplex.Strategy.Snapshot) into your assembly. NuGet includes the delivery interfaces from `Typeport.Duplex.Strategy.Sources`.
 
-[Source packages](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages) describes their use.
+Set `LangVersion` to `latest`. [Source package setup](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages)

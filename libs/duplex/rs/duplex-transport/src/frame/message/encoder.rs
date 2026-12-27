@@ -2,10 +2,10 @@ use typecast_binary::BinaryWriter;
 
 use super::MessageKey;
 use super::content::DECLARED_FAILURE;
+use crate::codec::ViolationCodec;
 use crate::definition::{ErrorCode, FrameKind, Requirement, Violation};
 use crate::error::Error;
 use crate::frame::{Control, MessageSegment, Rejection};
-use crate::wire::ViolationCodec;
 
 pub struct FrameEncoder<'w> {
     writer: &'w mut BinaryWriter,

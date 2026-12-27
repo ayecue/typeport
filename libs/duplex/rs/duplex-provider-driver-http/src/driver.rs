@@ -61,11 +61,11 @@ impl<M: DownstreamMode> Driver for HttpDriver<M> {
 
     fn submit(&self, batch: OutboundRecord, _: u64) -> Submission {
         if !self.client.is_connected() {
-            Submission::Failed(ErrorCode::ConnectionLoss)
+            Submission::Failure(ErrorCode::ConnectionLoss)
         } else if self.client.send(batch.as_slice()) {
             Submission::Untracked
         } else {
-            Submission::Failed(ErrorCode::Overload)
+            Submission::Failure(ErrorCode::Overload)
         }
     }
 

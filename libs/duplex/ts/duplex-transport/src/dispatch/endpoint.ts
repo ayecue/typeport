@@ -41,7 +41,7 @@ export class EndpointDispatch implements WorkOwner {
     this.#queue.releaseMark(mark, this);
   }
 
-  /** Queued work keeps its place in the time and pressure limits, but no longer runs. */
+  /** Queued work retains its place in the time and pressure limits, but no longer runs. */
   revoke(): void {
     if (this.#isRevoked) return;
     this.#isRevoked = true;

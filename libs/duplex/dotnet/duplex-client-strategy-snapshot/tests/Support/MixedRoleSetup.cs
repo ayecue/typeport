@@ -14,14 +14,14 @@ public abstract class MixedRoleSetup
     private protected static readonly SnapshotLimits Limits = new(3, 240, 80);
 
     private protected readonly TrackingPair pair = new();
-    private protected readonly Snapshots strategy;
+    private protected readonly SnapshotStrategy strategy;
     private protected readonly ObserverChannel observer;
     private protected readonly TrackerChannel tracker;
 
     private protected MixedRoleSetup()
     {
         var transports = pair.Transports;
-        strategy = transports.Local.RegisterStrategy(new Snapshots(Limits));
+        strategy = transports.Local.RegisterStrategy(new SnapshotStrategy(Limits));
         observer = pair.CreateObserver(transports.Local);
         tracker = pair.CreateTracker(transports.Local);
         pair.CreateObserver(transports.Remote);
@@ -35,7 +35,7 @@ public abstract class MixedRoleSetup
         int maxAge = 100,
         int? interval = null
     ) =>
-        ClientSnapshots.Bind<Position>(
+        ClientSnapshotBinder.Bind<Position>(
             observer,
             Position.MessageType,
             new SnapshotOptions(Limits, maxAge, interval)
@@ -45,7 +45,7 @@ public abstract class MixedRoleSetup
         int maxAge = 100,
         int? interval = null
     ) =>
-        ProviderSnapshots.Bind<Status>(
+        ProviderSnapshotBinder.Bind<Status>(
             tracker,
             Status.MessageType,
             new SnapshotOptions(Limits, maxAge, interval)

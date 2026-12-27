@@ -8,7 +8,7 @@ import { createFakeWorker } from './support/echo.js';
 import { createRelays } from './support/relays.js';
 
 describe('WorkerHost cleanup', () => {
-  it.each(['factory', 'postMessage', 'close'])('should_finish_cleanup_after_a_%s_failure', async (step) => {
+  it.each(['factory', 'postMessage', 'close'])('should finish cleanup after a %s failure', async (step) => {
     const worker = createFakeWorker();
     const { relays, verifyReleased } = createRelays();
     const failure = new Error(step);
@@ -63,7 +63,7 @@ describe('WorkerHost cleanup', () => {
     verifyReleased();
   });
 
-  it('should_preserve_the_scope_configuration_error_if_a_port_close_throws', async () => {
+  it('should preserve the scope configuration error if a port close throws', async () => {
     const worker = createFakeWorker();
     const { port1, port2 } = new MessageChannel();
     const failure = new Error('configuration failed');
@@ -82,11 +82,11 @@ describe('WorkerHost cleanup', () => {
     expect(closeSecond).toHaveBeenCalledOnce();
   });
 
-  it('should_keep_caller_ports_and_release_relays_when_transport_configuration_throws', async () => {
+  it('should keep caller ports and release relays when transport configuration throws', async () => {
     const worker = createFakeWorker();
     const { relays, verifyReleased } = createRelays();
     const { port1, port2 } = new MessageChannel();
-    const logging = defineObservation('events', () => {
+    const logger = defineObservation('events', () => {
       throw new RangeError('invalid log');
     });
 
@@ -100,7 +100,7 @@ describe('WorkerHost cleanup', () => {
         {},
         {
           ports: [...relays, { channelId: 3, port: port2 }],
-          transport: { logging }
+          transport: { logger }
         }
       )
     ).toThrow(RangeError);

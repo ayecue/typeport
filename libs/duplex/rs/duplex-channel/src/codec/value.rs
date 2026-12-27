@@ -47,7 +47,7 @@ impl<T> ValueCodec<T> {
         (self.decode)(body, minor, validates, validation, self.layout)
     }
 
-    pub(crate) fn encode_payload(self, value: &T) -> CodecPayload<'_, T> {
+    pub(crate) fn encode_payload<'a>(&'a self, value: &'a T) -> CodecPayload<'a, T> {
         CodecPayload::new(value, self)
     }
 }

@@ -55,17 +55,22 @@ export class JsonWideIntegerCodec implements JsonValueCodec<bigint> {
   }
 }
 
+export enum FloatWidth {
+  F32 = 32,
+  F64 = 64
+}
+
 export class JsonFloatCodec implements JsonValueCodec<number> {
-  constructor(readonly bits: 32 | 64) {}
+  constructor(readonly bits: FloatWidth) {}
 
   write(writer: JsonWriter, value: number): void {
-    if (this.bits === 32) writer.writeF32(value);
+    if (this.bits === FloatWidth.F32) writer.writeF32(value);
     else writer.writeNumber(value);
   }
 
   read(reader: JsonReader): number {
     const number = reader.readNumber();
-    const value = this.bits === 32 ? Math.fround(number) : number;
+    const value = this.bits === FloatWidth.F32 ? Math.fround(number) : number;
 
     if (!Number.isFinite(value)) throw reader.fail('the number is out of range');
 

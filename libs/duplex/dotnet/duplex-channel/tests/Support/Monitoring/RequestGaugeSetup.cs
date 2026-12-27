@@ -4,23 +4,23 @@ using Typeport.Duplex.TestSupport;
 
 namespace Typeport.Duplex.Tests.Support;
 
-public abstract class RequestGaugeSetup
+internal sealed class RequestGaugeSetup
 {
-    private protected const long FullQueue = 1 << 24;
+    internal const long FullQueue = 1 << 24;
 
-    private protected readonly Handlers handlers = new();
-    private protected readonly Hub hub;
-    private protected long now;
+    internal readonly Handlers handlers = new();
+    internal readonly Hub hub;
+    internal long now;
 
-    private protected RequestGaugeSetup() => hub = new Hub(() => now);
+    internal RequestGaugeSetup() => hub = new Hub(() => now);
 
-    private protected Peers CreatePeers(ChannelOptions? options = null) =>
+    internal Peers CreatePeers(ChannelOptions? options = null) =>
         new(hub, handlers, options, MonitorSetup.Options, ChannelMetricsCollector.Instance);
 
-    private protected static int? ReadWaiting(Peers peers) =>
-        MonitorSetup.ReadDetailed(peers.UserChannel).Gauges!.Value.WaitingForCredit;
+    internal static int? ReadWaiting(Peers peers) =>
+        MonitorSetup.ReadDetailed(peers.UserChannel).Gauges!.Value.AwaitingCredit;
 
-    private protected static void AssertRequests(DuplexChannel channel, int outbound, int inbound)
+    internal static void AssertRequests(DuplexChannel channel, int outbound, int inbound)
     {
         var gauges = MonitorSetup.ReadDetailed(channel).Gauges!.Value;
         Assert.Equal(outbound, gauges.OutboundRequests);

@@ -116,7 +116,7 @@ export class WorkerHost<C extends Record<string, ClosableChannel>> {
     if (reason === ErrorCode.ClosedChannel) cleanup.run(() => this.#link.terminate());
     if (cleanup.hasFailed || reason === ErrorCode.ConnectionLoss) cleanup.run(() => this.#dispose());
     else this.#disposeAfterOutput();
-    cleanup.throwIfFailed();
+    cleanup.throwOnFailure();
   }
 
   /** A failed worker of a browser still runs, and can receive the last `Close` of each channel. */
@@ -132,7 +132,7 @@ export class WorkerHost<C extends Record<string, ClosableChannel>> {
 
     cleanup.run(() => this.#owner.dispose());
     cleanup.run(() => this.#localPort.close());
-    cleanup.throwIfFailed();
+    cleanup.throwOnFailure();
   }
 
   #release(cleanup: Cleanup, reason: ErrorCode): void {

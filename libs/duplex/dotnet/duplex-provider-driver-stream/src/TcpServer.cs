@@ -71,7 +71,7 @@ public sealed class TcpServer : IDisposable
 
     private void Accept()
     {
-        while (WaitForSpace())
+        while (WaitForClientCapacity())
         {
             TcpClient client;
             try
@@ -93,7 +93,7 @@ public sealed class TcpServer : IDisposable
         }
     }
 
-    private bool WaitForSpace()
+    private bool WaitForClientCapacity()
     {
         lock (syncRoot)
         {
@@ -153,7 +153,7 @@ public sealed class TcpServer : IDisposable
             var failure = new CallbackFailure();
             failure.Add(error);
             failure.Invoke(owner.Dispose);
-            failure.ThrowIfFailed();
+            failure.ThrowOnFailure();
         }
     }
 

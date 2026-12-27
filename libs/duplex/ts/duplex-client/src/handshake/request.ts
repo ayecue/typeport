@@ -9,7 +9,7 @@ import {
 const OPEN_ID_BYTES = 4;
 
 /** The Open of a connection. Every repetition has the same ID and payload, which is encoded once. */
-export class OpenRequest {
+export class HandshakeRequest {
   readonly control: OpenControl;
 
   constructor(flavour: VersionTable, payload: HandshakePayload, random: Uint8Array, open: unknown) {
@@ -17,7 +17,7 @@ export class OpenRequest {
 
     this.control = {
       kind: FrameKind.Open,
-      id: OpenRequest.#createId(random),
+      id: HandshakeRequest.#createId(random),
       core: CORE,
       protocol: version,
       fingerprint: flavour.getFingerprint(version.minor) ?? 0,

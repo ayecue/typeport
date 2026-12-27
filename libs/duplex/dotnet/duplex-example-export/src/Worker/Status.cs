@@ -5,7 +5,7 @@ public enum WorkerStatus
     Running,
 
     /// <summary>Finishes outstanding reservations and submitted batches, then ends.</summary>
-    Stopping,
+    InactiveTransition,
 
     Stopped,
 

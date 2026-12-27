@@ -40,7 +40,7 @@ impl ChannelObserver for Recorder {
     fn record(&self, fact: ChannelFact) {
         let mut sample = self.snapshot.get();
 
-        if sample.state == SampleState::Ended {
+        if sample.state == SampleState::End {
             return;
         }
 
@@ -61,7 +61,7 @@ impl ChannelObserver for Recorder {
 
     fn begin_end(&self, reason: ErrorCode, occupancy: ChannelOccupancy) {
         self.snapshot.update(|sample| ChannelMetrics {
-            state: SampleState::Ending,
+            state: SampleState::EndTransition,
             close_reason: Some(reason),
             gauges: Some(ChannelGauges::new(occupancy, self.health.get())),
             ..sample
@@ -70,8 +70,12 @@ impl ChannelObserver for Recorder {
 
     fn finish(&self) {
         self.snapshot.update(|sample| ChannelMetrics {
-            state: SampleState::Ended,
+            state: SampleState::End,
             ..sample
         });
     }
 }
+
+#[cfg(test)]
+#[path = "tests/recorder.rs"]
+mod tests;

@@ -101,7 +101,7 @@ public class EgressTest
     [Fact]
     public void should_match_the_common_batch_trace()
     {
-        var path = Path.Combine(Scenario.Duplex, "fixtures", "batches.json");
+        var path = Path.Combine(Scenario.Fixtures, "batches.json");
         var turns = JsonNode.Parse(File.ReadAllText(path))!["common"]!.AsArray();
         var egress = new Egress();
 

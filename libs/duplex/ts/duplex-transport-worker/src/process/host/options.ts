@@ -1,7 +1,7 @@
 import type { TransportOptions } from '@typeport/duplex-transport';
 
 export interface ProcessOptions {
-  /** Bytes of standard error to keep. */
+  /** Bytes of standard error to retain. */
   readonly stderrTail?: number;
   /** Receives each line of standard error without its line ending. */
   readonly handleStderrLine?: (line: string) => void;

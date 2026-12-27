@@ -2,8 +2,8 @@ const PAUSE_THRESHOLD = 4096;
 const RESUME_THRESHOLD = 1024;
 
 export interface ReadControl {
-  pauseReading(): void;
-  resumeReading(): void;
+  pause(): void;
+  resume(): void;
 }
 
 /** Pauses reading while too much work waits. */
@@ -23,7 +23,7 @@ export class ReadPressure {
   tryPause(queuedCount: number): boolean {
     if (queuedCount <= PAUSE_THRESHOLD || this.#isPaused) return false;
     this.#isPaused = true;
-    this.#reads.pauseReading();
+    this.#reads.pause();
 
     return true;
   }
@@ -35,6 +35,6 @@ export class ReadPressure {
   tryResume(queuedCount: number): void {
     if (!this.canResume(queuedCount)) return;
     this.#isPaused = false;
-    this.#reads.resumeReading();
+    this.#reads.resume();
   }
 }

@@ -17,7 +17,7 @@ public sealed class SessionActivation
         this.session = session;
     }
 
-    internal void Notify(IEndpointEvents events)
+    internal void Notify(IEndpointHandler events)
     {
         try
         {

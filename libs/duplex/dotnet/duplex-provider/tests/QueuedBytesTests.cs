@@ -21,18 +21,18 @@ public class QueuedBytesTests : QueuedBytesSetup
         var transport = driver.Transport!;
         var first = transport.RegisterStrategy(new FirstValue());
         var limits = new SnapshotLimits(3, 240, 80);
-        var snapshots = transport.RegisterStrategy(new Snapshots(limits));
+        var snapshots = transport.RegisterStrategy(new SnapshotStrategy(limits));
         var options = new SnapshotOptions(limits, 100);
         tracker.BindDelivery<FirstValue, int>(Location.MessageType, 80);
-        tracker.BindDelivery<Snapshots, SnapshotOptions>(Status.MessageType, options);
+        tracker.BindDelivery<SnapshotStrategy, SnapshotOptions>(Status.MessageType, options);
         Assert.Throws<ChannelException>(() =>
-            tracker.BindDelivery<Snapshots, SnapshotOptions>(Location.MessageType, options)
+            tracker.BindDelivery<SnapshotStrategy, SnapshotOptions>(Location.MessageType, options)
         );
         var location = new Location(0, 0, 1);
-        tracker.OfferDelivery(location);
-        Assert.Throws<ChannelException>(() => tracker.OfferDelivery(location));
-        tracker.OfferDelivery(CreateStatus(1, 2));
-        tracker.OfferDelivery(CreateStatus(2, 2));
+        tracker.SubmitDelivery(location);
+        Assert.Throws<ChannelException>(() => tracker.SubmitDelivery(location));
+        tracker.SubmitDelivery(CreateStatus(1, 2));
+        tracker.SubmitDelivery(CreateStatus(2, 2));
         tracker.FlushDelivery();
         hub.RunReadyWork();
         var frames = driver.ReadFrames();
@@ -54,11 +54,11 @@ public class QueuedBytesTests : QueuedBytesSetup
         tracker.BindDelivery<FirstValue, int>(Location.MessageType, 80);
         tracker.BindDelivery<ForeignReplacement, int>(Status.MessageType, 80);
         var location = new Location(0, 0, 1);
-        tracker.OfferDelivery(location);
-        Assert.Throws<ChannelException>(() => tracker.OfferDelivery(CreateStatus(1, 1)));
+        tracker.SubmitDelivery(location);
+        Assert.Throws<ChannelException>(() => tracker.SubmitDelivery(CreateStatus(1, 1)));
         hub.RunReadyWork();
         var include = first.LastSelection!;
-        tracker.OfferDelivery(location);
+        tracker.SubmitDelivery(location);
         Assert.Equal(Selection.Full, include(first.Pending!));
         hub.RunReadyWork();
         Assert.Equal(2, first.Committed);
@@ -68,30 +68,30 @@ public class QueuedBytesTests : QueuedBytesSetup
     [Fact]
     public void should_match_delivery_trace()
     {
-        var path = Path.Combine(Scenario.Duplex, "fixtures", "delivery.json");
+        var path = Path.Combine(Scenario.Fixtures, "delivery.json");
         var driver = new QueuingDriver();
         var channel = ConnectTracker(driver);
         driver.ReadFrames();
         var limits = new SnapshotLimits(3, 240, 80);
-        var snapshots = driver.Transport!.RegisterStrategy(new Snapshots(limits));
-        channel.BindDelivery<Snapshots, SnapshotOptions>(
+        var snapshots = driver.Transport!.RegisterStrategy(new SnapshotStrategy(limits));
+        channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(
             Status.MessageType,
             new SnapshotOptions(limits, 100)
         );
         var messages = new Dictionary<int, Status>();
-        void Offer(JsonArray pairs)
+        void Submit(JsonArray pairs)
         {
             foreach (var pair in pairs)
             {
                 var key = pair![0]!.GetValue<uint>();
                 var value = pair[1]!.GetValue<int>();
                 messages[value] = CreateStatus(value, key);
-                channel.OfferDelivery(messages[value]);
+                channel.SubmitDelivery(messages[value]);
             }
         }
         foreach (var turn in JsonNode.Parse(File.ReadAllText(path))!.AsArray())
         {
-            Offer(turn!["offers"]!.AsArray());
+            Submit(turn!["submissions"]!.AsArray());
             if (turn["prompt"] is { } prompt)
             {
                 var value = prompt.GetValue<int>();
@@ -101,7 +101,7 @@ public class QueuedBytesTests : QueuedBytesSetup
             if (turn["flush"]?.GetValue<bool>() == true)
                 channel.FlushDelivery();
             if (turn["afterFlush"] is JsonArray pairs)
-                Offer(pairs);
+                Submit(pairs);
             hub.RunReadyWork();
             var referenceValues = turn["expected"]!
                 .AsArray()
@@ -122,30 +122,30 @@ public class QueuedBytesTests : QueuedBytesSetup
         channel.FlushDelivery();
         Assert.False(channel.InvalidateDelivery(Status.MessageType, 1));
         Assert.Throws<ChannelException>(() =>
-            channel.BindDelivery<Snapshots, SnapshotOptions>(Status.MessageType, options)
+            channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(Status.MessageType, options)
         );
-        var snapshots = transport.RegisterStrategy(new Snapshots(limits));
-        channel.BindDelivery<Snapshots, SnapshotOptions>(Status.MessageType, options);
+        var snapshots = transport.RegisterStrategy(new SnapshotStrategy(limits));
+        channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(Status.MessageType, options);
         Assert.Throws<ChannelException>(() =>
-            channel.BindDelivery<Snapshots, SnapshotOptions>(Notice.MessageType, options)
+            channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(Notice.MessageType, options)
         );
         var before = snapshots.GetStats();
-        Assert.Equal(DeliveryStatus.Stored, channel.OfferDelivery(CreateStatus(1, 1)));
+        Assert.Equal(DeliveryStatus.Stored, channel.SubmitDelivery(CreateStatus(1, 1)));
         Assert.Equal(0, before.PendingKeys);
-        channel.OfferDelivery(CreateStatus(2, 2));
+        channel.SubmitDelivery(CreateStatus(2, 2));
         var invalid = new Status("", 2);
-        Assert.Throws<ChannelException>(() => channel.OfferDelivery(invalid));
+        Assert.Throws<ChannelException>(() => channel.SubmitDelivery(invalid));
         channel.FlushDelivery();
         driver.QueuedBytes = MaxBufferedBytes;
         hub.RunReadyWork();
         Assert.Empty(driver.SentBatches);
-        Assert.Equal(DeliveryStatus.Replaced, channel.OfferDelivery(CreateStatus(3, 1)));
+        Assert.Equal(DeliveryStatus.Replaced, channel.SubmitDelivery(CreateStatus(3, 1)));
         driver.QueuedBytes = 0;
         Assert.Throws<ChannelException>(() =>
-            channel.OfferDelivery(new Status(new string('x', 90), 1))
+            channel.SubmitDelivery(new Status(new string('x', 90), 1))
         );
-        channel.OfferDelivery(CreateStatus(4, 3));
-        Assert.Throws<ChannelException>(() => channel.OfferDelivery(CreateStatus(5, 4)));
+        channel.SubmitDelivery(CreateStatus(4, 3));
+        Assert.Throws<ChannelException>(() => channel.SubmitDelivery(CreateStatus(5, 4)));
         now += CapacityRetryMilliseconds;
         hub.RunReadyWork();
         Assert.Equal(
@@ -175,9 +175,9 @@ public class QueuedBytesTests : QueuedBytesSetup
         var limits = new SnapshotLimits(3, 240, 80);
         var options = new SnapshotOptions(limits, 100);
         var transport = driver.Transport!;
-        var snapshots = transport.RegisterStrategy(new Snapshots(limits));
-        channel.BindDelivery<Snapshots, SnapshotOptions>(Status.MessageType, options);
-        channel.OfferDelivery(CreateStatus(1, 1));
+        var snapshots = transport.RegisterStrategy(new SnapshotStrategy(limits));
+        channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(Status.MessageType, options);
+        channel.SubmitDelivery(CreateStatus(1, 1));
         var previous = channel.Connection;
         transport.Receive(
             TestFrames.Encode(
@@ -194,9 +194,9 @@ public class QueuedBytesTests : QueuedBytesSetup
         hub.RunReadyWork();
         Assert.Equal(previous, channel.Connection);
         Assert.Equal(1, snapshots.GetStats().Invalidated);
-        Assert.Throws<ChannelException>(() => channel.OfferDelivery(CreateStatus(2, 1)));
-        channel.BindDelivery<Snapshots, SnapshotOptions>(Status.MessageType, options);
-        Assert.Equal(DeliveryStatus.Stored, channel.OfferDelivery(CreateStatus(3, 1)));
+        Assert.Throws<ChannelException>(() => channel.SubmitDelivery(CreateStatus(2, 1)));
+        channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(Status.MessageType, options);
+        Assert.Equal(DeliveryStatus.Stored, channel.SubmitDelivery(CreateStatus(3, 1)));
         channel.FlushDelivery();
         hub.RunReadyWork();
         Assert.Equal(["Ack", DescribeStatus(CreateStatus(3, 1))], driver.ReadFrames());
@@ -210,19 +210,19 @@ public class QueuedBytesTests : QueuedBytesSetup
         driver.ReadFrames();
         var limits = new SnapshotLimits(3, 512000, 256000);
         var transport = driver.Transport!;
-        var snapshots = transport.RegisterStrategy(new Snapshots(limits));
-        channel.BindDelivery<Snapshots, SnapshotOptions>(
+        var snapshots = transport.RegisterStrategy(new SnapshotStrategy(limits));
+        channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(
             Status.MessageType,
             new SnapshotOptions(limits, 100)
         );
         var large = new Status(new string('a', 200000), 1);
-        channel.OfferDelivery(large);
-        channel.OfferDelivery(CreateStatus(2, 2));
+        channel.SubmitDelivery(large);
+        channel.SubmitDelivery(CreateStatus(2, 2));
         channel.FlushDelivery();
         transport.Writer.Flush();
         Assert.Single(driver.SentBatches);
         Assert.Equal(1, snapshots.GetStats().Committed);
-        Assert.Equal(DeliveryStatus.Stored, channel.OfferDelivery(CreateStatus(3, 1)));
+        Assert.Equal(DeliveryStatus.Stored, channel.SubmitDelivery(CreateStatus(3, 1)));
         channel.FlushDelivery();
         channel.SendPrompt(CreateStatus(1));
         hub.RunReadyWork();
@@ -249,25 +249,25 @@ public class QueuedBytesTests : QueuedBytesSetup
         var transport = driver.Transport!;
         var nested = false;
         var snapshots = transport.RegisterStrategy(
-            new Snapshots(
+            new SnapshotStrategy(
                 limits,
                 update =>
                 {
                     if (update.Previous != null && !nested)
                     {
                         nested = true;
-                        channel.OfferDelivery(CreateStatus(2, 1));
+                        channel.SubmitDelivery(CreateStatus(2, 1));
                     }
                     return Strategy.Snapshot.Propose(update);
                 }
             )
         );
-        channel.BindDelivery<Snapshots, SnapshotOptions>(
+        channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(
             Status.MessageType,
             new SnapshotOptions(limits, 100)
         );
-        channel.OfferDelivery(CreateStatus(1, 1));
-        Assert.Throws<ChannelException>(() => channel.OfferDelivery(CreateStatus(3, 1)));
+        channel.SubmitDelivery(CreateStatus(1, 1));
+        Assert.Throws<ChannelException>(() => channel.SubmitDelivery(CreateStatus(3, 1)));
         Assert.Equal(1, snapshots.GetStats().Replaced);
         channel.FlushDelivery();
         hub.RunReadyWork();
@@ -282,13 +282,13 @@ public class QueuedBytesTests : QueuedBytesSetup
         driver.ReadFrames();
         var limits = new SnapshotLimits(3, 240, 80);
         var transport = driver.Transport!;
-        var snapshots = transport.RegisterStrategy(new Snapshots(limits));
-        channel.BindDelivery<Snapshots, SnapshotOptions>(
+        var snapshots = transport.RegisterStrategy(new SnapshotStrategy(limits));
+        channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(
             Status.MessageType,
             new SnapshotOptions(limits, 100)
         );
         channel.Send(CreateStatus(1));
-        channel.OfferDelivery(CreateStatus(2, 1));
+        channel.SubmitDelivery(CreateStatus(2, 1));
         channel.FlushDelivery();
         for (var i = 0; i < 8; i++)
         {
@@ -307,14 +307,14 @@ public class QueuedBytesTests : QueuedBytesSetup
         var channel = ConnectTracker(driver);
         var limits = new SnapshotLimits(3, 240, 80);
         var transport = driver.Transport!;
-        var snapshots = transport.RegisterStrategy(new Snapshots(limits));
-        channel.BindDelivery<Snapshots, SnapshotOptions>(
+        var snapshots = transport.RegisterStrategy(new SnapshotStrategy(limits));
+        channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(
             Status.MessageType,
             new SnapshotOptions(limits, 100)
         );
         channel.Send(CreateStatus(0));
         for (uint key = 0; key < 3; key++)
-            channel.OfferDelivery(CreateStatus(1, key));
+            channel.SubmitDelivery(CreateStatus(1, key));
         channel.FlushDelivery();
         for (var i = 0; i < 6; i++)
         {
@@ -331,18 +331,18 @@ public class QueuedBytesTests : QueuedBytesSetup
         var channel = ConnectTracker(driver);
         driver.ReadFrames();
         var limits = new SnapshotLimits(3, 160, 80);
-        var snapshots = driver.Transport!.RegisterStrategy(new Snapshots(limits));
-        channel.BindDelivery<Snapshots, SnapshotOptions>(
+        var snapshots = driver.Transport!.RegisterStrategy(new SnapshotStrategy(limits));
+        channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(
             Status.MessageType,
             new SnapshotOptions(limits, 100, 40)
         );
-        channel.OfferDelivery(CreateStatus(1, 1));
+        channel.SubmitDelivery(CreateStatus(1, 1));
         now += 30;
-        channel.OfferDelivery(CreateStatus(2, 1));
+        channel.SubmitDelivery(CreateStatus(2, 1));
         now += 10;
         hub.RunReadyWork();
         Assert.Equal([DescribeStatus(CreateStatus(2, 1))], driver.ReadFrames());
-        channel.OfferDelivery(CreateStatus(3, 1));
+        channel.SubmitDelivery(CreateStatus(3, 1));
         driver.QueuedBytes = MaxBufferedBytes;
         now += 100;
         hub.RunReadyWork();
@@ -360,16 +360,16 @@ public class QueuedBytesTests : QueuedBytesSetup
         driver.ReadFrames();
         var transport = driver.Transport!;
         var limits = new SnapshotLimits(1025, 65536, 80);
-        transport.RegisterStrategy(new Snapshots(limits));
+        transport.RegisterStrategy(new SnapshotStrategy(limits));
         transport.RegisterStrategy(new FirstValue());
-        tracker.BindDelivery<Snapshots, SnapshotOptions>(
+        tracker.BindDelivery<SnapshotStrategy, SnapshotOptions>(
             Status.MessageType,
             new SnapshotOptions(limits, 100)
         );
         tracker.BindDelivery<FirstValue, int>(Location.MessageType, 80);
         for (uint key = 0; key < 1025; key++)
-            tracker.OfferDelivery(CreateStatus(0, key));
-        tracker.OfferDelivery(new Location(0, 0, 1));
+            tracker.SubmitDelivery(CreateStatus(0, key));
+        tracker.SubmitDelivery(new Location(0, 0, 1));
         tracker.FlushDelivery();
         hub.RunReadyWork();
         var frames = driver.ReadFrames();
@@ -384,14 +384,14 @@ public class QueuedBytesTests : QueuedBytesSetup
         var driver = new QueuingDriver();
         var tracker = ConnectTracker(driver);
         var limits = new SnapshotLimits(3, 240, 80);
-        var snapshots = driver.Transport!.RegisterStrategy(new Snapshots(limits));
-        tracker.BindDelivery<Snapshots, SnapshotOptions>(
+        var snapshots = driver.Transport!.RegisterStrategy(new SnapshotStrategy(limits));
+        tracker.BindDelivery<SnapshotStrategy, SnapshotOptions>(
             Location.MessageType,
             new SnapshotOptions(limits, 100)
         );
-        Assert.Equal(DeliveryStatus.Stored, tracker.OfferDelivery(new Location(5, 9, 1)));
-        Assert.Equal(DeliveryStatus.Stored, tracker.OfferDelivery(new Location(6, 9, 2)));
-        Assert.Equal(DeliveryStatus.Replaced, tracker.OfferDelivery(new Location(5, 10, 1)));
+        Assert.Equal(DeliveryStatus.Stored, tracker.SubmitDelivery(new Location(5, 9, 1)));
+        Assert.Equal(DeliveryStatus.Stored, tracker.SubmitDelivery(new Location(6, 9, 2)));
+        Assert.Equal(DeliveryStatus.Replaced, tracker.SubmitDelivery(new Location(5, 10, 1)));
         Assert.True(tracker.InvalidateDelivery(Location.MessageType, 1));
         Assert.True(tracker.InvalidateDelivery(Location.MessageType, 2));
     }
@@ -402,10 +402,10 @@ public class QueuedBytesTests : QueuedBytesSetup
         var driver = new QueuingDriver();
         var tracker = ConnectTracker(driver, 0);
         var limits = new SnapshotLimits(3, 240, 80);
-        var snapshots = driver.Transport!.RegisterStrategy(new Snapshots(limits));
+        var snapshots = driver.Transport!.RegisterStrategy(new SnapshotStrategy(limits));
         Assert.NotNull(tracker.Connection);
         Assert.Throws<ChannelException>(() =>
-            tracker.BindDelivery<Snapshots, SnapshotOptions>(
+            tracker.BindDelivery<SnapshotStrategy, SnapshotOptions>(
                 Status.MessageType,
                 new SnapshotOptions(limits, 100)
             )

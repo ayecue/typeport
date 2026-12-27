@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../Benchmarks.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-provider-driver-stream/src/Typeport.Duplex.Provider.Driver.Stream.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-provider/src/Typeport.Duplex.Provider.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-security/src/Typeport.Duplex.Security.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-test-support/src/Typeport.Duplex.TestSupport.csproj" />
+  </ItemGroup>
+</Project>

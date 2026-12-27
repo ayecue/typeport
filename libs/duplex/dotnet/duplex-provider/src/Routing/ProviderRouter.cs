@@ -6,7 +6,7 @@ namespace Typeport.Duplex;
 
 public abstract class ProviderRouter : Router, IConnectionHandler
 {
-    public abstract ValueTask<OpeningDecision> DecideAsync(
+    public abstract ValueTask<HandshakeValidationOutcome> ValidateAsync(
         object? open,
         CancellationToken cancellation
     );

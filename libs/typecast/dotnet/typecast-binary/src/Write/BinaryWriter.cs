@@ -139,27 +139,19 @@ public sealed class BinaryWriter
 
     public void WriteValidatedString(string value, long min, long max, Pattern? pattern)
     {
-        if (maxCapacity != int.MaxValue)
+        // An unbounded writer exposes its buffer. Check a pattern before changing any bytes.
+        if (maxCapacity == int.MaxValue && Validates && pattern != null)
         {
-            var size = Utf8.GetByteCount(value);
-            if (Validates)
-                FieldValidation.ValidateLength(path, size, min, max);
-            WriteLength(size);
-            Reserve(size);
-            Utf8.GetBytes(value, 0, value.Length, buffer, offset);
-            if (Validates)
-                FieldValidation.ValidateMatch(path, pattern, buffer, offset, offset + size);
-            offset += size;
-            return;
-        }
-        var bytes = Utf8.GetBytes(value);
-        if (Validates)
-        {
+            var bytes = Utf8.GetBytes(value);
             FieldValidation.ValidateLength(path, bytes.Length, min, max);
             FieldValidation.ValidateMatch(path, pattern, bytes, 0, bytes.Length);
+            WriteBytes(bytes);
+            return;
         }
-        WriteLength(bytes.Length);
-        WriteRaw(bytes);
+        var size = Utf8.GetByteCount(value);
+        if (Validates)
+            FieldValidation.ValidateLength(path, size, min, max);
+        WriteUtf8(value, size, Validates ? pattern : null);
     }
 
     public void WriteValidatedBytes(byte[] value, long min, long max)
@@ -227,19 +219,16 @@ public sealed class BinaryWriter
         WriteUtf16Le(value);
     }
 
-    public void WriteString(string value)
+    public void WriteString(string value) => WriteUtf8(value, Utf8.GetByteCount(value), null);
+
+    private void WriteUtf8(string value, int size, Pattern? pattern)
     {
-        if (maxCapacity != int.MaxValue)
-        {
-            var length = Utf8.GetByteCount(value);
-            WriteLength(length);
-            Reserve(length);
-            offset += Utf8.GetBytes(value, 0, value.Length, buffer, offset);
-            return;
-        }
-        var bytes = Utf8.GetBytes(value);
-        WriteLength(bytes.Length);
-        WriteRaw(bytes);
+        WriteLength(size);
+        Reserve(size);
+        Utf8.GetBytes(value, 0, value.Length, buffer, offset);
+        if (pattern != null)
+            FieldValidation.ValidateMatch(path, pattern, buffer, offset, offset + size);
+        offset += size;
     }
 
     public void WriteChar(int value)

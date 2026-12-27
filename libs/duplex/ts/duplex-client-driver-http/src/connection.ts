@@ -1,6 +1,6 @@
 import { ErrorCode } from '@typeport/duplex-core';
 import { Submission, type Receiver } from '@typeport/duplex-transport';
-import { CodecError } from '@typeport/duplex-transport-http';
+import { Downstream, CodecError } from '@typeport/duplex-transport-http';
 import { handleError } from '@typeport/handle-error';
 
 import { DownstreamReader } from './connection/downstream.js';
@@ -19,7 +19,7 @@ export class HttpConnection {
   readonly #isLongPoll: boolean;
   #posting = false;
   #isReading = false;
-  #acknowledged = 0n;
+  #ackdIdx = 0n;
 
   constructor(settings: HttpSettings, receiver: Receiver) {
     const requests = new RequestClient(settings);
@@ -27,7 +27,7 @@ export class HttpConnection {
     this.#requests = requests;
     this.#receiver = receiver;
     this.#posts = new PostQueue(settings.maxPostBytes);
-    this.#isLongPoll = settings.downstream === 'long-poll';
+    this.#isLongPoll = settings.downstream === Downstream.LongPoll;
     this.#downstream = new DownstreamReader(settings, {
       get isClosed() {
         return requests.isClosed;
@@ -66,12 +66,12 @@ export class HttpConnection {
       return Submission.fail(ErrorCode.Overload);
     }
 
-    this.#startPosting();
+    this.#start();
 
     return Submission.UNTRACKED;
   }
 
-  #startPosting(): void {
+  #start(): void {
     if (this.#posting) return;
     this.#posting = true;
     queueMicrotask(() => void this.#post());
@@ -79,17 +79,17 @@ export class HttpConnection {
 
   /** The provider retains the records of a one-way stream until a POST acknowledges them. */
   get #needsAcknowledgement(): boolean {
-    return !this.#isLongPoll && this.#requests.hasTransport && this.#acknowledged < this.#downstream.sequence;
+    return !this.#isLongPoll && this.#requests.hasTransport && this.#ackdIdx < this.#downstream.sequence;
   }
 
   async #post(): Promise<void> {
     try {
       while (!this.#requests.isClosed && (this.#posts.hasPending || this.#needsAcknowledgement)) {
         const post = this.#posts.takeNext();
-        const received = this.#downstream.sequence;
+        const cursor = this.#downstream.sequence;
 
-        await this.#requests.post(received, post?.body ?? EMPTY, (body, response) => this.#readPost(body, response));
-        this.#acknowledged = received;
+        await this.#requests.post(cursor, post?.body ?? EMPTY, (body, response) => this.#readPost(body, response));
+        this.#ackdIdx = cursor;
         if (post === undefined || this.#requests.isClosed) continue;
         this.#posts.complete(post.size);
         this.#notify(() => this.#receiver.resumeWrites?.());
@@ -145,10 +145,10 @@ export class HttpConnection {
   #receive(batch: Uint8Array): void {
     this.#notify(() => this.#receiver.receive(batch));
     if (this.#requests.isClosed || !this.#needsAcknowledgement) return;
-    this.#startPosting();
+    this.#start();
   }
 
-  /** An error of an application callback leaves the transport usable, so it must not end the requests. */
+  /** An application callback error preserves transport usability, so it must not end the requests. */
   #notify(callback: () => void): void {
     try {
       callback();

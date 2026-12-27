@@ -113,7 +113,7 @@ fn should_enforce_buffered_amount_overload_and_reject_relay_and_drain_in_wasm() 
     assert_eq!(transport.driver().queued_bytes(), 6);
     assert!(matches!(
         transport.driver().submit(vec![1, 2, 3].into(), 2),
-        Submission::Failed(ErrorCode::Overload)
+        Submission::Failure(ErrorCode::Overload)
     ));
     assert_eq!(socket.sent_count(), 1);
 }

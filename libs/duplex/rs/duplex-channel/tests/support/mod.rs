@@ -6,6 +6,7 @@ pub mod bindings;
 pub mod codec;
 pub mod collectors;
 pub mod cs;
+pub mod deadlines;
 pub mod delivery;
 pub mod dispatch;
 pub mod end_of_stream;

@@ -4,9 +4,9 @@ using Typeport.Duplex.IO.Http;
 
 namespace Typeport.Duplex.Provider.Driver.Http;
 
-public sealed class HttpOptions
+public sealed class ProviderHttpOptions
 {
-    public HttpOptions(
+    public ProviderHttpOptions(
         HttpMode mode,
         int maxTransports,
         int maxRequests,

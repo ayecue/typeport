@@ -27,7 +27,7 @@ internal sealed class CalculatorProtocol : ScenarioProtocol
             : new CalculatorPeer(
                 new CalculatorChannel(
                     transport,
-                    new CalculatorHandlers(settings, receivedMessages),
+                    new CalculatorScenarioRouter(settings, receivedMessages),
                     settings.CreateOptions()
                 )
             );

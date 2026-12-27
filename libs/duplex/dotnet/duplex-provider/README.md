@@ -1,13 +1,9 @@
 # Typeport.Duplex.Provider
 
-Accepts connections of duplex protocols in C#. The provider code that
-[typeport](https://github.com/ayecue/typeport) generates from a protocol definition derives from its `ProviderChannel`.
-It supports declared handshake decisions (`HandleOpen` returning `OpenDecision<TAck, TDenial>`), notifications, and
-typed unary and streaming exchanges in both directions. Add a driver, such as `Typeport.Duplex.Provider.Driver.Stream`.
+Accept connections with a generated `ProviderChannel` and a [provider driver](https://github.com/ayecue/typeport/blob/main/libs/duplex/dotnet/README.md#packages). Match the version of `Typeport.Duplex.Core` to Provider.
 
-It targets `netstandard2.1` and requires the same version of `Typeport.Duplex.Core`.
-[libs/duplex/dotnet/README.md](https://github.com/ayecue/typeport/blob/main/libs/duplex/dotnet/README.md) describes the
-C# libraries.
+For a declared handshake, override `HandleHandshake` to return a `ValueTask<HandshakeDecision<TAck, TDenial>>`. The default handler refuses with `UnhandledMessage`. Protocols without a handshake accept automatically.
 
-`Typeport.Duplex.Provider.Sources` carries the same library as C# sources, for projects that compile it into their own
-assembly, such as Unity plugins.
+After `OnEnd` the channel can accept another connection. `OnClose` ends listening permanently.
+
+`netstandard2.1` · [Typeport.Duplex.Provider.Sources](https://www.nuget.org/packages/Typeport.Duplex.Provider.Sources)

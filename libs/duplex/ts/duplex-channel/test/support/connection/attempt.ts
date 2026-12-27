@@ -34,7 +34,7 @@ export class AttemptFixture {
   }
 
   begin(id: number): AttemptScope {
-    return this.role.openingScopes.at(-1)!.beginAttempt(RoleFixture.createOpen(id))!;
+    return this.role.handshakeScopes.at(-1)!.beginAttempt(RoleFixture.createOpen(id))!;
   }
 
   /** Runs once, while the driver reports the capacity for the next write. */

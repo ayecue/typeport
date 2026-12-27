@@ -100,7 +100,7 @@ impl<'s> BinaryLayout<'s> {
         &self.requirements
     }
 
-    /// For fields outside the schema's types, such as duplex message fields.
+    /// Sorts the supplied fields by `Field::order` before planning their encoding.
     #[must_use]
     pub fn plan_fields(&self, fields: &[&'s Field]) -> FieldsPlan<'s> {
         let mut fields = fields.to_vec();

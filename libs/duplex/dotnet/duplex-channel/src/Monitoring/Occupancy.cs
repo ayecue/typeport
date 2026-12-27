@@ -4,21 +4,21 @@ namespace Typeport.Duplex.Integration;
 public readonly struct ChannelOccupancy
 {
     public ChannelOccupancy(
-        OpeningState state,
+        HandshakeState state,
         int preconnectionMessages,
         int outboundRequests,
         int inboundRequests,
-        int? waitingForCredit
+        int? awaitingCredit
     )
     {
-        OpeningState = state;
+        HandshakeState = state;
         PreconnectionMessages = preconnectionMessages;
         OutboundRequests = outboundRequests;
         InboundRequests = inboundRequests;
-        WaitingForCredit = waitingForCredit;
+        AwaitingCredit = awaitingCredit;
     }
 
-    public OpeningState OpeningState { get; }
+    public HandshakeState HandshakeState { get; }
 
     /// <summary>Notifications and requests sent before the session became active and not written yet.</summary>
     public int PreconnectionMessages { get; }
@@ -31,5 +31,5 @@ public readonly struct ChannelOccupancy
     /// <summary>
     /// Streams of both directions with an item that the peer has not granted credit for. Null without a detailed read.
     /// </summary>
-    public int? WaitingForCredit { get; }
+    public int? AwaitingCredit { get; }
 }

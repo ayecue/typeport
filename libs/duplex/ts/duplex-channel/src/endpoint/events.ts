@@ -35,7 +35,7 @@ export class ChannelEmitter<State extends ConnectionState = ConnectionState> {
 
   /**
    * Publishes one state at a time. A listener can cause further transitions, which are published once every listener was
-   * notified. An opened or connected state that was replaced meanwhile is skipped.
+   * notified. An initial or active state that was replaced meanwhile is skipped.
    */
   publishState(state: ConnectionState, connection: { isCurrent(state: ConnectionState): boolean }): void {
     this.#unpublishedStates.push(state);

@@ -7,7 +7,7 @@ import { RecordSubmission } from '../../src/output/submission/record.js';
 import { MemoryDriver, UntrackedMemoryDriver } from '../support/drivers.js';
 
 describe('RecordSubmission and driver submit contract', () => {
-  it('should_end_transport_when_sequence_counter_is_exhausted', () => {
+  it('should end transport when sequence counter is exhausted', () => {
     const driver = new MemoryDriver();
     const submit = vi.spyOn(driver, 'submit');
     const disconnect = vi.fn();
@@ -27,7 +27,7 @@ describe('RecordSubmission and driver submit contract', () => {
     expect(disconnect).toHaveBeenCalledWith(ErrorCode.ConnectionLoss, undefined);
   });
 
-  it('should_complete_receipts_once_on_immediate_success', () => {
+  it('should complete receipts once on immediate success', () => {
     const driver = new MemoryDriver();
     const completeWrite = vi.fn();
     const receipt: WriteReceipt = { peer: 1, completeWrite };
@@ -38,7 +38,7 @@ describe('RecordSubmission and driver submit contract', () => {
     expect(completeWrite).toHaveBeenCalledOnce();
   });
 
-  it('should_stop_completing_snapshotted_receipts_after_a_reentrant_disconnect', () => {
+  it('should stop completing snapshotted receipts after a reentrant disconnect', () => {
     const driver = new MemoryDriver();
     const disconnect = vi.fn();
     const submission = new RecordSubmission(driver, { hasOutput: () => false }, disconnect);
@@ -57,24 +57,24 @@ describe('RecordSubmission and driver submit contract', () => {
     expect(submission.isIdle).toBe(true);
   });
 
-  it('should_handle_malformed_submit_outcomes_and_throwing_getters_as_connection_loss', () => {
+  it('should fail submission on invalid outcome', () => {
     const malformedOutcomes: readonly (() => unknown)[] = [
       () => undefined,
       () => null,
       () => 42,
       () => ({ kind: 999 }),
       () => ({ kind: 'complete' }),
-      () => ({ kind: SubmissionKind.Failed }),
-      () => ({ kind: SubmissionKind.Failed, reason: 999 }),
-      () => ({ kind: SubmissionKind.Failed, reason: 1.5 }),
-      () => ({ kind: SubmissionKind.Failed, reason: ErrorCode.Overload, failureCategory: 'unknown' }),
+      () => ({ kind: SubmissionKind.Failure }),
+      () => ({ kind: SubmissionKind.Failure, reason: 999 }),
+      () => ({ kind: SubmissionKind.Failure, reason: 1.5 }),
+      () => ({ kind: SubmissionKind.Failure, reason: ErrorCode.Overload, failureCategory: 'unknown' }),
       () => ({
         get kind(): SubmissionKind {
           throw new Error('kind getter boom');
         }
       }),
       () => ({
-        kind: SubmissionKind.Failed,
+        kind: SubmissionKind.Failure,
         get reason(): ErrorCode {
           throw new Error('reason getter boom');
         }

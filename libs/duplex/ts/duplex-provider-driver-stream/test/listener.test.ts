@@ -11,7 +11,7 @@ import { ProviderStreamDriver, type ListenOptions } from '../src/index.js';
 import { getAddress, limits } from './support/listener.js';
 
 describe('TCP listener', () => {
-  it('should_cancel_before_bind_and_release_a_partial_listener', async () => {
+  it('should cancel before bind and release a partial listener', async () => {
     const controller = new AbortController();
     const options = { ...limits, configure: vi.fn(), onError: vi.fn(), signal: controller.signal };
     const listening = ProviderStreamDriver.listen(options);
@@ -23,7 +23,7 @@ describe('TCP listener', () => {
     expect(options.onError).not.toHaveBeenCalled();
   });
 
-  it('should_dial_only_on_start_and_release_connections_on_listener_disposal', async () => {
+  it('should dial only on start and release connections on listener disposal', async () => {
     const dispose = vi.fn();
     const configure = vi.fn((_transport: Transport) => ({ dispose }));
     const onError = vi.fn();
@@ -60,7 +60,7 @@ describe('TCP listener', () => {
     }
   });
 
-  it('should_release_a_failed_configuration_and_accept_the_next_connection', async () => {
+  it('should release a failed configuration and accept the next connection', async () => {
     const failure = new Error('registration failed');
     const dispose = vi.fn();
     const configure = vi
@@ -92,7 +92,7 @@ describe('TCP listener', () => {
     }
   });
 
-  it('should_dispose_handles_returned_after_reentrant_shutdown', async () => {
+  it('should dispose handles returned after reentrant shutdown', async () => {
     const dispose = vi.fn();
     const onError = vi.fn();
     const listener = await ProviderStreamDriver.listen({
@@ -111,7 +111,7 @@ describe('TCP listener', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
-  it.each(['timeout', 'fin', 'reset'])('should_report_connection_loss_before_scope_disposal_on_%s', async (end) => {
+  it.each(['timeout', 'fin', 'reset'])('should report connection loss before scope disposal on %s', async (end) => {
     const dispose = vi.fn();
     const configure = vi.fn((transport: Transport) => ({ dispose: () => dispose(transport.endReason) }));
     const listener = await ProviderStreamDriver.listen({
@@ -136,7 +136,7 @@ describe('TCP listener', () => {
     }
   });
 
-  it('should_isolate_invalid_framing_and_keep_a_sibling_connection_open', async () => {
+  it('should isolate invalid framing and keep a sibling connection open', async () => {
     const dispose = vi.fn();
     const configure = vi.fn((_transport: Transport) => ({ dispose }));
     const listener = await ProviderStreamDriver.listen({ ...limits, maxConnections: 2, configure, onError: vi.fn() });
@@ -161,7 +161,7 @@ describe('TCP listener', () => {
     }
   });
 
-  it('should_finish_every_connection_when_scope_and_error_callbacks_throw', async () => {
+  it('should finish every connection when scope and error callbacks throw', async () => {
     const failure = new Error('dispose failed');
     const dispose = vi.fn(() => {
       throw failure;
@@ -188,7 +188,7 @@ describe('TCP listener', () => {
     }
   });
 
-  it('should_report_start_failure_before_cleanup_failure', async () => {
+  it('should report start failure before cleanup failure', async () => {
     const failure = new Error('start failed');
     const cleanup = new Error('scope failed');
     const open = vi.spyOn(StreamDriver.prototype, 'open').mockImplementationOnce(() => {
@@ -214,7 +214,7 @@ describe('TCP listener', () => {
     }
   });
 
-  it('should_observe_late_configuration_rejection_even_if_on_error_rejects', async () => {
+  it('should observe late configuration rejection even if on error rejects', async () => {
     const failure = new Error('late rejection');
     let reject!: (error: unknown) => void;
     const pending = new Promise<never>((_resolve, fail) => {
@@ -240,7 +240,7 @@ describe('TCP listener', () => {
     }
   });
 
-  it.each([undefined, {}])('should_report_only_the_type_error_for_a_late_value_without_a_disposer_%j', async (late) => {
+  it.each([undefined, {}])('should report only the type error for a late value without a disposer %j', async (late) => {
     const onError = vi.fn();
     const configure = async () => late;
     const listener = await ProviderStreamDriver.listen({
@@ -257,7 +257,7 @@ describe('TCP listener', () => {
     }
   });
 
-  it.each([false, true])('should_report_a_late_disposer_failure_once_with_async_rejection_%s', async (rejects) => {
+  it.each([false, true])('should report a late disposer failure once with async rejection %s', async (rejects) => {
     const failure = new Error('late cleanup');
     const onError = vi.fn((_error: unknown) => Promise.reject(new Error('observer rejected')));
     const configure = async () => ({
@@ -280,7 +280,7 @@ describe('TCP listener', () => {
     }
   });
 
-  it('should_report_an_asynchronous_cleanup_rejection_once', async () => {
+  it('should report an asynchronous cleanup rejection once', async () => {
     const failure = new Error('cleanup');
     const configure = vi.fn(() => ({ dispose: () => Promise.reject(failure) }));
     const onError = vi.fn();
@@ -308,7 +308,7 @@ describe('TCP listener', () => {
     { maxConnections: 1.5 },
     { idleTimeoutMs: -1 },
     { maxConnections: undefined }
-  ])('should_reject_invalid_listener_limits_%j', async (overrides) => {
+  ])('should reject invalid listener limits %j', async (overrides) => {
     const options = { ...limits, configure: () => ({ dispose() {} }), onError: vi.fn(), ...overrides };
 
     await expect(ProviderStreamDriver.listen(options as ListenOptions)).rejects.toThrow();

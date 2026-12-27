@@ -46,7 +46,7 @@ public sealed class EndpointDispatch
 
     /// <summary>
     /// An incomplete notification may fill its reserved position once. A foreign, filled or expired
-    /// mark leaves the work at the end of the queue. Transport owns the frame body until dispatch.
+    /// mark places the work at the end of the queue. Transport owns the frame body until dispatch.
     /// </summary>
     public void Enqueue(IDispatchWork work, Frame frame, FragmentMark? mark = null)
     {

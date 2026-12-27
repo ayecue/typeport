@@ -24,9 +24,9 @@ public sealed class SessionTests
             },
             null,
             null,
-            cancelOnClose ? session.Closed : CancellationToken.None
+            cancelOnClose ? session.CloseToken : CancellationToken.None
         );
-        Assert.True(session.Closed.IsCancellationRequested);
+        Assert.True(session.CloseToken.IsCancellationRequested);
         Assert.Equal(1, removed);
         Assert.Equal(1, shutdowns);
     }
@@ -51,11 +51,11 @@ public sealed class SessionTests
                 },
                 null,
                 null,
-                session.Closed
+                session.CloseToken
             )
         );
         Assert.Same(setup, error);
-        Assert.True(session.Closed.IsCancellationRequested);
+        Assert.True(session.CloseToken.IsCancellationRequested);
         Assert.Equal(1, shutdowns);
     }
 
@@ -87,8 +87,67 @@ public sealed class SessionTests
         Assert.Equal(1, session.RecordCapacity.Available);
         Assert.Equal(SubmissionKind.Untracked, session.Submit([3], 0).Kind);
         Assert.Equal(ErrorCode.Overload, session.Submit([4], 0).Reason);
-        Assert.True(session.Closed.IsCancellationRequested);
+        Assert.True(session.CloseToken.IsCancellationRequested);
         Assert.Equal(ErrorCode.ConnectionLoss, session.Submit([5], 0).Reason);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void should_resume_once_when_capacity_and_subscription_arrive_in_either_order(
+        bool subscribeFirst
+    )
+    {
+        var receiver = new Receiver();
+        using var session = new Connection(HttpMode.Events, 9, _ => { });
+        session.Start(receiver);
+        var notifications = (IWriteNotifications)session;
+        for (ulong sequence = 1; sequence <= 3; sequence++)
+            Assert.Equal(SubmissionKind.Untracked, session.Submit([1], sequence).Kind);
+        if (subscribeFirst)
+        {
+            Assert.True(notifications.TryRequestNotification());
+            Assert.True(notifications.TryRequestNotification());
+        }
+        session.HandOff(1);
+        session.HandOff(1);
+        if (!subscribeFirst)
+        {
+            Assert.True(session.TryAcknowledge(1));
+            Assert.True(notifications.TryRequestNotification());
+        }
+        receiver.Hub.RunReadyWork();
+        Assert.Equal(1, receiver.Resumed);
+        Assert.True(notifications.TryRequestNotification());
+        receiver.Hub.RunReadyWork();
+        Assert.Equal(1, receiver.Resumed);
+        Assert.True(session.TryAcknowledge(2));
+        receiver.Hub.RunReadyWork();
+        Assert.Equal(2, receiver.Resumed);
+    }
+
+    [Fact]
+    public async Task should_cancel_a_paused_post_on_close()
+    {
+        var receiver = new Receiver();
+        using var session = new Connection(HttpMode.Stream, 3, _ => { });
+        session.Start(receiver);
+        var reads = (IReadControl)session;
+        Assert.Equal(SubmissionKind.Untracked, session.Submit([8], 1).Kind);
+        var token = session.CloseToken;
+        var post = session.ReceiveAsync(receiver.Hub, new byte[] { 1, 6 }, token);
+        Assert.False(post.IsCompleted);
+        Assert.False(await session.ReceiveAsync(receiver.Hub, new byte[] { 1, 7 }, token));
+        Assert.False((await session.CollectAsync(1, 0, true, token)).Release);
+        reads.PauseReading();
+        receiver.Hub.RunReadyWork();
+        Assert.True((await session.CollectAsync(1, 0, true, token)).Release);
+        session.Dispose();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            post.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken)
+        );
+        reads.ResumeReading();
+        Assert.False(await session.ReceiveAsync(receiver.Hub, new byte[] { 1, 8 }, token));
     }
 
     [Fact]
@@ -116,7 +175,7 @@ public sealed class SessionTests
             var post = session.ReceiveAsync(
                 receiver.Hub,
                 new byte[] { 1, 6, 1, 7 },
-                session.Closed
+                session.CloseToken
             );
             await paused.Task.WaitAsync(TimeSpan.FromSeconds(3), token);
             var (records, last, _) = await session.CollectAsync(0, 0, true, token);
@@ -131,6 +190,9 @@ public sealed class SessionTests
             receiver.Hub.Post(((IReadControl)session).ResumeReading);
             Assert.True(await post.WaitAsync(TimeSpan.FromSeconds(3), token));
             Assert.Equal(new byte[] { 6, 7 }, received);
+            Assert.Equal(SubmissionKind.Untracked, session.Submit([9], 1).Kind);
+            ((IReadControl)session).PauseReading();
+            Assert.False((await session.CollectAsync(2, 0, true, token)).Release);
         }
         finally
         {

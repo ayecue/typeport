@@ -1,5 +1,5 @@
-import type { SendSession } from '@typeport/duplex-strategy';
-import { BinaryReader } from '@typeport/typecast-binary';
+import { PendingEncoding, type SendSession } from '@typeport/duplex-strategy';
+import { BinaryReader, type BinaryWriter } from '@typeport/typecast-binary';
 import {
   ErrorCode,
   type Role,
@@ -9,7 +9,7 @@ import {
   type VersionNumber
 } from '@typeport/duplex-core';
 import { ChannelError } from '@typeport/duplex-transport';
-import type { FrameEncoder } from '@typeport/duplex-transport/endpoint';
+import { FrameEncoder } from '@typeport/duplex-transport/endpoint';
 import type { PayloadCodec } from '../codec/payload.js';
 
 import type { MessageCatalog } from './catalog.js';
@@ -42,12 +42,12 @@ export class Session {
     frames: FrameEncoder,
     message: AnyMessage,
     exchangeId: number | undefined,
-    declared = message.constructor as IMessage,
+    declaredType = message.constructor as IMessage,
     requireCurrent?: () => void
   ): void {
     const { native } = this.sendSession;
-    const remoteMessage = this.#catalog.convertOutboundMessage(declared, message);
-    const type = native ? declared : (remoteMessage.constructor as IMessage);
+    const remoteMessage = this.#catalog.convertOutboundMessage(declaredType, message);
+    const type = native ? declaredType : (remoteMessage.constructor as IMessage);
 
     if (!native) requireCurrent?.();
     if (type.since > this.minor) throw ChannelError.createUnavailable();
@@ -63,11 +63,11 @@ export class Session {
     type: IMessage,
     body: Uint8Array,
     exchangeId: number | undefined,
-    encoding: 'copy' | 'encode' | number,
+    encoding: PendingEncoding.Copy | PendingEncoding.Encode,
     requireCurrent?: () => void
   ): void {
     if (this.sendSession.native && type.since > this.minor) throw ChannelError.createUnavailable();
-    if (this.sendSession.native && (encoding === 'copy' || (typeof encoding === 'number' && this.minor >= encoding)))
+    if (this.sendSession.native && encoding === PendingEncoding.Copy)
       return frames.writeEncodedMessage(type.id, exchangeId, body);
 
     const reader = new BinaryReader(body);
@@ -80,7 +80,8 @@ export class Session {
   }
 
   writeSegment(
-    frames: FrameEncoder,
+    writer: BinaryWriter,
+    limit: number,
     segment: MessageSegment,
     exchangeId: number,
     type: IMessage,
@@ -90,7 +91,7 @@ export class Session {
     const remoteValue = this.#catalog.convertOutbound(segment, type, value);
 
     try {
-      frames.writeSegment(segment, exchangeId, this.codec, remoteType, remoteValue);
+      FrameEncoder.writeSegmentTo(writer, limit, segment, exchangeId, this.codec, remoteType, remoteValue);
     } catch (error) {
       throw CodecErrorConverter.convertError(error);
     }

@@ -29,6 +29,7 @@ impl<'a> Ts<'a> {
 
     pub fn create_number_literal(&self, value: impl Into<f64>) -> Expression<'a> {
         let value = value.into();
+
         // The printer emits infinite numeric literals as references to the global Infinity.
         if value.is_infinite() && self.is_reserved("Infinity") {
             return self.create_member(
@@ -40,6 +41,7 @@ impl<'a> Ts<'a> {
                 },
             );
         }
+
         Expression::new_numeric_literal(SPAN, value, None, NumberBase::Decimal, self)
     }
 

@@ -87,7 +87,8 @@ public sealed class ControlTransition
                 return ControlResult.Stale;
             session = new ActiveSession(message, open.Protocol);
         }
-        var state = message.Kind == FrameKind.Refuse ? policy.Lifecycle.GetOpeningState() : default;
+        var state =
+            message.Kind == FrameKind.Refuse ? policy.Lifecycle.GetHandshakeState() : default;
         if (!IsCurrent())
             return ControlResult.Stale;
         var minor = session?.Core.Minor ?? BinaryWriter.NewestMinor;
@@ -123,7 +124,7 @@ public sealed class ControlTransition
                     failure.Add(error);
                 }
                 failure.Invoke(() => policy.Lifecycle.FinishAcceptance(session));
-                failure.ThrowIfFailed();
+                failure.ThrowOnFailure();
             }
         }
         return ControlResult.Committed;

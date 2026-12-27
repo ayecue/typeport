@@ -209,7 +209,9 @@ fn should_require_the_login_router_and_emit_the_client_payloads() {
         .unwrap()
         .to_string();
 
-    assert!(provider.contains("OpenDecision<Session, Denial>> HandleOpen(Credentials open"));
+    assert!(
+        provider.contains("HandshakeDecision<Session, Denial>> HandleHandshake(Credentials open")
+    );
     assert_eq!(provider.matches("public ServiceChannel(").count(), 1);
     assert!(provider.contains("ServiceRouter router"));
 

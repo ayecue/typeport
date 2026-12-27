@@ -4,34 +4,34 @@ using Typeport.Duplex.Integration;
 
 namespace Typeport.Duplex.Internal.Provider;
 
-internal sealed class OpenAcceptance
+internal sealed class HandshakeAcceptance
 {
     private readonly VersionNegotiation versions;
-    private readonly HandshakeDecisions? decisions;
-    private HashSet<uint>? refusing;
+    private readonly HandshakeValidationHandler? decisions;
+    private HashSet<uint>? refusalIds;
     private AcceptanceCandidate? pending;
     private HandshakeMessage? replay;
 
-    public OpenAcceptance(VersionNegotiation versions, HandshakeDecisions? decisions)
+    public HandshakeAcceptance(VersionNegotiation versions, HandshakeValidationHandler? decisions)
     {
         this.versions = versions;
         this.decisions = decisions;
     }
 
     private AcceptanceCandidate? Current => pending?.Attempt.IsRevoked == false ? pending : null;
-    public OpeningState OpeningState => Current?.OpeningState ?? OpeningState.Listening;
+    public HandshakeState HandshakeState => Current?.HandshakeState ?? HandshakeState.Idle;
 
     public void Reset()
     {
         pending = null;
         replay = null;
-        refusing = null;
+        refusalIds = null;
     }
 
     public void Accept(HandshakeInput input)
     {
         var open = input.Message;
-        if (Current?.Attempt.Id == open.Id || refusing?.Contains(open.Id) == true)
+        if (Current?.Attempt.Id == open.Id || refusalIds?.Contains(open.Id) == true)
             return;
         if (versions.Check(open, out var info) is ErrorCode reason)
         {
@@ -51,15 +51,15 @@ internal sealed class OpenAcceptance
         var candidate = new AcceptanceCandidate(this, versions, input, info);
         pending = candidate;
         if (decisions == null)
-            candidate.Settle(OpenOutcome.Acceptance);
+            candidate.Settle(HandshakeOutcome.Acceptance);
         else
-            decisions.Decide(candidate);
+            decisions.Validate(candidate);
     }
 
     private void Refuse(HandshakeInput input, ErrorCode reason)
     {
         var id = input.Message.Id;
-        var pendingIds = refusing ??= new HashSet<uint>();
+        var pendingIds = refusalIds ??= new HashSet<uint>();
         pendingIds.Add(id);
         try
         {

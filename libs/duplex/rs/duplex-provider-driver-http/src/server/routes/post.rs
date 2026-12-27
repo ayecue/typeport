@@ -109,7 +109,7 @@ impl<M: DownstreamMode> Server<M> {
 
         client.rewind_last_batch(last_batch);
         if !body.is_empty() {
-            client.wait_for_input().await;
+            client.await_input().await;
         }
 
         if !client.is_connected() {
@@ -119,10 +119,10 @@ impl<M: DownstreamMode> Server<M> {
         let prior_last_sequence = client.backlog().last_sequence();
         let batches = self.buffers.borrow_mut().copy(body);
 
-        let mut remaining = batches.as_slice();
+        let mut rest = batches.as_slice();
 
-        while !remaining.is_empty() {
-            let Ok(Some(record)) = Records::take(&mut remaining, Records::MAX_LENGTH) else {
+        while !rest.is_empty() {
+            let Ok(Some(record)) = Records::take(&mut rest, Records::MAX_LENGTH) else {
                 return Self::create_status_response(StatusCode::BAD_REQUEST);
             };
 
@@ -130,14 +130,14 @@ impl<M: DownstreamMode> Server<M> {
                 return Self::create_status_response(StatusCode::BAD_REQUEST);
             }
 
-            let end = batches.range().end - remaining.len();
+            let end = batches.range().end - rest.len();
 
             client.receive(Record::new(
                 Rc::clone(batches.buffer()),
                 end - record.len()..end,
             ));
-            if !remaining.is_empty() {
-                client.wait_for_input().await;
+            if !rest.is_empty() {
+                client.await_input().await;
             }
 
             if !client.is_connected() {

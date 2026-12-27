@@ -16,7 +16,14 @@ import { Cleanup } from './lifecycle/cleanup.js';
 import { StreamSession } from './session.js';
 import type { ChildPipes } from './stdio/pipes.js';
 
+enum StreamKind {
+  Stream,
+  Tcp,
+  Stdio
+}
+
 export class StreamDriver extends Driver {
+  override readonly transport: string;
   override readonly capabilities: Capabilities;
   override readonly writeCompletion = WriteCompletion.Tracked;
   readonly #cleanup = new Cleanup(this);
@@ -29,11 +36,12 @@ export class StreamDriver extends Driver {
   #paused = false;
 
   private constructor(
-    readonly transport: 'stream' | 'tcp' | 'stdio',
+    kind: StreamKind,
     attachments: readonly StreamAttachment[],
     source: { input: Readable; output: Writable; owned?: boolean } | (() => StreamSocket)
   ) {
     super();
+    this.transport = StreamKind[kind].toLowerCase();
     this.capabilities = StreamAttachment.combine(attachments);
     Object.defineProperty(this, 'capabilities', { writable: false, configurable: false });
     if (typeof source === 'function') this.#connect = source;
@@ -47,26 +55,26 @@ export class StreamDriver extends Driver {
     attachments: readonly StreamAttachment[],
     owned = false
   ): StreamDriver {
-    return new StreamDriver('stream', attachments, { input, output, owned });
+    return new StreamDriver(StreamKind.Stream, attachments, { input, output, owned });
   }
 
   static createFromStdio(attachments: readonly StreamAttachment[]): StreamDriver {
-    return new StreamDriver('stdio', attachments, { input: process.stdin, output: process.stdout });
+    return new StreamDriver(StreamKind.Stdio, attachments, { input: process.stdin, output: process.stdout });
   }
 
   /** Ownership extends only to the pipes. The caller supervises the child. */
   static createFromChild(child: ChildPipes, attachments: readonly StreamAttachment[], owned = false): StreamDriver {
-    return new StreamDriver('stdio', attachments, { input: child.stdout, output: child.stdin, owned });
+    return new StreamDriver(StreamKind.Stdio, attachments, { input: child.stdout, output: child.stdin, owned });
   }
 
   static createFromTcp(socket: StreamSocket, attachments: readonly StreamAttachment[], owned = false): StreamDriver {
     if (!StreamBinding.isSocket(socket)) throw new TypeError('Expected a TCP socket');
 
-    return new StreamDriver('tcp', attachments, { input: socket, output: socket, owned });
+    return new StreamDriver(StreamKind.Tcp, attachments, { input: socket, output: socket, owned });
   }
 
   static createForDial(connect: () => StreamSocket, attachments: readonly StreamAttachment[]): StreamDriver {
-    return new StreamDriver('tcp', attachments, connect);
+    return new StreamDriver(StreamKind.Tcp, attachments, connect);
   }
 
   prepare(options?: TransportOptions): ReturnType<typeof Transport.prepare> {

@@ -1,6 +1,6 @@
 use logos::{FilterResult, Logos};
 
-use super::lines::LineIndex;
+use super::lines::SourcePosition;
 use crate::error::DefinitionError;
 use crate::model::Span;
 
@@ -42,24 +42,21 @@ pub enum LexError {
 
 pub(crate) struct Lexer<'a> {
     source: &'a str,
-    lines: LineIndex<'a>,
 }
 
 impl<'a> Lexer<'a> {
     pub(crate) fn new(source: &'a str) -> Self {
-        Self {
-            source,
-            lines: LineIndex::new(source),
-        }
+        Self { source }
     }
 
     pub(crate) fn tokenize(self) -> Result<Vec<Token>, DefinitionError> {
         let mut lexer = TokenKind::lexer(self.source);
+        let mut position = SourcePosition::new(self.source);
         let mut tokens = Vec::new();
 
         while let Some(kind) = lexer.next() {
             let start = lexer.span().start;
-            let span = self.lines.locate(start);
+            let span = position.advance_to(start);
             let kind = kind.map_err(|error| {
                 let message = match error {
                     LexError::UnexpectedCharacter => {
@@ -81,7 +78,7 @@ impl<'a> Lexer<'a> {
 
         tokens.push(Token {
             kind: TokenKind::End,
-            span: self.lines.locate(self.source.len()),
+            span: position.advance_to(self.source.len()),
         });
 
         Ok(tokens)

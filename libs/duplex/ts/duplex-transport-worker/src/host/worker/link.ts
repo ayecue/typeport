@@ -46,7 +46,7 @@ export class WorkerLink {
 
     cleanup.run(() => worker.off('error', this.#handleError));
     cleanup.run(() => worker.off('exit', this.#handleExit));
-    cleanup.throwIfFailed();
+    cleanup.throwOnFailure();
   }
 
   transfer(channelIds: Uint32Array, ports: readonly MessagePort[]): void {

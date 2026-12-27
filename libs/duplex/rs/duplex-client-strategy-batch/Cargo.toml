@@ -12,5 +12,8 @@ include.workspace = true
 duplex-client-strategy.workspace = true
 duplex-strategy.workspace = true
 
+[dev-dependencies]
+duplex-core.workspace = true
+
 [lints]
 workspace = true

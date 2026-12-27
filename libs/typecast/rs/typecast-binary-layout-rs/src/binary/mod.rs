@@ -99,6 +99,7 @@ impl<'a> BinaryCodec<'a> {
     fn generate_encoder(&self, name: &TokenStream2, body: &TokenStream2) -> TokenStream2 {
         let result = self.types.rust().runtime().item(STD_RESULT);
         let CodecRefTable { writer, error, .. } = self.types.codec_items();
+
         if !self.types.codec().supports_append() {
             return quote! {
                 fn encode(&self, #name: &mut #writer) -> #result<(), #error> {
@@ -189,9 +190,11 @@ impl RustCodec for BinaryCodec<'_> {
         if krate != TYPECAST_CORE && krate != self.types.codec().runtime_crate() {
             return None;
         }
+
         if self.types.codec().supports_append() {
             return Some("GENERATED_CODE_1_0");
         }
+
         self.types
             .layout()
             .uses_utf16_le()

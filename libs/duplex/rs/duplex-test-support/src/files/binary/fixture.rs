@@ -7,7 +7,7 @@ pub struct FixtureFile;
 
 impl FixtureFile {
     fn resolve_path() -> PathBuf {
-        Repository::resolve_duplex().join("fixtures/binary.json")
+        Repository::resolve_tests().join("duplex/fixtures/binary.json")
     }
 
     #[must_use]

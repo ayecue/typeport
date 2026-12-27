@@ -55,10 +55,10 @@ export class HttpDriver extends Driver {
   }
 
   override pause(): void {
-    this.#session.pauseReading();
+    this.#session.pause();
   }
 
   override resume(): void {
-    this.#session.resumeReading();
+    this.#session.resume();
   }
 }

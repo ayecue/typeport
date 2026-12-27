@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use duplex_strategy::{BindingId, DeliveryError, MAX_BUFFERED_BYTES, Strategy};
-use duplex_strategy_snapshot::{SnapshotLimits, SnapshotOptions, Snapshots};
+use duplex_strategy_snapshot::{SnapshotLimits, SnapshotOptions, SnapshotStrategy};
 
 use crate::support::fixture::SnapshotFixture;
 
@@ -31,9 +31,9 @@ fn should_validate_the_limits_of_the_transport() {
         },
     ];
 
-    assert_eq!(Snapshots::new(largest).validate(), Ok(()));
+    assert_eq!(SnapshotStrategy::new(largest).validate(), Ok(()));
     for limits in invalid {
-        let mut snapshots = Snapshots::new(limits);
+        let mut snapshots = SnapshotStrategy::new(limits);
 
         assert_eq!(snapshots.validate(), Err(DeliveryError::Unavailable));
         assert_eq!(
@@ -45,7 +45,7 @@ fn should_validate_the_limits_of_the_transport() {
 
 #[test]
 fn should_reject_options_beyond_the_limits_of_the_transport() {
-    let mut snapshots = Snapshots::new(SnapshotFixture::LIMITS);
+    let mut snapshots = SnapshotStrategy::new(SnapshotFixture::LIMITS);
     let options = [
         SnapshotLimits {
             keys: 4,
@@ -91,7 +91,7 @@ fn should_reject_options_beyond_the_limits_of_the_transport() {
 
 #[test]
 fn should_bind_an_id_once() {
-    let mut snapshots = Snapshots::new(SnapshotFixture::LIMITS);
+    let mut snapshots = SnapshotStrategy::new(SnapshotFixture::LIMITS);
     let binding = BindingId::allocate().unwrap();
 
     assert_eq!(

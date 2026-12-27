@@ -4,7 +4,7 @@ import type { Transport } from "@typeport/duplex-transport";
 import { Router, type NextHandler, type RouteContext, type RouteResult, type IncomingStream, type ResponseWriter } from "@typeport/duplex-channel";
 import { ProviderChannel, type ProviderOptions } from "@typeport/duplex-provider";
 import { BinaryReader, BinaryWriter, EncodeError, EncodeFailure } from "@typeport/typecast-binary";
-import { Pattern, type Tag, BODY, type FieldMetadata, type MemberMetadata } from "@typeport/typedef-core";
+import { Pattern, ValueKind, type Tag, BODY, type FieldMetadata, type MemberMetadata } from "@typeport/typedef-core";
 import { GENERATED_CODE_1_0 as DUPLEX_CORE_1_0 } from "@typeport/duplex-core";
 import { GENERATED_CODE_1_0 as DUPLEX_TRANSPORT_1_0 } from "@typeport/duplex-transport";
 import { GENERATED_CODE_1_0 as DUPLEX_CHANNEL_1_0 } from "@typeport/duplex-channel";
@@ -38,7 +38,7 @@ export namespace Quotient {
     static readonly fields: ReadonlyArray<FieldMetadata> = [{
       name: "value",
       property: "value",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: []
     }];
     protected readonly [BODY]: Quotient.Exact.Fields;
@@ -69,12 +69,12 @@ export namespace Quotient {
     static readonly fields: ReadonlyArray<FieldMetadata> = [{
       name: "value",
       property: "value",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: []
     }, {
       name: "remainder",
       property: "remainder",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: []
     }];
     protected readonly [BODY]: Quotient.WithRemainder.Fields;
@@ -182,16 +182,16 @@ export class Step {
     {
       name: "name",
       property: "name",
-      type: { kind: "string" },
+      type: { kind: ValueKind.String },
       tags: []
     },
     {
       name: "result",
       property: "result",
       type: {
-        kind: "nullable",
+        kind: ValueKind.Nullable,
         value: {
-          kind: "union",
+          kind: ValueKind.Union,
           resolve: () => Quotient
         }
       },
@@ -200,7 +200,7 @@ export class Step {
     {
       name: "duration",
       property: "duration",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: []
     }
   ];
@@ -275,7 +275,7 @@ export class Log extends Message<CalculationPeer.User, Log.Fields> {
   static override readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "text",
     property: "text",
-    type: { kind: "string" },
+    type: { kind: ValueKind.String },
     tags: []
   }];
   get text(): string {
@@ -306,12 +306,12 @@ export class Add extends Message<CalculationPeer.User, Add.Fields, ValueResponse
   static override readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "a",
     property: "a",
-    type: { kind: "number" },
+    type: { kind: ValueKind.Number },
     tags: []
   }, {
     name: "b",
     property: "b",
-    type: { kind: "number" },
+    type: { kind: ValueKind.Number },
     tags: []
   }];
   get a(): bigint {
@@ -360,19 +360,19 @@ export class Divide extends Message<CalculationPeer.User, Divide.Fields, ValueRe
     {
       name: "dividend",
       property: "dividend",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: []
     },
     {
       name: "divisor",
       property: "divisor",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: []
     },
     {
       name: "precision",
       property: "precision",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: []
     }
   ];
@@ -465,7 +465,7 @@ export class Count extends Message<CalculationPeer.User, Count.Fields, StreamRes
   static override readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "to",
     property: "to",
-    type: { kind: "number" },
+    type: { kind: ValueKind.Number },
     tags: []
   }];
   get to(): number {
@@ -557,7 +557,7 @@ export class Confirm extends Message<CalculationPeer.Calculator, Confirm.Fields,
   static override readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "question",
     property: "question",
-    type: { kind: "string" },
+    type: { kind: ValueKind.String },
     tags: []
   }];
   get question(): string {
@@ -598,7 +598,7 @@ export class Progress extends Message<CalculationPeer.Calculator, Progress.Field
       name: "phase",
       property: "phase",
       type: {
-        kind: "enumeration",
+        kind: ValueKind.Enumeration,
         resolve: () => Phase
       },
       tags: []
@@ -607,8 +607,8 @@ export class Progress extends Message<CalculationPeer.Calculator, Progress.Field
       name: "done_share",
       property: "doneShare",
       type: {
-        kind: "nullable",
-        value: { kind: "number" }
+        kind: ValueKind.Nullable,
+        value: { kind: ValueKind.Number }
       },
       tags: []
     },
@@ -616,9 +616,9 @@ export class Progress extends Message<CalculationPeer.Calculator, Progress.Field
       name: "steps",
       property: "steps",
       type: {
-        kind: "list",
+        kind: ValueKind.List,
         item: {
-          kind: "struct",
+          kind: ValueKind.Struct,
           resolve: () => Step
         }
       },
@@ -628,9 +628,9 @@ export class Progress extends Message<CalculationPeer.Calculator, Progress.Field
       name: "counts",
       property: "counts",
       type: {
-        kind: "record",
-        key: { kind: "string" },
-        value: { kind: "number" }
+        kind: ValueKind.Record,
+        key: { kind: ValueKind.String },
+        value: { kind: ValueKind.Number }
       },
       tags: []
     },
@@ -638,15 +638,15 @@ export class Progress extends Message<CalculationPeer.Calculator, Progress.Field
       name: "note",
       property: "note",
       type: {
-        kind: "nullable",
-        value: { kind: "string" }
+        kind: ValueKind.Nullable,
+        value: { kind: ValueKind.String }
       },
       tags: []
     },
     {
       name: "eta",
       property: "eta",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: []
     }
   ];

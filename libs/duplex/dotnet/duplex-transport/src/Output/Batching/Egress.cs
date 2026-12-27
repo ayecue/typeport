@@ -14,8 +14,8 @@ internal sealed class Egress
 
     private readonly Dictionary<ulong, Outbox> outboxes = new Dictionary<ulong, Outbox>();
     private readonly List<Outbox> readyOutboxes = new List<Outbox>();
-    private readonly List<Outbox> selected = new(1);
-    private List<Outbox>? planned;
+    private readonly List<Outbox> selectedOutboxes = new(1);
+    private List<Outbox>? next;
     private readonly BatchEncoding encoding;
     private readonly IOrderedPlanner<SliceRoute> planner =
         new Strategy.Batch.BatchPlanner<SliceRoute>();
@@ -106,13 +106,13 @@ internal sealed class Egress
         readyOutboxes.Add(outbox);
     }
 
-    public bool HasDeferredRecord => planned != null;
+    public bool HasDeferredRecord => next != null;
 
     public void SelectDelivery(DeliveryRegistry delivery)
     {
         if (
-            planned != null
-            || selected.Count != 0
+            next != null
+            || selectedOutboxes.Count != 0
             || !delivery.IsReady
             || (preferOrdered && !IsEmpty)
         )
@@ -131,7 +131,7 @@ internal sealed class Egress
         catch
         {
             // Accepted frames are already ordered, even if the strategy failed afterwards.
-            selected.Clear();
+            selectedOutboxes.Clear();
             preferOrdered = true;
             throw;
         }
@@ -140,20 +140,13 @@ internal sealed class Egress
     private void AppendDelivery(SliceRoute route, byte[] frame)
     {
         var target = GetOutbox(route.PeerKey);
-        var first = selected.Count == 0;
+        var first = selectedOutboxes.Count == 0;
         if (first)
         {
-            selected.Add(target);
+            selectedOutboxes.Add(target);
             MarkReady(target);
         }
-        if (first && !target.IsEmpty)
-            target.Prepend(route, frame);
-        else
-        {
-            var start = target.Frames.Size;
-            target.Frames.WriteRaw(frame);
-            target.Append(route, target.Frames.Size, start);
-        }
+        target.AppendDelivery(route, frame, first);
         pendingBytes += frame.Length;
     }
 
@@ -161,10 +154,10 @@ internal sealed class Egress
     {
         if (readyOutboxes.Count == 0)
             return;
-        var group = selected.Count != 0 ? selected : readyOutboxes;
+        var group = selectedOutboxes.Count != 0 ? selectedOutboxes : readyOutboxes;
         byte[] batch;
         if (
-            planned == null
+            next == null
             && capacity == null
             && group.Count == 1
             && planner.CanWriteDirectly(group[0])
@@ -172,20 +165,20 @@ internal sealed class Egress
             batch = encoding.EncodeInPlace(group[0], ref pendingBytes);
         else
         {
-            // Keep the encoded bytes and slice boundaries stable while later writes extend runs.
-            if (planned == null)
+            // Retain the encoded bytes and slice boundaries unchanged while later writes extend runs.
+            if (next == null)
             {
                 planner.Plan(group);
                 encoding.Encode(group, planner.Slices);
-                planned = group;
+                next = group;
             }
             if (capacity is RecordCapacity limit && BatchSender.RequiresWait(encoding.Size, limit))
                 return;
-            batch = encoding.Commit(planned, planner.Slices, ref pendingBytes);
-            planned = null;
+            batch = encoding.Commit(next, planner.Slices, ref pendingBytes);
+            next = null;
         }
-        preferOrdered = selected.Count != 0;
-        selected.Clear();
+        preferOrdered = selectedOutboxes.Count != 0;
+        selectedOutboxes.Clear();
         // A driver can disconnect and clear all outboxes before returning.
         readyOutboxes.RemoveAll(outbox =>
         {
@@ -201,8 +194,8 @@ internal sealed class Egress
         currentOutbox = null;
         outboxes.Clear();
         readyOutboxes.Clear();
-        selected.Clear();
-        planned = null;
+        selectedOutboxes.Clear();
+        next = null;
         planner.Slices.Clear();
         pendingBytes = 0;
         Aliases.Clear();

@@ -7,7 +7,7 @@ interface Turn {
   batches: (string | number)[][];
 }
 
-export const traces = JSON.parse(readFileSync(join(inject('duplex'), 'fixtures/batches.json'), 'utf8')) as Record<
+export const traces = JSON.parse(readFileSync(join(inject('tests'), 'fixtures/batches.json'), 'utf8')) as Record<
   string,
   Turn[]
 >;

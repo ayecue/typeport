@@ -87,8 +87,8 @@ internal sealed class Operation<T>
             return;
         }
         var source = Interlocked.Exchange(ref slot, null);
-        if (error is OperationCanceledException cancelled)
-            source?.TrySetCanceled(cancelled.CancellationToken);
+        if (error is OperationCanceledException cancelError)
+            source?.TrySetCanceled(cancelError.CancellationToken);
         else
             source?.TrySetException(error);
     }

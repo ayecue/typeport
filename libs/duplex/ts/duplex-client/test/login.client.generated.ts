@@ -3,7 +3,7 @@ import { Message, type ValueResponse, type HandshakePayloadDescriptor } from "@t
 import type { Transport } from "@typeport/duplex-transport";
 import { ClientChannel, type ClientOptions } from "../src/index.js";
 import { BinaryReader, BinaryWriter } from "@typeport/typecast-binary";
-import { type Tag, BODY, type FieldMetadata, type MemberMetadata } from "@typeport/typedef-core";
+import { ValueKind, type Tag, BODY, type FieldMetadata, type MemberMetadata } from "@typeport/typedef-core";
 import { GENERATED_CODE_1_0 as DUPLEX_CORE_1_0 } from "@typeport/duplex-core";
 import { GENERATED_CODE_1_0 as DUPLEX_TRANSPORT_1_0 } from "@typeport/duplex-transport";
 import { GENERATED_CODE_1_0 as DUPLEX_CHANNEL_1_0 } from "@typeport/duplex-channel";
@@ -23,12 +23,12 @@ export class Credentials {
   static readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "user",
     property: "user",
-    type: { kind: "string" },
+    type: { kind: ValueKind.String },
     tags: []
   }, {
     name: "token",
     property: "token",
-    type: { kind: "string" },
+    type: { kind: ValueKind.String },
     tags: []
   }];
   protected readonly [BODY]: Credentials.Fields;
@@ -66,7 +66,7 @@ export class Session {
   static readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "greeting",
     property: "greeting",
-    type: { kind: "string" },
+    type: { kind: ValueKind.String },
     tags: []
   }];
   protected readonly [BODY]: Session.Fields;

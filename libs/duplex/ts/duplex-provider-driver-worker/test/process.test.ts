@@ -3,75 +3,110 @@ import { spawn } from 'node:child_process';
 import { ClientProcess } from '@typeport/duplex-client-driver-worker/process';
 import { Capabilities, ErrorCode } from '@typeport/duplex-core';
 import { defineObservation } from '@typeport/duplex-transport/observation';
-import { expect, onTestFinished, vi } from 'vitest';
+import { describe, expect, onTestFinished, vi } from 'vitest';
 
 import { Shout } from '../../duplex-transport-worker/test/support/echo.client.generated.js';
+import { ProviderProcess } from '../src/process.js';
 import { childTest as it } from './support/fixtures.js';
 import { openChannel, startChild } from './support/hosts.js';
+import { serveEcho } from './support/service.js';
 
-it('should_exchange_messages_apart_from_the_output_of_the_child', async ({ bundle }) => {
-  const lines: string[] = [];
-  const host = ClientProcess.spawn({
-    program: process.execPath,
-    args: [bundle.resolve('child')],
-    stderrTail: 6,
-    handleStderrLine: (line) => lines.push(line)
-  });
-  const channel = openChannel(host);
+describe('provider process', () => {
+  it('should serve a client process from a provider host', async ({ bundle }) => {
+    const lines: string[] = [];
+    const host = ProviderProcess.spawn({
+      program: process.execPath,
+      args: [bundle.resolve('client-process')],
+      handleStderrLine: (line) => lines.push(line)
+    });
 
-  await expect(channel.send(new Shout({ text: 'x'.repeat(60_000) }))).resolves.toHaveLength(60_000);
-  await vi.waitFor(() => expect(lines).toEqual(['ready', 'último']));
-  // The last six bytes begin inside the "ú".
-  expect(host.stderrTail).toBe('ltimo\n');
-  expect(host.transport.driver.transport).toBe('stdio');
-  expect(host.transport.driver.capabilities).toBe(Capabilities.CLIENT | Capabilities.PERSISTENT);
+    onTestFinished(() => host.dispose());
+    expect(host.transport.driver.capabilities).toBe(Capabilities.PROVIDER | Capabilities.PERSISTENT);
 
-  const exit = await host.stop();
+    const recorder = serveEcho(host.transport);
 
-  expect(exit).toEqual({ code: 0, signal: null, isKilled: false });
-  await expect(channel.closeEvent).resolves.toBe(ErrorCode.ClosedChannel);
-  await expect(host.stop()).resolves.toBe(exit);
-});
-
-it('should_kill_a_child_that_outlives_its_grace', async ({ bundle }) => {
-  const host = startChild(bundle, '--stubborn');
-
-  await openChannel(host).send(new Shout({ text: 'open' }));
-  await expect(host.stop(50)).resolves.toEqual({ code: null, signal: 'SIGKILL', isKilled: true });
-  expect(host.transport.endReason).toBe(ErrorCode.ConnectionLoss);
-});
-
-it('should_end_the_channel_if_the_child_dies', async ({ bundle }) => {
-  const host = startChild(bundle);
-  const channel = openChannel(host);
-
-  await channel.send(new Shout({ text: 'open' }));
-  process.kill(host.pid!, 'SIGTERM');
-  await expect(channel.closeEvent).resolves.toBe(ErrorCode.ConnectionLoss);
-  await expect(host.exitEvent).resolves.toMatchObject({ signal: 'SIGTERM', isKilled: false });
-});
-
-it('should_report_a_program_that_cannot_start', async () => {
-  const host = ClientProcess.spawn({ program: '/nonexistent/worker' });
-  const channel = openChannel(host);
-
-  await expect(channel.closeEvent).resolves.toBe(ErrorCode.ConnectionLoss);
-  await expect(host.exitEvent).resolves.toMatchObject({ code: null, error: { code: 'ENOENT' } });
-});
-
-it('should_leave_an_adopted_child_with_the_caller_if_the_setup_fails', async ({ bundle }) => {
-  const child = spawn(process.execPath, [bundle.resolve('child')], { stdio: 'pipe' });
-
-  onTestFinished(() => void child.kill('SIGKILL'));
-
-  const logging = defineObservation('events', () => {
-    throw new RangeError('invalid log');
+    host.start();
+    await vi.waitFor(() => expect(lines).toEqual(['from client']));
+    expect(recorder.texts).toEqual(['from client']);
+    await expect(host.stop()).resolves.toEqual({ code: 0, signal: null, isKilled: false });
   });
 
-  expect(() => ClientProcess.adopt(child, { stderrTail: -1 })).toThrow(RangeError);
-  expect(() => ClientProcess.adopt(child, { transport: { logging } })).toThrow(RangeError);
+  it('should restore the child console and rethrow a client setup failure', async ({ bundle }) => {
+    const child = spawn(process.execPath, [bundle.resolve('client-process'), '--fail-setup'], { stdio: 'pipe' });
+    const host = ProviderProcess.adopt(child);
 
-  const host = ClientProcess.adopt(child);
+    onTestFinished(() => host.dispose());
+    host.start();
 
-  await expect(openChannel(host).send(new Shout({ text: 'adopted' }))).resolves.toBe('adopted');
+    const exit = await host.exitEvent;
+
+    expect(exit, host.stderrTail).toEqual({ code: 0, signal: null, isKilled: false });
+  });
+
+  it('should exchange messages apart from the output of the child', async ({ bundle }) => {
+    const lines: string[] = [];
+    const host = ClientProcess.spawn({
+      program: process.execPath,
+      args: [bundle.resolve('child')],
+      stderrTail: 6,
+      handleStderrLine: (line) => lines.push(line)
+    });
+    const channel = openChannel(host);
+
+    await expect(channel.send(new Shout({ text: 'x'.repeat(60_000) }))).resolves.toHaveLength(60_000);
+    await vi.waitFor(() => expect(lines).toEqual(['ready', 'último']));
+    // The last six bytes begin inside the "ú".
+    expect(host.stderrTail).toBe('ltimo\n');
+    expect(host.transport.driver.transport).toBe('stdio');
+    expect(host.transport.driver.capabilities).toBe(Capabilities.CLIENT | Capabilities.PERSISTENT);
+
+    const exit = await host.stop();
+
+    expect(exit).toEqual({ code: 0, signal: null, isKilled: false });
+    await expect(channel.closeEvent).resolves.toBe(ErrorCode.ClosedChannel);
+    await expect(host.stop()).resolves.toBe(exit);
+  });
+
+  it('should kill a child that outlives its grace', async ({ bundle }) => {
+    const host = startChild(bundle, '--stubborn');
+
+    await openChannel(host).send(new Shout({ text: 'open' }));
+    await expect(host.stop(50)).resolves.toEqual({ code: null, signal: 'SIGKILL', isKilled: true });
+    expect(host.transport.endReason).toBe(ErrorCode.ConnectionLoss);
+  });
+
+  it('should end the channel if the child dies', async ({ bundle }) => {
+    const host = startChild(bundle);
+    const channel = openChannel(host);
+
+    await channel.send(new Shout({ text: 'open' }));
+    process.kill(host.pid!, 'SIGTERM');
+    await expect(channel.closeEvent).resolves.toBe(ErrorCode.ConnectionLoss);
+    await expect(host.exitEvent).resolves.toMatchObject({ signal: 'SIGTERM', isKilled: false });
+  });
+
+  it('should report a program that cannot start', async () => {
+    const host = ClientProcess.spawn({ program: '/nonexistent/worker' });
+    const channel = openChannel(host);
+
+    await expect(channel.closeEvent).resolves.toBe(ErrorCode.ConnectionLoss);
+    await expect(host.exitEvent).resolves.toMatchObject({ code: null, error: { code: 'ENOENT' } });
+  });
+
+  it('should leave an adopted child with the caller if the setup fails', async ({ bundle }) => {
+    const child = spawn(process.execPath, [bundle.resolve('child')], { stdio: 'pipe' });
+
+    onTestFinished(() => void child.kill('SIGKILL'));
+
+    const logger = defineObservation('events', () => {
+      throw new RangeError('invalid log');
+    });
+
+    expect(() => ClientProcess.adopt(child, { stderrTail: -1 })).toThrow(RangeError);
+    expect(() => ClientProcess.adopt(child, { transport: { logger } })).toThrow(RangeError);
+
+    const host = ClientProcess.adopt(child);
+
+    await expect(openChannel(host).send(new Shout({ text: 'adopted' }))).resolves.toBe('adopted');
+  });
 });

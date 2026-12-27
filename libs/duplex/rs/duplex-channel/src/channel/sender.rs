@@ -56,12 +56,12 @@ impl<'a, P: Peer, D: Driver, C: Codec<Writer = BinaryWriter>> DeliverySender<'a,
             .inspect_err(|error| self.channel.0.endpoint().record_error(error))
     }
 
-    pub fn offer<M>(&self, message: &M) -> Result<DeliveryStatus, Error>
+    pub fn submit<M>(&self, message: &M) -> Result<DeliveryStatus, Error>
     where
         M: SnapshotMessage<Sender = P> + ValidatedEncode<C>,
     {
         self.binding::<M>()?
-            .offer::<C, M>(message, || self.verify())
+            .submit::<C, M>(message, || self.verify())
             .inspect_err(|error| self.channel.0.endpoint().record_error(error))
     }
 

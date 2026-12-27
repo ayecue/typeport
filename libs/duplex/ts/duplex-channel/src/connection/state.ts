@@ -1,6 +1,6 @@
 import type { ErrorCode, VersionNumber } from '@typeport/duplex-core';
 import type { Control } from '@typeport/duplex-transport/endpoint';
-import type { OpeningState } from '@typeport/duplex-transport';
+import type { HandshakeState } from '@typeport/duplex-transport';
 
 import type { HandshakeControl } from '../endpoint/transition/control.js';
 import type { Session } from '../session/identity.js';
@@ -55,7 +55,7 @@ export interface ConnectionListener {
   handleClose(reason: ErrorCode): void;
   handleEndBegin(reason: ErrorCode): void;
   handleEndFinish(): void;
-  getOpeningState(): OpeningState;
+  getHandshakeState(): HandshakeState;
   handleEnter(state: ConnectionState): void;
   handleHealth(health: Health): void;
 }

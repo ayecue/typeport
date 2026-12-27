@@ -135,7 +135,7 @@ fn should_finish_logging_after_an_observer_panics_during_deferred_disconnect() {
     let observer = PanickingCollector::new(&["transport begin", "transport finish"]);
     let options = TransportOptions::new()
         .with_observer(observer.clone())
-        .with_logging(duplex_event_log::LogLevel::Information, 16)
+        .with_logger(duplex_event_log::LogLevel::Information, 16)
         .unwrap();
     let fixture = EndOfStreamFixture::create(options);
     let log = fixture.transport.take_log_reader().unwrap();
@@ -176,7 +176,7 @@ fn should_enable_the_two_readers_independently_on_the_same_driver_pair() {
         ManualScheduler::default(),
         TransportOptions::new().with_metrics(),
         TransportOptions::new()
-            .with_logging(LogLevel::Information, 2)
+            .with_logger(LogLevel::Information, 2)
             .unwrap(),
     );
 
@@ -200,7 +200,7 @@ fn should_record_only_the_committed_decision_across_open_and_capacity_retries() 
 
     let options = TransportOptions::new()
         .with_metrics()
-        .with_logging(duplex_event_log::LogLevel::Information, 8)
+        .with_logger(duplex_event_log::LogLevel::Information, 8)
         .unwrap();
     let frames = Rc::default();
     let (transport, clock) =
@@ -238,16 +238,16 @@ fn should_record_only_the_committed_decision_across_open_and_capacity_retries() 
     let reader = service.metrics().unwrap();
 
     assert_eq!(
-        reader.read().gauges.unwrap().opening_state,
-        Ok(duplex_transport::OpeningState::AwaitingDecision)
+        reader.read().gauges.unwrap().handshake_state,
+        Ok(duplex_transport::HandshakeState::Validating)
     );
     driver.set_pressure(MAX_BUFFERED_BYTES);
     drop(slot.take().unwrap());
     driver.receive_slice(Login::CHANNEL_ID, Role::Client, 0, vec![open]);
     assert!(slot.borrow().is_none());
     assert_eq!(
-        reader.read().gauges.unwrap().opening_state,
-        Ok(duplex_transport::OpeningState::AwaitingOutput)
+        reader.read().gauges.unwrap().handshake_state,
+        Ok(duplex_transport::HandshakeState::Processing)
     );
 
     let mut logs = transport.take_log_reader().unwrap();
@@ -273,8 +273,8 @@ fn should_record_only_the_committed_decision_across_open_and_capacity_retries() 
     assert_eq!(member.close_reason(), Some(ErrorCode::DroppedMessage));
     assert_eq!(service.close_reason(), None);
     assert_eq!(
-        reader.read().gauges.unwrap().opening_state,
-        Ok(duplex_transport::OpeningState::Listening)
+        reader.read().gauges.unwrap().handshake_state,
+        Ok(duplex_transport::HandshakeState::Idle)
     );
 
     {
@@ -285,11 +285,11 @@ fn should_record_only_the_committed_decision_across_open_and_capacity_retries() 
         assert_eq!(events.len(), 2);
         assert_eq!(
             events[0].kind,
-            EventKind::HandshakeRefused(ErrorCode::DroppedMessage)
+            EventKind::HandshakeRefusal(ErrorCode::DroppedMessage)
         );
         assert_eq!(
             events[1].kind,
-            EventKind::OpeningFailed(ErrorCode::DroppedMessage)
+            EventKind::HandshakeFailure(ErrorCode::DroppedMessage)
         );
     }
 }
@@ -359,14 +359,14 @@ fn should_preserve_frames_and_task_order_while_discarding_invalid_traffic() {
 
             assert_eq!(sample.invalid_batches, 4096);
             assert_eq!(sample.capacity_requests, 1);
-            assert_eq!(sample.state, duplex_metrics_transport::SampleState::Ended);
+            assert_eq!(sample.state, duplex_metrics_transport::SampleState::End);
         }
 
         if let Some(reader) = readers.channel {
             let sample = reader.read();
 
             assert_eq!((sample.sessions_started, sample.sessions_ended), (2, 2));
-            assert_eq!(sample.state, duplex_metrics_channel::SampleState::Ended);
+            assert_eq!(sample.state, duplex_metrics_channel::SampleState::End);
         }
 
         if let Some(mut reader) = readers.log {
@@ -376,7 +376,7 @@ fn should_preserve_frames_and_task_order_while_discarding_invalid_traffic() {
             let sessions: Vec<_> = reader
                 .read(8)
                 .into_iter()
-                .filter(|event| matches!(event.kind, EventKind::SessionActivated { .. }))
+                .filter(|event| matches!(event.kind, EventKind::SessionActivation { .. }))
                 .map(|event| event.session)
                 .collect();
 
@@ -391,7 +391,7 @@ fn should_preserve_frames_and_task_order_while_discarding_invalid_traffic() {
 fn should_ignore_late_plain_records_inside_and_after_close() {
     let options = TransportOptions::new()
         .with_metrics()
-        .with_logging(duplex_event_log::LogLevel::Information, 16)
+        .with_logger(duplex_event_log::LogLevel::Information, 16)
         .unwrap();
 
     for config in [TransportOptions::default(), options] {
@@ -435,7 +435,7 @@ fn should_ignore_late_protected_handshakes_during_teardown() {
     .unwrap();
     let options = TransportOptions::new()
         .with_metrics()
-        .with_logging(duplex_event_log::LogLevel::Warning, 1)
+        .with_logger(duplex_event_log::LogLevel::Warning, 1)
         .unwrap();
 
     for config in [TransportOptions::new(), options] {

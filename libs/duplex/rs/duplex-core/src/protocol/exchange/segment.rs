@@ -37,3 +37,7 @@ impl MessageSegment {
         matches!(self, Self::ResponseEnd | Self::Failure)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/segment.rs"]
+mod tests;

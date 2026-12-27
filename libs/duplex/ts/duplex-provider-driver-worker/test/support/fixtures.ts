@@ -12,7 +12,7 @@ function createBundleTest(...entries: string[]) {
   });
 }
 
-export const childTest = createBundleTest('child');
+export const childTest = createBundleTest('child', 'client-process');
 
 export const threadTest = createBundleTest('thread');
 

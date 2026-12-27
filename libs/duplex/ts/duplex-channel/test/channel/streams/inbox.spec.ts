@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FinalEventKind, Inbox } from '../../../src/streams/input/inbox.js';
 
 describe('Inbox', () => {
-  it('should_wake_all_waiting_readers_on_stream_end', async () => {
+  it('should wake all waiting readers on stream end', async () => {
     const inbox = new Inbox();
     const waitPromises = Promise.all([inbox.wait(), inbox.wait()]);
 
@@ -12,7 +12,7 @@ describe('Inbox', () => {
     expect(inbox.finalEvent).toEqual({ kind: FinalEventKind.Value, value: 6n });
   });
 
-  it('should_expose_the_final_event_after_queued_items', () => {
+  it('should expose the final event after queued items', () => {
     const inbox = new Inbox();
 
     inbox.push(1);

@@ -31,10 +31,42 @@ fn should_bound_string_encoding() {
 }
 
 #[test]
+fn should_write_utf16_code_units_at_length_boundaries() {
+    for text in ["", "a\0", "\u{feff}é", "東", "🚀a"] {
+        for count in [1, 32, 63, 64, 4096] {
+            let input = text.repeat(count);
+            let bytes: Vec<_> = input.encode_utf16().flat_map(u16::to_le_bytes).collect();
+            let mut expected = BinaryWriter::new();
+
+            expected.write_byte(17);
+            expected.write_length(bytes.len()).unwrap();
+            expected.write_raw(&bytes);
+
+            let encode = |writer: &mut BinaryWriter| {
+                writer.write_byte(17);
+
+                writer.write_utf16_le(&input)
+            };
+            let size = expected.len();
+
+            assert_eq!(
+                BinaryWriter::encode_bounded(size - 1, encode).unwrap(),
+                None
+            );
+            assert_eq!(
+                BinaryWriter::encode_bounded(size, encode).unwrap(),
+                Some(expected.into_bytes())
+            );
+        }
+    }
+}
+
+#[test]
 fn should_bound_length_prefix_expansion() {
     let encode = |writer: &mut BinaryWriter| {
         let prefix = writer.reserve_length();
         writer.write_raw(&[0; 128]);
+
         writer.finish_reserved_length(prefix)
     };
     for limit in [0, 1, 128, 129] {

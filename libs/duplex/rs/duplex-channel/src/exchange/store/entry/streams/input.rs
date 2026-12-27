@@ -1,5 +1,4 @@
 use std::task::Waker;
-use std::time::Duration;
 
 use duplex_core::ConnectionId;
 use duplex_core::definition::FrameKind;
@@ -44,25 +43,13 @@ impl Entry {
         })
     }
 
-    pub(in crate::exchange::store) fn inbound_stream_target(
-        &mut self,
-        refresh_deadline: impl FnOnce(u32) -> Option<Duration>,
-    ) -> Option<(u32, u32, u32)> {
+    pub(in crate::exchange::store) fn inbound_stream_target(&self) -> Option<(u32, u32)> {
         let streams = self
             .streams
             .as_ref()
             .filter(|streams| streams.input.is_some())?;
-        let target = (
-            streams.remote_type_id,
-            self.type_id,
-            streams.items[MESSAGE_STREAM],
-        );
 
-        if let Some(at) = refresh_deadline(self.type_id) {
-            self.set_deadline(at);
-        }
-
-        Some(target)
+        Some((streams.remote_type_id, streams.items[MESSAGE_STREAM]))
     }
 
     pub(in crate::exchange::store) fn push_inbound_stream_event(

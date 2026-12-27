@@ -18,7 +18,7 @@ beforeAll(() => session.start(), 60_000);
 afterAll(() => session.close());
 
 describe('browser bundles and Chromium security', () => {
-  it('should_bundle_plain_worker_ports_without_roles_security_or_node_imports', () => {
+  it('should bundle plain worker ports without roles security or node imports', () => {
     const { inputs, text } = session.plainBundle;
 
     expect(inputs.some((input) => input.includes('duplex-transport-worker/src/port/driver.ts'))).toBe(true);
@@ -32,7 +32,7 @@ describe('browser bundles and Chromium security', () => {
     expect(text).not.toContain('chacha20-poly1305');
   });
 
-  it('should_include_noble_in_a_secure_browser_bundle', () => {
+  it('should include noble in a secure browser bundle', () => {
     const { inputs } = session.secureBundle;
 
     expect(inputs.some((input) => input.includes('@noble/ciphers'))).toBe(true);
@@ -40,7 +40,7 @@ describe('browser bundles and Chromium security', () => {
     expect(inputs.some((input) => input.includes('@noble/hashes'))).toBe(true);
   });
 
-  it('should_match_the_binary_fixtures_and_refuse_altered_batches_in_chromium', async () => {
+  it('should match the binary fixtures and refuse altered batches in chromium', async () => {
     const report = await session.runFixtureTrace(fixtures.secureClientBatch!, fixtures.secureProviderBatch!);
 
     expect(report.hasNodeProcess).toBe(false);
@@ -53,14 +53,14 @@ describe('browser bundles and Chromium security', () => {
     expect(report.tamperedReady).toBe(false);
   });
 
-  it('should_exchange_a_signed_request_over_browser_ports_and_reject_an_altered_record', async () => {
+  it('should exchange a signed request over browser ports and reject an altered record', async () => {
     const report = await session.runPortExchange();
 
     expect(report.sum).toBe(30n);
     expect(report.tamperedCloseReason).toBe(ErrorCode.Insecure);
   });
 
-  it('should_interoperate_between_chromium_noble_crypto_and_node_crypto', async () => {
+  it('should interoperate between chromium noble crypto and node crypto', async () => {
     const nodeProvider = createIdentifiedSecurity(
       SecurityRole.Responder,
       PROVIDER_IDENTITY,

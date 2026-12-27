@@ -7,7 +7,8 @@ use duplex_relay::Relay;
 use duplex_test_support::fixtures::calculator_provider;
 use duplex_test_support::local::LocalRuntime;
 use duplex_transport::{
-    Driver, FailureCategory, Mixed, StartError, Submission, TransportEnd, TransportOptions,
+    ClientProviderPair, Driver, FailureCategory, StartError, Submission, TransportEnd,
+    TransportOptions,
 };
 use duplex_transport_websocket::{MessageLimits, WebSocketConnection, WebSocketDriver};
 use futures_util::{SinkExt, StreamExt, stream};
@@ -132,7 +133,7 @@ fn should_keep_prepared_transport_inert_until_start_and_revoke_on_early_drop() {
             MessageLimits::default(),
         );
         let prepared = connection.prepare(TestProviderRole, TransportOptions::default());
-        let disconnect = prepared.transport().driver().disconnect_event();
+        let disconnect = prepared.transport().driver().await_disconnect();
         let channel = duplex_provider::Provider::<calculator_provider::Calculator, _>::new(
             prepared.transport(),
             ChannelOptions::without_health_checks(),
@@ -178,7 +179,7 @@ fn should_refuse_second_in_flight_submission_with_overload_without_queueing() {
         // Refused sends must never be queued internally.
         assert!(matches!(
             driver.submit(vec![4, 5].into(), 2),
-            Submission::Failed(ErrorCode::Overload)
+            Submission::Failure(ErrorCode::Overload)
         ));
         assert_eq!(driver.queued_bytes(), 3);
 
@@ -210,7 +211,7 @@ fn should_reject_oversized_inbound_batch_with_overload() {
         );
         let prepared = connection.prepare(TestProviderRole, TransportOptions::default());
         let transport = prepared.start().unwrap();
-        let disconnect = transport.driver().disconnect_event();
+        let disconnect = transport.driver().await_disconnect();
 
         tx.send(Ok(Bytes::from_static(b"12345"))).unwrap();
         disconnect.await;
@@ -264,7 +265,7 @@ fn should_pause_source_reads_when_relay_port_is_blocked() {
             WebSocketConnection::from_parts(client_reader, client_writer, MessageLimits::default());
 
         let server_prepared = WebSocketDriver::prepare(
-            Mixed::new(TestClientRole, TestProviderRole),
+            ClientProviderPair::new(TestClientRole, TestProviderRole),
             server_connection,
             TransportOptions::default(),
         );

@@ -13,9 +13,11 @@ impl<T: Encode<Binary>> Encode<Binary> for Option<T> {
     fn encode_append(&self, mut output: Append<'_>) -> Result<(), Error> {
         if let Some(value) = self {
             output.write_byte(PRESENT);
+
             value.encode_append(output)
         } else {
             output.write_byte(ABSENT);
+
             Ok(())
         }
     }
@@ -50,6 +52,7 @@ impl<T: Encode<Binary>> Encode<Binary> for [T] {
     fn encode_append(&self, mut output: Append<'_>) -> Result<(), Error> {
         BinaryWriter::start_append(output.reborrow(output.minor(), output.layout()))
             .write_length(self.len())?;
+
         T::encode_append_items(self, output)
     }
 
@@ -82,9 +85,12 @@ impl<K: Encode<Binary>, V: Encode<Binary>> Encode<Binary> for BTreeMap<K, V> {
     fn encode_append(&self, output: Append<'_>) -> Result<(), Error> {
         let (key_layout, value_layout) = output.layout().record_layouts();
         let mut writer = BinaryWriter::start_append(output);
+
         writer.write_length(self.len())?;
+
         self.iter().try_for_each(|(key, value)| {
             writer.with_string_layout(key_layout, |writer| writer.write_value(key))?;
+
             writer.with_string_layout(value_layout, |writer| writer.write_value(value))
         })
     }

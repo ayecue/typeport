@@ -1,6 +1,6 @@
 mod binding;
-mod offer;
 mod selection;
 mod strategies;
+mod submission;
 
 pub(super) use strategies::DeliveryRegistry;

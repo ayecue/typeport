@@ -1,6 +1,6 @@
 import { ClientSession } from '@typeport/duplex-client-strategy';
 import type { DeliveryStatus, KeyedType } from '@typeport/duplex-strategy';
-import { Snapshots, type SnapshotOptions } from '@typeport/duplex-strategy-snapshot';
+import { SnapshotStrategy, type SnapshotOptions } from '@typeport/duplex-strategy-snapshot';
 
 export class ClientSnapshotBinding<T extends KeyedType> {
   readonly #session: ClientSession<T>;
@@ -10,13 +10,13 @@ export class ClientSnapshotBinding<T extends KeyedType> {
     if (!(session instanceof ClientSession)) throw new TypeError('Expected a client sender');
     this.#session = session;
     this.#type = type;
-    session.bind(type, Snapshots, options);
+    session.bind(type, SnapshotStrategy, options);
   }
 
-  offer(message: InstanceType<T>): DeliveryStatus {
+  submit(message: InstanceType<T>): DeliveryStatus {
     if (Object.getPrototypeOf(message) !== this.#type.prototype) throw new TypeError('Unexpected client snapshot type');
 
-    return this.#session.offer(message);
+    return this.#session.submit(message);
   }
 
   invalidate(key: number): boolean {

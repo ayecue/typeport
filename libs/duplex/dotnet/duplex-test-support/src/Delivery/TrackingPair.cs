@@ -8,13 +8,13 @@ internal sealed class TrackingPair
 {
     public TransportPair Transports { get; } = new();
 
-    public List<string> Received { get; } = [];
+    public List<string> Trace { get; } = [];
 
     public ObserverChannel CreateObserver(Transport transport, ChannelOptions? options = null) =>
-        new(transport, new ObserverRecorder(Received), options ?? CreateOptions());
+        new(transport, new ObserverRecorder(Trace), options ?? CreateOptions());
 
     public TrackerChannel CreateTracker(Transport transport, ChannelOptions? options = null) =>
-        new(transport, new TrackerRecorder(Received), options ?? CreateOptions());
+        new(transport, new TrackerRecorder(Trace), options ?? CreateOptions());
 
     public static ChannelOptions CreateOptions(bool skipValidation = false) =>
         new() { WithoutHealthCheck = true, SkipValidation = skipValidation };

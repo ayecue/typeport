@@ -2,7 +2,7 @@ use duplex_provider_strategy::{Catalog, Peer, ProviderSide};
 use duplex_strategy::{SendContext, SendDescription};
 
 use crate::Options;
-use crate::pending::Pending;
+use crate::pending::PendingPolicy;
 
 pub struct Policy;
 
@@ -15,7 +15,7 @@ impl Policy {
             return None;
         }
 
-        let encoding = Pending::encoding::<P>(&context)?;
+        let encoding = PendingPolicy::encoding::<P>(&context)?;
         let options = Options::resolve(&context);
 
         Some(SendDescription {

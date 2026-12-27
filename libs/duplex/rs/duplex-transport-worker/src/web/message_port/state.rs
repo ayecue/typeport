@@ -16,8 +16,8 @@ pub(super) trait PortSink {
 enum WriteState {
     #[default]
     Idle,
-    Posting,
-    Acknowledged,
+    InFlight,
+    Ackd,
     Pending(u64),
 }
 
@@ -52,26 +52,26 @@ impl PortState {
         post_batch: impl FnOnce() -> bool,
     ) -> Submission {
         if self.disconnected.get() || !self.is_writable() {
-            return Submission::Failed(ErrorCode::ConnectionLoss);
+            return Submission::Failure(ErrorCode::ConnectionLoss);
         }
 
-        self.write.set(WriteState::Posting);
+        self.write.set(WriteState::InFlight);
         self.pending_bytes.set(bytes);
 
-        let posted = post_batch();
+        let success = post_batch();
 
         if self.disconnected.get() {
-            return Submission::Failed(ErrorCode::ConnectionLoss);
+            return Submission::Failure(ErrorCode::ConnectionLoss);
         }
 
-        if !posted {
+        if !success {
             self.disconnect(sink, true);
             sink.fail_write(sequence, FailureCategory::Write);
 
-            return Submission::Failed(ErrorCode::ConnectionLoss);
+            return Submission::Failure(ErrorCode::ConnectionLoss);
         }
 
-        if matches!(self.write.get(), WriteState::Acknowledged) {
+        if matches!(self.write.get(), WriteState::Ackd) {
             self.write.set(WriteState::Idle);
             self.pending_bytes.set(0);
 
@@ -131,16 +131,16 @@ impl PortState {
         sink.disconnect_transport(reason);
     }
 
-    pub(super) fn handle_batch_received(&self, sink: &impl PortSink) {
+    pub(super) fn handle_batch_receival(&self, sink: &impl PortSink) {
         match self.write.get() {
             // The core accepts complete_write only after submit returns Pending.
-            WriteState::Posting => self.write.set(WriteState::Acknowledged),
+            WriteState::InFlight => self.write.set(WriteState::Ackd),
             WriteState::Pending(sequence) => {
                 self.write.set(WriteState::Idle);
                 self.pending_bytes.set(0);
                 sink.complete_write(sequence);
             }
-            WriteState::Idle | WriteState::Acknowledged => {}
+            WriteState::Idle | WriteState::Ackd => {}
         }
     }
 
@@ -156,11 +156,11 @@ impl PortState {
             return;
         }
 
-        let receiving = ReceivingGuard::enter(&self.receiving);
+        let guard = ReceiveGuard::enter(&self.receiving);
 
         receive();
 
-        drop(receiving);
+        drop(guard);
 
         if self.disconnected.get() {
             return;
@@ -181,9 +181,9 @@ impl PortState {
     }
 }
 
-struct ReceivingGuard<'a>(&'a Cell<bool>);
+struct ReceiveGuard<'a>(&'a Cell<bool>);
 
-impl<'a> ReceivingGuard<'a> {
+impl<'a> ReceiveGuard<'a> {
     fn enter(flag: &'a Cell<bool>) -> Self {
         flag.set(true);
 
@@ -191,7 +191,7 @@ impl<'a> ReceivingGuard<'a> {
     }
 }
 
-impl Drop for ReceivingGuard<'_> {
+impl Drop for ReceiveGuard<'_> {
     fn drop(&mut self) {
         self.0.set(false);
     }

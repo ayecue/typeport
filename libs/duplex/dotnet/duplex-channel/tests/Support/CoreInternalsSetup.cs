@@ -2,9 +2,9 @@ using Typeport.Duplex.TestSupport;
 
 namespace Typeport.Duplex.Tests;
 
-public abstract class CoreInternalsSetup
+internal sealed class CoreInternalsSetup
 {
-    private protected readonly string[] references = CoreInternals
+    internal readonly string[] references = CoreReferenceCheck
         .FindReferences(typeof(CoreInternalsTests).Assembly)
         .ToArray();
 }

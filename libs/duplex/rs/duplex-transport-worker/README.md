@@ -1,47 +1,37 @@
 # duplex-transport-worker
 
-Shared worker transports for the Duplex role drivers. Applications normally depend on
-`duplex-client-driver-worker` or `duplex-provider-driver-worker`, which supply the attachment that
-limits a transport to its role.
+Choose features on the [client](https://github.com/ayecue/typeport/blob/main/libs/duplex/rs/duplex-client-driver-worker/README.md) or [provider](https://github.com/ayecue/typeport/blob/main/libs/duplex/rs/duplex-provider-driver-worker/README.md) driver:
 
-| Feature | Adapter | Transport name |
-|---|---|---|
-| `local` | `MemoryPair` and `MemoryDriver`: two ends on one thread | `memory` |
-| `port` | `PortDriver`: native ports, on a Tokio `LocalSet` | `port` |
-| `web` | `PostMessageDriver`: browser and Node message ports | `worker` |
-| `worker` | `WorkerHost`, `WorkerBootstrap` and `WorkerScope`: startup of a WebAssembly worker | `worker` |
-| `security` | Secured transports through `TransportSetup::with_security` | |
+| Feature         | Use                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------------------- |
+| `local`         | `MemoryPair` on one thread                                                                                      |
+| `port`          | Native `PortDriver` on a Tokio `LocalSet`                                                                       |
+| `web`           | Wasm `PostMessageDriver` for browser or Node ports                                                              |
+| `worker`        | `web` plus host and worker startup                                                                              |
+| `host`, `child` | [Launch or serve a process](https://github.com/ayecue/typeport/blob/main/libs/duplex/README.md#driver-features) |
+| `security`      | `TransportSetup::with_security`                                                                                 |
 
-Drivers do no I/O until `PreparedTransport::start`. Register channels on `PreparedTransport::transport`
-first. Each adapter holds one outgoing batch. It becomes writable again when the other side has taken
-that batch, and paused reads leave the next batch with its sender.
+For both roles use `ClientProviderPair::new(ClientWorker, ProviderWorker)` as the attachment. Register channels before `start()`. Each port accepts one outgoing batch at a time. Pausing reads leaves the next batch with the sender.
 
 ## Worker startup
 
-The host transfers a `Uint32Array` of channel IDs, the main port and one port per ID. In the worker,
-`WorkerBootstrap::accept` takes one bootstrap and `WorkerBootstrap::listen` takes any number. Install
-either during module initialization. The setup callback claims every port with an attachment and
-registers its channels:
+`WorkerHost::connect` transfers the main port and one port per unique channel ID. If transfer fails, the caller retains the channel ports. Keep the host alive; dropping it disconnects the transport and leaves the worker running.
+
+At module initialization install `WorkerBootstrap::accept` for one host or `listen` for multiple hosts. Claim every port synchronously and return the channel handles:
 
 ```rust
 let scope = WorkerBootstrap::accept(|ports| {
     let main = ports.claim_main(ProviderWorker, TransportOptions::default())?;
-    let dedicated = ports.claim_channel(7, ClientWorker, TransportOptions::default())?;
-
-    Ok::<_, ClaimError>((listen(&main), connect(&dedicated)))
-})
-.await?;
+    let other = ports.claim_channel(7, ClientWorker, TransportOptions::default())?;
+    Ok::<_, ClaimError>((listen(&main), connect(&other)))
+}).await?;
 ```
 
-Ports start after the callback returns. An invalid channel list, a failed callback, an unclaimed port or
-a failed start ends every transport and closes every port of that bootstrap. Dropping the scope does the
-same.
+I/O starts when setup returns. Invalid IDs, missed claims, setup or startup errors, and dropping `scope` close all ports and transports for that host.
 
-If `WorkerHost::connect` fails before or during the transfer, the channel ports remain with the caller.
+## Wasm tests
 
-## Browser tests
-
-The tests need Node and the `wasm-bindgen` CLI version from `Cargo.lock`:
+Use Node and the `wasm-bindgen` CLI version in `Cargo.lock`:
 
 ```sh
 CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER="node tests/support/web/run.mjs" \

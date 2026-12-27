@@ -10,8 +10,8 @@ use crate::Acceptor;
 pub struct ProviderStream;
 
 impl RoleAttachment for ProviderStream {
-    type Family = StreamFamily;
     type Side = ProviderSide;
+    type TransportKind = StreamFamily;
 }
 
 impl ProviderStream {
@@ -53,3 +53,7 @@ impl ProviderStream {
         StreamDriver::prepare_reserved_stdio(Self, options)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/driver.rs"]
+mod tests;

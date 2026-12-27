@@ -4,7 +4,7 @@ import { PassThrough, Writable } from 'node:stream';
 
 import { describe, expect, it, vi } from 'vitest';
 import { ErrorCode } from '@typeport/duplex-core';
-import { Submission, WriteCompletion, type FailureCategory } from '@typeport/duplex-transport';
+import { Submission, WriteCompletion, FailureCategory } from '@typeport/duplex-transport';
 import { handleError } from '@typeport/handle-error';
 
 import { StreamDriver } from '../src/index.js';
@@ -17,7 +17,7 @@ import {
 } from './support/stream-driver.js';
 
 describe('StreamDriver', () => {
-  it.each([true, false])('should_release_output_listeners_after_read_eof_write_failure_%s', async (fail) => {
+  it.each([true, false])('should release output listeners after read EOF write failure %s', async (fail) => {
     const input = new PassThrough();
     let finish!: (error?: Error | null) => void;
     const output = new Writable({
@@ -52,7 +52,7 @@ describe('StreamDriver', () => {
     expect(output.listenerCount('close')).toBe(0);
   });
 
-  it('should_disconnect_once_on_a_failed_write', async () => {
+  it('should disconnect once on a failed write', async () => {
     const output = new Writable({
       write(_bytes, _encoding, callback) {
         callback(new Error('broken pipe'));
@@ -74,7 +74,7 @@ describe('StreamDriver', () => {
     expect(disconnects).toBe(1);
   });
 
-  it('should_preserve_retained_split_batches_during_buffer_reuse', () => {
+  it('should preserve retained split batches during buffer reuse', () => {
     const input = new PassThrough();
     const records: Uint8Array[] = [];
 
@@ -100,7 +100,7 @@ describe('StreamDriver', () => {
     expect([...records[2]!]).toEqual([3, 3]);
   });
 
-  it('should_preserve_socket_framing_and_outer_cork_state', async () => {
+  it('should preserve socket framing and outer cork state', async () => {
     const server = createServer();
 
     server.listen(0, '127.0.0.1');
@@ -152,7 +152,7 @@ describe('StreamDriver', () => {
     }
   });
 
-  it('should_prefix_batches_with_their_lengths', () => {
+  it('should prefix batches with their lengths', () => {
     const writtenStream = new PassThrough();
     const driver = createDriver(new PassThrough(), writtenStream);
 
@@ -161,7 +161,7 @@ describe('StreamDriver', () => {
     expect([...(writtenStream.read() as Uint8Array)]).toEqual([2, 7, 8]);
   });
 
-  it('should_frame_records_across_the_one_byte_length_boundary', () => {
+  it('should frame records across the one byte length boundary', () => {
     const output = new PassThrough();
     const driver = createDriver(new PassThrough(), output);
 
@@ -179,7 +179,7 @@ describe('StreamDriver', () => {
     }
   });
 
-  it('should_report_pending_bytes', () => {
+  it('should report pending bytes', () => {
     const stalledStream = new Writable({ write: () => {} });
     const driver = createDriver(new PassThrough(), stalledStream);
 
@@ -189,7 +189,7 @@ describe('StreamDriver', () => {
     expect(driver.getQueuedBytes()).toBe(5);
   });
 
-  it('should_identify_the_underlying_transport', () => {
+  it('should identify the underlying transport', () => {
     const transports = [
       createDriver(new PassThrough(), new PassThrough()),
       StreamDriver.createFromTcp(new Socket(), attachments)
@@ -198,7 +198,7 @@ describe('StreamDriver', () => {
     expect(transports).toEqual(['stream', 'tcp']);
   });
 
-  it('should_reassemble_split_batches', () => {
+  it('should reassemble split batches', () => {
     const readable = new PassThrough();
     const receiver = stubReceiver();
 
@@ -211,7 +211,7 @@ describe('StreamDriver', () => {
     expect(receiver.batches).toEqual([[1, 2, 3], [4]]);
   });
 
-  it('should_resume_buffered_records_in_order', () => {
+  it('should resume buffered records in order', () => {
     const readable = new PassThrough();
     const driver = createDriver(readable, new PassThrough());
     const received: number[] = [];
@@ -233,7 +233,7 @@ describe('StreamDriver', () => {
     expect(received).toEqual([1, 2, 3]);
   });
 
-  it('should_signal_eof', async () => {
+  it('should signal EOF', async () => {
     const readable = new PassThrough();
     const receiver = stubReceiver();
 
@@ -244,7 +244,7 @@ describe('StreamDriver', () => {
     expect(receiver.disconnections).toBe(1);
   });
 
-  it('should_stop_delivery_on_close', () => {
+  it('should stop delivery on close', () => {
     const readable = new PassThrough();
     const receiver = stubReceiver();
     const stop = createDriver(readable, new PassThrough()).open(receiver);
@@ -254,7 +254,7 @@ describe('StreamDriver', () => {
     expect(receiver.batches).toEqual([]);
   });
 
-  it('should_declare_tracked_completion_and_pass_sequence_on_deferred_callback', () => {
+  it('should declare tracked completion and pass sequence on deferred callback', () => {
     let finish!: (error?: Error | null) => void;
     const output = new Writable({
       write(_bytes, _encoding, callback) {
@@ -272,7 +272,7 @@ describe('StreamDriver', () => {
     expect(completeWrite).toHaveBeenCalledWith(42);
   });
 
-  it('should_return_complete_when_write_callback_runs_inline', () => {
+  it('should return complete when write callback runs inline', () => {
     const output = new PassThrough();
     const write = output.write.bind(output);
 
@@ -292,7 +292,7 @@ describe('StreamDriver', () => {
     expect(completeWrite).not.toHaveBeenCalled();
   });
 
-  it('should_return_complete_when_uncork_runs_callback_inline', () => {
+  it('should return complete when uncork runs callback inline', () => {
     const socket = new Socket();
     let pendingCallback: ((error?: Error | null) => void) | undefined;
 
@@ -317,7 +317,7 @@ describe('StreamDriver', () => {
     expect(completeWrite).not.toHaveBeenCalled();
   });
 
-  it('should_keep_a_borrowed_socket_leased_if_uncork_throws_after_accepting_the_record', () => {
+  it('should keep a borrowed socket leased if uncork throws after accepting the record', () => {
     const socket = new Socket();
     const completeWrite = vi.fn();
     let finish!: () => void;
@@ -335,7 +335,7 @@ describe('StreamDriver', () => {
 
     driver.open({ ...stubReceiver(), completeWrite });
     expect(driver.submit(new Uint8Array(Buffer.poolSize), 9)).toEqual(
-      Submission.fail(ErrorCode.ConnectionLoss, 'write')
+      Submission.fail(ErrorCode.ConnectionLoss, FailureCategory.Write)
     );
     driver.dispose();
     expect(() => StreamDriver.createFromTcp(socket, attachments)).toThrow('Stream already in use');
@@ -345,7 +345,7 @@ describe('StreamDriver', () => {
     socket.destroy();
   });
 
-  it('should_attempt_both_owned_streams_and_preserve_the_first_cleanup_failure', () => {
+  it('should attempt both owned streams and preserve the first cleanup failure', () => {
     const input = new PassThrough();
     const output = new PassThrough();
     const first = new Error('input shutdown failed');
@@ -368,7 +368,7 @@ describe('StreamDriver', () => {
     expect(report).toHaveBeenCalledExactlyOnceWith(second);
   });
 
-  it('should_preserve_setup_failure_when_owned_socket_cleanup_also_throws', () => {
+  it('should preserve setup failure when owned socket cleanup also throws', () => {
     const socket = new Socket();
     const first = new Error('socket setup failed');
     const second = new Error('socket cleanup failed');
@@ -389,7 +389,7 @@ describe('StreamDriver', () => {
     expect(report).toHaveBeenCalledExactlyOnceWith(second);
   });
 
-  it.each([false, true])('should_report_cleanup_failure_without_suppressing_a_read_disconnect_%s', (throws) => {
+  it.each([false, true])('should report cleanup failure without suppressing a read disconnect %s', (throws) => {
     const input = new PassThrough();
     const driver = StreamDriver.createFromStreams(input, new PassThrough(), attachments, true);
     const failure = new Error('input shutdown failed');
@@ -411,10 +411,10 @@ describe('StreamDriver', () => {
     driver.dispose();
     expect(report).toHaveBeenCalledExactlyOnceWith(failure);
     expect(reportedErrors).toEqual(throws ? [handlerError] : []);
-    expect(handleDisconnect).toHaveBeenCalledExactlyOnceWith(undefined, 'read');
+    expect(handleDisconnect).toHaveBeenCalledExactlyOnceWith(undefined, FailureCategory.Read);
   });
 
-  it('should_return_failure_when_write_callback_fails_inline_or_throws', () => {
+  it('should return failure when write callback fails inline or throws', () => {
     const failing = new PassThrough();
 
     failing.write = ((_chunk: Uint8Array, callback?: (error?: Error | null) => void): boolean => {
@@ -428,7 +428,9 @@ describe('StreamDriver', () => {
     const completeWrite = vi.fn();
 
     failingDriver.open({ receive() {}, handleDisconnect, completeWrite });
-    expect(failingDriver.submit(Uint8Array.of(1), 3)).toEqual(Submission.fail(ErrorCode.ConnectionLoss, 'write'));
+    expect(failingDriver.submit(Uint8Array.of(1), 3)).toEqual(
+      Submission.fail(ErrorCode.ConnectionLoss, FailureCategory.Write)
+    );
     expect(handleDisconnect).not.toHaveBeenCalled();
     expect(completeWrite).not.toHaveBeenCalled();
 
@@ -441,11 +443,13 @@ describe('StreamDriver', () => {
     const throwingDriver = createDriver(new PassThrough(), throwing);
 
     throwingDriver.open({ receive() {}, handleDisconnect, completeWrite });
-    expect(throwingDriver.submit(Uint8Array.of(1), 4)).toEqual(Submission.fail(ErrorCode.ConnectionLoss, 'write'));
+    expect(throwingDriver.submit(Uint8Array.of(1), 4)).toEqual(
+      Submission.fail(ErrorCode.ConnectionLoss, FailureCategory.Write)
+    );
     expect(handleDisconnect).not.toHaveBeenCalled();
   });
 
-  it('should_not_complete_when_disconnected_during_submission', () => {
+  it('should not complete when disconnected during submission', () => {
     const output = new PassThrough();
     let finish: ((error?: Error | null) => void) | undefined;
     const driver = createDriver(new PassThrough(), output);
@@ -473,7 +477,7 @@ describe('StreamDriver', () => {
     expect(completeWrite).not.toHaveBeenCalled();
   });
 
-  it('should_report_framing_read_and_write_failure_categories_and_distinguish_close', async () => {
+  it('should report framing read and write failure categories and distinguish close', async () => {
     let finishWrite!: (error?: Error | null) => void;
     const deferredOutput = new Writable({
       write(_bytes, _encoding, callback) {
@@ -492,7 +496,7 @@ describe('StreamDriver', () => {
 
     expect(deferredDriver.submit(Uint8Array.of(1), 1)).toBe(Submission.PENDING);
     finishWrite(new Error('async write fail'));
-    expect(categories).toEqual(['write']);
+    expect(categories).toEqual([FailureCategory.Write]);
 
     const closeOutput = new PassThrough();
     const closeCategories: (FailureCategory | undefined)[] = [];
@@ -520,7 +524,7 @@ describe('StreamDriver', () => {
       }
     });
     errorInput.emit('error', new Error('read failure'));
-    expect(readCategories).toEqual(['read']);
+    expect(readCategories).toEqual([FailureCategory.Read]);
 
     const framingInput = new PassThrough();
     const framingCategories: (FailureCategory | undefined)[] = [];
@@ -532,6 +536,6 @@ describe('StreamDriver', () => {
       }
     });
     framingInput.write(Buffer.from([0x80, 0x80, 0x80, 0x80, 0x80, 0x80]));
-    expect(framingCategories).toEqual(['framing']);
+    expect(framingCategories).toEqual([FailureCategory.Framing]);
   });
 });

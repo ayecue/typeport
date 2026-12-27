@@ -6,8 +6,8 @@ use duplex_transport_websocket::{WebSocketDriver, WebSocketFamily};
 pub struct ProviderWebSocket;
 
 impl RoleAttachment for ProviderWebSocket {
-    type Family = WebSocketFamily;
     type Side = ProviderSide;
+    type TransportKind = WebSocketFamily;
 }
 
 pub type ProviderWebSocketDriver = WebSocketDriver<ProviderWebSocket>;

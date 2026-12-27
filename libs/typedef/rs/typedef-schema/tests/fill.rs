@@ -3,10 +3,8 @@ use typedef_schema::{
     Version,
 };
 
+use crate::support::fill::{NEWER, OLDER, Survey};
 use crate::support::history::ModelFolder;
-
-const OLDER: &str = "enum Level { Low, High }\nstruct Task { client: string, level: Level, optional?: string, defaulted: string = \"x\" }";
-const NEWER: &str = "enum Level { Low, High }\nstruct Task { client: string, level: Level, optional?: string, defaulted: string = \"x\", owner: string, priority: u8, retries: u8 }";
 
 #[test]
 fn should_classify_filled_mandatory_additions_as_a_minor() {
@@ -66,7 +64,7 @@ fn should_turn_a_minor_fill_survey_into_a_major_on_response() {
 #[test]
 fn should_reject_minor_fills_with_unreadable_sources() {
     for source in ["copy optional", "copy defaulted", "copy missing"] {
-        let error = resolve_fill("Task.owner", source, OLDER, NEWER);
+        let error = Survey::resolve_fill("Task.owner", source, OLDER, NEWER);
 
         assert!(error.contains("without a default"), "{error}");
     }
@@ -75,7 +73,7 @@ fn should_reject_minor_fills_with_unreadable_sources() {
 #[test]
 fn should_reject_a_non_exhaustive_or_duplicate_minor_map() {
     for source in ["map level Low=1", "map level Low=1,Low=2"] {
-        let error = resolve_fill("Task.priority", source, OLDER, NEWER);
+        let error = Survey::resolve_fill("Task.priority", source, OLDER, NEWER);
 
         assert!(error.contains("mapping every value"), "{error}");
     }
@@ -90,19 +88,6 @@ fn should_reject_minor_fill_values_of_the_wrong_type() {
         ("Task.priority", "map level Low=\"low\",High=2"),
         ("Task.priority", "map client root=1"),
     ] {
-        resolve_fill(path, source, OLDER, NEWER);
+        Survey::resolve_fill(path, source, OLDER, NEWER);
     }
-}
-
-fn resolve_fill(path: &str, response: &str, older: &str, newer: &str) -> String {
-    let older = Schema::parse(older).unwrap();
-    let newer = Schema::parse(newer).unwrap();
-    let mut responses = MigrationResponseTable::default();
-
-    responses.insert(ResponseSection::Up, path, response);
-
-    MigrationSurvey::new(&older, &newer, &responses)
-        .resolve_fills(&[path.to_owned()])
-        .expect_err("the fill is invalid")
-        .to_string()
 }

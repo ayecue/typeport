@@ -11,3 +11,7 @@ pub use random::RandomBytes;
 pub use read_gate::ReadGate;
 pub use thread_setup::ThreadSetup;
 pub use worker_pool::WorkerPool;
+
+#[cfg(test)]
+#[path = "tests/lib.rs"]
+mod tests;

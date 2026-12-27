@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 describe('fragment marks of an endpoint', () => {
-  it('should_release_only_the_marks_that_the_endpoint_reserved', () => {
+  it('should release only the marks that the endpoint reserved', () => {
     const { scheduler, transport, first, second, handled, createWork } = createDispatch();
     const mark = first.reserveMark()!;
 
@@ -25,7 +25,7 @@ describe('fragment marks of an endpoint', () => {
     expect(handled).toEqual(['notification', 'later']);
   });
 
-  it('should_enqueue_work_last_when_the_mark_belongs_to_another_endpoint', () => {
+  it('should enqueue work last when the mark belongs to another endpoint', () => {
     const { scheduler, first, second, handled, createWork } = createDispatch();
     const mark = first.reserveMark()!;
 
@@ -36,7 +36,7 @@ describe('fragment marks of an endpoint', () => {
     expect(handled).toEqual(['earlier', 'foreign']);
   });
 
-  it('should_release_every_mark_of_a_revoked_endpoint_and_no_others', () => {
+  it('should release every mark of a revoked endpoint and no others', () => {
     const { scheduler, first, second, handled, createWork } = createDispatch();
     const revokedMark = first.reserveMark()!;
 
@@ -57,7 +57,7 @@ describe('fragment marks of an endpoint', () => {
     expect(handled).toEqual(['between', 'notification', 'last']);
   });
 
-  it('should_ignore_a_mark_that_the_transport_cleared', () => {
+  it('should ignore a mark that the transport cleared', () => {
     const { scheduler, transport, first, second, handled, createWork } = createDispatch();
     const mark = first.reserveMark()!;
 
@@ -76,7 +76,7 @@ describe('fragment marks of an endpoint', () => {
 });
 
 describe('a revoked endpoint', () => {
-  it('should_drop_its_queued_work_and_preserve_the_order_of_the_rest', () => {
+  it('should drop its queued work and preserve the order of the rest', () => {
     const { scheduler, transport, first, second, handled, createWork } = createDispatch();
 
     second.enqueue(createWork('second'));
@@ -88,7 +88,7 @@ describe('a revoked endpoint', () => {
     expect(handled).toEqual(['second', 'transport', 'last']);
   });
 
-  it('should_drop_work_behind_the_mark_of_another_endpoint', () => {
+  it('should drop work behind the mark of another endpoint', () => {
     const { scheduler, first, second, handled, createWork } = createDispatch();
     const mark = second.reserveMark()!;
 
@@ -100,7 +100,7 @@ describe('a revoked endpoint', () => {
     expect(handled).toEqual(['last']);
   });
 
-  it('should_ignore_calls_after_revocation', () => {
+  it('should ignore calls after revocation', () => {
     const { scheduler, refreshCapacity, first, second, handled, createWork } = createDispatch();
 
     second.enqueue(createWork('second'));
@@ -117,7 +117,7 @@ describe('a revoked endpoint', () => {
     expect(second.hasQueuedWork).toBe(false);
   });
 
-  it('should_not_transfer_queued_work_to_the_next_registration', () => {
+  it('should not transfer queued work to the next registration', () => {
     const { scheduler, transport, first, handled, createWork } = createDispatch();
 
     first.enqueue(createWork('earlier'));
@@ -127,7 +127,7 @@ describe('a revoked endpoint', () => {
     expect(handled).toEqual(['next']);
   });
 
-  it('should_drop_the_rest_of_its_work_when_a_handler_revokes_it', () => {
+  it('should drop the rest of its work when a handler revokes it', () => {
     const { scheduler, first, second, handled, createWork } = createDispatch();
 
     first.enqueue({ proceed: () => first.revoke() });
@@ -137,7 +137,7 @@ describe('a revoked endpoint', () => {
     expect(handled).toEqual(['second']);
   });
 
-  it('should_count_its_work_against_the_item_limit', () => {
+  it('should count its work against the item limit', () => {
     const { scheduler, queue, first, second, handled, createWork } = createDispatch();
     const processTurn = vi.spyOn(queue, 'processTurn');
 
@@ -149,7 +149,7 @@ describe('a revoked endpoint', () => {
     expect(handled).toEqual(['second']);
   });
 
-  it('should_stop_dropping_work_at_the_time_limit', () => {
+  it('should stop dropping work at the time limit', () => {
     const { scheduler, queue, first, createWork } = createDispatch();
     const processTurn = vi.spyOn(queue, 'processTurn');
 
@@ -162,7 +162,7 @@ describe('a revoked endpoint', () => {
     runAll(scheduler);
   });
 
-  it('should_resume_reading_once_its_work_leaves_the_queue', () => {
+  it('should resume reading once its work leaves the queue', () => {
     const { scheduler, reads, first, handled, createWork } = createDispatch();
 
     enqueueAll(first, createWork('dropped'), 4097);
@@ -173,7 +173,7 @@ describe('a revoked endpoint', () => {
     expect(handled).toEqual([]);
   });
 
-  it('should_unblock_the_queue_when_its_work_waits_for_capacity', () => {
+  it('should unblock the queue when its work waits for capacity', () => {
     const { scheduler, queue, requestCapacity, refreshCapacity, first, second, handled, createWork } = createDispatch();
     const proceed = vi.fn();
 
@@ -191,7 +191,7 @@ describe('a revoked endpoint', () => {
     expect(proceed).not.toHaveBeenCalled();
   });
 
-  it('should_leave_the_queue_blocked_by_the_work_of_another_endpoint', () => {
+  it('should leave the queue blocked by the work of another endpoint', () => {
     const { scheduler, queue, first, second, handled } = createDispatch();
     let hasCapacity = false;
 
@@ -207,7 +207,7 @@ describe('a revoked endpoint', () => {
     expect(handled).toEqual(['second']);
   });
 
-  it.each([true, false])('should_drop_work_whose_preparation_revokes_the_endpoint (ready %s)', (isReady) => {
+  it.each([true, false])('should drop work whose preparation revokes the endpoint (ready %s)', (isReady) => {
     const { scheduler, requestCapacity, first, second, handled, createWork } = createDispatch();
     const proceed = vi.fn();
 

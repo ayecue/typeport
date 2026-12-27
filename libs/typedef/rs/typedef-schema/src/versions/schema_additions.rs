@@ -39,7 +39,7 @@ impl<'s> SchemaAdditionRecorder<'s> {
 
         // A new type includes its children. Only additions to existing types
         // need individual IDs, so a complete initial model needs no index.
-        let items = LazyCell::new(|| SchemaItems::new(self.schema));
+        let items = LazyCell::new(|| SchemaItemIndex::new(self.schema));
 
         for entry in entries {
             let reason = match entry.kind {
@@ -59,7 +59,7 @@ impl<'s> SchemaAdditionRecorder<'s> {
 
             match entry.kind {
                 EntryKind::FIELD => {
-                    let parent = SchemaItems::split_parent(parent);
+                    let parent = SchemaItemIndex::split_parent(parent);
                     if let (owner, Some(variant)) = parent
                         && (new_types.contains(owner) || new_variants.contains(&(owner, variant)))
                     {
@@ -162,13 +162,13 @@ type FieldParent<'s> = (&'s str, Option<&'s str>);
 
 /// Borrow the path components so lookup never has to format a path.
 #[derive(Default)]
-struct SchemaItems<'s> {
+struct SchemaItemIndex<'s> {
     fields: HashMap<(FieldParent<'s>, &'s str), FieldId>,
     variants: HashMap<(&'s str, &'s str), VariantId>,
     members: HashMap<(&'s str, &'s str), MemberId>,
 }
 
-impl<'s> SchemaItems<'s> {
+impl<'s> SchemaItemIndex<'s> {
     fn split_parent(parent: &str) -> FieldParent<'_> {
         match parent.rsplit_once('.') {
             Some((prefix, name)) => (prefix, Some(name)),

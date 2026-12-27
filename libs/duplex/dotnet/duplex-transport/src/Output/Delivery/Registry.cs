@@ -9,19 +9,19 @@ namespace Typeport.Duplex.Internal.Network;
 
 internal sealed class DeliveryRegistry
 {
-    private enum AdvanceStatus
+    private enum AdvanceDisposition
     {
         Normal,
-        AfterSelection,
-        Rescheduled,
-        Suppressed,
+        WriteDuringAdvance,
+        AdvanceDue,
+        SkipRepeat,
     }
 
     private static readonly ConditionalWeakTable<IDeliveryStrategy, object> registrations = new();
     private readonly List<IDeliveryStrategy> strategies = new();
-    private readonly Dictionary<Type, (long AdvancedThrough, AdvanceStatus Status)> advances =
+    private readonly Dictionary<Type, (long LastAdvanceTime, AdvanceDisposition Status)> advances =
         new();
-    private readonly HashSet<Type> advancing = new();
+    private readonly HashSet<Type> strategySet = new();
     private readonly Dictionary<(SliceRoute, MessageType), StrategyBinding> bindings = new();
     private readonly DeliverySelection selection;
 
@@ -34,7 +34,7 @@ internal sealed class DeliveryRegistry
 
     public bool IsReady => strategies.Exists(s => s.IsReady);
 
-    public bool IsAdvancing => advancing.Count != 0;
+    public bool IsAdvancing => strategySet.Count != 0;
 
     public long GetDeadline()
     {
@@ -44,8 +44,8 @@ internal sealed class DeliveryRegistry
             var due = strategy.Deadline;
             if (
                 !advances.TryGetValue(strategy.GetType(), out var last)
-                || last.Status == AdvanceStatus.Rescheduled
-                || due > last.AdvancedThrough
+                || last.Status == AdvanceDisposition.AdvanceDue
+                || due > last.LastAdvanceTime
             )
                 deadline = Math.Min(deadline, due);
         }
@@ -73,19 +73,19 @@ internal sealed class DeliveryRegistry
             || strategies.Find(s => s.GetType() == typeof(TStrategy)) is not TStrategy strategy
         )
             throw ChannelException.CreateUnavailable();
-        var binding = new StrategyBinding(strategy, route);
-        binding.Limit = strategy.Bind(binding.Id, options);
+        var id = new object();
+        var limit = strategy.Bind(id, options);
         if (
-            binding.Limit <= 0
-            || binding.Limit > DeliveryLimits.MaxBufferedBytes
+            limit <= 0
+            || limit > DeliveryLimits.MaxBufferedBytes
             || !isCurrent()
             || bindings.ContainsKey((route, type))
         )
         {
-            strategy.Release(binding.Id);
+            strategy.Release(id);
             throw ChannelException.CreateUnavailable();
         }
-        bindings.Add((route, type), binding);
+        bindings.Add((route, type), new StrategyBinding(strategy, route, id, limit));
     }
 
     public StrategyBinding GetBinding(SliceRoute route, MessageType type) =>
@@ -93,7 +93,7 @@ internal sealed class DeliveryRegistry
             ? binding
             : throw ChannelException.CreateUnavailable();
 
-    public DeliveryStatus Offer(
+    public DeliveryStatus Submit(
         StrategyBinding binding,
         MessageType type,
         uint key,
@@ -105,11 +105,11 @@ internal sealed class DeliveryRegistry
         var strategy = binding.Strategy;
         if (!IsAdvancing)
             Advance(now);
-        else if (!advancing.Contains(strategy.GetType()))
+        else if (!strategySet.Contains(strategy.GetType()))
             AdvanceStrategy(strategy, now);
         if (!IsBound(binding, type))
             throw ChannelException.CreateUnavailable();
-        var offer = new OfferCandidate(
+        var candidate = new SubmissionCandidate(
             this,
             new PendingDelivery(binding, key, bytes),
             type,
@@ -120,7 +120,7 @@ internal sealed class DeliveryRegistry
         DeliveryStatus? status = null;
         try
         {
-            var result = offer.Submit();
+            var result = candidate.Submit();
             status = result;
             return result;
         }
@@ -140,14 +140,14 @@ internal sealed class DeliveryRegistry
             AdvanceStrategy(strategy, now);
     }
 
-    // The write's own flush is not progress on any of the strategy's handles.
-    public void RecordWrite()
+    // An advance can schedule its own flush. Repeating the advance on that flush alone could loop at the same deadline.
+    public void HandleWriteDuringAdvance()
     {
-        foreach (var type in advancing)
+        foreach (var type in strategySet)
         {
             var last = advances[type];
-            if (last.Status == AdvanceStatus.Normal)
-                advances[type] = (last.AdvancedThrough, AdvanceStatus.AfterSelection);
+            if (last.Status == AdvanceDisposition.Normal)
+                advances[type] = (last.LastAdvanceTime, AdvanceDisposition.WriteDuringAdvance);
         }
     }
 
@@ -163,15 +163,15 @@ internal sealed class DeliveryRegistry
         // A stale deadline cannot schedule itself, but a later flush can still expire frames.
         if (
             advances.TryGetValue(type, out var last)
-            && last.Status != AdvanceStatus.Rescheduled
+            && last.Status != AdvanceDisposition.AdvanceDue
             && (
-                now <= last.AdvancedThrough
-                || (deadline <= last.AdvancedThrough && last.Status != AdvanceStatus.Normal)
+                now <= last.LastAdvanceTime
+                || (deadline <= last.LastAdvanceTime && last.Status != AdvanceDisposition.Normal)
             )
         )
             return;
-        advances[type] = (now, AdvanceStatus.Normal);
-        advancing.Add(type);
+        advances[type] = (now, AdvanceDisposition.Normal);
+        strategySet.Add(type);
         var active = true;
         try
         {
@@ -189,20 +189,20 @@ internal sealed class DeliveryRegistry
             );
             // A callback can clear and recreate the same deadline on every call.
             if (
-                last.Status == AdvanceStatus.Rescheduled
-                && advances[type].Status == AdvanceStatus.Rescheduled
+                last.Status == AdvanceDisposition.AdvanceDue
+                && advances[type].Status == AdvanceDisposition.AdvanceDue
             )
-                advances[type] = (now, AdvanceStatus.Suppressed);
+                advances[type] = (now, AdvanceDisposition.SkipRepeat);
         }
         catch
         {
-            advances[type] = (now, AdvanceStatus.Suppressed);
+            advances[type] = (now, AdvanceDisposition.SkipRepeat);
             throw;
         }
         finally
         {
             active = false;
-            advancing.Remove(type);
+            strategySet.Remove(type);
         }
     }
 
@@ -216,11 +216,11 @@ internal sealed class DeliveryRegistry
         {
             if (previousDeadline == null)
                 return;
-            // An offer to a sibling can schedule a flush of its own.
-            RecordWrite();
+            // A submission to a sibling can schedule a flush of its own.
+            HandleWriteDuringAdvance();
         }
         var type = strategy.GetType();
-        if (advancing.Contains(type))
+        if (strategySet.Contains(type))
         {
             var last = advances[type];
             // The callback may have tested readiness before the first handle was stored.
@@ -228,9 +228,9 @@ internal sealed class DeliveryRegistry
                 strategy.Deadline != previousDeadline
                 || (status == DeliveryStatus.Stored && !strategy.IsReady)
             )
-                advances[type] = (last.AdvancedThrough, AdvanceStatus.Rescheduled);
-            else if (last.Status != AdvanceStatus.Rescheduled)
-                advances[type] = (last.AdvancedThrough, AdvanceStatus.Suppressed);
+                advances[type] = (last.LastAdvanceTime, AdvanceDisposition.AdvanceDue);
+            else if (last.Status != AdvanceDisposition.AdvanceDue)
+                advances[type] = (last.LastAdvanceTime, AdvanceDisposition.SkipRepeat);
             return;
         }
         advances.Remove(type);
@@ -285,7 +285,10 @@ internal sealed class DeliveryRegistry
     {
         var matches = GetBindings(route);
         foreach (var pair in matches)
+        {
+            pair.Value.IsReleased = true;
             bindings.Remove((route, pair.Key));
+        }
         Storage.Release(route);
         foreach (var pair in matches)
         {
@@ -304,6 +307,8 @@ internal sealed class DeliveryRegistry
     public void Clear()
     {
         var snapshot = new List<StrategyBinding>(bindings.Values);
+        foreach (var binding in snapshot)
+            binding.IsReleased = true;
         bindings.Clear();
         Storage.Clear();
         foreach (var binding in snapshot)
@@ -327,15 +332,15 @@ internal sealed class DeliveryRegistry
         );
         if (strategy == null || !advances.TryGetValue(strategy.GetType(), out var last))
             return;
-        if (last.Status is not (AdvanceStatus.Normal or AdvanceStatus.AfterSelection))
+        if (last.Status is not (AdvanceDisposition.Normal or AdvanceDisposition.WriteDuringAdvance))
             return;
         var due = strategy.Deadline;
-        if (due > last.AdvancedThrough)
+        if (due > last.LastAdvanceTime)
             return;
         // Only this strategy's remaining handles can require a second advance at the same deadline.
         if (due != previousDeadline || Storage.HasPending(strategy))
             advances.Remove(strategy.GetType());
         else
-            advances[strategy.GetType()] = (last.AdvancedThrough, AdvanceStatus.Suppressed);
+            advances[strategy.GetType()] = (last.LastAdvanceTime, AdvanceDisposition.SkipRepeat);
     }
 }

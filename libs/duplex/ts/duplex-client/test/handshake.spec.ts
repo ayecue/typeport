@@ -9,17 +9,17 @@ import { ClientChannel } from '../src/index.js';
 import * as ack from './ack.client.generated.js';
 import * as ackRefusal from './ack-refusal.client.generated.js';
 import { Credentials, MemberChannel, Session } from './login.client.generated.js';
-import * as opening from './open.client.generated.js';
+import * as requestOnly from './open.client.generated.js';
 import * as openAck from './open-ack.client.generated.js';
 import * as openRefusal from './open-refusal.client.generated.js';
 import * as refusal from './refusal.client.generated.js';
 import { encodeAck, LoopbackDriver } from './support/client.js';
 
 describe('client handshake options', () => {
-  it('should_preserve_nullable_and_empty_payloads_in_partial_handshakes', () => {
-    expectTypeOf<OpenOf<typeof opening.Access>>().toEqualTypeOf<boolean | null>();
-    expectTypeOf<AckOf<typeof opening.Access>>().toEqualTypeOf<undefined>();
-    expectTypeOf<RefusalOf<typeof opening.Access>>().toEqualTypeOf<undefined>();
+  it('should preserve nullable and empty payloads in partial handshakes', () => {
+    expectTypeOf<OpenOf<typeof requestOnly.Access>>().toEqualTypeOf<boolean | null>();
+    expectTypeOf<AckOf<typeof requestOnly.Access>>().toEqualTypeOf<undefined>();
+    expectTypeOf<RefusalOf<typeof requestOnly.Access>>().toEqualTypeOf<undefined>();
     expectTypeOf<OpenOf<typeof ackRefusal.Access>>().toEqualTypeOf<undefined>();
     expectTypeOf<AckOf<typeof ackRefusal.Access>>().toEqualTypeOf<string>();
     expectTypeOf<RefusalOf<typeof ackRefusal.Access>>().toEqualTypeOf<ackRefusal.Denial>();
@@ -31,58 +31,58 @@ describe('client handshake options', () => {
 
     const reader = new BinaryReader(writer.getBytes());
 
-    expect(opening.Access.handshake.readAck(reader)).toBeUndefined();
-    expect(opening.Access.handshake.readRefusal(reader)).toBeUndefined();
+    expect(requestOnly.Access.handshake.readAck(reader)).toBeUndefined();
+    expect(requestOnly.Access.handshake.readRefusal(reader)).toBeUndefined();
     reader.verifyEnd();
   });
 
-  it('should_reject_missing_open_before_attaching_or_encoding', () => {
+  it('should reject missing open before attaching or encoding', () => {
     const driver = new LoopbackDriver();
     const transport = startTransport(driver);
     const start = vi.spyOn(driver, 'open');
-    const encode = vi.spyOn(opening.Access.handshake, 'writeOpen');
+    const encode = vi.spyOn(requestOnly.Access.handshake, 'writeOpen');
 
-    class MissingOpen extends ClientChannel<typeof opening.Access, opening.AccessPeer.Member> {
+    class MissingOpen extends ClientChannel<typeof requestOnly.Access, requestOnly.AccessPeer.Member> {
       constructor() {
         // @ts-expect-error A subclass must supply options for a declared Open.
-        super(transport, opening.Access, opening.AccessPeer.Member);
+        super(transport, requestOnly.Access, requestOnly.AccessPeer.Member);
       }
     }
 
-    expect(() => new MissingOpen()).toThrow(/requires an opening payload/);
+    expect(() => new MissingOpen()).toThrow(/requires a handshake payload/);
     // @ts-expect-error The generated constructor requires options too.
-    expect(() => new opening.MemberChannel(transport)).toThrow(/requires an opening payload/);
+    expect(() => new requestOnly.MemberChannel(transport)).toThrow(/requires a handshake payload/);
     // @ts-expect-error Nullable Open still requires an explicit value.
-    expect(() => new opening.MemberChannel(transport, { open: undefined })).toThrow(/requires an opening payload/);
+    expect(() => new requestOnly.MemberChannel(transport, { open: undefined })).toThrow(/requires a handshake payload/);
     // @ts-expect-error An Ack declaration does not make Open optional.
-    expect(() => new openAck.MemberChannel(transport)).toThrow(/requires an opening payload/);
+    expect(() => new openAck.MemberChannel(transport)).toThrow(/requires a handshake payload/);
     // @ts-expect-error A refusal declaration does not make Open optional.
-    expect(() => new openRefusal.MemberChannel(transport)).toThrow(/requires an opening payload/);
+    expect(() => new openRefusal.MemberChannel(transport)).toThrow(/requires a handshake payload/);
     // @ts-expect-error Other options cannot replace the Open payload.
-    expect(() => new MemberChannel(transport, { healthCheck: false })).toThrow(/requires an opening payload/);
+    expect(() => new MemberChannel(transport, { healthCheck: false })).toThrow(/requires a handshake payload/);
     expect(encode).not.toHaveBeenCalled();
     expect(start).not.toHaveBeenCalled();
     expect(driver.sent).toHaveLength(0);
 
-    expectTypeOf<typeof opening.Access.handshake.hasOpen>().toEqualTypeOf<true>();
+    expectTypeOf<typeof requestOnly.Access.handshake.hasOpen>().toEqualTypeOf<true>();
     new openAck.MemberChannel(transport, { open: false }).close();
     new openRefusal.MemberChannel(transport, { open: null }).close();
     for (const open of [false, null]) {
-      const channel = new opening.MemberChannel(transport, { open, healthCheck: false });
+      const channel = new requestOnly.MemberChannel(transport, { open, healthCheck: false });
 
       expect(encode).toHaveBeenLastCalledWith(expect.any(BinaryWriter), open);
       channel.close();
     }
   });
 
-  it('should_forbid_open_on_reply_only_handshakes_and_preserve_a_sibling', () => {
+  it('should forbid open on reply only handshakes and preserve a sibling', () => {
     const driver = new LoopbackDriver();
     const transport = startTransport(driver, { metrics: collectTransportMetrics });
     const start = vi.spyOn(driver, 'open');
     const unexpected = { open: false, healthCheck: false } as const;
 
     // @ts-expect-error Ack alone does not declare Open.
-    expect(() => new ack.MemberChannel(transport, { open: null })).toThrow(/does not declare an opening payload/);
+    expect(() => new ack.MemberChannel(transport, { open: null })).toThrow(/does not declare a handshake payload/);
     expect(start).not.toHaveBeenCalled();
 
     const sibling = new MemberChannel(transport, {
@@ -93,11 +93,11 @@ describe('client handshake options', () => {
     const openId = sibling.state.kind === ConnectionStateKind.Init ? sibling.state.id : -1;
 
     // @ts-expect-error An assigned options object cannot supply Open for Ack alone.
-    expect(() => new ack.MemberChannel(transport, unexpected)).toThrow(/does not declare an opening payload/);
+    expect(() => new ack.MemberChannel(transport, unexpected)).toThrow(/does not declare a handshake payload/);
     // @ts-expect-error Refusal alone does not declare Open.
-    expect(() => new refusal.MemberChannel(transport, unexpected)).toThrow(/does not declare an opening payload/);
+    expect(() => new refusal.MemberChannel(transport, unexpected)).toThrow(/does not declare a handshake payload/);
     // @ts-expect-error Ack and refusal together do not declare Open.
-    expect(() => new ackRefusal.MemberChannel(transport, unexpected)).toThrow(/does not declare an opening payload/);
+    expect(() => new ackRefusal.MemberChannel(transport, unexpected)).toThrow(/does not declare a handshake payload/);
     expect(getTransportMetrics(transport)!.read().attachedChannels).toBe(1);
     expect(driver.receiver).toBe(receiver);
     expect(start).toHaveBeenCalledTimes(1);

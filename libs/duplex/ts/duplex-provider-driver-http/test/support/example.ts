@@ -4,7 +4,7 @@ import type { Readable, Writable } from 'node:stream';
 
 import { inject } from 'vitest';
 
-import type { Downstream } from '../../src/index.js';
+import { Downstream } from '../../src/index.js';
 
 const PACKAGE = 'duplex-provider-driver-http';
 const EXAMPLE = 'http-provider-calculator';
@@ -12,7 +12,11 @@ const LISTENING_LINE = /^listening (\S+)$/m;
 
 export const BUILD_TIMEOUT = 600_000;
 
-const EXAMPLE_MODES: Record<Downstream, string> = { 'long-poll': 'http', events: 'sse', stream: 'stream' };
+const EXAMPLE_MODES: Record<Downstream, string> = {
+  [Downstream.LongPoll]: 'http',
+  [Downstream.Events]: 'sse',
+  [Downstream.Stream]: 'stream'
+};
 
 export class CalculatorExample {
   private constructor(

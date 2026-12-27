@@ -52,18 +52,23 @@ internal sealed class NotificationDrain
         if (!lifecycle.IsCurrent(session) || session.IsPreparingNotification)
             return false;
         var writes = session.Exchanges.Writes;
-        if (!HasPending() && !writes.HasPending)
-            return true;
-        rejections.DrainQueue(lifecycle, session);
-        while (
-            lifecycle.IsCurrent(session) && !rejections.HasPending() && notifications.HasPending()
-        )
+        if (HasPending())
         {
-            if (!SendNext(lifecycle, session))
-                break;
+            rejections.DrainQueue(lifecycle, session);
+            while (
+                lifecycle.IsCurrent(session)
+                && !rejections.HasPending()
+                && notifications.HasPending()
+            )
+            {
+                if (!SendNext(lifecycle, session))
+                    break;
+            }
+            if (!lifecycle.IsCurrent(session))
+                return false;
         }
-        if (!lifecycle.IsCurrent(session))
-            return false;
+        else if (!writes.HasPending)
+            return true;
         if (!HasPending())
             writes.Resume(output);
         if (!lifecycle.IsCurrent(session))

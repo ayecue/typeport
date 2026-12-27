@@ -55,7 +55,7 @@ internal sealed class BatchReader
         var isEndOfStream = false;
         try
         {
-            while (gate.WaitForSpace(records.UnreadBytes))
+            while (gate.AwaitQuota(records.UnreadBytes))
             {
                 var count = stream.Read(bytes, 0, bytes.Length);
                 if (count == 0)

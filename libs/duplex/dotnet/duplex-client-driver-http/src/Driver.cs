@@ -9,13 +9,13 @@ using Typeport.Duplex.IO.Http;
 namespace Typeport.Duplex.Client.Driver.Http;
 
 public sealed partial class HttpDriver
-    : IQueuingDriver,
+    : IQueuedBytes,
         IStreamWindow,
         IReadControl,
         IWriteNotifications,
         IRecordCapacity
 {
-    private readonly HttpOptions options;
+    private readonly ClientHttpOptions options;
     private readonly HttpClient client;
     private readonly bool ownsClient;
     private readonly object sync = new();
@@ -23,18 +23,18 @@ public sealed partial class HttpDriver
     private readonly CancellationTokenSource stop = new();
     private CancellationTokenRegistration registration;
     private IDriverReceiver? receiver;
-    private TaskCompletionSource<bool>? paused;
-    private int queued;
+    private TaskCompletionSource<bool>? pauseGate;
+    private int queuedBytes;
     private bool notify;
     private bool capacityChanged;
     private Submission? rejection;
     private bool posting;
     private string? id;
-    private ulong received;
-    private ulong acknowledged;
+    private ulong receivedCursor;
+    private ulong ackdCursor;
 
     /// <summary>A supplied client is borrowed and must disable redirects and retries.</summary>
-    public HttpDriver(HttpOptions options, HttpClient? client = null)
+    public HttpDriver(ClientHttpOptions options, HttpClient? client = null)
     {
         this.options = options ?? throw new ArgumentNullException(nameof(options));
         ownsClient = client == null;
@@ -54,7 +54,7 @@ public sealed partial class HttpDriver
         get
         {
             lock (sync)
-                return queued;
+                return queuedBytes;
         }
     }
 
@@ -63,14 +63,14 @@ public sealed partial class HttpDriver
         get
         {
             lock (sync)
-                return new RecordCapacity(GetCapacity(queued), GetCapacity(0));
+                return new RecordCapacity(GetCapacity(queuedBytes), GetCapacity(0));
         }
     }
 
     private bool IsClosed => rejection.HasValue;
 
-    private int GetCapacity(int used) =>
-        Records.GetCapacity(Math.Min(options.MaxPostBytes, options.MaxQueuedBytes - used));
+    private int GetCapacity(int queuedBytes) =>
+        Records.GetCapacity(Math.Min(options.MaxPostBytes, options.MaxQueuedBytes - queuedBytes));
 
     public void Start(IDriverReceiver receiver)
     {
@@ -99,16 +99,16 @@ public sealed partial class HttpDriver
         lock (sync)
         {
             // A submission can reach the driver before the hub processes a posted disconnect.
-            if (rejection is Submission failed)
-                return failed;
+            if (rejection is Submission submission)
+                return submission;
             if (receiver == null)
                 return Submission.Fail(ErrorCode.ConnectionLoss);
-            if (record.Length > 0 && record.Length <= GetCapacity(queued))
+            if (record.Length > 0 && record.Length <= GetCapacity(queuedBytes))
             {
                 var body = Records.Encode(record);
                 posts.Enqueue(body);
-                queued += body.Length;
-                StartPosting();
+                queuedBytes += body.Length;
+                Start();
                 return Submission.Untracked;
             }
             // Submit reports Overload directly. Only later submissions see a closed connection.
@@ -122,7 +122,7 @@ public sealed partial class HttpDriver
     {
         lock (sync)
         {
-            if (IsClosed || queued == 0)
+            if (IsClosed || queuedBytes == 0)
                 return false;
             notify = !capacityChanged;
             if (capacityChanged)
@@ -138,7 +138,7 @@ public sealed partial class HttpDriver
     {
         lock (sync)
             if (!IsClosed)
-                paused ??= new TaskCompletionSource<bool>(
+                pauseGate ??= new TaskCompletionSource<bool>(
                     TaskCreationOptions.RunContinuationsAsynchronously
                 );
     }
@@ -147,8 +147,8 @@ public sealed partial class HttpDriver
     {
         lock (sync)
         {
-            paused?.TrySetResult(true);
-            paused = null;
+            pauseGate?.TrySetResult(true);
+            pauseGate = null;
         }
     }
 
@@ -179,8 +179,8 @@ public sealed partial class HttpDriver
     {
         rejection = Submission.Fail(reason, failure);
         posts.Clear();
-        queued = 0;
-        paused?.TrySetCanceled();
+        queuedBytes = 0;
+        pauseGate?.TrySetCanceled();
     }
 
     private void CancelRequests()

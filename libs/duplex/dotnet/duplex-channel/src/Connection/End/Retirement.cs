@@ -10,14 +10,14 @@ internal sealed class SessionRetirement
     private readonly FrameOutput output;
     private readonly ControlWriter controls;
     private readonly FinalClose finalClose;
-    private readonly ChannelEvents events;
+    private readonly ChannelEventSource events;
 
     public SessionRetirement(
         ChannelLifecycle lifecycle,
         FrameOutput output,
         ControlWriter controls,
         FinalClose finalClose,
-        ChannelEvents events
+        ChannelEventSource events
     )
     {
         this.lifecycle = lifecycle;
@@ -59,7 +59,7 @@ internal sealed class SessionRetirement
         });
         IsReleasing = false;
         PublishEnd(reason, terminal, ref failure);
-        failure.ThrowIfFailed();
+        failure.ThrowOnFailure();
     }
 
     private void PublishEnd(ErrorCode reason, bool terminal, ref CallbackFailure failure)

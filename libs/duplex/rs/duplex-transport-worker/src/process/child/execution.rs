@@ -3,7 +3,7 @@ use std::future::Future;
 use std::io;
 use std::process::ExitCode;
 
-use duplex_transport::{DriverRoles, PreparedTransport, Transport};
+use duplex_transport::{DriverCapabilities, PreparedTransport, Transport};
 use duplex_transport_stream::{StreamDriver, StreamFamily};
 use tokio::runtime::Builder;
 use tokio::task::LocalSet;
@@ -20,7 +20,7 @@ impl Worker {
         setup: F,
     ) -> ExitCode
     where
-        R: DriverRoles<Family = StreamFamily>,
+        R: DriverCapabilities<TransportKind = StreamFamily>,
         F: FnOnce(&Transport<StreamDriver<R>>) -> Result<Fut, E>,
         Fut: Future<Output = Result<(), E>>,
         E: Display,
@@ -45,7 +45,7 @@ impl Worker {
                 tokio::select! {
                     biased;
                     outcome = serve => outcome.map_err(|error| io::Error::other(error.to_string())),
-                    () = connection.0.driver().disconnect_event() => Ok(()),
+                    () = connection.0.driver().await_disconnect() => Ok(()),
                 }
             }
             .await;

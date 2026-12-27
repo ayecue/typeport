@@ -3,12 +3,12 @@ using Typeport.Duplex.TestSupport.Calculator.Provider;
 
 namespace Typeport.Duplex.Tests.Exchange;
 
-public abstract class FragmentOrderSetup
+internal sealed class FragmentOrderSetup
 {
-    private protected readonly Hub hub = new(() => 0);
-    private protected readonly Handlers handlers = new();
+    internal readonly Hub hub = new(() => 0);
+    internal readonly Handlers handlers = new();
 
-    private protected CalculatorChannel Open(Transport transport)
+    internal CalculatorChannel Open(Transport transport)
     {
         var channel = new CalculatorChannel(
             transport,
@@ -22,7 +22,7 @@ public abstract class FragmentOrderSetup
         return channel;
     }
 
-    private protected static byte[] EncodeLogs(int count, string text) =>
+    internal static byte[] EncodeLogs(int count, string text) =>
         TestFrames.Encode(
             Calculation.Definition.ChannelId,
             Role.Client,

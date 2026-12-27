@@ -18,7 +18,7 @@ impl ExchangeStore {
         gauges.preconnection_messages = Ok(store.message_queue.count());
         gauges.outbound_requests = Ok(store.ids.outbound_count());
         gauges.inbound_requests = Ok(store.ids.inbound_count());
-        if let Some(waiting) = &mut gauges.waiting_for_credit {
+        if let Some(waiting) = &mut gauges.awaiting_credit {
             *waiting = Ok(store
                 .slots
                 .values()

@@ -6,7 +6,7 @@ using System.Threading;
 namespace Typeport.Duplex.Internal.IO.Worker;
 
 internal sealed class PortDriver
-    : IQueuingDriver,
+    : IQueuedBytes,
         IReadControl,
         IRecordCapacity,
         IWriteNotifications,
@@ -181,7 +181,7 @@ internal sealed class PortDriver
         }
         finally
         {
-            // Keep the slot occupied through the return post, even if a callback resumes reads.
+            // The slot stays occupied through the return post, even if a callback resumes reads.
             Peer.PostReceipt();
         }
     }
@@ -199,14 +199,14 @@ internal sealed class PortDriver
     private void CompleteWrite()
     {
         IDriverReceiver target;
-        ulong completed;
+        ulong writeSequence;
         bool resume;
         lock (gate)
         {
             if (receiver == null || pending == null)
                 return;
             target = receiver;
-            completed = sequence;
+            writeSequence = sequence;
             pending = null;
             Peer.scheduled = false;
             resume = notify;
@@ -214,7 +214,7 @@ internal sealed class PortDriver
         }
         try
         {
-            target.CompleteWrite(completed);
+            target.CompleteWrite(writeSequence);
         }
         finally
         {

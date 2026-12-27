@@ -24,7 +24,12 @@ internal sealed class Outbox : IOrderedFrames<SliceRoute>
     public int FirstRunIndex { get; private set; }
 
     public int UnsentStart { get; private set; }
-    public long Sent { get; private set; }
+
+    // A selected prefix must finish first, but sending it cannot advance an ordered boundary.
+    private int deliveryBytes;
+    public long OrderedOffset { get; private set; }
+    public int OrderedBytes => Frames.Size - UnsentStart - deliveryBytes;
+    public bool IsDeliveryBlocked => NextPieceStart != null || deliveryBytes != 0;
 
     public int? NextPieceStart { get; private set; }
 
@@ -62,7 +67,10 @@ internal sealed class Outbox : IOrderedFrames<SliceRoute>
 
     public void AdvanceSendPosition(int end)
     {
-        Sent += end - UnsentStart;
+        var length = end - UnsentStart;
+        var delivery = Math.Min(length, deliveryBytes);
+        deliveryBytes -= delivery;
+        OrderedOffset = unchecked(OrderedOffset + (length - delivery));
         UnsentStart = end;
         while (FirstRunIndex < Runs.Count && Runs[FirstRunIndex].End <= end)
         {
@@ -70,7 +78,21 @@ internal sealed class Outbox : IOrderedFrames<SliceRoute>
         }
     }
 
-    public void Prepend(SliceRoute route, byte[] frame)
+    public void AppendDelivery(SliceRoute route, byte[] frame, bool first)
+    {
+        if (first && !IsEmpty)
+        {
+            Prepend(route, frame);
+            deliveryBytes = frame.Length;
+            return;
+        }
+        var start = Frames.Size;
+        Frames.WriteRaw(frame);
+        Append(route, Frames.Size, start);
+        deliveryBytes = Frames.Size - UnsentStart;
+    }
+
+    private void Prepend(SliceRoute route, byte[] frame)
     {
         var end = Frames.Size;
         Frames.WriteRaw(frame);

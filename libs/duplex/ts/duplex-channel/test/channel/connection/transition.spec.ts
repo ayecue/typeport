@@ -9,23 +9,23 @@ import { RoleFixture } from '../../support/recording-role.js';
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('the opening scope', () => {
-  it('should_reject_the_controls_and_attempts_of_the_other_role', () => {
+describe('the handshake scope', () => {
+  it('should reject the controls and attempts of the other role', () => {
     const client = new RoleFixture(Role.Client);
     const provider = new RoleFixture(Role.Provider);
 
-    expect(client.openingScope.postControl({ kind: FrameKind.Listen })).toBe(false);
-    expect(client.openingScope.postControl(RoleFixture.createAck(1, 9))).toBe(false);
-    expect(client.openingScope.postControl(RoleFixture.createRefuse(1, ErrorCode.Busy))).toBe(false);
-    expect(client.openingScope.beginAttempt(RoleFixture.createOpen(1))).toBeUndefined();
+    expect(client.handshakeScope.postControl({ kind: FrameKind.Listen })).toBe(false);
+    expect(client.handshakeScope.postControl(RoleFixture.createAck(1, 9))).toBe(false);
+    expect(client.handshakeScope.postControl(RoleFixture.createRefuse(1, ErrorCode.Busy))).toBe(false);
+    expect(client.handshakeScope.beginAttempt(RoleFixture.createOpen(1))).toBeUndefined();
     expect(client.listener.handleControlOut).not.toHaveBeenCalled();
-    expect(provider.openingScope.postControl(RoleFixture.createOpen(1))).toBe(false);
+    expect(provider.handshakeScope.postControl(RoleFixture.createOpen(1))).toBe(false);
     // An Ack needs an attempt, which installs its session.
-    expect(provider.openingScope.postControl(RoleFixture.createAck(1, 9))).toBe(false);
+    expect(provider.handshakeScope.postControl(RoleFixture.createAck(1, 9))).toBe(false);
     expect(provider.listener.handleControlOut).not.toHaveBeenCalled();
   });
 
-  it('should_ignore_the_inputs_of_the_other_role', () => {
+  it('should ignore the inputs of the other role', () => {
     const client = new RoleFixture(Role.Client);
     const provider = new RoleFixture(Role.Provider);
 
@@ -36,22 +36,22 @@ describe('the opening scope', () => {
     expect(provider.role.inputs).toEqual([]);
   });
 
-  it('should_lose_its_authority_when_the_channel_closes', () => {
-    const { connection, listener, openingScope } = new RoleFixture(Role.Client);
+  it('should lose its authority when the channel closes', () => {
+    const { connection, listener, handshakeScope } = new RoleFixture(Role.Client);
 
     connection.close(ErrorCode.ClosedChannel);
     vi.mocked(listener.handleControlOut).mockClear();
-    expect(openingScope.isCurrent).toBe(false);
-    expect(openingScope.postControl(RoleFixture.createOpen(1))).toBe(false);
-    expect(openingScope.cancelControl()).toBe(false);
-    expect(openingScope.close(FAILURE)).toBe(false);
+    expect(handshakeScope.isCurrent).toBe(false);
+    expect(handshakeScope.postControl(RoleFixture.createOpen(1))).toBe(false);
+    expect(handshakeScope.cancelControl()).toBe(false);
+    expect(handshakeScope.close(FAILURE)).toBe(false);
     expect(listener.handleControlOut).not.toHaveBeenCalled();
     expect(connection.state).toEqual({ kind: ConnectionStateKind.End, reason: ErrorCode.ClosedChannel });
   });
 });
 
 describe('the ack scope', () => {
-  it('should_permit_one_transition', () => {
+  it('should permit one transition', () => {
     const { connection, role } = new RoleFixture(Role.Client);
     const outcomes: boolean[] = [];
 
@@ -68,7 +68,7 @@ describe('the ack scope', () => {
     expect(connection.state).toMatchObject({ kind: ConnectionStateKind.Active, id: 9 });
   });
 
-  it('should_expire_once_its_ack_was_handled', () => {
+  it('should expire once its ack was handled', () => {
     const { connection, role } = new RoleFixture(Role.Client);
 
     connection.handleControl(RoleFixture.createAck(1, 9), undefined);
@@ -80,7 +80,7 @@ describe('the ack scope', () => {
     expect(connection.state.kind).toBe(ConnectionStateKind.Init);
   });
 
-  it('should_wait_for_a_nested_ack_that_changes_nothing', () => {
+  it('should wait for a nested ack that changes nothing', () => {
     const { connection, role } = new RoleFixture(Role.Client);
     const currency: boolean[] = [];
 
@@ -100,7 +100,7 @@ describe('the ack scope', () => {
     expect(connection.activeId).toBe(9);
   });
 
-  it('should_expire_when_a_nested_ack_installs_its_session', () => {
+  it('should expire when a nested ack installs its session', () => {
     const { connection, role } = new RoleFixture(Role.Client);
     const outcomes: boolean[] = [];
 
@@ -116,10 +116,10 @@ describe('the ack scope', () => {
 });
 
 describe('the attempt scope', () => {
-  it('should_complete_on_the_owner_scheduler_once', () => {
+  it('should complete on the owner scheduler once', () => {
     const fixture = new RoleFixture(Role.Provider);
     const onComplete = vi.fn();
-    const completion = fixture.openingScope
+    const completion = fixture.handshakeScope
       .beginAttempt(RoleFixture.createOpen(1))!
       .createCompletion<string>(onComplete)!;
 
@@ -130,10 +130,10 @@ describe('the attempt scope', () => {
     expect(onComplete).toHaveBeenCalledExactlyOnceWith('first');
   });
 
-  it.each(['before', 'after'])('should_drop_a_completion_when_the_channel_closes (%s it is scheduled)', (order) => {
+  it.each(['before', 'after'])('should drop a completion when the channel closes (%s it is scheduled)', (order) => {
     const fixture = new RoleFixture(Role.Provider);
     const onComplete = vi.fn();
-    const completion = fixture.openingScope
+    const completion = fixture.handshakeScope
       .beginAttempt(RoleFixture.createOpen(1))!
       .createCompletion<string>(onComplete)!;
 
@@ -145,28 +145,28 @@ describe('the attempt scope', () => {
     expect(onComplete).not.toHaveBeenCalled();
   });
 
-  it('should_complete_when_the_scheduler_rejects_the_task', () => {
+  it('should complete when the scheduler rejects the task', () => {
     const failure = new Error('the scheduler stopped');
     const { emit } = captureReportedErrors(failure);
-    const { openingScope } = new RoleFixture(Role.Provider, {
+    const { handshakeScope } = new RoleFixture(Role.Provider, {
       defer: () => {
         throw failure;
       }
     });
     const onComplete = vi.fn();
 
-    openingScope.beginAttempt(RoleFixture.createOpen(1))!.createCompletion<string>(onComplete)!.complete('outcome');
+    handshakeScope.beginAttempt(RoleFixture.createOpen(1))!.createCompletion<string>(onComplete)!.complete('outcome');
     expect(onComplete).toHaveBeenCalledExactlyOnceWith('outcome');
     expect(emit).toHaveBeenCalledWith('uncaughtException', failure, 'uncaughtException');
   });
 
-  it('should_have_a_single_outcome', () => {
-    const { connection, listener, openingScope } = new RoleFixture(Role.Provider);
-    const attempt = openingScope.beginAttempt(RoleFixture.createOpen(1))!;
+  it('should have a single outcome', () => {
+    const { connection, listener, handshakeScope } = new RoleFixture(Role.Provider);
+    const attempt = handshakeScope.beginAttempt(RoleFixture.createOpen(1))!;
     const refuse = RoleFixture.createRefuse(1, ErrorCode.HandlerFailure);
 
-    expect(openingScope.beginAttempt(RoleFixture.createOpen(2))).toBeUndefined();
-    expect(openingScope.postControl(refuse)).toBe(false);
+    expect(handshakeScope.beginAttempt(RoleFixture.createOpen(2))).toBeUndefined();
+    expect(handshakeScope.postControl(refuse)).toBe(false);
     expect(attempt.finish(RoleFixture.createRefuse(2, ErrorCode.HandlerFailure))).toBe(false);
     expect(attempt.tryInstall(RoleFixture.createAck(2, 9), RoleFixture.createSession(2))).toBe(false);
     expect(attempt.finish(refuse)).toBe(true);
@@ -174,19 +174,19 @@ describe('the attempt scope', () => {
     expect(attempt.tryInstall(RoleFixture.createAck(1, 9), RoleFixture.createSession(1))).toBe(false);
     expect(listener.handleControlOut).toHaveBeenCalledExactlyOnceWith(refuse, undefined);
     expect(connection.state.kind).toBe(ConnectionStateKind.Init);
-    expect(openingScope.beginAttempt(RoleFixture.createOpen(2))).toBeDefined();
+    expect(handshakeScope.beginAttempt(RoleFixture.createOpen(2))).toBeDefined();
   });
 
-  it('should_remain_current_without_capacity', () => {
+  it('should remain current without capacity', () => {
     let hasCapacity = false;
-    const { connection, openingScope } = new RoleFixture(Role.Provider, {
+    const { connection, handshakeScope } = new RoleFixture(Role.Provider, {
       tryCommitControl: (_control, _connection, transition) => {
         if (hasCapacity) transition.apply();
 
         return hasCapacity;
       }
     });
-    const attempt = openingScope.beginAttempt(RoleFixture.createOpen(1))!;
+    const attempt = handshakeScope.beginAttempt(RoleFixture.createOpen(1))!;
     const [ack, session] = [RoleFixture.createAck(1, 9), RoleFixture.createSession(1)];
 
     expect(attempt.tryInstall(ack, session)).toBe(false);
@@ -194,17 +194,17 @@ describe('the attempt scope', () => {
     hasCapacity = true;
     expect(attempt.tryInstall(ack, session)).toBe(true);
     expect(attempt.isCurrent).toBe(false);
-    expect(openingScope.isCurrent).toBe(false);
+    expect(handshakeScope.isCurrent).toBe(false);
     expect(connection.activeId).toBe(9);
   });
 });
 
 describe('the session scope', () => {
-  it('should_replay_only_the_ack_of_its_session', () => {
-    const { connection, listener, openingScope, role } = new RoleFixture(Role.Provider);
+  it('should replay only the ack of its session', () => {
+    const { connection, listener, handshakeScope, role } = new RoleFixture(Role.Provider);
     const ack = RoleFixture.createAck(1, 9);
 
-    openingScope.beginAttempt(RoleFixture.createOpen(1))!.tryInstall(ack, RoleFixture.createSession(1));
+    handshakeScope.beginAttempt(RoleFixture.createOpen(1))!.tryInstall(ack, RoleFixture.createSession(1));
     connection.handleControl(RoleFixture.createOpen(1), undefined);
     expect(role.sessionScope.postControl(RoleFixture.createAck(1, 8))).toBe(false);
     expect(role.sessionScope.postControl(RoleFixture.createAck(2, 9))).toBe(false);
@@ -213,19 +213,19 @@ describe('the session scope', () => {
     expect(listener.handleControlOut).toHaveBeenCalledExactlyOnceWith(ack, undefined);
   });
 
-  it('should_not_end_a_later_session_with_the_same_ids', () => {
+  it('should not end a later session with the same ids', () => {
     const fixture = new RoleFixture(Role.Provider);
     const { connection, role } = fixture;
     const [ack, session] = [RoleFixture.createAck(1, 9), RoleFixture.createSession(1)];
 
-    fixture.openingScope.beginAttempt(RoleFixture.createOpen(1))!.tryInstall(ack, session);
+    fixture.handshakeScope.beginAttempt(RoleFixture.createOpen(1))!.tryInstall(ack, session);
     connection.handleControl(RoleFixture.createOpen(1), undefined);
 
     const { sessionScope } = role;
 
     expect(sessionScope.session).toBe(session);
     expect(sessionScope.restart(ErrorCode.Timeout, false)).toBe(true);
-    fixture.openingScope.beginAttempt(RoleFixture.createOpen(1))!.tryInstall(ack, RoleFixture.createSession(1));
+    fixture.handshakeScope.beginAttempt(RoleFixture.createOpen(1))!.tryInstall(ack, RoleFixture.createSession(1));
     expect(connection.activeId).toBe(9);
     expect(sessionScope.isCurrent).toBe(false);
     expect(sessionScope.close(ErrorCode.Timeout, true)).toBe(false);

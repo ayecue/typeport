@@ -1,4 +1,5 @@
 import {
+  Downstream,
   BATCHES_CONTENT_TYPE,
   Events,
   EVENTS_CONTENT_TYPE,
@@ -53,19 +54,19 @@ export class DownstreamRoute {
 
   async handle(session: Session, lastBatch: bigint, reply: Reply): Promise<void> {
     switch (this.#settings.downstream) {
-      case 'long-poll':
+      case Downstream.LongPoll:
         return this.#poll(session, lastBatch, reply);
-      case 'events':
+      case Downstream.Events:
         return this.#stream(session, lastBatch, reply, EVENT_FORMAT);
-      case 'stream':
+      case Downstream.Stream:
         return this.#stream(session, lastBatch, reply, BINARY_FORMAT);
     }
   }
 
   async #poll(session: Session, lastBatch: bigint, reply: Reply): Promise<void> {
-    const sequence = await session.waitForPoll(lastBatch, this.#settings.pollTimeout, reply.closed);
+    const sequence = await session.waitForPoll(lastBatch, this.#settings.pollTimeout, reply.closeSignal);
 
-    if (reply.closed.aborted) return;
+    if (reply.closeSignal.aborted) return;
 
     const collection = session.isEnded ? undefined : session.backlog.collect(sequence);
 
@@ -81,17 +82,17 @@ export class DownstreamRoute {
     let sequence = lastBatch;
 
     reply.startStream(format.contentType, format.cacheControl);
-    if (format.preamble !== undefined) await reply.write(format.preamble, reply.closed);
+    if (format.preamble !== undefined) await reply.write(format.preamble, reply.closeSignal);
 
     let nextHeartbeat = performance.now() + heartbeat;
 
-    while (!reply.closed.aborted) {
+    while (!reply.closeSignal.aborted) {
       // An ended session still has the batches that preceded its end.
       const collection = session.backlog.collect(sequence);
 
       if (collection !== undefined) {
-        await reply.write(format.encode(collection.records), reply.closed);
-        if (reply.closed.aborted) return;
+        await reply.write(format.encode(collection.records), reply.closeSignal);
+        if (reply.closeSignal.aborted) return;
         sequence = collection.last;
         session.recordHandoff(sequence);
         continue;
@@ -102,11 +103,11 @@ export class DownstreamRoute {
       const delay = nextHeartbeat - performance.now();
 
       if (delay > 0) {
-        await session.waitForRecords(sequence, delay, reply.closed);
+        await session.waitForRecords(sequence, delay, reply.closeSignal);
         continue;
       }
 
-      await reply.write(format.heartbeat, reply.closed);
+      await reply.write(format.heartbeat, reply.closeSignal);
       nextHeartbeat = performance.now() + heartbeat;
     }
   }

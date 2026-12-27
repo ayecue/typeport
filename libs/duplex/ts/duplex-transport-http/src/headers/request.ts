@@ -15,8 +15,8 @@ export class RequestHeaders {
   /** False without the header or if its value is invalid. A valid zero is an acknowledgement. */
   readonly hasAcknowledgement: boolean;
 
-  constructor(transport: string | undefined, received: string | undefined) {
-    const lastBatch = received === undefined ? undefined : Sequence.parse(received);
+  constructor(transport: string | undefined, acknowledgement: string | undefined) {
+    const lastBatch = acknowledgement === undefined ? undefined : Sequence.parse(acknowledgement);
 
     this.hasTransport = transport !== undefined;
     this.transportId = transport === undefined ? undefined : TransportId.parse(transport);

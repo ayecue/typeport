@@ -6,12 +6,12 @@ using static Typeport.Duplex.TestSupport.FragmentSetup;
 
 namespace Typeport.Duplex.Tests;
 
-public abstract class FragmentInputSetup : FragmentTransport
+internal sealed class FragmentInputSetup : FragmentTransport
 {
-    private protected readonly List<string> texts = [];
-    private protected readonly CalculatorChannel channel;
+    internal readonly List<string> texts = [];
+    internal readonly CalculatorChannel channel;
 
-    private protected FragmentInputSetup()
+    internal FragmentInputSetup()
     {
         channel = new CalculatorChannel(
             transport,
@@ -21,7 +21,7 @@ public abstract class FragmentInputSetup : FragmentTransport
         hub.RunReadyWork();
     }
 
-    private protected void ReceiveFragments(byte[] frame, int fragmentLength, uint connection)
+    internal void ReceiveFragments(byte[] frame, int fragmentLength, uint connection)
     {
         for (var start = 0; start < frame.Length; start += fragmentLength)
         {
@@ -33,7 +33,7 @@ public abstract class FragmentInputSetup : FragmentTransport
         hub.RunReadyWork();
     }
 
-    private protected static byte[] EncodeLogFrame(string text) =>
+    internal static byte[] EncodeLogFrame(string text) =>
         EncodeFrame(encoder =>
             encoder.WriteMessage(
                 Log.MessageType.Id,
@@ -42,7 +42,7 @@ public abstract class FragmentInputSetup : FragmentTransport
             )
         );
 
-    private protected static byte[] EncodeFragmentsBeforePing(byte[] frame, uint connection) =>
+    internal static byte[] EncodeFragmentsBeforePing(byte[] frame, uint connection) =>
         TestFrames.Encode(
             Calculation.Definition.ChannelId,
             Role.Client,

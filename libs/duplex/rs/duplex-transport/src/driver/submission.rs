@@ -10,7 +10,7 @@ pub enum Submission {
     Complete,
     Pending,
     Untracked,
-    Failed(ErrorCode),
+    Failure(ErrorCode),
 }
 
 #[derive(Clone, Copy, Debug)]

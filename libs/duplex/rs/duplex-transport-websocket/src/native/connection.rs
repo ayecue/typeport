@@ -5,7 +5,7 @@ use std::pin::Pin;
 
 #[cfg(feature = "security")]
 use duplex_transport::Security;
-use duplex_transport::{DriverRoles, PreparedTransport, TransportOptions};
+use duplex_transport::{DriverCapabilities, PreparedTransport, TransportOptions};
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_tungstenite::WebSocketStream;
@@ -86,7 +86,7 @@ impl WebSocketConnection {
         self.limits
     }
 
-    pub fn prepare<R: DriverRoles<Family = WebSocketFamily>>(
+    pub fn prepare<R: DriverCapabilities<TransportKind = WebSocketFamily>>(
         self,
         roles: R,
         options: TransportOptions,
@@ -95,7 +95,7 @@ impl WebSocketConnection {
     }
 
     #[cfg(feature = "security")]
-    pub fn prepare_with_security<R: DriverRoles<Family = WebSocketFamily>>(
+    pub fn prepare_with_security<R: DriverCapabilities<TransportKind = WebSocketFamily>>(
         self,
         roles: R,
         security: Security,

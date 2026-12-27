@@ -1,11 +1,11 @@
-import { Capabilities } from '@typeport/duplex-core';
+import { Role, Capabilities } from '@typeport/duplex-core';
 
 export class WebSocketAttachment {
   readonly #permission: Capabilities;
 
-  constructor(role: 'client' | 'provider') {
-    if (role !== 'client' && role !== 'provider') throw new TypeError('Invalid WebSocket role');
-    this.#permission = role === 'client' ? Capabilities.CLIENT : Capabilities.PROVIDER;
+  constructor(role: Role) {
+    if (role !== Role.Client && role !== Role.Provider) throw new TypeError('Invalid WebSocket role');
+    this.#permission = role === Role.Client ? Capabilities.CLIENT : Capabilities.PROVIDER;
     Object.freeze(this);
   }
 

@@ -3,7 +3,7 @@ use std::fmt::Debug;
 use std::rc::Rc;
 
 use duplex_core::{ErrorCode, Role};
-use duplex_transport::{Busy, Observation, OpeningState};
+use duplex_transport::{Busy, HandshakeState, Observation};
 
 use crate::Health;
 
@@ -40,9 +40,9 @@ pub enum ChannelFact {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChannelOccupancy {
-    pub opening_state: Result<OpeningState, Busy>,
+    pub handshake_state: Result<HandshakeState, Busy>,
     pub preconnection_messages: Result<usize, Busy>,
     pub outbound_requests: Result<usize, Busy>,
     pub inbound_requests: Result<usize, Busy>,
-    pub waiting_for_credit: Option<Result<usize, Busy>>,
+    pub awaiting_credit: Option<Result<usize, Busy>>,
 }

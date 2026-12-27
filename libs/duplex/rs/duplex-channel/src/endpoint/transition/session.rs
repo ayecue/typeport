@@ -14,7 +14,7 @@ pub struct SessionProposal {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Commit {
     /// The session was installed. A callback can already have ended it.
-    Installed,
+    Valid,
     /// The attempt ended or was replaced before the commit. Nothing was sent.
     Stale,
     /// The attempt is still current and needs writer capacity.

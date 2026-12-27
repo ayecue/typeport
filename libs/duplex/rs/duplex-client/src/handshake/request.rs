@@ -10,7 +10,7 @@ use super::verification::Verification;
 use crate::VersionRefusal;
 use crate::failure::RefusalDetail;
 
-/// One opening attempt. Every retry sends the same ID and payload.
+/// One handshake attempt. Every retry sends the same ID and payload.
 pub(crate) struct InitRequest<Pr: Protocol> {
     id: u32,
     payload: Vec<u8>,

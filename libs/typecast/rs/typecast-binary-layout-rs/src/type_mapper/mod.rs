@@ -2,7 +2,7 @@ mod analysis;
 mod strings;
 mod validations;
 
-use std::cell::RefCell;
+use std::cell::OnceCell;
 use std::collections::HashSet;
 
 use proc_macro2::TokenStream as TokenStream2;
@@ -33,7 +33,7 @@ pub struct BinaryTypeMapper<'a> {
     validation: RustValidation<'a>,
     import_minors: RustImportMinorBuilder<'a>,
     uses_codec_structs: bool,
-    path_names: RefCell<HashSet<&'a str>>,
+    plain_types: OnceCell<HashSet<&'a str>>,
 }
 
 impl<'a> BinaryTypeMapper<'a> {
@@ -61,7 +61,7 @@ impl<'a> BinaryTypeMapper<'a> {
             validation: RustValidation::new(schema, layout.requirements(), runtime),
             import_minors: RustImportMinorBuilder::new(schema, layout.additions(), runtime),
             uses_codec_structs: false,
-            path_names: RefCell::default(),
+            plain_types: OnceCell::new(),
         }
     }
 

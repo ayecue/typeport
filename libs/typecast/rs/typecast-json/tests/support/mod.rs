@@ -38,5 +38,7 @@ pub mod ruler;
 #[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "screen.generated.rs"]
 pub mod screen;
+pub mod codecs;
+pub mod collision_fixture;
 pub mod reader;
 pub mod values;

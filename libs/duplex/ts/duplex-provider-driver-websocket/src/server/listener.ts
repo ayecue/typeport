@@ -97,7 +97,7 @@ export class WebSocketListener {
     if (request.headers.origin !== undefined && origin !== '*' && request.headers.origin !== origin)
       return this.#reject(socket, 403);
     if (this.#connections.size >= maxConnections) return this.#reject(socket, 503);
-    this.#upgrades.handleUpgrade(request, socket, head, (accepted) => this.#accept(accepted, request));
+    this.#upgrades.handleUpgrade(request, socket, head, (webSocket) => this.#accept(webSocket, request));
   };
 
   #reject(socket: Duplex, status: number): void {

@@ -12,7 +12,9 @@ pub struct DefinitionFixture;
 impl DefinitionFixture {
     #[must_use]
     pub fn resolve_path(name: &str) -> PathBuf {
-        Repository::resolve_duplex().join("fixtures").join(name)
+        Repository::resolve_tests()
+            .join("duplex/fixtures")
+            .join(name)
     }
 
     #[must_use]

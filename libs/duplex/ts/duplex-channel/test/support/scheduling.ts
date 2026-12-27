@@ -1,5 +1,5 @@
-import type { DeliveryStrategy, Offer, Selection } from '@typeport/duplex-strategy';
-import { Snapshots, type DeliveryPolicy } from '@typeport/duplex-strategy-snapshot';
+import { type DeliveryStrategy, type DeliverySubmission, Selection } from '@typeport/duplex-strategy';
+import { SnapshotStrategy, type DeliveryPolicy } from '@typeport/duplex-strategy-snapshot';
 
 import { FixedDeadline } from '../../../duplex-transport/test/support/deadlines.js';
 import { Location, Status } from '../tracking.provider.generated.js';
@@ -8,7 +8,7 @@ import { createTracker } from './tracking.js';
 export async function createSchedule(interval?: number, policy?: DeliveryPolicy) {
   const { transport, driver, scheduler, tracker } = await createTracker();
   const limits = { keys: 3, bytes: 160, updateBytes: 80 };
-  const snapshots = new Snapshots(limits, policy);
+  const snapshots = new SnapshotStrategy(limits, policy);
   const timers = { delays: [] as number[], wakeups: 0 };
   const schedule = scheduler.scheduleTimeout.bind(scheduler);
 
@@ -22,7 +22,11 @@ export async function createSchedule(interval?: number, policy?: DeliveryPolicy)
   };
 
   transport.registerStrategy(snapshots);
-  tracker.bindDelivery(Status, Snapshots, { limits, maxAge: 100, ...(interval === undefined ? {} : { interval }) });
+  tracker.bindDelivery(Status, SnapshotStrategy, {
+    limits,
+    maxAge: 100,
+    ...(interval === undefined ? {} : { interval })
+  });
 
   return { driver, tracker, transport, scheduler, snapshots, timers };
 }
@@ -53,17 +57,17 @@ export class Sequence implements DeliveryStrategy<number, number> {
     return limit;
   }
 
-  offer(offer: Offer): void {
-    offer.store((id) => {
-      this.#frames.push({ id, now: offer.now });
-      this.deadline = offer.now;
+  submit(submission: DeliverySubmission): void {
+    submission.store((id) => {
+      this.#frames.push({ id, now: submission.now });
+      this.deadline = submission.now;
     });
   }
 
   select(include: (handle: symbol) => Selection): void {
     const first = this.#frames[0];
 
-    if (!first || include(first.id) !== 'accepted') return;
+    if (!first || include(first.id) !== Selection.Accepted) return;
     this.#frames.shift();
     this.deadline = this.#frames[0]?.now ?? Infinity;
   }

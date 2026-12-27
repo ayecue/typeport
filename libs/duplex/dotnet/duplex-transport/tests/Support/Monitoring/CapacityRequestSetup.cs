@@ -4,18 +4,18 @@ using Typeport.Duplex.TestSupport;
 
 namespace Typeport.Duplex.Tests;
 
-public abstract class CapacityRequestSetup
+internal sealed class CapacityRequestSetup
 {
-    private protected const long FullQueue = 1 << 24;
+    internal const long FullQueue = 1 << 24;
 
-    private protected readonly Hub hub = new(() => 0);
-    private protected readonly ControlledDriver driver = new() { QueuedBytes = FullQueue };
-    private protected readonly Transport transport;
+    internal readonly Hub hub = new(() => 0);
+    internal readonly ControlledDriver driver = new() { QueuedBytes = FullQueue };
+    internal readonly Transport transport;
 
-    private protected CapacityRequestSetup() =>
+    internal CapacityRequestSetup() =>
         transport = new Transport(hub, driver, options: MonitorSetup.Options);
 
-    private protected void ScheduleWrites(string name, int count, List<string> turns)
+    internal void ScheduleWrites(string name, int count, List<string> turns)
     {
         CapacityWait? wait = null;
         wait = transport.Writer.CreateEndpointWait(
@@ -38,7 +38,7 @@ public abstract class CapacityRequestSetup
         wait.Schedule();
     }
 
-    private protected void AssertRequests(long count, bool isWaiting)
+    internal void AssertRequests(long count, bool isWaiting)
     {
         Assert.True(transport.TryGetMetrics(out var reader));
         var metrics = reader.Read();

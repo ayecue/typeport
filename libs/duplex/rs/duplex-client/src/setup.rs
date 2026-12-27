@@ -38,8 +38,8 @@ impl<P: Peer<Side = ClientSide>, D: Driver, C: Codec> Client<P, D, C> {
         self.registration.weak_channel()
     }
 
-    pub fn subscribe_open(&self, hook: impl Fn(&ConnectionInit) + 'static) -> HookId {
-        self.registration.subscribe_open(hook)
+    pub fn subscribe_handshake(&self, hook: impl Fn(&ConnectionInit) + 'static) -> HookId {
+        self.registration.subscribe_handshake(hook)
     }
 
     pub fn subscribe_ack(&self, hook: impl Fn(&ClientActive<P::Protocol>) + 'static) -> HookId {

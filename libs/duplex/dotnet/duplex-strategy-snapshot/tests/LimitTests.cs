@@ -10,9 +10,9 @@ public class LimitTests
     public void should_reject_invalid_limits(int keys, int bytes, int updateBytes)
     {
         var limits = new SnapshotLimits(keys, bytes, updateBytes);
-        var snapshots = new Snapshots(SnapshotFixture.Limits);
+        var snapshots = new SnapshotStrategy(SnapshotFixture.Limits);
 
-        Assert.Throws<ArgumentOutOfRangeException>("limits", () => new Snapshots(limits));
+        Assert.Throws<ArgumentOutOfRangeException>("limits", () => new SnapshotStrategy(limits));
         Assert.Throws<ArgumentOutOfRangeException>(
             "options",
             () => snapshots.Bind(new object(), new SnapshotOptions(limits, 100))
@@ -33,7 +33,7 @@ public class LimitTests
         int? interval
     )
     {
-        var snapshots = new Snapshots(SnapshotFixture.Limits);
+        var snapshots = new SnapshotStrategy(SnapshotFixture.Limits);
         var limits = new SnapshotLimits(keys, bytes, updateBytes);
 
         Assert.Throws<ArgumentOutOfRangeException>(
@@ -45,7 +45,7 @@ public class LimitTests
     [Fact]
     public void should_bind_an_id_once()
     {
-        var snapshots = new Snapshots(SnapshotFixture.Limits);
+        var snapshots = new SnapshotStrategy(SnapshotFixture.Limits);
         var binding = new object();
 
         Assert.Equal(50, snapshots.Bind(binding, SnapshotFixture.Manual));

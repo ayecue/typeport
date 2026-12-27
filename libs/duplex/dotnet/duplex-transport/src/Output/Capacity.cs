@@ -7,13 +7,13 @@ namespace Typeport.Duplex.Internal.Network;
 internal sealed class TransportCapacity
 {
     private readonly Egress egress;
-    private readonly IQueuingDriver? driver;
+    private readonly IQueuedBytes? driver;
     private readonly TransportPublisher? metrics;
 
     public TransportCapacity(Egress egress, IDriver driver, TransportPublisher? metrics)
     {
         this.egress = egress;
-        this.driver = driver as IQueuingDriver;
+        this.driver = driver as IQueuedBytes;
         this.metrics = metrics;
     }
 

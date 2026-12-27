@@ -1,11 +1,13 @@
-use duplex_protocol::{Flavour, HealthCheckSetting, ProtocolPlan, Role, Status, Symbol};
+use duplex_protocol::{
+    Flavour, HealthCheckSetting, ProtocolPlan, Role, SecurityLevel, Status, Symbol,
+};
 use oxc_ast::ast::{Expression, Statement};
 use oxc_span::SPAN;
 use typecast_binary_layout_ts::BinaryStatementBuilder;
 use typedef_ts::{EnumMember, Ts, TsMetadata};
 
 use super::Module;
-use super::imports::CAPABILITIES;
+use super::imports::{CAPABILITIES, SECURITY_LEVEL};
 use crate::declaration::{HandshakeClass, MessageClass};
 
 impl Module<'_> {
@@ -113,7 +115,13 @@ impl Module<'_> {
         if let Some(security) = protocol.security {
             properties.push((
                 "security",
-                ts.create_string_literal(security.level.keyword()),
+                ts.create_member(
+                    ts.create_id(ts.import_runtime(SECURITY_LEVEL)),
+                    match security.level {
+                        SecurityLevel::Encryption => "Encrypted",
+                        SecurityLevel::Authentication => "Authenticated",
+                    },
+                ),
             ));
             if security.is_signed {
                 properties.push(("signed", ts.create_boolean_literal(true)));

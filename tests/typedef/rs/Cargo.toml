@@ -1,0 +1,14 @@
+[package]
+name = "typeport-tests-typedef"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dev-dependencies]
+typecast-binary.workspace = true
+typecast-core.workspace = true
+typecast-json.workspace = true
+typedef-core.workspace = true
+
+[lints]
+workspace = true

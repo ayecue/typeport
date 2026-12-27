@@ -105,14 +105,7 @@ impl<'a> FrameWrite<'a> {
 
         let writer = self.writer.take().unwrap();
 
-        storage.commit_frame(
-            self.index,
-            route,
-            bundle,
-            writer.len() - self.start,
-            last - self.start,
-        );
-        storage.restore_frame(self.index, writer, self.start);
+        storage.finish_frame(self.index, route, bundle, writer, self.start, last);
 
         Ok(storage.pending_bytes())
     }

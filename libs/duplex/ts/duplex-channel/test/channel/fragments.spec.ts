@@ -38,7 +38,7 @@ describe('fragment lengths', () => {
     [FrameKind.Ping, CONNECTION, U32_MAX],
     [FrameKind.Open, NO_CONNECTION, U32_MAX]
   ])(
-    'should_allocate_for_the_first_fragment_instead_of_the_declared_length (kind %i, connection %i)',
+    'should allocate for the first fragment instead of the declared length (kind %i, connection %i)',
     async (kind, connection, length) => {
       const { driver } = await createConnectedProvider();
       const MAX_FIRST_FRAGMENT_ALLOCATION = 1024;
@@ -53,13 +53,13 @@ describe('fragment lengths', () => {
     }
   );
 
-  it('should_read_a_length_beyond_32_bits', () => {
+  it('should read a length beyond 32 bits', () => {
     const head = FrameReader.readHead(encodeDeclaredFrame(FrameKind.Message, U32_MAX, 1, REQUEST_ID));
 
     expect(head).toEqual({ kind: FrameKind.Message, length: U32_MAX + HEADER_LENGTH, id: REQUEST_ID });
   });
 
-  it('should_reject_a_request_with_the_maximum_declared_length', async () => {
+  it('should reject a request with the maximum declared length', async () => {
     const { driver, calculator } = await createConnectedProvider();
     const frame = encodeDeclaredFrame(FrameKind.Message, U32_MAX, 1, REQUEST_ID);
 
@@ -73,7 +73,7 @@ describe('fragment lengths', () => {
     driver.disconnect();
   });
 
-  it('should_accept_an_open_in_single_byte_fragments_after_a_malformed_one', async () => {
+  it('should accept an open in single byte fragments after a malformed one', async () => {
     const { driver } = await createProvider();
     const malformed = createFragment(encodeDeclaredFrame(FrameKind.Open, U32_MAX, 0), true);
     const batches = [malformed, ...splitIntoFragments(encodeFrame(open()), HEADER_LENGTH)].map((fragment) =>
@@ -90,7 +90,7 @@ describe('fragment lengths', () => {
     driver.disconnect();
   });
 
-  it('should_dispatch_a_notification_in_single_byte_fragments', async () => {
+  it('should dispatch a notification in single byte fragments', async () => {
     const { driver, calculator } = await createConnectedProvider();
     const logger = new Logger();
     const text = 'x'.repeat(1000);

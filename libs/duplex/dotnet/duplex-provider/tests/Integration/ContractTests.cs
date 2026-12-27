@@ -7,17 +7,17 @@ using Typeport.Duplex.TestSupport.Login.Provider;
 
 namespace Typeport.Duplex.Tests.Integration;
 
-public sealed class ContractTests : DecisionSetup
+public sealed class ContractTests
 {
     [Fact]
     public void should_keep_decision_types_and_their_handler_in_provider()
     {
-        Assert.Null(typeof(Router).GetMethod(nameof(IConnectionHandler.DecideAsync)));
+        Assert.Null(typeof(Router).GetMethod(nameof(IConnectionHandler.ValidateAsync)));
         var provider = typeof(ProviderChannel).Assembly;
         Assert.Same(provider, typeof(ProviderRouter).Assembly);
         Assert.Same(provider, typeof(IConnectionHandler).Assembly);
-        Assert.Same(provider, typeof(OpeningDecision).Assembly);
-        Assert.Same(provider, typeof(OpenDecision<,>).Assembly);
+        Assert.Same(provider, typeof(HandshakeValidationOutcome).Assembly);
+        Assert.Same(provider, typeof(HandshakeDecision<,>).Assembly);
         Assert.IsAssignableFrom<IConnectionHandler>(new ServiceRouter());
         Assert.IsNotAssignableFrom<IConnectionHandler>(new CalculatorRouter());
     }
@@ -58,22 +58,26 @@ public sealed class ContractTests : DecisionSetup
     [Fact]
     public void should_bind_the_required_decision_handler_independently_of_the_message_router()
     {
-        Assert.Throws<ArgumentException>(() => new TestChannel(transport, Login.Binding, null));
+        var fixture = new DecisionSetup();
+        Assert.Throws<ArgumentException>(() =>
+            new TestChannel(fixture.transport, Login.Binding, null)
+        );
         var handler = new DecisionRouter
         {
-            OnOpen = (_, _) => new(OpenDecision<Session, Denial>.Accept(new Session("hello"))),
+            OnHandshake = (_, _) =>
+                new(HandshakeDecision<Session, Denial>.Accept(new Session("hello"))),
         };
         Assert.Throws<ArgumentException>(() =>
-            new TestChannel(transport, Calculation.Binding, handler)
+            new TestChannel(fixture.transport, Calculation.Binding, handler)
         );
-        var automatic = new TestChannel(transport, Calculation.Binding, null);
-        hub.RunReadyWork();
-        transport.Receive(FixtureSetup.CreateOpenBatch());
+        var automatic = new TestChannel(fixture.transport, Calculation.Binding, null);
+        fixture.hub.RunReadyWork();
+        fixture.transport.Receive(FixtureSetup.CreateOpenBatch());
         Assert.NotNull(automatic.Connection);
         Assert.Equal(0, handler.OpenCount);
-        var service = new TestChannel(transport, Login.Binding, handler);
-        hub.RunReadyWork();
-        transport.Receive(EncodeOpen());
+        var service = new TestChannel(fixture.transport, Login.Binding, handler);
+        fixture.hub.RunReadyWork();
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
         Assert.NotNull(service.Connection);
         Assert.Equal(1, handler.OpenCount);
     }

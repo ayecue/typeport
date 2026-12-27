@@ -5,18 +5,18 @@ using System.Threading.Tasks;
 
 namespace Typeport.Duplex.Internal.Provider;
 
-internal sealed class HandshakeDecisions
+internal sealed class HandshakeValidationHandler
 {
     private readonly HandshakeType handshake;
     private readonly IConnectionHandler handler;
 
-    public HandshakeDecisions(HandshakeType handshake, IConnectionHandler handler)
+    public HandshakeValidationHandler(HandshakeType handshake, IConnectionHandler handler)
     {
         this.handshake = handshake;
         this.handler = handler;
     }
 
-    public void Decide(AcceptanceCandidate candidate)
+    public void Validate(AcceptanceCandidate candidate)
     {
         var attempt = candidate.Attempt;
         object? payload;
@@ -26,15 +26,15 @@ internal sealed class HandshakeDecisions
         }
         catch (Exception) when (attempt.CanHandleFailure())
         {
-            candidate.Settle(OpenOutcome.CreateFailure(ErrorCode.MalformedMessage));
+            candidate.Settle(HandshakeOutcome.CreateFailure(ErrorCode.MalformedMessage));
             return;
         }
         if (!attempt.IsCurrent())
             return;
-        OpeningDecision? result;
+        HandshakeValidationOutcome? result;
         try
         {
-            var decision = handler.DecideAsync(
+            var decision = handler.ValidateAsync(
                 handshake.Open == null ? default(Unit) : payload,
                 candidate.Cancellation
             );
@@ -58,13 +58,13 @@ internal sealed class HandshakeDecisions
         }
         catch (Exception error) when (attempt.CanHandleFailure())
         {
-            candidate.Settle(OpenOutcome.ConvertError(error));
+            candidate.Settle(HandshakeOutcome.ConvertError(error));
             return;
         }
         candidate.Settle(Resolve(result));
     }
 
-    private static OpenOutcome Resolve(Task<OpeningDecision> task)
+    private static HandshakeOutcome Resolve(Task<HandshakeValidationOutcome> task)
     {
         try
         {
@@ -72,12 +72,16 @@ internal sealed class HandshakeDecisions
         }
         catch (Exception error)
         {
-            return OpenOutcome.ConvertError(error);
+            return HandshakeOutcome.ConvertError(error);
         }
     }
 
-    private static OpenOutcome Resolve(OpeningDecision? result) =>
+    private static HandshakeOutcome Resolve(HandshakeValidationOutcome? result) =>
         result == null
-            ? OpenOutcome.CreateFailure(ErrorCode.HandlerFailure)
-            : new OpenOutcome(result.IsAccepted ? null : ErrorCode.Denial, result.Payload, true);
+            ? HandshakeOutcome.CreateFailure(ErrorCode.HandlerFailure)
+            : new HandshakeOutcome(
+                result.IsAccepted ? null : ErrorCode.Denial,
+                result.Payload,
+                true
+            );
 }

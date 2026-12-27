@@ -9,6 +9,10 @@ use super::Generator;
 use crate::BindingError;
 use crate::protocol::ProtocolBuilder;
 
+#[cfg(test)]
+#[path = "tests/protocol.rs"]
+mod tests;
+
 impl<'a> Generator<'a> {
     pub fn generate_protocol(&self, role: Role) -> Result<TokenStream2, BindingError> {
         let plan = Plan::new(self.major);

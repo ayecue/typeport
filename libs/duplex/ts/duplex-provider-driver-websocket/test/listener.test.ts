@@ -31,7 +31,7 @@ import {
 } from './support/listener.js';
 
 describe('WebSocketListener', () => {
-  it('should_serve_a_browser_client_from_an_allowed_origin', async () => {
+  it('should serve a browser client from an allowed origin', async () => {
     const session = new BrowserSession();
 
     try {
@@ -52,7 +52,7 @@ describe('WebSocketListener', () => {
     }
   });
 
-  it('should_cancel_a_pending_bind_and_reject_repeated_listen', async () => {
+  it('should cancel a pending bind and reject repeated listen', async () => {
     const listener = new WebSocketListener(options);
     const binding = listener.listen(0, '127.0.0.1');
 
@@ -61,7 +61,7 @@ describe('WebSocketListener', () => {
     await expect(listener.listen(0, '127.0.0.1')).rejects.toThrow('disposed');
   });
 
-  it('should_require_valid_host_limits_and_policy', () => {
+  it('should require valid host limits and policy', () => {
     for (const change of [
       { maxPayload: undefined },
       { maxPendingBytes: undefined },
@@ -75,7 +75,7 @@ describe('WebSocketListener', () => {
       expect(() => new WebSocketListener({ ...options, ...change } as WebSocketListenerOptions)).toThrow();
   });
 
-  it('should_validate_path_origin_and_connection_limit_before_configuration', async () => {
+  it('should validate path origin and connection limit before configuration', async () => {
     const dispose = vi.fn();
     const configure = vi.fn(() => ({ dispose }));
     const { listener, url } = await listen({ configure });
@@ -98,7 +98,7 @@ describe('WebSocketListener', () => {
     expect(dispose).toHaveBeenCalledOnce();
   });
 
-  it.each([false, true])('should_exchange_messages_with_native_completion_%s', async (native) => {
+  it.each([false, true])('should exchange messages with native completion %s', async (native) => {
     const dispose = vi.fn();
     let provider: Transport | undefined;
     const { url } = await listen({
@@ -134,7 +134,7 @@ describe('WebSocketListener', () => {
     await vi.waitFor(() => expect(dispose).toHaveBeenCalledOnce());
   });
 
-  it('should_enforce_a_fragmented_message_limit_and_keep_serving_the_external_host', async () => {
+  it('should enforce a fragmented message limit and keep serving the external host', async () => {
     const server = createServer();
     let provider: Transport | undefined;
     const listener = new WebSocketListener({
@@ -166,7 +166,7 @@ describe('WebSocketListener', () => {
     expect(await getRejection(url)).toBe(503);
   });
 
-  it('should_dispose_partial_configuration_and_reuse_the_slot', async () => {
+  it('should dispose partial configuration and reuse the slot', async () => {
     const failure = new Error('registration failed');
     const onError = vi.fn();
     const dispose = vi.fn();
@@ -193,7 +193,7 @@ describe('WebSocketListener', () => {
     await vi.waitFor(() => expect(dispose).toHaveBeenCalledOnce());
   });
 
-  it('should_release_a_scope_returned_after_reentrant_shutdown', async () => {
+  it('should release a scope returned after reentrant shutdown', async () => {
     const dispose = vi.fn();
     const { listener, url } = await listen({
       configure() {
@@ -208,7 +208,7 @@ describe('WebSocketListener', () => {
     expect(dispose).toHaveBeenCalledOnce();
   });
 
-  it('should_reject_an_async_factory_and_release_late_handles', async () => {
+  it('should reject an async factory and release late handles', async () => {
     const dispose = vi.fn();
     const onError = vi.fn();
     const configure = async () => ({ dispose });
@@ -220,7 +220,7 @@ describe('WebSocketListener', () => {
     expect(dispose).toHaveBeenCalledOnce();
   });
 
-  it('should_adopt_an_accepted_socket_once_and_track_mixed_output_on_the_other_end', async () => {
+  it('should adopt an accepted socket once and track mixed output on the other end', async () => {
     const server = new WebSocketServer({ port: 0, host: '127.0.0.1', maxPayload: limits.maxPayload });
 
     onTestFinished(() => void server.close());
@@ -252,7 +252,7 @@ describe('WebSocketListener', () => {
     await vi.waitFor(() => expect(receiver.completeWrite).toHaveBeenCalledExactlyOnceWith(42));
   });
 
-  it('should_secure_both_ends_with_a_snapshot_of_the_transport_options', async () => {
+  it('should secure both ends with a snapshot of the transport options', async () => {
     let provider: Transport | undefined;
     const transport = { security: new Security({ role: SecurityRole.Responder }) };
     const settings = {
@@ -300,7 +300,7 @@ describe('WebSocketListener', () => {
     expect(provider!.endReason).toBe(ErrorCode.Insecure);
   });
 
-  it('should_reject_misplaced_provider_options', () => {
+  it('should reject misplaced provider options', () => {
     const security = new Security({ role: SecurityRole.Responder });
     const Listener = WebSocketListener as unknown as new (...values: unknown[]) => WebSocketListener;
     const adopt = WebSocketProvider.adopt as (...values: unknown[]) => unknown;
@@ -315,7 +315,7 @@ describe('WebSocketListener', () => {
     expect(socket.terminate).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])('should_suspend_reads_only_when_supported_with_native_socket_%s', async (native) => {
+  it.each([false, true])('should suspend reads only when supported with native socket %s', async (native) => {
     const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
 
     onTestFinished(() => void server.close());
@@ -348,7 +348,7 @@ describe('WebSocketListener', () => {
     expect(events).toEqual([1, 2, 3, 'end']);
   });
 
-  it('should_dispose_every_connection_when_scopes_and_the_error_callback_throw', async () => {
+  it('should dispose every connection when scopes and the error callback throw', async () => {
     const transports: Transport[] = [];
     const failures = [new Error('first scope'), new Error('second scope')];
     const callbackFailure = new Error('callback');
@@ -381,7 +381,7 @@ describe('WebSocketListener', () => {
     expect(errors).toEqual([callbackFailure, callbackFailure]);
   });
 
-  it('should_report_the_startup_error_before_a_cleanup_error_and_reuse_the_slot', async () => {
+  it('should report the startup error before a cleanup error and reuse the slot', async () => {
     const startFailure = new Error('start');
     const cleanupFailure = new Error('cleanup');
     const onError = vi.fn(async () => {
@@ -415,7 +415,7 @@ describe('WebSocketListener', () => {
     await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(3));
   });
 
-  it('should_report_an_asynchronous_cleanup_rejection_once', async () => {
+  it('should report an asynchronous cleanup rejection once', async () => {
     const failure = new Error('cleanup');
     const onError = vi.fn();
     const { listener, url } = await listen({ onError, configure: () => ({ dispose: () => Promise.reject(failure) }) });
@@ -425,7 +425,7 @@ describe('WebSocketListener', () => {
     await vi.waitFor(() => expect(onError).toHaveBeenCalledExactlyOnceWith(failure));
   });
 
-  it('should_report_a_rejected_async_factory_once', async () => {
+  it('should report a rejected async factory once', async () => {
     const onError = vi.fn();
     const configure = () => Promise.reject(new Error('late'));
     const { url } = await listen({ configure: configure as unknown as WebSocketListenerOptions['configure'], onError });
@@ -434,7 +434,7 @@ describe('WebSocketListener', () => {
     expect(onError).toHaveBeenCalledExactlyOnceWith(expect.any(TypeError));
   });
 
-  it.each([false, true])('should_report_a_late_disposer_failure_once_with_async_rejection_%s', async (rejects) => {
+  it.each([false, true])('should report a late disposer failure once with async rejection %s', async (rejects) => {
     const failure = new Error('late cleanup');
     const callbackFailure = new Error('callback');
     const onError = vi.fn(() => {
@@ -457,7 +457,7 @@ describe('WebSocketListener', () => {
     expect(errors).toEqual([callbackFailure, callbackFailure]);
   });
 
-  it('should_pass_errors_without_a_callback_to_the_error_handler_of_the_listener', async () => {
+  it('should pass errors without a callback to the error handler of the listener', async () => {
     const failure = new Error('registration failed');
     const { listener, url } = await listen({
       configure() {

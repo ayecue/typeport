@@ -1,4 +1,4 @@
-import type { DeliveryStrategy, Offer, Selection } from '@typeport/duplex-strategy';
+import { type DeliveryStrategy, type DeliverySubmission, Selection } from '@typeport/duplex-strategy';
 
 export class FirstValue implements DeliveryStrategy<number, number> {
   readonly deadline = Infinity;
@@ -16,11 +16,11 @@ export class FirstValue implements DeliveryStrategy<number, number> {
     return limit;
   }
 
-  offer(offer: Offer): void {
-    if (this.#candidate) offer.reject();
-    offer.store((handle) => {
-      if (this.#candidate) offer.reject();
-      this.#candidate = { binding: offer.binding, key: offer.key, handle };
+  submit(submission: DeliverySubmission): void {
+    if (this.#candidate) submission.reject();
+    submission.store((handle) => {
+      if (this.#candidate) submission.reject();
+      this.#candidate = { binding: submission.binding, key: submission.key, handle };
     });
   }
 
@@ -37,7 +37,7 @@ export class FirstValue implements DeliveryStrategy<number, number> {
   }
 
   select(include: (handle: symbol) => Selection): void {
-    if (!this.#candidate || include(this.#candidate.handle) !== 'accepted') return;
+    if (!this.#candidate || include(this.#candidate.handle) !== Selection.Accepted) return;
     this.#candidate = undefined;
     this.#commitCount++;
   }

@@ -44,7 +44,7 @@ public sealed class NoiseSecurity : ITransportSecurity, IBatchOverhead
 
     public bool SignsBatches { get; }
 
-    public int BatchOverhead => NoiseLengths.Tag + (SignsBatches ? Ed25519.SignatureSize : 0);
+    public int BatchOverhead => Noise.TagLength + (SignsBatches ? Ed25519.SignatureSize : 0);
 
     internal byte[]? PublicKey => publicKey;
 

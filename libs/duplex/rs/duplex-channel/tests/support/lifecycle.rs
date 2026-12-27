@@ -9,11 +9,12 @@ use duplex_client::ClientChannel;
 use duplex_core::{Capabilities, ErrorCode, Protocol, Role};
 use duplex_provider::ProviderChannel;
 use duplex_strategy::{
-    Admission, BindingId, Delivery, DeliveryError, FrameId, Offer, Selection, Strategy,
+    BindingId, Delivery, DeliveryError, DeliverySubmission, FrameId, FrameStorage, Selection,
+    Strategy,
 };
 use duplex_test_support::fixtures::calculator_client::{self, User};
 use duplex_test_support::fixtures::calculator_provider::{
-    Add, Calculation, Calculator, Log, LogRef,
+    Add, Calculation, Calculator, Count, Log, LogRef, Phase,
 };
 use duplex_test_support::fixtures::calculator_v2_provider;
 use duplex_test_support::fixtures::migration::{CalculationMigration1, Upgrade};
@@ -488,11 +489,15 @@ macro_rules! reentrant_codec {
 
 reentrant_codec!(
     Add,
+    Count,
+    Phase,
     Log<'static>,
     calculator_client::Add,
     calculator_client::Log<'static>,
     calculator_client::Sum,
     i64,
+    u32,
+    u64,
     (),
     Infallible
 );
@@ -579,7 +584,11 @@ impl Strategy for ReleaseHookStrategy {
 }
 
 impl Delivery for ReleaseHookStrategy {
-    fn offer(&mut self, _: Offer, _: &mut dyn Admission) -> Result<(), DeliveryError> {
+    fn submit(
+        &mut self,
+        _: DeliverySubmission,
+        _: &mut dyn FrameStorage,
+    ) -> Result<(), DeliveryError> {
         Ok(())
     }
 

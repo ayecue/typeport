@@ -59,7 +59,11 @@ export class SampleRotation<Sample> {
   capture(sampleTimeMs: number): Sample[] {
     const samples: Sample[] = [];
 
-    for (let remaining = this.#entries.length; remaining > 0 && samples.length < this.#groupLimit; remaining--) {
+    for (
+      let remainingEntries = this.#entries.length;
+      remainingEntries > 0 && samples.length < this.#groupLimit;
+      remainingEntries--
+    ) {
       if (this.#cursor >= this.#entries.length) this.#cursor = 0;
 
       const entry = this.#entries[this.#cursor++]!;

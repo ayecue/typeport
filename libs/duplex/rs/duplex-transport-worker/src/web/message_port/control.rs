@@ -10,17 +10,17 @@ pub(super) enum PortControl {
 }
 
 impl PortControl {
-    const DISCONNECTED: &str = "duplex:disconnected";
-    const RECEIVED: &str = "duplex:received";
+    const DISCONNECT_TAG: &str = "duplex:disconnected";
+    const RECEIVE_TAG: &str = "duplex:received";
 
     pub(super) fn parse(data: &JsValue) -> Option<Self> {
-        if data == Self::RECEIVED {
+        if data == Self::RECEIVE_TAG {
             return Some(Self::Received);
         }
 
         let control = data.dyn_ref::<js_sys::Array>()?;
 
-        if control.get(0) != Self::DISCONNECTED {
+        if control.get(0) != Self::DISCONNECT_TAG {
             return None;
         }
 
@@ -36,9 +36,9 @@ impl PortControl {
 
     pub(super) fn encode(&self) -> JsValue {
         match self {
-            Self::Received => JsValue::from_str(Self::RECEIVED),
+            Self::Received => JsValue::from_str(Self::RECEIVE_TAG),
             Self::Disconnected(reason) => js_sys::Array::of2(
-                &JsValue::from_str(Self::DISCONNECTED),
+                &JsValue::from_str(Self::DISCONNECT_TAG),
                 &JsValue::from(*reason as u32),
             )
             .into(),

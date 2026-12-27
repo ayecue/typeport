@@ -11,7 +11,7 @@ use duplex_test_support::fixtures::vault_client::Reveal;
 use duplex_test_support::fixtures::vault_provider::Vault;
 use duplex_test_support::fixtures::{calculator_client, login_client};
 use duplex_test_support::frames::{self, Frame, Slice, Version};
-use duplex_transport::wire::ViolationCodec;
+use duplex_transport::codec::ViolationCodec;
 use serde_json::{Value, json};
 use typecast_binary::{Binary, BinaryWriter};
 use typecast_core::Encode;

@@ -103,28 +103,34 @@ export class TurnScheduler implements Scheduler {
 }
 
 /** Fails to schedule the next continuation or task, optionally after running or accepting it. */
+export enum SchedulerOperation {
+  Defer,
+  NextTurn,
+  Timeout
+}
+
 export class FailingScheduler extends TurnScheduler {
   readonly failure = new Error('scheduling failed');
-  failsNext: 'defer' | 'scheduleNextTurn' | 'scheduleTimeout' | undefined;
+  failsNext: SchedulerOperation | undefined;
   prepareFailure: ((task: () => void) => void) | undefined;
 
   override defer(task: () => void): void {
-    this.#tryFail('defer', task);
+    this.#tryFail(SchedulerOperation.Defer, task);
     super.defer(task);
   }
 
   override scheduleNextTurn(task: () => void): void {
-    this.#tryFail('scheduleNextTurn', task);
+    this.#tryFail(SchedulerOperation.NextTurn, task);
     super.scheduleNextTurn(task);
   }
 
   override scheduleTimeout(delay: number, task: () => void): () => void {
-    this.#tryFail('scheduleTimeout', task);
+    this.#tryFail(SchedulerOperation.Timeout, task);
 
     return super.scheduleTimeout(delay, task);
   }
 
-  #tryFail(method: FailingScheduler['failsNext'], task: () => void): void {
+  #tryFail(method: SchedulerOperation, task: () => void): void {
     if (this.failsNext !== method) return;
     this.failsNext = undefined;
     this.prepareFailure?.(task);

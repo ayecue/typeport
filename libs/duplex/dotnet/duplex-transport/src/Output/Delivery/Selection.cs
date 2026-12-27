@@ -28,10 +28,9 @@ internal sealed class DeliverySelection
             if (!strategy.IsReady)
                 continue;
             previousDeadline = strategy.Deadline;
-            SliceRoute? target = null;
+            StrategyBinding? target = null;
             var size = 0;
             var count = 0;
-            var single = false;
             var active = true;
             try
             {
@@ -42,18 +41,28 @@ internal sealed class DeliverySelection
                     if (!storage.TryGet(id, out var frame) || frame.Binding.Strategy != strategy)
                         return Selection.Blocked;
                     var route = frame.Binding.Route;
-                    if (target != null && !target.Value.Equals(route))
+                    // A replacement session can reuse all the numeric route fields during Select.
+                    if (target != null && (target.IsReleased || !target.Route.Equals(route)))
                         return Selection.Blocked;
-                    if (single || (size > 0 && size + frame.Bytes.Length > budget))
+                    if (size > 0 && size + frame.Bytes.Length > budget)
                         return Selection.Full;
-                    if (target == null && getOutput(route) is Outbox output)
+                    if (getOutput(route) is Outbox output)
                     {
-                        frame.OrderedEnd ??= output.Sent + output.Frames.Size - output.UnsentStart;
-                        if (output.NextPieceStart != null || output.Sent < frame.OrderedEnd)
-                            return Selection.Blocked;
-                        single = true;
+                        if (target == null)
+                        {
+                            if (
+                                frame.IsBlockedByOrderedOutput(
+                                    output.OrderedOffset,
+                                    output.OrderedBytes
+                                ) || output.IsDeliveryBlocked
+                            )
+                                return Selection.Blocked;
+                        }
+                        // An ordered write between calls to include ends the contiguous selection.
+                        else if (output.OrderedBytes > 0)
+                            return Selection.Full;
                     }
-                    target = route;
+                    target ??= frame.Binding;
                     size += frame.Bytes.Length;
                     count++;
                     storage.Remove(id);
@@ -69,8 +78,6 @@ internal sealed class DeliverySelection
             finally
             {
                 active = false;
-                if (target != null)
-                    storage.AdvanceBoundary(target.Value, size);
             }
             if (target == null)
                 continue;

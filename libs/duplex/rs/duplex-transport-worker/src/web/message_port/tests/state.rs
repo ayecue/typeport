@@ -188,7 +188,7 @@ fn should_attribute_explicit_synchronous_transfer_error_and_clear_pending_bytes(
     pair.local
         .driver()
         .state()
-        .handle_batch_received(pair.local.driver());
+        .handle_batch_receival(pair.local.driver());
     drop(pair.local);
     assert_eq!(local_log.disconnects(), vec![ErrorCode::ConnectionLoss]);
     assert_eq!(local_log.detach_count(), 1);
@@ -230,7 +230,7 @@ fn should_end_pending_peer_write_when_posting_a_deferred_ack_fails() {
         PortPair::poll_drain(&pair.peer),
         Poll::Ready(Err(Error::ChannelEnd(ErrorCode::ConnectionLoss)))
     );
-    peer.state().handle_batch_received(peer);
+    peer.state().handle_batch_receival(peer);
     local.resume();
     local.handle_end();
     assert_eq!(
@@ -247,12 +247,12 @@ fn should_complete_once_for_receipts_during_post() {
     let state = PortState::default();
     let sink = StubSink::default();
     let result = state.submit(8, 1, &sink, || {
-        state.handle_batch_received(&sink);
-        state.handle_batch_received(&sink);
+        state.handle_batch_receival(&sink);
+        state.handle_batch_receival(&sink);
         assert!(!state.is_writable());
         assert!(matches!(
             state.submit(8, 2, &sink, || panic!("overlapping post")),
-            Submission::Failed(ErrorCode::ConnectionLoss)
+            Submission::Failure(ErrorCode::ConnectionLoss)
         ));
 
         true
@@ -261,13 +261,13 @@ fn should_complete_once_for_receipts_during_post() {
     assert!(matches!(result, Submission::Complete));
     assert!(state.is_writable());
     assert_eq!(state.queued_bytes(), 0);
-    state.handle_batch_received(&sink);
+    state.handle_batch_receival(&sink);
     assert_eq!(sink.completed(), Vec::<u64>::new());
     assert!(matches!(
         state.submit(8, 2, &sink, || true),
         Submission::Pending
     ));
-    state.handle_batch_received(&sink);
+    state.handle_batch_receival(&sink);
     assert_eq!(sink.completed(), vec![2]);
 }
 
@@ -276,14 +276,14 @@ fn should_report_a_post_failure_after_a_synchronous_receipt() {
     let state = PortState::default();
     let sink = StubSink::default();
     let result = state.submit(8, 1, &sink, || {
-        state.handle_batch_received(&sink);
+        state.handle_batch_receival(&sink);
 
         false
     });
 
     assert!(matches!(
         result,
-        Submission::Failed(ErrorCode::ConnectionLoss)
+        Submission::Failure(ErrorCode::ConnectionLoss)
     ));
     assert_eq!(sink.failed_writes(), vec![(1, FailureCategory::Write)]);
     assert_eq!(sink.completed(), Vec::<u64>::new());
@@ -298,7 +298,7 @@ fn should_preserve_peer_shutdown_during_post() {
 
         let result = state.submit(8, 1, &sink, || {
             if acknowledged {
-                state.handle_batch_received(&sink);
+                state.handle_batch_receival(&sink);
             }
 
             state.handle_peer_disconnect(&sink, ErrorCode::Panic);
@@ -308,7 +308,7 @@ fn should_preserve_peer_shutdown_during_post() {
 
         assert!(matches!(
             result,
-            Submission::Failed(ErrorCode::ConnectionLoss)
+            Submission::Failure(ErrorCode::ConnectionLoss)
         ));
         assert_eq!(sink.end_reason(), Some(ErrorCode::Panic));
         assert_eq!(sink.completed(), Vec::<u64>::new());
@@ -360,7 +360,7 @@ fn should_not_fabricate_write_failure_on_peer_disconnect_and_clear_pending_bytes
     pair.local
         .driver()
         .state()
-        .handle_batch_received(pair.local.driver());
+        .handle_batch_receival(pair.local.driver());
     drop(pair.local);
     assert_eq!(local_log.disconnects(), Vec::new());
 }
@@ -380,12 +380,12 @@ fn should_preserve_true_pending_state_for_zero_byte_submission_and_reject_overla
 
     assert!(matches!(
         state.submit(4, 2, &sink, || true),
-        Submission::Failed(ErrorCode::ConnectionLoss)
+        Submission::Failure(ErrorCode::ConnectionLoss)
     ));
     assert_eq!(sink.failed_writes(), Vec::new());
     assert!(!state.is_writable());
 
-    state.handle_batch_received(&sink);
+    state.handle_batch_receival(&sink);
     assert!(state.is_writable());
     assert_eq!(sink.completed(), vec![1]);
 }
@@ -433,7 +433,7 @@ fn should_disconnect_without_ack_when_paused_relay_tears_down() {
         Poll::Ready(Err(Error::ChannelEnd(ErrorCode::ConnectionLoss)))
     );
     assert!(matches!(
-        PortPair::poll_now(local_receiver.receive_pending()),
+        PortPair::poll_now(local_receiver.take_pending()),
         Poll::Ready(Some(_))
     ));
 
@@ -550,21 +550,20 @@ fn should_disconnect_without_processing_or_acking_duplicate_unacknowledged_batch
     assert!(!pair.local.driver().log().listeners_attached());
     assert_eq!(pair.local.driver().log().detach_count(), 1);
 
-    let Poll::Ready(Some(first_pending)) = PortPair::poll_now(local_receiver.receive_pending())
-    else {
+    let Poll::Ready(Some(first_pending)) = PortPair::poll_now(local_receiver.take_pending()) else {
         panic!("expected first relayed batch");
     };
 
     assert_eq!(first_pending.bytes()[8..12], 1u32.to_le_bytes());
     first_pending.acknowledge();
 
-    if let Poll::Ready(Some(batch)) = PortPair::poll_now(local_receiver.receive_pending()) {
+    if let Poll::Ready(Some(batch)) = PortPair::poll_now(local_receiver.take_pending()) {
         assert_ne!(batch.bytes()[8..12], 2u32.to_le_bytes());
         batch.acknowledge();
     }
 
     assert!(matches!(
-        PortPair::poll_now(local_receiver.receive_pending()),
+        PortPair::poll_now(local_receiver.take_pending()),
         Poll::Ready(None)
     ));
 }
@@ -606,7 +605,7 @@ fn should_disconnect_when_complete_write_callback_ends_transport_even_with_pause
     let sink_in_callback = Rc::clone(&sink);
 
     sink.set_on_complete(move |_| state_in_callback.handle_end(sink_in_callback.as_ref()));
-    state.handle_batch_received(sink.as_ref());
+    state.handle_batch_receival(sink.as_ref());
 
     assert!(state.is_writable());
     assert_eq!(state.queued_bytes(), 0);
@@ -688,7 +687,7 @@ fn should_ignore_late_batch_and_late_ack_after_handle_end() {
     let mut received = false;
 
     state.handle_batch(&sink, || received = true);
-    state.handle_batch_received(&sink);
+    state.handle_batch_receival(&sink);
     state.handle_peer_disconnect(&sink, ErrorCode::Panic);
 
     assert!(!received);
@@ -703,7 +702,7 @@ fn should_ignore_stray_acks_while_live() {
     let state = PortState::default();
     let sink = StubSink::default();
 
-    state.handle_batch_received(&sink);
+    state.handle_batch_receival(&sink);
 
     assert_eq!(sink.ack_count(), 0);
     assert_eq!(sink.disconnects(), Vec::new());
@@ -735,7 +734,7 @@ fn should_keep_sibling_transport_and_aliases_unaffected_when_one_transport_ends(
 
     healthy.pump();
 
-    let Poll::Ready(Some(first)) = PortPair::poll_now(healthy_receiver.receive_pending()) else {
+    let Poll::Ready(Some(first)) = PortPair::poll_now(healthy_receiver.take_pending()) else {
         panic!("expected first healthy batch");
     };
 
@@ -781,7 +780,7 @@ fn should_keep_sibling_transport_and_aliases_unaffected_when_one_transport_ends(
             healthy.local.downgrade().receive(follow_up);
         });
 
-    let Poll::Ready(Some(second)) = PortPair::poll_now(healthy_receiver.receive_pending()) else {
+    let Poll::Ready(Some(second)) = PortPair::poll_now(healthy_receiver.take_pending()) else {
         panic!("expected aliased follow-up batch on healthy transport");
     };
 
@@ -801,7 +800,7 @@ fn should_clean_up_when_posting_batch_or_ack_fails() {
 
     assert!(matches!(
         state.submit(16, 1, &sink, || false),
-        Submission::Failed(ErrorCode::ConnectionLoss)
+        Submission::Failure(ErrorCode::ConnectionLoss)
     ));
     assert!(state.is_writable());
     assert_eq!(state.queued_bytes(), 0);
@@ -810,7 +809,7 @@ fn should_clean_up_when_posting_batch_or_ack_fails() {
     assert_eq!(sink.failed_writes(), vec![(1, FailureCategory::Write)]);
     assert!(matches!(
         state.submit(16, 2, &sink, || true),
-        Submission::Failed(ErrorCode::ConnectionLoss)
+        Submission::Failure(ErrorCode::ConnectionLoss)
     ));
     assert_eq!(sink.failed_writes(), vec![(1, FailureCategory::Write)]);
 

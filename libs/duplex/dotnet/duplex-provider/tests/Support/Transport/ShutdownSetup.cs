@@ -3,17 +3,17 @@ using Typeport.Duplex.TestSupport.Calculator.Provider;
 
 namespace Typeport.Duplex.Tests;
 
-public abstract class ShutdownSetup
+internal sealed class ShutdownSetup
 {
-    private protected const long FullBytes = 16 * 1024 * 1024;
+    internal const long FullBytes = 16 * 1024 * 1024;
 
-    private protected readonly ControlledDriver driver = new();
-    private protected readonly Hub hub = new(() => 0);
-    private protected readonly Transport transport;
-    private protected readonly CalculatorChannel channel;
-    private protected readonly List<string> names = [];
+    internal readonly ControlledDriver driver = new();
+    internal readonly Hub hub = new(() => 0);
+    internal readonly Transport transport;
+    internal readonly CalculatorChannel channel;
+    internal readonly List<string> names = [];
 
-    private protected ShutdownSetup()
+    internal ShutdownSetup()
     {
         transport = new Transport(hub, driver);
         channel = new CalculatorChannel(

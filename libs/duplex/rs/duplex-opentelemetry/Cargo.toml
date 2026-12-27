@@ -1,0 +1,36 @@
+[package]
+name = "duplex-opentelemetry"
+description = "OpenTelemetry metrics and request spans for Duplex"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[dependencies]
+duplex-core.workspace = true
+duplex-event-log.workspace = true
+duplex-metrics-channel.workspace = true
+duplex-metrics-transport.workspace = true
+duplex-transport.workspace = true
+opentelemetry = { version = "0.33", default-features = false, features = ["metrics", "trace"] }
+
+[dev-dependencies]
+duplex-channel.workspace = true
+duplex-client.workspace = true
+duplex-client-driver-worker = { workspace = true, features = ["local"] }
+duplex-provider.workspace = true
+duplex-provider-driver-worker = { workspace = true, features = ["local"] }
+duplex-test-support.workspace = true
+duplex-transport-worker = { workspace = true, features = ["local"] }
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["testing"] }
+typecast-stream.workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

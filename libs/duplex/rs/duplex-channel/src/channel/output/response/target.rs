@@ -5,7 +5,6 @@ use duplex_core::{ConnectionId, MessageRequirementTable, Peer};
 use duplex_transport::{Driver, Error};
 
 use super::ResponseSender;
-use crate::channel::dispatch::DeadlineTimer;
 use crate::channel::output::FrameOptions;
 use crate::channel::session::Session;
 use crate::keys::EntryId;
@@ -38,18 +37,13 @@ impl<'a, P: Peer, D: Driver> ResponseSender<'a, P, D> {
             self.exchange
                 .store
                 .streams()
-                .acquire_response_target(id, context, |type_id| {
-                    refresh
-                        .then(|| {
-                            DeadlineTimer::<D>::compute_deadline::<P>(
-                                self.exchange.transport,
-                                self.exchange.settings,
-                                type_id,
-                            )
-                        })
-                        .flatten()
-                })
+                .acquire_response_target(id, context)
         )?;
+
+        if refresh {
+            self.exchange.record_activity(id, type_id)?;
+        }
+
         let target = ResponseTarget {
             exchange_id,
             type_id,

@@ -17,9 +17,11 @@ impl<'a> Ts<'a> {
                     .map_or(name, |(namespace, _)| namespace),
             );
         };
+
         for constant in schema.constants() {
             reserve(&constant.name);
         }
+
         for declaration in schema.types() {
             reserve(&declaration.name);
             // Generated methods inside a namespace also see its variants and enum members.
@@ -41,19 +43,22 @@ impl<'a> Ts<'a> {
         }
     }
 
-    pub fn allocate_name(&self, preferred: &str) -> String {
+    pub fn allocate_name(&self, initial_name: &str) -> String {
         let mut names = self.names.borrow_mut();
-        if names.insert(preferred.to_owned()) {
-            return preferred.to_owned();
+
+        if names.insert(initial_name.to_owned()) {
+            return initial_name.to_owned();
         }
 
-        let base = format!("{}{preferred}", self.alias_prefix);
+        let base = format!("{}{initial_name}", self.alias_prefix);
         let mut candidate = base.clone();
         let mut suffix = 2;
+
         while !names.insert(candidate.clone()) {
             candidate = format!("{base}_{suffix}");
             suffix += 1;
         }
+
         candidate
     }
 
@@ -62,16 +67,16 @@ impl<'a> Ts<'a> {
     pub(crate) fn bind_alias(&self, alias: &str) -> &'a str {
         let mut bindings = self.alias_bindings.borrow_mut();
 
-        if let Some((_, binding)) = bindings.iter().find(|(existing, _)| existing == alias) {
+        if let Some((_, binding)) = bindings.iter().find(|(alias_name, _)| alias_name == alias) {
             return binding;
         }
 
-        let preferred = format!(
+        let initial_name = format!(
             "{}{}",
             self.alias_prefix,
             Name::from_snake(alias).to_pascal()
         );
-        let binding = self.allocate_text(&self.allocate_name(&preferred));
+        let binding = self.allocate_text(&self.allocate_name(&initial_name));
 
         bindings.push((alias.to_owned(), binding));
 

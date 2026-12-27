@@ -18,7 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+    <Content
+      Include="$(Typeport)tests/typecast/termbase/*"
+      LinkBase="Fixtures"
+      CopyToOutputDirectory="PreserveNewest"
+    />
   </ItemGroup>
 
   <ItemGroup>

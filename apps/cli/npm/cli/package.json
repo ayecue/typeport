@@ -17,6 +17,9 @@
   "engines": {
     "node": ">=18"
   },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
   "optionalDependencies": {
     "@typeport/cli-darwin-arm64": "workspace:*",
     "@typeport/cli-darwin-x64": "workspace:*",

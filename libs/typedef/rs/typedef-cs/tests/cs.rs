@@ -15,7 +15,7 @@ fn should_generate_the_declarations_of_the_fixture() {
     let module = SchemaModule::from_schema(
         ModuleName::new("declarations"),
         &schema,
-        "libs/typedef/fixtures/declarations.schema",
+        "tests/typedef/fixtures/declarations.schema",
     );
     let options = CsOptions::default().with_namespace("Typeport.Typedef.Core.Tests.{Name}");
     let files = CsGenerator.generate_schema(&module, &options).unwrap();

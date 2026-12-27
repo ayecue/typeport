@@ -24,10 +24,10 @@ public static class Records
     /// <summary>Omit the sequence for a POST. Both prefixes count against the byte limit.</summary>
     public static int GetCapacity(int available, ulong? sequence = null)
     {
-        var bounded = Math.Clamp(available, 0, MaxLength + LengthEnvelope.Instance.MaxHeaderBytes);
-        var length = bounded - Measure((ulong)bounded);
+        var limit = Math.Clamp(available, 0, MaxLength + LengthEnvelope.Instance.MaxHeaderBytes);
+        var length = limit - Measure((ulong)limit);
         // Removing the prefix may cross a varuint boundary.
-        if (length + 1 + Measure((ulong)(length + 1)) <= bounded)
+        if (length + 1 + Measure((ulong)(length + 1)) <= limit)
             length++;
         return Math.Max(
             0,

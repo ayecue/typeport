@@ -6,7 +6,7 @@ use std::task::{Wake, Waker};
 use duplex_channel::{ChannelFact, ChannelObserver, ChannelObserverFactory, ChannelOccupancy};
 use duplex_core::{ErrorCode, Role};
 use duplex_transport::{
-    CompletionMode, EventKind, EventSink, EventSinkFactory, OpeningState, RouteEvents,
+    CompletionMode, EventKind, EventSink, EventSinkFactory, HandshakeState, RouteEvents,
     TransportEnd, TransportFact, TransportGauges, TransportObserver, TransportObserverFactory,
 };
 
@@ -74,7 +74,7 @@ impl TransportObserverFactory for PanickingCollector {
 
 impl TransportObserver for PanickingCollector {
     fn record(&self, fact: TransportFact) {
-        if fact == TransportFact::WriteFailed {
+        if fact == TransportFact::WriteFailure {
             self.record_call("write failed");
         }
     }
@@ -133,10 +133,10 @@ impl EventSink for PanickingCollector {
 }
 
 impl RouteEvents for PanickingCollector {
-    fn record(&self, _: OpeningState, kind: EventKind) {
+    fn record(&self, _: HandshakeState, kind: EventKind) {
         match kind {
-            EventKind::SessionEnded(_) => self.record_call("session ended"),
-            EventKind::ChannelClosed(_) => self.record_call("channel closed"),
+            EventKind::SessionEnd(_) => self.record_call("session ended"),
+            EventKind::ChannelClosure(_) => self.record_call("channel closed"),
             _ => {}
         }
     }

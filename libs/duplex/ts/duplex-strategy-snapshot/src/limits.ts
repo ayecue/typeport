@@ -32,11 +32,11 @@ export const LimitChecks = {
     return { keys, bytes, updateBytes };
   },
 
-  accepts(shared: SnapshotLimits, { limits, interval, maxAge }: SnapshotOptions): boolean {
+  accepts(strategyLimits: SnapshotLimits, { limits, interval, maxAge }: SnapshotOptions): boolean {
     return (
-      limits.keys <= shared.keys &&
-      limits.bytes <= shared.bytes &&
-      limits.updateBytes <= shared.updateBytes &&
+      limits.keys <= strategyLimits.keys &&
+      limits.bytes <= strategyLimits.bytes &&
+      limits.updateBytes <= strategyLimits.updateBytes &&
       LimitChecks.isPositive(maxAge) &&
       (interval === undefined || LimitChecks.isPositive(interval))
     );

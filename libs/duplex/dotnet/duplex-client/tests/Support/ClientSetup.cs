@@ -8,20 +8,20 @@ using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 
 namespace Typeport.Duplex.Tests;
 
-public abstract class ClientSetup : TransportSetup
+internal class ClientSetup : TransportSetup
 {
-    private protected const long RetryMilliseconds = 10;
-    private protected const long FullQueue = 16 << 20;
+    internal const long RetryMilliseconds = 10;
+    internal const long FullQueue = 16 << 20;
 
-    private protected readonly List<string> events = [];
+    internal readonly List<string> events = [];
 
-    private protected ClientSetup(TransportOptions? options = null)
+    internal ClientSetup(TransportOptions? options = null)
         : base(options) { }
 
-    private protected UserChannel CreateUser(HealthCheck? healthCheck = null) =>
+    internal UserChannel CreateUser(HealthCheck? healthCheck = null) =>
         Observe(new UserChannel(transport, new UserRouter(), CreateOptions(healthCheck)));
 
-    private protected MemberChannel CreateMember(IPayloadCodec? codec = null) =>
+    internal MemberChannel CreateMember(IPayloadCodec? codec = null) =>
         Observe(
             new MemberChannel(
                 transport,
@@ -52,13 +52,10 @@ public abstract class ClientSetup : TransportSetup
         return channel;
     }
 
-    private protected void Receive(
-        ProtocolDefinition protocol,
-        Control control,
-        uint connection = 0
-    ) => transport.Receive(Encode(protocol, control, connection));
+    internal void Receive(ProtocolDefinition protocol, Control control, uint connection = 0) =>
+        transport.Receive(Encode(protocol, control, connection));
 
-    private protected static byte[] Encode(
+    internal static byte[] Encode(
         ProtocolDefinition protocol,
         Control control,
         uint connection = 0
@@ -70,7 +67,7 @@ public abstract class ClientSetup : TransportSetup
             (_, encoder) => encoder.WriteControl(control)
         );
 
-    private protected static Control CreateAck(
+    internal static Control CreateAck(
         ProtocolDefinition protocol,
         byte[]? payload = null,
         ushort? minor = null
@@ -87,13 +84,12 @@ public abstract class ClientSetup : TransportSetup
         };
     }
 
-    private protected static byte[] EncodeSession(string greeting)
+    internal static byte[] EncodeSession(string greeting)
     {
         var writer = new BinaryWriter();
         SessionCodec.Write(writer, new Session(greeting));
         return writer.ToArray();
     }
 
-    private protected int CountOpens() =>
-        driver.ReadFrames().Count(frame => frame.StartsWith("Open("));
+    internal int CountOpens() => driver.ReadFrames().Count(frame => frame.StartsWith("Open("));
 }

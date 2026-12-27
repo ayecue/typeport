@@ -30,7 +30,7 @@ pub struct Bit {
     pub mask: u16,
 }
 
-/// One block per minor that introduced fields, in encoding order.
+/// Consecutive fields introduced in the same minor share a block in encoding order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FieldsPlan<'d> {
     pub blocks: Vec<BlockPlan<'d>>,
@@ -47,6 +47,7 @@ pub struct BlockPlan<'d> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FieldPlan<'d> {
     pub field: &'d Field,
+    /// Zero-based index across all blocks of this plan, including when planning a subset.
     pub position: usize,
     pub ty: TypeShape<'d>,
     pub presence: Presence,

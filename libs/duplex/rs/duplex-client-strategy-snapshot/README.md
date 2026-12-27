@@ -1,17 +1,13 @@
 # duplex-client-strategy-snapshot
 
-Import `SnapshotExt` for explicit client offers. Register `Snapshots` once per
-transport, including when both peers share it. For the tracking protocol:
+After `Ack`, call `sender.register_snapshots(limits)?` once per transport. Bind `Position` on each new [Tracking connection](https://github.com/ayecue/typeport/blob/main/libs/duplex/README.md#delivery):
 
-```rust,ignore
+```rust
+use duplex_client_strategy_snapshot::SnapshotExt;
 let sender = observer.sender()?;
-sender.register_snapshots(limits)?;
 let positions = sender.bind_snapshot::<Position>(options)?;
-positions.offer(&position)?;
-positions.invalidate(7)?;
+positions.submit(&position)?;
 positions.flush()?;
 ```
 
-Flush makes all pending offers on this channel eligible. Ordinary `send` stays
-ordered. `sender()` needs a connected channel. A later connection needs a new sender and
-new bindings.
+Only `submit` replaces pending positions. `flush()` makes all pending keys on the channel eligible. Before removing entity 7, call `positions.invalidate(7)?`.

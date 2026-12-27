@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use duplex_core::Capabilities;
 use duplex_transport::{
-    CompletionMode, Driver, DriverRoles, Scheduler, StartError, Submission, WeakTransport,
+    CompletionMode, Driver, DriverCapabilities, Scheduler, StartError, Submission, WeakTransport,
 };
 use typecast_stream::OutboundRecord;
 
@@ -26,7 +26,9 @@ impl<S: Scheduler, R> MemoryDriver<S, R> {
     }
 }
 
-impl<S: Scheduler, R: DriverRoles<Family = WorkerFamily>> Driver for MemoryDriver<S, R> {
+impl<S: Scheduler, R: DriverCapabilities<TransportKind = WorkerFamily>> Driver
+    for MemoryDriver<S, R>
+{
     type Scheduler = S;
 
     const CAPABILITIES: Capabilities = R::CAPABILITIES.with(Capabilities::PERSISTENT);

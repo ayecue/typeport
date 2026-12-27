@@ -8,7 +8,7 @@ const COMPACT_BYTES: usize = 64 * 1024;
 pub(crate) struct Backlog {
     records: Vec<u8>,
     record_queue: VecDeque<Record>,
-    acknowledged: u64,
+    ackd_idx: u64,
     last_handoff: u64,
     limit: usize,
     is_overloaded: bool,
@@ -25,7 +25,7 @@ impl Backlog {
         Self {
             records: Vec::new(),
             record_queue: VecDeque::new(),
-            acknowledged: 0,
+            ackd_idx: 0,
             last_handoff: 0,
             limit,
             is_overloaded: false,
@@ -62,19 +62,19 @@ impl Backlog {
 
     pub(crate) fn capacity(&self) -> Option<RecordCapacity> {
         let next = self.last_sequence().checked_add(1)?;
-        let retained = self.records.len() - self.head();
+        let retained_bytes = self.records.len() - self.head();
 
         Some(RecordCapacity {
-            available: Records::batch_capacity(next, self.limit - retained),
+            available: Records::batch_capacity(next, self.limit - retained_bytes),
             limit: Records::batch_capacity(next, self.limit),
         })
     }
 
     pub(crate) fn acknowledge(&mut self, sequence: u64) -> bool {
-        let previous = self.acknowledged;
+        let previous = self.ackd_idx;
 
-        while self.acknowledged < sequence && self.record_queue.pop_front().is_some() {
-            self.acknowledged += 1;
+        while self.ackd_idx < sequence && self.record_queue.pop_front().is_some() {
+            self.ackd_idx += 1;
         }
 
         if self.record_queue.is_empty() {
@@ -83,15 +83,15 @@ impl Backlog {
             self.compact();
         }
 
-        self.acknowledged > previous
+        self.ackd_idx > previous
     }
 
     pub(crate) fn has_retained_records(&self) -> bool {
         !self.record_queue.is_empty()
     }
 
-    pub(crate) fn needs_acknowledgement(&self, sequence: u64) -> bool {
-        self.acknowledged < sequence
+    pub(crate) fn requires_ack(&self, sequence: u64) -> bool {
+        self.ackd_idx < sequence
     }
 
     fn compact(&mut self) {
@@ -105,7 +105,7 @@ impl Backlog {
     }
 
     pub(crate) fn last_sequence(&self) -> u64 {
-        self.acknowledged + self.record_queue.len() as u64
+        self.ackd_idx + self.record_queue.len() as u64
     }
 
     pub(crate) fn outstanding_bytes(&self) -> usize {
@@ -156,7 +156,7 @@ impl Backlog {
                 .map_or(self.records.len(), |next| next.start);
 
             visit_record(
-                self.acknowledged + offset as u64 + 1,
+                self.ackd_idx + offset as u64 + 1,
                 &self.records[record.batch_start..end],
             );
         }
@@ -169,7 +169,7 @@ impl Backlog {
             return None;
         }
 
-        Some(usize::try_from(sequence.saturating_sub(self.acknowledged)).unwrap_or(usize::MAX))
+        Some(usize::try_from(sequence.saturating_sub(self.ackd_idx)).unwrap_or(usize::MAX))
     }
 
     fn head(&self) -> usize {

@@ -4,7 +4,7 @@ using Typeport.Duplex.Strategy;
 
 namespace Typeport.Duplex.Internal.Network;
 
-internal sealed class OfferCandidate : IOffer
+internal sealed class SubmissionCandidate : IDeliverySubmission
 {
     private readonly DeliveryRegistry registry;
     private readonly PendingDelivery frame;
@@ -14,7 +14,7 @@ internal sealed class OfferCandidate : IOffer
     private object? previous;
     private bool active;
 
-    public OfferCandidate(
+    public SubmissionCandidate(
         DeliveryRegistry registry,
         PendingDelivery frame,
         MessageType type,
@@ -36,12 +36,12 @@ internal sealed class OfferCandidate : IOffer
 
     public Exception Reject() => ChannelException.CreateRejection(ErrorCode.Overload);
 
-    public Exception Unavailable() => ChannelException.CreateUnavailable();
+    public Exception CreateUnavailable() => ChannelException.CreateUnavailable();
 
     private PendingDelivery? GetPrevious()
     {
         if (!registry.IsBound(frame.Binding, type))
-            throw Unavailable();
+            throw CreateUnavailable();
         if (previous == null)
             return null;
         if (
@@ -49,7 +49,7 @@ internal sealed class OfferCandidate : IOffer
             || old.Binding != frame.Binding
             || old.Key != Key
         )
-            throw Unavailable();
+            throw CreateUnavailable();
         return old;
     }
 
@@ -69,7 +69,7 @@ internal sealed class OfferCandidate : IOffer
     public void Store(Action<object> commit, object? previous = null)
     {
         if (!active)
-            throw Unavailable();
+            throw CreateUnavailable();
         if (commit == null)
             throw new ArgumentNullException(nameof(commit));
         // A capacity query can call back into the strategy before Store returns.
@@ -84,14 +84,14 @@ internal sealed class OfferCandidate : IOffer
         active = true;
         try
         {
-            frame.Binding.Strategy.Offer(this);
+            frame.Binding.Strategy.Submit(this);
         }
         finally
         {
             active = false;
         }
         if (commit == null)
-            throw Unavailable();
+            throw CreateUnavailable();
         Validate();
         var handle = new object();
         commit(handle);

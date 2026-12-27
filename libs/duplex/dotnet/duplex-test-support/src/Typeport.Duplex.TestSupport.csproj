@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Typeport.Duplex.Bench" />
+    <InternalsVisibleTo Include="Typeport.Duplex.TestSupport.Tests" />
     <InternalsVisibleTo Include="Typeport.Duplex.Transport.Tests" />
     <InternalsVisibleTo Include="Typeport.Duplex.Channel.Tests" />
     <InternalsVisibleTo Include="Typeport.Duplex.Transport.Stream.Tests" />
@@ -52,5 +53,6 @@
 
   <ItemGroup>
     <AssemblyMetadata Include="Duplex" Value="$(Typeport)libs/duplex/" />
+    <AssemblyMetadata Include="DuplexTests" Value="$(Typeport)tests/duplex/" />
   </ItemGroup>
 </Project>

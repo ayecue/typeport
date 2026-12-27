@@ -1,5 +1,5 @@
 /** Counts the health checks that pass before the provider replies to the Open. */
-export class OpenRetry {
+export class HandshakeRetry {
   readonly #closeThreshold: number | undefined;
   #missedChecks = 0;
 

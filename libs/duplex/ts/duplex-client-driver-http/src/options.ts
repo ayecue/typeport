@@ -27,7 +27,10 @@ export class HttpSettings {
   readonly maxRecordBytes: number;
 
   constructor(options: HttpOptions) {
-    const mode = Object.hasOwn(DOWNSTREAM_MODES, options.downstream) ? DOWNSTREAM_MODES[options.downstream] : undefined;
+    const mode =
+      typeof options.downstream === 'number' && Object.hasOwn(DOWNSTREAM_MODES, options.downstream)
+        ? DOWNSTREAM_MODES[options.downstream]
+        : undefined;
 
     if (mode === undefined) throw new TypeError(`unknown downstream mode "${options.downstream}"`);
 

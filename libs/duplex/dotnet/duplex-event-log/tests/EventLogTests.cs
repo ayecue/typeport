@@ -17,7 +17,7 @@ public class EventLogTests
         route.RecordDegradation();
 
         var entry = Assert.Single(Read(reader));
-        Assert.Equal(LogEventKind.HealthDegraded, entry.Kind);
+        Assert.Equal(LogEventKind.HealthDegradation, entry.Kind);
         Assert.Equal(2, entry.Session);
         Assert.Equal(7u, entry.Channel);
         Assert.Equal(1, entry.Sequence);
@@ -59,13 +59,13 @@ public class EventLogTests
         var (sink, reader) = Create(LogSeverity.Information);
         var route = sink.CreateRoute(1, Role.Provider);
         sink.BeginEnd(ErrorCode.ConnectionLoss, FailureCategory.Read);
-        route.RecordClose(ErrorCode.ConnectionLoss, OpeningState.Listening, isLocal: false);
+        route.RecordClose(ErrorCode.ConnectionLoss, HandshakeState.Idle, isLocal: false);
         sink.FinishEnd();
 
         route.RecordActivation(ProtocolVersion, ProtocolVersion);
 
         Assert.Equal(
-            [LogEventKind.ChannelClosed, LogEventKind.TransportEnded],
+            [LogEventKind.ChannelClosure, LogEventKind.TransportEnd],
             Read(reader).Select(entry => entry.Kind)
         );
         Assert.Equal(FailureCategory.Read, reader.Failure);

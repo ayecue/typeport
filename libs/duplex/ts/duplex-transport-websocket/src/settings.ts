@@ -6,7 +6,7 @@ const TRANSPORT_KEYS = Object.keys({
   security: true,
   scheduler: true,
   metrics: true,
-  logging: true
+  logger: true
 } satisfies Record<keyof TransportOptions, true>);
 const CONNECTION_KEYS = ['maxPayload', 'maxPendingBytes', 'transport'];
 
@@ -17,7 +17,7 @@ export interface WebSocketConnectionOptions extends WebSocketOptions, MisplacedO
 }
 
 export class TransportSettings {
-  /** Copies the transport options. A misplaced key throws, because ignoring one could leave a connection unsecured. */
+  /** Copies the transport options. A misplaced key throws, because ignoring one could result in an unsecured connection. */
   static read(options: WebSocketConnectionOptions): TransportOptions {
     TransportSettings.#rejectKeys('options', options, TRANSPORT_KEYS);
 
@@ -25,9 +25,9 @@ export class TransportSettings {
 
     TransportSettings.#rejectKeys('options.transport', transport, CONNECTION_KEYS);
 
-    const { security, scheduler, metrics, logging } = transport;
+    const { security, scheduler, metrics, logger } = transport;
 
-    return Object.freeze({ security, scheduler, metrics, logging });
+    return Object.freeze({ security, scheduler, metrics, logger });
   }
 
   static #rejectKeys(name: string, options: object, keys: readonly string[]): void {

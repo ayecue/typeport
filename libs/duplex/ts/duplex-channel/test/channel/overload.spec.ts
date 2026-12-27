@@ -58,7 +58,7 @@ beforeEach(() => {
 afterEach(restoreMocksAndTimers);
 
 describe('a channel over an overloaded transport', () => {
-  it('should_complete_drain_on_request_withdrawal', async () => {
+  it('should complete drain on request withdrawal', async () => {
     const { driver, transport, scheduler } = createMemoryTransport();
     const user = new client.UserChannel(transport, NO_CHECKS);
     const controller = new AbortController();
@@ -87,7 +87,7 @@ describe('a channel over an overloaded transport', () => {
     await drain;
   });
 
-  it('should_resume_notifications_after_request_cancellation', async () => {
+  it('should resume notifications after request cancellation', async () => {
     const { driver, calculator } = await createConnectedProvider();
     const logger = new Logger();
 
@@ -101,7 +101,7 @@ describe('a channel over an overloaded transport', () => {
     driver.disconnect();
   });
 
-  it('should_send_open_once_when_capacity_changes', async () => {
+  it('should send open once when capacity changes', async () => {
     const driver = new MemoryDriver();
     const user = new client.UserChannel(startTransport(driver), NO_CHECKS);
 
@@ -116,7 +116,7 @@ describe('a channel over an overloaded transport', () => {
     }
   });
 
-  it('should_send_the_final_close_when_capacity_changes', async () => {
+  it('should send the final close when capacity changes', async () => {
     const { driver, user } = await createConnectedClient();
 
     try {
@@ -129,7 +129,7 @@ describe('a channel over an overloaded transport', () => {
     }
   });
 
-  it('should_ignore_a_repeat_during_the_refusal_capacity_check', async () => {
+  it('should ignore a repeat during the refusal capacity check', async () => {
     const { driver, calculator } = await createProvider();
     const request = open();
 
@@ -155,7 +155,7 @@ describe('a channel over an overloaded transport', () => {
     }
   });
 
-  it('should_retry_version_refusal_once_for_repeated_open_frames', async () => {
+  it('should retry version refusal once for repeated open frames', async () => {
     const { driver } = await createProvider();
     const request = open();
 
@@ -176,7 +176,7 @@ describe('a channel over an overloaded transport', () => {
     driver.disconnect();
   });
 
-  it('should_retry_only_listen_after_remote_close', async () => {
+  it('should retry only listen after remote close', async () => {
     const { scheduler, driver } = await createConnectedProvider();
     const timers = vi.spyOn(scheduler, 'scheduleTimeout');
 
@@ -194,7 +194,7 @@ describe('a channel over an overloaded transport', () => {
     driver.disconnect();
   });
 
-  it('should_cancel_the_pending_retry_when_listen_triggers_open', async () => {
+  it('should cancel the pending retry when listen triggers open', async () => {
     const { driver, transport, scheduler } = createMemoryTransport();
     const timers = vi.spyOn(scheduler, 'scheduleTimeout');
 
@@ -213,7 +213,7 @@ describe('a channel over an overloaded transport', () => {
     driver.disconnect();
   });
 
-  it('should_cancel_handshake_retries_on_local_close', async () => {
+  it('should cancel handshake retries on local close', async () => {
     const { driver, transport, scheduler } = createMemoryTransport();
     const timers = vi.spyOn(scheduler, 'scheduleTimeout');
 
@@ -231,7 +231,7 @@ describe('a channel over an overloaded transport', () => {
     driver.disconnect();
   });
 
-  it('should_include_deferred_responses_in_drain', async () => {
+  it('should include deferred responses in drain', async () => {
     const { driver, transport, calculator } = await createConnectedProvider();
     let respond!: (value: bigint) => void;
     const result = new Promise<bigint>((resolve) => {
@@ -261,7 +261,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([addResponse()]);
   });
 
-  it('should_count_cancelled_requests_until_dispatch', async () => {
+  it('should count cancelled requests until dispatch', async () => {
     const { driver, calculator } = await createConnectedProvider({ ...NO_CHECKS, limits: { readyItems: 2 } });
 
     calculator.use(new Adder());
@@ -281,7 +281,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([{ ...addResponse(), id: 3 }]);
   });
 
-  it('should_bound_notifications_behind_a_stalled_request', async () => {
+  it('should bound notifications behind a stalled request', async () => {
     const { driver, calculator, transport } = await createConnectedProvider(
       { ...NO_CHECKS, limits: { readyItems: 2 } },
       { metrics: collectTransportMetrics }
@@ -302,7 +302,7 @@ describe('a channel over an overloaded transport', () => {
     expect(metrics.read().readyDispatchWork).toBe(0);
   });
 
-  it('should_allow_concurrent_response_middleware', async () => {
+  it('should allow concurrent response middleware', async () => {
     const { driver, calculator } = await createConnectedProvider();
     let release!: () => void;
     const blocked = new Promise<void>((resolve) => {
@@ -330,7 +330,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([addResponse()]);
   });
 
-  it('should_release_response_builders_without_retry_timers', async () => {
+  it('should release response builders without retry timers', async () => {
     const { scheduler, driver, calculator } = await createConnectedProvider();
     const retry = vi.spyOn(scheduler, 'scheduleTimeout');
     let built = 0;
@@ -354,7 +354,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toHaveLength(100);
   });
 
-  it('should_dispatch_prior_notifications_and_cancel_unstarted_requests_before_id_reuse', async () => {
+  it('should dispatch prior notifications and cancel unstarted requests before ID reuse', async () => {
     const { scheduler, driver, calculator } = await createConnectedProvider();
     const logger = new Logger();
     let now = 0;
@@ -376,7 +376,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([addResponse()]);
   });
 
-  it('should_isolate_duplicate_open_reassembly', async () => {
+  it('should isolate duplicate open reassembly', async () => {
     const { driver, calculator } = await createConnectedProvider();
     const logger = new Logger();
     const notification = encodeFrame(logFrame('in progress'));
@@ -405,7 +405,7 @@ describe('a channel over an overloaded transport', () => {
     expect(logger.loggedTexts).toEqual(['in progress']);
   });
 
-  it('should_ignore_oversized_duplicate_requests', async () => {
+  it('should ignore oversized duplicate requests', async () => {
     const { driver, calculator } = await createConnectedProvider({ ...NO_CHECKS, maxMessage: 64 });
 
     calculator.use(new Adder());
@@ -419,7 +419,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([addResponse()]);
   });
 
-  it('should_ignore_oversized_frames_for_other_connections', async () => {
+  it('should ignore oversized frames for other connections', async () => {
     const { driver, user } = await createConnectedClient({ ...NO_CHECKS, maxMessage: 64 });
     const reply = user.send(new client.Add({ a: 1n, b: 2n }));
 
@@ -444,7 +444,7 @@ describe('a channel over an overloaded transport', () => {
   });
 
   it.each([FrameKind.ResponseEnd, FrameKind.Failure] as const)(
-    'should_release_the_exchange_after_oversized_final_response_frame_%s',
+    'should release the exchange after oversized final response frame %s',
     async (kind) => {
       const { driver, user } = await createConnectedClient({
         ...NO_CHECKS,
@@ -485,7 +485,7 @@ describe('a channel over an overloaded transport', () => {
     }
   );
 
-  it('should_defer_connection_acceptance_under_load', async () => {
+  it('should defer connection acceptance under load', async () => {
     const { driver, calculator } = await createProvider();
     const acceptedIds: number[] = [];
 
@@ -507,7 +507,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([ack(), createProgressFrame(0)]);
   });
 
-  it('should_preserve_notification_order_after_overload', async () => {
+  it('should preserve notification order after overload', async () => {
     const { driver, calculator } = await createStalledProvider(200);
     const indexes = Array.from({ length: 10 }, (_, index) => index);
 
@@ -530,7 +530,7 @@ describe('a channel over an overloaded transport', () => {
     ]);
   });
 
-  it('should_resume_queued_requests_after_overload', async () => {
+  it('should resume queued requests after overload', async () => {
     const { driver, calculator } = await createStalledProvider(1);
 
     calculator.send(createProgress('notification 0'));
@@ -549,7 +549,7 @@ describe('a channel over an overloaded transport', () => {
     await expect(confirmation).rejects.toEqual(ChannelError.createChannelEnd(ErrorCode.ClosedChannel));
   });
 
-  it('should_skip_queued_notifications_above_the_message_limit', async () => {
+  it('should skip queued notifications above the message limit', async () => {
     const { driver, calculator } = await createProvider({ ...NO_CHECKS, maxMessage: 1024 });
 
     calculator.send(createProgress('notification 0'));
@@ -561,7 +561,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([ack(), createProgressFrame(0), createProgressFrame(1)]);
   });
 
-  it('should_discard_queued_notifications_on_channel_close', async () => {
+  it('should discard queued notifications on channel close', async () => {
     const { driver, calculator } = await createStalledProvider(1);
 
     calculator.send(createProgress('notification 0'));
@@ -581,7 +581,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([ack(), createProgressFrame(1)]);
   });
 
-  it('should_queue_messages_until_ack', async () => {
+  it('should queue messages until ack', async () => {
     const { driver, calculator } = await createProvider();
 
     driver.queuedBytes = MAX_BUFFERED_BYTES;
@@ -595,7 +595,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([ack(), createProgressFrame(0), createProgressFrame(1)]);
   });
 
-  it('should_grant_initial_credit_after_overload', async () => {
+  it('should grant initial credit after overload', async () => {
     const driver = new StalledDriver();
     const user = new client.UserChannel(startTransport(driver), STREAM_OPTIONS);
 
@@ -619,7 +619,7 @@ describe('a channel over an overloaded transport', () => {
     stream.cancel();
   });
 
-  it('should_resume_credit_replenishment', async () => {
+  it('should resume credit replenishment', async () => {
     const { driver, user } = await createConnectedClient(STREAM_OPTIONS);
     const stream = user.send(new client.Count({ to: WINDOW }));
     const items: number[] = [];
@@ -645,7 +645,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toContainEqual(createCreditFrame(WINDOW / 2));
   });
 
-  it.each(['direct', 'deferred'])('should_skip_a_%s_cancellation_once_the_peer_responds', async (mode) => {
+  it.each(['direct', 'deferred'])('should skip a %s cancellation once the peer responds', async (mode) => {
     const { driver, user } = await createConnectedClient();
     const controller = new AbortController();
     const sum = user.send(new client.Add({ a: 1n, b: 2n }), { signal: controller.signal });
@@ -668,7 +668,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([]);
   });
 
-  it('should_skip_response_credit_when_the_capacity_check_ends_the_stream', async () => {
+  it('should skip response credit when the capacity check ends the stream', async () => {
     const { driver, user } = await createConnectedClient(STREAM_OPTIONS);
     const stream = user.send(new client.Count({ to: WINDOW }));
 
@@ -696,7 +696,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([]);
   });
 
-  it('should_retry_request_cancellation_after_overload', async () => {
+  it('should retry request cancellation after overload', async () => {
     const { driver, user } = await createConnectedClient();
     const controller = new AbortController();
     const sum = user.send(new client.Add({ a: 1n, b: 2n }), { signal: controller.signal });
@@ -717,7 +717,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([{ kind: FrameKind.Cancel, id: 0 }, logFrame('log')]);
   });
 
-  it.each([false, true])('should_defer_response_construction_with_cancellation_%s', async (cancelled) => {
+  it.each([false, true])('should defer response construction with cancellation %s', async (cancelled) => {
     const { driver, calculator } = await createConnectedProvider();
     const build = vi.fn(() => 3n);
     const recordStart = vi.fn();
@@ -743,7 +743,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([addResponse()]);
   });
 
-  it('should_defer_synchronous_handlers_under_backpressure', async () => {
+  it('should defer synchronous handlers under backpressure', async () => {
     const { driver, calculator } = await createConnectedProvider();
 
     const adder = new Adder();
@@ -766,7 +766,7 @@ describe('a channel over an overloaded transport', () => {
     expect(calls).toHaveBeenCalledTimes(1);
   });
 
-  it('should_limit_deferred_rejections', async () => {
+  it('should limit deferred rejections', async () => {
     const { driver, calculator } = await createConnectedProvider({ ...NO_CHECKS, limits: { readyItems: 2 } });
 
     calculator.use(new Adder());
@@ -787,7 +787,7 @@ describe('a channel over an overloaded transport', () => {
     ]);
   });
 
-  it('should_close_the_channel_on_rejection_overflow', async () => {
+  it('should close the channel on rejection overflow', async () => {
     const { driver, calculator } = await createConnectedProvider({ ...NO_CHECKS, limits: { readyItems: 2 } });
 
     calculator.use(new Adder());
@@ -799,7 +799,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.Close, reason: ErrorCode.Overload }]);
   });
 
-  it.each([false, true])('should_close_when_a_rejection_exceeds_the_frame_limit (stall: %s)', async (stalled) => {
+  it.each([false, true])('should close when a rejection exceeds the frame limit (stall: %s)', async (stalled) => {
     const { driver, calculator } = await createConnectedProvider({ ...NO_CHECKS, maxMessage: 1 });
 
     if (stalled) driver.queuedBytes = MAX_BUFFERED_BYTES;
@@ -814,7 +814,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([{ kind: FrameKind.Close, reason: ErrorCode.Overload }]);
   });
 
-  it('should_reject_requests_with_a_zero_ready_item_limit', async () => {
+  it('should reject requests with a zero ready item limit', async () => {
     const { driver } = await createConnectedProvider({ ...NO_CHECKS, limits: { readyItems: 0 } });
 
     driver.deliver(Role.Provider, CONNECTION, addFrame(0, 1n, 2n));
@@ -823,7 +823,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.Failure, id: 0, code: ErrorCode.Overload }]);
   });
 
-  it('should_defer_credit_only_for_active_streams', async () => {
+  it('should defer credit only for active streams', async () => {
     const endedIds = [1, 2, 3, 4, 5];
     const { driver, calculator } = await createConnectedProvider({
       ...STREAM_OPTIONS,
@@ -853,7 +853,7 @@ describe('a channel over an overloaded transport', () => {
   it.each([
     [999, ErrorCode.Cancellation],
     [1000, ErrorCode.Timeout]
-  ] as const)('should_reject_once_on_cancellation_after_%i_ms_under_overload', async (elapsed, code) => {
+  ] as const)('should reject once on cancellation after %i ms under overload', async (elapsed, code) => {
     const { driver, calculator } = await createConnectedProvider(STREAM_OPTIONS);
     const summer = new DeferredSummer();
 
@@ -870,7 +870,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.Failure, id: 0, code }]);
   });
 
-  it('should_skip_a_handler_if_the_initial_credit_check_cancels_the_request', async () => {
+  it('should skip a handler if the initial credit check cancels the request', async () => {
     const { driver, calculator } = await createConnectedProvider(STREAM_OPTIONS);
     const summer = new DeferredSummer();
 
@@ -890,7 +890,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([{ kind: FrameKind.MessageCredit, id: 0, count: WINDOW - 1 }]);
   });
 
-  it('should_discard_credit_on_sender_cancellation', async () => {
+  it('should discard credit on sender cancellation', async () => {
     const { driver, calculator } = await createConnectedProvider(STREAM_OPTIONS);
 
     calculator.use(new Counter());
@@ -905,7 +905,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.Failure, id: 0, code: ErrorCode.Cancellation }]);
   });
 
-  it('should_discard_unread_stream_credit_on_completion', async () => {
+  it('should discard unread stream credit on completion', async () => {
     const { driver, calculator } = await createConnectedProvider(STREAM_OPTIONS);
 
     calculator.use(new DeferredSummer());
@@ -920,7 +920,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([]);
   });
 
-  it('should_discard_credit_before_rejection', async () => {
+  it('should discard credit before rejection', async () => {
     const { driver, calculator } = await createConnectedProvider(STREAM_OPTIONS);
 
     calculator.use(new Counter());
@@ -934,7 +934,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.Failure, id: 0, code: ErrorCode.Cancellation }]);
   });
 
-  it('should_discard_credit_before_responding', async () => {
+  it('should discard credit before responding', async () => {
     const { driver, calculator } = await createConnectedProvider(STREAM_OPTIONS);
     const summer = new DeferredSummer();
 
@@ -949,7 +949,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.ResponseEnd, id: 0 }]);
   });
 
-  it('should_discard_credit_on_response_cancellation', async () => {
+  it('should discard credit on response cancellation', async () => {
     const { driver, user } = await createConnectedClient(STREAM_OPTIONS);
 
     driver.queuedBytes = MAX_BUFFERED_BYTES - 1;
@@ -974,7 +974,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([{ kind: FrameKind.Cancel, id: 0 }]);
   });
 
-  it('should_skip_credit_for_completed_inputs', async () => {
+  it('should skip credit for completed inputs', async () => {
     const { driver, calculator } = await createConnectedProvider(STREAM_OPTIONS);
 
     calculator.use(new DeferredSummer());
@@ -987,7 +987,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toEqual([]);
   });
 
-  it('should_skip_credit_for_reads_after_stream_completion', async () => {
+  it('should skip credit for reads after stream completion', async () => {
     const { driver, calculator } = await createConnectedProvider({ ...NO_CHECKS, streamWindow: 2 });
 
     calculator.use(new Counter());
@@ -1000,7 +1000,7 @@ describe('a channel over an overloaded transport', () => {
     expect(takeFrames(driver)).toMatchObject([{ kind: FrameKind.ResponseEnd, id: 0 }]);
   });
 
-  it('should_drop_ping_and_complete_close_under_overload', async () => {
+  it('should drop ping and complete close under overload', async () => {
     const { driver, user } = await createConnectedClient(HEALTH_CHECK);
     const closeReasons: ErrorCode[] = [];
 

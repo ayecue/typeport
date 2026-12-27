@@ -1,6 +1,6 @@
-import type { Offer } from '@typeport/duplex-strategy';
+import type { DeliverySubmission } from '@typeport/duplex-strategy';
 import type { SnapshotOptions } from '../limits.js';
-import type { StorableProposal, Update } from '../policy.js';
+import { ProposalKind, type StorableProposal, type Update } from '../policy.js';
 import type { Slot } from './slot.js';
 
 export class Binding {
@@ -10,7 +10,7 @@ export class Binding {
 
   constructor(readonly options: SnapshotOptions) {}
 
-  describe({ key, bytes, now }: Offer, slot: Slot | undefined): Update {
+  describe({ key, bytes, now }: DeliverySubmission, slot: Slot | undefined): Update {
     const { maxAge, interval } = this.options;
 
     return { key, bytes, now, maxAge, interval, deadline: this.deadline, previous: slot?.describe() };
@@ -20,7 +20,11 @@ export class Binding {
     const { expires } = proposal;
     const deadline = this.getProposedDeadline(proposal);
 
-    if (slot ? proposal.kind !== 'replace' || proposal.handle !== slot.handle : proposal.kind !== 'insert')
+    if (
+      slot
+        ? proposal.kind !== ProposalKind.Replace || proposal.handle !== slot.handle
+        : proposal.kind !== ProposalKind.Insert
+    )
       return false;
 
     return (
@@ -34,10 +38,10 @@ export class Binding {
   }
 
   getProposedDeadline(proposal: StorableProposal): number {
-    return proposal.kind === 'insert' ? proposal.deadline : this.deadline;
+    return proposal.kind === ProposalKind.Insert ? proposal.deadline : this.deadline;
   }
 
-  hasRoom(slot: Slot | undefined, bytes: number): boolean {
+  fitsLimits(slot: Slot | undefined, bytes: number): boolean {
     const { limits } = this.options;
 
     return (

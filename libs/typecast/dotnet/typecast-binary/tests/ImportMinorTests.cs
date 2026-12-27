@@ -8,7 +8,7 @@ namespace Typeport.Typecast.Binary.Tests;
 public class ImportMinorTests
 {
     [Fact]
-    public void ShouldWriteAndReadTheImportedTypesAtTheMinorOfTheirSchemaThatTheMinorImports()
+    public void should_write_and_read_the_imported_types_at_the_minor_of_their_schema_that_the_minor_imports()
     {
         var gauge = new Gauge(
             new Ruler(3, 7),

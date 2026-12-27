@@ -3,17 +3,17 @@ using Typeport.Duplex.TestSupport.Login.Provider;
 
 namespace Typeport.Duplex.Tests;
 
-internal sealed class DecisionSource(OpenDecision<Session, Denial> acceptance)
-    : IValueTaskSource<OpenDecision<Session, Denial>>
+internal sealed class DecisionSource(HandshakeDecision<Session, Denial> acceptance)
+    : IValueTaskSource<HandshakeDecision<Session, Denial>>
 {
-    private ManualResetValueTaskSourceCore<OpenDecision<Session, Denial>> source;
+    private ManualResetValueTaskSourceCore<HandshakeDecision<Session, Denial>> source;
     public int Consumptions { get; private set; }
 
-    public ValueTask<OpenDecision<Session, Denial>> GetDecision() => new(this, source.Version);
+    public ValueTask<HandshakeDecision<Session, Denial>> GetDecision() => new(this, source.Version);
 
     public void Complete() => source.SetResult(acceptance);
 
-    public OpenDecision<Session, Denial> GetResult(short token)
+    public HandshakeDecision<Session, Denial> GetResult(short token)
     {
         Consumptions++;
         return source.GetResult(token);

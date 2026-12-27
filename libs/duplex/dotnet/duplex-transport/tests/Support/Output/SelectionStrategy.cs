@@ -5,7 +5,7 @@ namespace Typeport.Duplex.Tests;
 internal sealed class SelectionStrategy : IDeliveryStrategy<int>
 {
     private object? handle;
-    public Action<IOffer>? OnOffer { get; set; }
+    public Action<IDeliverySubmission>? OnSubmit { get; set; }
     public object? Pending => handle;
     public int Accepted { get; private set; }
     public Exception? Failure { get; set; }
@@ -14,12 +14,12 @@ internal sealed class SelectionStrategy : IDeliveryStrategy<int>
 
     public int Bind(object binding, int limit) => limit;
 
-    public void Offer(IOffer offer)
+    public void Submit(IDeliverySubmission submission)
     {
-        if (OnOffer != null)
-            OnOffer(offer);
+        if (OnSubmit != null)
+            OnSubmit(submission);
         else
-            offer.Store(Commit, handle);
+            submission.Store(Commit, handle);
     }
 
     public void Commit(object next) => handle = next;

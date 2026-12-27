@@ -7,7 +7,7 @@ import { Channel, Release, ReleaseTag } from '../releases.generated.js';
 import { Length, Unit } from '../units.generated.js';
 
 describe('a protocol importing a schema', () => {
-  it('should_encode_imported_types_at_the_schema_minor_selected_by_the_protocol', () => {
+  it('should encode imported types at the schema minor selected by the protocol', () => {
     const normalize = new Normalize({ length: new Length({ value: 3, unit: Unit.Inch, precision: 2 }) });
     const writer = new BinaryWriter();
 
@@ -22,7 +22,7 @@ describe('a protocol importing a schema', () => {
     expect(writer.minor).toBe(0);
   });
 
-  it('should_decode_types_from_aliased_schema_imports', () => {
+  it('should decode types from aliased schema imports', () => {
     const notification = new InstallationStatus({
       installation: new Installation({
         tag: new ReleaseTag.Exact({ name: 'hook/v2.0.0' }),
@@ -38,7 +38,7 @@ describe('a protocol importing a schema', () => {
     expect(notification.installation.channel).toBe(Channel.Stable);
   });
 
-  it('should_decode_union_variants_with_imported_union_fields', () => {
+  it('should decode union variants with imported union fields', () => {
     const change = new HookChange.Install({ tag: new ReleaseTag.Exact({ name: 'hook/v2.0.0' }) });
     const writer = new BinaryWriter();
 

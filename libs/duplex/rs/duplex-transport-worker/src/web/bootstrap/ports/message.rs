@@ -1,7 +1,7 @@
 use wasm_bindgen::JsCast;
 use web_sys::{MessageEvent, MessagePort};
 
-use super::BootstrapPorts;
+use super::BootstrapPortTable;
 use crate::web::bootstrap::error::InvalidBootstrap;
 use crate::web::message_port::OwnedPort;
 
@@ -40,16 +40,16 @@ impl BootstrapMessage {
     /// Takes ownership of the ports. No other bootstrap listener sees the message.
     pub(in crate::web::bootstrap) fn claim(
         self,
-    ) -> Option<Result<BootstrapPorts, InvalidBootstrap>> {
+    ) -> Option<Result<BootstrapPortTable, InvalidBootstrap>> {
         self.event.stop_immediate_propagation();
 
-        let mut transferred = self.ports.into_iter();
-        let main = OwnedPort::new(transferred.next()?);
-        let mut ports = Vec::<OwnedPort>::with_capacity(transferred.len());
+        let mut port_iter = self.ports.into_iter();
+        let main = OwnedPort::new(port_iter.next()?);
+        let mut ports = Vec::<OwnedPort>::with_capacity(port_iter.len());
         let mut duplicate = false;
 
         // A custom message target can repeat a port. Close each distinct port once on failure.
-        for port in transferred {
+        for port in port_iter {
             if main.port() == &port || ports.iter().any(|other| other.port() == &port) {
                 duplicate = true;
             } else {
@@ -61,6 +61,6 @@ impl BootstrapMessage {
             return Some(Err(InvalidBootstrap::DuplicatePort));
         }
 
-        Some(BootstrapPorts::new(main, &self.channels, ports))
+        Some(BootstrapPortTable::new(main, &self.channels, ports))
     }
 }

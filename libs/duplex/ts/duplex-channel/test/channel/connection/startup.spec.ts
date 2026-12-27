@@ -1,6 +1,6 @@
 import { Relay } from '@typeport/duplex-relay';
 import { startTransport } from '../../support/transport.js';
-import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
+import { SampleState, collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FrameKind } from '@typeport/duplex-core/wire';
@@ -37,7 +37,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('a channel whose startup fails', () => {
-  it('should_end_the_session_of_an_early_open_when_defer_throws', async () => {
+  it('should end the session of an early open when defer throws', async () => {
     const driver = new ReentrantDriver();
     const scheduler = new RuntimeScheduler();
     const transport = startTransport(driver, { scheduler, metrics: collectTransportMetrics });
@@ -67,7 +67,7 @@ describe('a channel whose startup fails', () => {
     recovered.close();
   });
 
-  it('should_end_the_session_of_an_early_open_when_every_defer_throws', () => {
+  it('should end the session of an early open when every defer throws', () => {
     const scheduler = new RuntimeScheduler();
     const driver = new ReentrantDriver();
     const transport = startTransport(driver, { scheduler, metrics: collectTransportMetrics });
@@ -86,7 +86,7 @@ describe('a channel whose startup fails', () => {
     expect(driver.subscriptionCount).toBe(0);
   });
 
-  it('should_end_the_session_of_an_early_open_when_the_driver_fails_to_become_active', () => {
+  it('should end the session of an early open when the driver fails to become active', () => {
     const driver = new IdleDriver();
     const transport = startTransport(driver, { metrics: collectTransportMetrics });
 
@@ -103,7 +103,7 @@ describe('a channel whose startup fails', () => {
     expect(driver.subscriptionCount).toBe(1);
   });
 
-  it('should_finish_an_early_session_close_after_capacity_returns_when_startup_fails', async () => {
+  it('should finish an early session close after capacity returns when startup fails', async () => {
     const driver = new IdleDriver();
     const transport = startTransport(driver, { metrics: collectTransportMetrics });
     const metrics = getTransportMetrics(transport)!;
@@ -134,7 +134,7 @@ describe('a channel whose startup fails', () => {
     replacement.close();
   });
 
-  it('should_end_the_transport_when_driver_open_throws_after_an_early_open', () => {
+  it('should end the transport when driver open throws after an early open', () => {
     const driver = new ReentrantDriver();
     const transport = startTransport(driver, { metrics: collectTransportMetrics });
 
@@ -145,12 +145,12 @@ describe('a channel whose startup fails', () => {
 
     expect(() => new provider.CalculatorChannel(transport, NO_CHECKS)).toThrow('open failed');
     expect(transport.endReason).toBe(ErrorCode.ConnectionLoss);
-    expect(getTransportMetrics(transport)!.read().state).toBe('ended');
+    expect(getTransportMetrics(transport)!.read().state).toBe(SampleState.End);
     driver.handleOpen = undefined;
     expect(startTransport(driver).endReason).toBeUndefined();
   });
 
-  it('should_close_the_channel_when_the_interval_fails_to_start', async () => {
+  it('should close the channel when the interval fails to start', async () => {
     const scheduler = new RuntimeScheduler();
     const driver = new MemoryDriver();
     const failure = new Error('interval failed');
@@ -170,7 +170,7 @@ describe('a channel whose startup fails', () => {
 });
 
 describe('an endpoint attached while the subscription changes', () => {
-  it('should_keep_a_nested_sibling_subscribed_after_the_first_channel_closes', async () => {
+  it('should keep a nested sibling subscribed after the first channel closes', async () => {
     const driver = new ReentrantDriver();
     const transport = startTransport(driver);
     let sibling!: provider.CalculatorChannel;
@@ -194,7 +194,7 @@ describe('an endpoint attached while the subscription changes', () => {
     sibling.close();
   });
 
-  it('should_close_a_nested_sibling_when_driver_open_throws', async () => {
+  it('should close a nested sibling when driver open throws', async () => {
     const driver = new ReentrantDriver();
     const transport = startTransport(driver);
     let sibling!: login.ServiceChannel;
@@ -209,7 +209,7 @@ describe('an endpoint attached while the subscription changes', () => {
     expect(() => startTransport(driver)).not.toThrow();
   });
 
-  it('should_subscribe_again_for_a_sibling_attached_while_the_subscription_closes', async () => {
+  it('should subscribe again for a sibling attached while the subscription closes', async () => {
     const driver = new ReentrantDriver();
     const transport = startTransport(driver);
     const calculator = new provider.CalculatorChannel(transport, NO_CHECKS);
@@ -229,7 +229,7 @@ describe('an endpoint attached while the subscription changes', () => {
     sibling!.close();
   });
 
-  it('should_leave_the_driver_idle_when_the_channel_closes_while_the_driver_becomes_active', () => {
+  it('should leave the driver idle when the channel closes while the driver becomes active', () => {
     const driver = new IdleDriver();
     const transport = startTransport(driver);
 
@@ -247,7 +247,7 @@ describe('an endpoint attached while the subscription changes', () => {
 });
 
 describe('a relay whose startup fails', () => {
-  it('should_close_the_connection_and_resume_reading', () => {
+  it('should close the connection and resume reading', () => {
     const driver = new IdleDriver();
     const transport = startTransport(driver, { metrics: collectTransportMetrics });
     const resume = vi.spyOn(driver, 'resume');
@@ -272,7 +272,7 @@ describe('a relay whose startup fails', () => {
 });
 
 describe('a scheduler that runs an interval synchronously', () => {
-  it('should_cancel_the_interval_once_when_its_first_task_closes_the_channel', async () => {
+  it('should cancel the interval once when its first task closes the channel', async () => {
     const scheduler = new SynchronousIntervalScheduler();
     const driver = new MemoryDriver();
     const user = new client.UserChannel(startTransport(driver, { scheduler }), HEALTH_CHECK);
@@ -286,7 +286,7 @@ describe('a scheduler that runs an interval synchronously', () => {
     expect(driver.isOpen).toBe(false);
   });
 
-  it('should_leave_no_timer_running_when_the_channel_closes_before_the_interval_returns', async () => {
+  it('should leave no timer running when the channel closes before the interval returns', async () => {
     vi.useFakeTimers();
 
     const scheduler = new RuntimeScheduler();
@@ -305,7 +305,7 @@ describe('a scheduler that runs an interval synchronously', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('should_cancel_the_interval_once_when_the_channel_closes_later', async () => {
+  it('should cancel the interval once when the channel closes later', async () => {
     const scheduler = new SynchronousIntervalScheduler();
     const driver = new MemoryDriver();
     const user = new client.UserChannel(startTransport(driver, { scheduler }), HEALTH_CHECK);

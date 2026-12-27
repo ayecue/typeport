@@ -19,3 +19,7 @@ impl Options {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/options.rs"]
+mod tests;

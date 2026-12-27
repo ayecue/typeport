@@ -4,7 +4,7 @@ import type { Transport } from "@typeport/duplex-transport";
 import { Router, type NextHandler, type RouteContext, type RouteResult } from "@typeport/duplex-channel";
 import { ProviderChannel, type ProviderOptions } from "@typeport/duplex-provider";
 import { BinaryReader, BinaryWriter } from "@typeport/typecast-binary";
-import { type Tag, BODY, type FieldMetadata, type MemberMetadata } from "@typeport/typedef-core";
+import { ValueKind, type Tag, BODY, type FieldMetadata, type MemberMetadata } from "@typeport/typedef-core";
 import { GENERATED_CODE_1_0 as DUPLEX_CORE_1_0 } from "@typeport/duplex-core";
 import { GENERATED_CODE_1_0 as DUPLEX_TRANSPORT_1_0 } from "@typeport/duplex-transport";
 import { GENERATED_CODE_1_0 as DUPLEX_CHANNEL_1_0 } from "@typeport/duplex-channel";
@@ -27,7 +27,7 @@ export class Position {
   static readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "across",
     property: "across",
-    type: { kind: "number" },
+    type: { kind: ValueKind.Number },
     tags: [{
       name: "alias",
       value: "x"
@@ -35,7 +35,7 @@ export class Position {
   }, {
     name: "down",
     property: "down",
-    type: { kind: "number" },
+    type: { kind: ValueKind.Number },
     tags: [{
       name: "alias",
       value: "y"
@@ -106,7 +106,7 @@ export namespace Shape {
     static readonly fields: ReadonlyArray<FieldMetadata> = [{
       name: "value",
       property: "value",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: []
     }];
     protected readonly [BODY]: Shape.Circle.Fields;
@@ -137,12 +137,12 @@ export namespace Shape {
     static readonly fields: ReadonlyArray<FieldMetadata> = [{
       name: "width",
       property: "width",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: [{ name: "recipient" }]
     }, {
       name: "height",
       property: "height",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: []
     }];
     protected readonly [BODY]: Shape.Box.Fields;
@@ -261,7 +261,7 @@ export class Reading extends Message<SensorPeer.Probe, Reading.Fields> {
     {
       name: "value",
       property: "value",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: [
         {
           name: "alias",
@@ -280,7 +280,7 @@ export class Reading extends Message<SensorPeer.Probe, Reading.Fields> {
     {
       name: "station",
       property: "station",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: [{ name: "recipient" }, {
         name: "offset",
         value: -3n
@@ -290,8 +290,8 @@ export class Reading extends Message<SensorPeer.Probe, Reading.Fields> {
       name: "labels",
       property: "labels",
       type: {
-        kind: "list",
-        item: { kind: "string" }
+        kind: ValueKind.List,
+        item: { kind: ValueKind.String }
       },
       tags: [{
         name: "sorted",
@@ -302,7 +302,7 @@ export class Reading extends Message<SensorPeer.Probe, Reading.Fields> {
       name: "position",
       property: "position",
       type: {
-        kind: "struct",
+        kind: ValueKind.Struct,
         resolve: () => Position
       },
       tags: []
@@ -311,7 +311,7 @@ export class Reading extends Message<SensorPeer.Probe, Reading.Fields> {
       name: "shape",
       property: "shape",
       type: {
-        kind: "union",
+        kind: ValueKind.Union,
         resolve: () => Shape
       },
       tags: []
@@ -320,7 +320,7 @@ export class Reading extends Message<SensorPeer.Probe, Reading.Fields> {
       name: "unit",
       property: "unit",
       type: {
-        kind: "enumeration",
+        kind: ValueKind.Enumeration,
         resolve: () => Unit
       },
       tags: []
@@ -328,7 +328,7 @@ export class Reading extends Message<SensorPeer.Probe, Reading.Fields> {
     {
       name: "note",
       property: "note",
-      type: { kind: "string" },
+      type: { kind: ValueKind.String },
       tags: []
     }
   ];
@@ -432,7 +432,7 @@ export class Calibrate extends Message<SensorPeer.Station, Calibrate.Fields> {
   static override readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "probe",
     property: "probe",
-    type: { kind: "number" },
+    type: { kind: ValueKind.Number },
     tags: [{ name: "recipient" }]
   }];
   get probe(): number {

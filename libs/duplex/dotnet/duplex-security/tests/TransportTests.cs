@@ -55,15 +55,15 @@ public class TransportTests : SecureTransportSetup
         driver.Receiver.Receive(client.Seal(FixtureSetup.CreateOpenBatch(Tracking.Definition)));
         hub.RunReadyWork();
         var limits = new SnapshotLimits(4, 240, 60);
-        var snapshots = transport.RegisterStrategy(new Snapshots(limits));
-        var binding = ProviderSnapshots.Bind<Status>(
+        var snapshots = transport.RegisterStrategy(new SnapshotStrategy(limits));
+        var binding = ProviderSnapshotBinder.Bind<Status>(
             tracker,
             Status.MessageType,
             new SnapshotOptions(limits, 10_000)
         );
         tracker.Send(new Notice("initial"));
         for (uint key = 0; key < 4; key++)
-            binding.Offer(new Status("update", key));
+            binding.Submit(new Status("update", key));
         binding.Flush();
         for (var i = 0; i < 8; i++)
         {

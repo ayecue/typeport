@@ -11,7 +11,7 @@ import { ContextRegistry, type EndpointAttachment } from '../context.js';
 import { InboundAliasTable } from '../input/aliases.js';
 import type { WriteReceipt } from '../output/submission/receipt.js';
 import type { TransportWriter } from '../output/writer.js';
-import { ForwardBatch, type RelayActivity } from './batch.js';
+import { RelayActivityKind, ForwardBatch, type RelayActivity } from './batch.js';
 
 export interface RelayTarget {
   close(reason: ErrorCode): void;
@@ -77,7 +77,7 @@ export class RelayRegistration {
     }
   };
 
-  constructor(transport: Transport, channel: number, role: Role, bundle: Bundle = Bundle.COMMON) {
+  constructor(transport: Transport, channel: number, localRole: Role, bundle: Bundle = Bundle.COMMON) {
     const { writer, reserve } = ContextRegistry.get(transport);
     const key = Bundle.getId(bundle);
 
@@ -86,10 +86,10 @@ export class RelayRegistration {
     this.#transport = transport;
     this.#writer = writer;
     this.#channel = channel;
-    this.#role = role;
+    this.#role = localRole;
     writer.requireWriteCompletion();
     if (transport.endReason !== undefined) throw ChannelError.createChannelEnd(transport.endReason);
-    this.#attachment = reserve(channel, role, this.#endpoint);
+    this.#attachment = reserve(channel, localRole, this.#endpoint);
   }
 
   start(listener: RelayListener): void {
@@ -126,12 +126,12 @@ export class RelayRegistration {
     const previous = this.#target;
 
     for (const { kind, connection } of activity) {
-      if (kind === 'close') {
+      if (kind === RelayActivityKind.Close) {
         if (this.#target?.connection === connection) this.#target = undefined;
         continue;
       }
 
-      if (kind === 'route' && this.#target) continue;
+      if (kind === RelayActivityKind.Route && this.#target) continue;
 
       const registration = this;
       const target = Object.freeze({
@@ -161,12 +161,12 @@ export class RelayRegistration {
     const resume = () => {
       if (this.#resume !== resume) return;
       this.#resume = undefined;
-      this.#transport.resumeReading();
+      this.#transport.resume();
     };
 
     this.#resume = resume;
     try {
-      this.#transport.pauseReading();
+      this.#transport.pause();
       if (this.#resume !== resume) return;
       this.#updateTarget(activity);
       if (this.#resume === resume) listener.receive(bytes, resume);
@@ -212,30 +212,30 @@ export class RelayRegistration {
   }
 
   #tryWrite(): void {
-    const pending = this.#pending;
+    const write = this.#pending;
 
-    if (pending === undefined || this.#probing || this.#detached) return;
+    if (write === undefined || this.#probing || this.#detached) return;
 
     let admitted: boolean;
 
     this.#probing = true;
     try {
       admitted =
-        pending instanceof ForwardBatch
-          ? this.#writer.canForward(this.#endpoint, pending.size, () => this.#pending === pending)
+        write instanceof ForwardBatch
+          ? this.#writer.canForward(this.#endpoint, write.size, () => this.#pending === write)
           : this.#writer.hasCapacity;
     } finally {
       this.#probing = false;
     }
 
-    if (this.#pending !== pending) return;
+    if (this.#pending !== write) return;
     if (!admitted) return this.#writer.requestCapacity();
 
-    const committed =
-      pending instanceof ForwardBatch ? pending.write(this.#writer, this.#bundle) : this.#writeClose(pending);
+    const requiresTracking =
+      write instanceof ForwardBatch ? write.write(this.#writer, this.#bundle) : this.#writeClose(write);
 
     this.#pending = undefined;
-    if (!committed) return this.#complete();
+    if (!requiresTracking) return this.#complete();
 
     const receipt = {
       peer: Route.getPeerKey({ from: this.#role, channel: this.#channel, connection: undefined }),

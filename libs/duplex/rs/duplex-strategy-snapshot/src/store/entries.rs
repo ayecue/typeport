@@ -1,16 +1,19 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use duplex_strategy::{Admission, BindingId, DeliveryError, FrameId, Offer, Selection};
+use duplex_strategy::{
+    BindingId, DeliveryError, DeliverySubmission, FrameId, FrameStorage, Selection,
+};
 use rustc_hash::FxHashMap;
 
 use super::binding::Binding;
+use super::deadlines::DeadlineIndex;
 use super::slot::Slot;
 use crate::limits::{SnapshotLimits, SnapshotOptions};
 use crate::policy::{Proposal, Update};
 use crate::stats::SnapshotStats;
 
-/// The pending values in the order in which their keys were first offered.
+/// The pending values in the order in which their keys were first submitted.
 #[derive(Default)]
 pub(crate) struct Store {
     bindings: FxHashMap<BindingId, Binding>,
@@ -18,6 +21,7 @@ pub(crate) struct Store {
     sequence: u64,
     stats: SnapshotStats,
     deadline: Option<Duration>,
+    deadlines: Option<DeadlineIndex>,
     ready: bool,
 }
 
@@ -42,23 +46,23 @@ impl Store {
         self.bindings.insert(id, Binding::new(options));
     }
 
-    pub(crate) fn describe(&self, offer: Offer) -> Option<Update> {
-        let binding = self.bindings.get(&offer.binding)?;
+    pub(crate) fn describe(&self, submission: DeliverySubmission) -> Option<Update> {
+        let binding = self.bindings.get(&submission.binding)?;
         let previous = binding
             .keys
-            .get(&offer.key)
-            .and_then(|position| self.slots[position].describe(offer.now));
+            .get(&submission.key)
+            .and_then(|position| self.slots[position].describe(submission.now));
 
-        Some(binding.describe(offer, previous))
+        Some(binding.describe(submission, previous))
     }
 
-    pub(crate) fn admit(
+    pub(crate) fn apply(
         &mut self,
         id: BindingId,
         update: &Update,
         proposal: Proposal,
         limits: SnapshotLimits,
-        admission: &mut dyn Admission,
+        storage: &mut dyn FrameStorage,
     ) -> Result<(), DeliveryError> {
         let binding = self
             .bindings
@@ -85,37 +89,47 @@ impl Store {
             .checked_add(1)
             .ok_or(DeliveryError::Overload)?;
 
-        let revision = admission.store(update.previous.map(|previous| previous.handle))?;
+        let revision = storage.store(update.previous.map(|previous| previous.handle))?;
 
         if let Some(position) = position {
-            self.slots
-                .get_mut(&position)
-                .unwrap()
-                .replace(revision, update.bytes, expires);
+            let slot = self.slots.get_mut(&position).unwrap();
+
+            slot.replace(revision, update.bytes, expires);
+            if let Some(index) = &mut self.deadlines {
+                index.update(slot.leaf, binding.next_deadline(expires));
+            }
+
             self.stats.replaced += 1;
         } else {
-            binding.keys.insert(update.key, self.sequence);
-            self.slots.insert(
-                self.sequence,
-                Slot {
-                    revision,
-                    binding: id,
-                    key: update.key,
-                    bytes: update.bytes,
-                    expires,
-                    eligible: false,
-                },
-            );
+            let mut slot = Slot {
+                revision,
+                binding: id,
+                key: update.key,
+                bytes: update.bytes,
+                expires,
+                eligible: false,
+                leaf: 0,
+            };
+
             if let Proposal::Insert { deadline, .. } = proposal {
                 binding.deadline = deadline;
             }
+
+            if let Some(index) = &mut self.deadlines
+                && !index.insert(&mut slot, binding.next_deadline(expires))
+            {
+                self.deadlines = None;
+            }
+
+            binding.keys.insert(update.key, self.sequence);
+            self.slots.insert(self.sequence, slot);
         }
 
         binding.bytes = binding_bytes;
         self.stats.pending_bytes = total_bytes;
         self.stats.pending_keys = self.slots.len();
 
-        let due = binding.deadline.map_or(expires, |tick| tick.min(expires));
+        let due = binding.next_deadline(expires);
 
         self.deadline = Some(self.deadline.map_or(due, |time| time.min(due)));
 
@@ -127,13 +141,13 @@ impl Store {
             return;
         }
 
-        let expired: Vec<_> = self
+        let positions: Vec<_> = self
             .slots
             .iter()
             .filter_map(|(&position, slot)| (slot.expires <= now).then_some(position))
             .collect();
 
-        for position in expired {
+        for position in positions {
             discard(self.remove(position).revision);
             self.stats.expired += 1;
         }
@@ -178,26 +192,50 @@ impl Store {
     }
 
     pub(crate) fn select(&mut self, include: &mut dyn FnMut(FrameId) -> Selection) {
-        let mut selected = Vec::new();
+        let mut positions = Vec::new();
 
         for (&position, slot) in &self.slots {
             if slot.eligible {
                 match include(slot.revision) {
-                    Selection::Accepted => selected.push(position),
+                    Selection::Accepted => positions.push(position),
                     Selection::Blocked => {}
                     Selection::Full => break,
                 }
             }
         }
 
-        if !selected.is_empty() {
-            for position in selected {
-                self.remove(position);
-                self.stats.committed += 1;
+        let count = positions.len();
+
+        if count == 0 {
+            return;
+        }
+
+        for position in positions {
+            let slot = self.remove(position);
+
+            if let Some(index) = &mut self.deadlines {
+                index.remove_eligible(&slot);
             }
 
-            self.refresh();
+            self.stats.committed += 1;
         }
+
+        // Competing ordered traffic can limit every selection to one frame.
+        // Full batches need no index, and selection always follows key order.
+        if self.slots.is_empty() || (self.deadlines.is_none() && count > 1) {
+            self.refresh();
+
+            return;
+        }
+
+        let index = self.deadlines.get_or_insert_with(|| {
+            DeadlineIndex::build(self.slots.values_mut(), |slot| {
+                self.bindings[&slot.binding].next_deadline(slot.expires)
+            })
+        });
+
+        self.ready = index.is_ready();
+        self.deadline = Some(index.earliest());
     }
 
     fn remove(&mut self, position: u64) -> Slot {
@@ -217,6 +255,7 @@ impl Store {
     }
 
     fn refresh(&mut self) {
+        self.deadlines = None;
         self.ready = self.slots.values().any(|slot| slot.eligible);
         self.deadline = self
             .slots

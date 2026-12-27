@@ -7,7 +7,7 @@ import { NO_CHECKS, settle } from '../support/channel.js';
 import { prepareHandshake, REPLY, START } from '../support/transport/handshake.js';
 
 describe('security handshake record capacity', () => {
-  it('should_wait_for_a_notification_and_drain_the_first_record_before_the_peer_replies', async () => {
+  it('should wait for a notification and drain the first record before the peer replies', async () => {
     const { owner, driver, scheduler, capacity, session } = prepareHandshake();
 
     vi.spyOn(driver, 'notifiesCapacity', 'get').mockReturnValue(true);
@@ -31,7 +31,7 @@ describe('security handshake record capacity', () => {
     owner.dispose();
   });
 
-  it('should_poll_for_the_reply_after_tracked_completion_and_activate_only_after_submission', async () => {
+  it('should poll for the reply after tracked completion and activate only after submission', async () => {
     const { owner, driver, scheduler, capacity, session } = prepareHandshake();
     const submit = driver.submit.bind(driver);
 
@@ -73,7 +73,7 @@ describe('security handshake record capacity', () => {
     owner.dispose();
   });
 
-  it('should_submit_an_oversized_handshake_once_for_driver_rejection', async () => {
+  it('should submit an oversized handshake once for driver rejection', async () => {
     const { owner, driver, scheduler, capacity } = prepareHandshake();
     const submit = vi.spyOn(driver, 'submit').mockReturnValue(Submission.fail(ErrorCode.Overload));
 
@@ -87,7 +87,7 @@ describe('security handshake record capacity', () => {
     await expect(owner.transport.drain()).rejects.toMatchObject({ code: ErrorCode.Overload });
   });
 
-  it('should_ignore_a_stale_capacity_read_when_a_nested_resume_reuses_the_buffer_for_a_reply', () => {
+  it('should ignore a stale capacity read when a nested resume reuses the buffer for a reply', () => {
     const { owner, driver, scheduler, capacity, readCapacity, session } = prepareHandshake();
 
     capacity.available = START.length;
@@ -109,7 +109,7 @@ describe('security handshake record capacity', () => {
     owner.dispose();
   });
 
-  it('should_cancel_the_capacity_timer_and_reject_drain_on_disconnect_during_a_probe', async () => {
+  it('should cancel the capacity timer and reject drain on disconnect during a probe', async () => {
     const { owner, driver, scheduler, capacity, readCapacity } = prepareHandshake();
 
     owner.start();
@@ -128,7 +128,7 @@ describe('security handshake record capacity', () => {
     await expect(wait).rejects.toMatchObject({ code: ErrorCode.ConnectionLoss });
   });
 
-  it('should_cancel_a_stale_timer_when_the_notification_check_resumes_the_handshake', () => {
+  it('should cancel a stale timer when the notification check resumes the handshake', () => {
     const { owner, driver, scheduler, capacity } = prepareHandshake();
 
     vi.spyOn(driver, 'notifiesCapacity', 'get').mockImplementationOnce(() => {
@@ -143,7 +143,7 @@ describe('security handshake record capacity', () => {
     owner.dispose();
   });
 
-  it('should_end_the_transport_when_a_capacity_probe_throws_during_drain', async () => {
+  it('should end the transport when a capacity probe throws during drain', async () => {
     const { owner, driver, scheduler, readCapacity } = prepareHandshake();
 
     owner.start();

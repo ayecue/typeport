@@ -24,7 +24,9 @@ fn should_stay_healthy_while_a_handler_thread_blocks() {
 
         assert_eq!(line_receiver.recv().await.as_deref(), Some("block"));
 
-        health_checks.check_recovery().await;
+        health_checks
+            .verify_recoveries_beyond_close_threshold()
+            .await;
 
         assert!(channel.connection().is_some(), "the connection stays open");
 

@@ -6,7 +6,7 @@ use duplex_core::{ErrorCode, Role};
 use duplex_provider::Provider;
 use duplex_provider_strategy::{Delivery as _, Sender as _};
 use duplex_provider_strategy_snapshot::SnapshotExt as _;
-use duplex_strategy_snapshot::{SnapshotLimits, Snapshots};
+use duplex_strategy_snapshot::{SnapshotLimits, SnapshotStrategy};
 use duplex_test_support::fixtures::tracking_client::{self, Observer, Position};
 use duplex_test_support::fixtures::tracking_provider::{Notice, Status, Tracker};
 use duplex_test_support::{Memory, Recorder};
@@ -79,8 +79,8 @@ fn should_reject_a_send_when_validation_retires_the_session() {
 #[test]
 fn should_match_the_trace_in_both_directions_on_one_transport() {
     let turns: serde_json::Value = serde_json::from_str(include_str!(concat!(
-        env!("DUPLEX"),
-        "/fixtures/delivery.json"
+        env!("TYPEPORT_TESTS"),
+        "/duplex/fixtures/delivery.json"
     )))
     .unwrap();
     let (observer, tracker, queue) = Memory::create_connected_pair::<Observer, Tracker>();
@@ -118,19 +118,19 @@ fn should_match_the_trace_in_both_directions_on_one_transport() {
     let statuses = server
         .bind_snapshot::<Status>(DeliveryFixture::MANUAL)
         .unwrap();
-    let offer = |pairs: &serde_json::Value| {
+    let submit = |pairs: &serde_json::Value| {
         for pair in pairs.as_array().unwrap() {
             let entity_id = serde_json::from_value(pair[0].clone()).unwrap();
             let text = pair[1].to_string();
 
             positions
-                .offer(&Position {
+                .submit(&Position {
                     entity_id,
                     text: text.clone().into(),
                 })
                 .unwrap();
             statuses
-                .offer(&Status {
+                .submit(&Status {
                     entity_id,
                     text: text.into(),
                 })
@@ -139,7 +139,7 @@ fn should_match_the_trace_in_both_directions_on_one_transport() {
     };
 
     for turn in turns.as_array().unwrap() {
-        offer(&turn["offers"]);
+        submit(&turn["submissions"]);
         if let Some(value) = turn.get("prompt") {
             observer
                 .send_prompt(&DeliveryFixture::create_event(&value.to_string()))
@@ -157,7 +157,7 @@ fn should_match_the_trace_in_both_directions_on_one_transport() {
         }
 
         if let Some(pairs) = turn.get("afterFlush") {
-            offer(pairs);
+            submit(pairs);
         }
 
         queue.deliver();
@@ -175,7 +175,7 @@ fn should_match_the_trace_in_both_directions_on_one_transport() {
 
     let stats = queue
         .transport(Role::Client)
-        .delivery_stats::<Snapshots>()
+        .delivery_stats::<SnapshotStrategy>()
         .unwrap()
         .unwrap();
 
@@ -211,15 +211,15 @@ fn should_revoke_every_handle_even_when_wire_ids_are_reused() {
     };
     let position = DeliveryFixture::create_position(7, "latest");
 
-    stale.offer(&status).unwrap();
-    positions.offer(&position).unwrap();
+    stale.submit(&status).unwrap();
+    positions.submit(&position).unwrap();
 
     let previous = tracker.send_session().unwrap();
     let raw = tracker.delivery().unwrap();
 
     observer.close(ErrorCode::ClosedChannel);
     queue.deliver();
-    assert!(positions.offer(&position).is_err());
+    assert!(positions.submit(&position).is_err());
     assert!(positions.flush().is_err());
     assert!(positions.invalidate(7).is_err());
     assert!(old.session().is_err());
@@ -243,7 +243,7 @@ fn should_revoke_every_handle_even_when_wire_ids_are_reused() {
     );
     assert_eq!(
         old.clone()
-            .bind_delivery::<Status, Snapshots>(DeliveryFixture::MANUAL),
+            .bind_delivery::<Status, SnapshotStrategy>(DeliveryFixture::MANUAL),
         Err(Error::Unavailable)
     );
     assert_eq!(
@@ -251,7 +251,7 @@ fn should_revoke_every_handle_even_when_wire_ids_are_reused() {
         Err(Error::Unavailable)
     );
     assert_eq!(
-        raw.bind::<Status, Snapshots>(DeliveryFixture::MANUAL),
+        raw.bind::<Status, SnapshotStrategy>(DeliveryFixture::MANUAL),
         Err(Error::Unavailable)
     );
 
@@ -261,11 +261,11 @@ fn should_revoke_every_handle_even_when_wire_ids_are_reused() {
         .bind_snapshot::<Status>(DeliveryFixture::MANUAL)
         .unwrap();
 
-    assert_eq!(live.offer(&status), Ok(DeliveryStatus::Stored));
-    assert_eq!(stale.offer(&status), Err(Error::Unavailable));
+    assert_eq!(live.submit(&status), Ok(DeliveryStatus::Stored));
+    assert_eq!(stale.submit(&status), Err(Error::Unavailable));
     assert_eq!(stale.invalidate(7), Err(Error::Unavailable));
     assert_eq!(stale.flush(), Err(Error::Unavailable));
-    assert_eq!(raw.offer(&status), Err(Error::Unavailable));
+    assert_eq!(raw.submit(&status), Err(Error::Unavailable));
     assert_eq!(raw.invalidate::<Status>(7), Err(Error::Unavailable));
     assert_eq!(raw.flush(), Err(Error::Unavailable));
     queue.deliver();
@@ -274,7 +274,7 @@ fn should_revoke_every_handle_even_when_wire_ids_are_reused() {
 
     let stats = queue
         .transport(Role::Provider)
-        .delivery_stats::<Snapshots>()
+        .delivery_stats::<SnapshotStrategy>()
         .unwrap()
         .unwrap();
 
@@ -285,7 +285,7 @@ fn should_revoke_every_handle_even_when_wire_ids_are_reused() {
 }
 
 #[test]
-fn should_validate_offers_and_preserve_charges_with_either_sender_setting() {
+fn should_validate_submissions_and_preserve_charges_with_either_sender_setting() {
     for skip_validation in [false, true] {
         let options = ChannelOptions {
             skip_validation,
@@ -314,38 +314,43 @@ fn should_validate_offers_and_preserve_charges_with_either_sender_setting() {
             text: "ok".into(),
         };
 
-        positions.offer(&position).unwrap();
-        statuses.offer(&status).unwrap();
+        positions.submit(&position).unwrap();
+        statuses.submit(&status).unwrap();
 
         let stats = || {
             [
                 queue.transport(Role::Client),
                 queue.transport(Role::Provider),
             ]
-            .map(|transport| transport.delivery_stats::<Snapshots>().unwrap().unwrap())
+            .map(|transport| {
+                transport
+                    .delivery_stats::<SnapshotStrategy>()
+                    .unwrap()
+                    .unwrap()
+            })
         };
         let before = stats();
 
         assert!(matches!(
-            positions.offer(&DeliveryFixture::create_position(7, "")),
+            positions.submit(&DeliveryFixture::create_position(7, "")),
             Err(Error::Invalid(_))
         ));
         assert!(matches!(
-            statuses.offer(&Status {
+            statuses.submit(&Status {
                 entity_id: 7,
                 text: "".into()
             }),
             Err(Error::Invalid(_))
         ));
         assert_eq!(
-            positions.offer(&Position {
+            positions.submit(&Position {
                 entity_id: 7,
                 text: "x".repeat(40).into()
             }),
             Err(Error::Rejection(ErrorCode::Overload))
         );
         assert_eq!(
-            statuses.offer(&Status {
+            statuses.submit(&Status {
                 entity_id: 7,
                 text: "x".repeat(40).into()
             }),
@@ -374,14 +379,14 @@ fn should_expire_with_no_replay_of_rejected_output() {
         .unwrap();
 
     positions
-        .offer(&DeliveryFixture::create_position(1, "expires"))
+        .submit(&DeliveryFixture::create_position(1, "expires"))
         .unwrap();
     queue.stall(Role::Client, 16 << 20);
     positions.flush().unwrap();
     queue.advance(DeliveryFixture::MANUAL.max_age);
     queue.run_tasks();
     assert_eq!(
-        positions.offer(&DeliveryFixture::create_position(1, "refused")),
+        positions.submit(&DeliveryFixture::create_position(1, "refused")),
         Err(Error::Rejection(ErrorCode::Overload))
     );
     assert_eq!(
@@ -391,7 +396,7 @@ fn should_expire_with_no_replay_of_rejected_output() {
 
     let stats = queue
         .transport(Role::Client)
-        .delivery_stats::<Snapshots>()
+        .delivery_stats::<SnapshotStrategy>()
         .unwrap()
         .unwrap();
 
@@ -427,14 +432,14 @@ fn should_support_custom_algorithms_from_both_roles() {
         text: "custom".into(),
     };
 
-    client.offer(&position).unwrap();
-    provider.offer(&status).unwrap();
+    client.submit(&position).unwrap();
+    provider.submit(&status).unwrap();
     assert_eq!(
-        client.offer(&position),
+        client.submit(&position),
         Err(Error::Rejection(ErrorCode::Overload))
     );
     assert_eq!(
-        provider.offer(&status),
+        provider.submit(&status),
         Err(Error::Rejection(ErrorCode::Overload))
     );
     queue.deliver();
@@ -472,7 +477,7 @@ fn should_keep_ordered_bytes_identical_with_snapshots_installed() {
                 .unwrap();
 
             binding
-                .offer(&DeliveryFixture::create_position(1, "manual"))
+                .submit(&DeliveryFixture::create_position(1, "manual"))
                 .unwrap();
         }
 
@@ -603,7 +608,7 @@ fn should_stop_before_encoding_when_snapshot_validation_retires_the_session() {
     .unwrap();
 
     assert_eq!(
-        binding.offer(&ValidationStatus(queue.clone())),
+        binding.submit(&ValidationStatus(queue.clone())),
         Err(Error::Unavailable)
     );
 

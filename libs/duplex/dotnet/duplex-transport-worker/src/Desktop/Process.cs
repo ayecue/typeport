@@ -38,7 +38,7 @@ public sealed partial class WorkerAttachment
     }
 
     /// <summary>Reserves this process's stdin and stdout for binary records.</summary>
-    public PreparedTransport PrepareStandardIO(
+    public PreparedTransport PrepareStdio(
         Hub hub,
         TransportOptions? options = null,
         ITransportSecurity? security = null,

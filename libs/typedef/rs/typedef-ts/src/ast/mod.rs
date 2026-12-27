@@ -58,6 +58,7 @@ impl<'a> Ts<'a> {
     #[must_use]
     pub fn with_alias_prefix(mut self, prefix: &'static str) -> Self {
         self.alias_prefix = prefix;
+
         self
     }
 

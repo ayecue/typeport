@@ -73,10 +73,12 @@ const utf8Write = NodeBuffer?.prototype.utf8Write as
   ((this: Uint8Array, value: string, offset: number, length: number) => number) | undefined;
 const shortStringLimit = utf8Write === undefined ? SHORT_STRING_WRITE_LIMIT : SHORT_STRING_WRITE_LIMIT_UTF8;
 
-const CAPACITY_EXCEEDED = Symbol('capacityExceeded');
+const CAPACITY_OVERFLOW = Symbol('capacityExceeded');
 
 export class BinaryWriter {
   static readonly NEWEST_MINOR = NEWEST_MINOR;
+  /** Largest range that writeRawRange copies without creating a view of the source. */
+  static readonly LOOP_COPY_LIMIT = LOOP_COPY_LIMIT;
 
   minor = BinaryWriter.NEWEST_MINOR;
   validates = false;
@@ -101,7 +103,7 @@ export class BinaryWriter {
     try {
       encode(writer);
     } catch (error) {
-      if (error === CAPACITY_EXCEEDED) return undefined;
+      if (error === CAPACITY_OVERFLOW) return undefined;
       throw error;
     }
 
@@ -134,7 +136,7 @@ export class BinaryWriter {
   }
 
   private grow(requiredLength: number): void {
-    if (requiredLength > this.maxCapacity) throw CAPACITY_EXCEEDED;
+    if (requiredLength > this.maxCapacity) throw CAPACITY_OVERFLOW;
 
     let capacity = Math.max(this.buffer.length, 1);
 
@@ -156,6 +158,20 @@ export class BinaryWriter {
     this.ensureCapacity(value.length);
     this.buffer.set(value, this.offset);
     this.offset += value.length;
+  }
+
+  /** Copy only the written bytes. Reject a size change since the caller checked the source. */
+  writeFrom(source: BinaryWriter, size = source.offset): void {
+    const bytes = source.buffer;
+
+    if (
+      !Number.isSafeInteger(size) ||
+      size < 0 ||
+      size !== source.offset ||
+      (size > 0 && bytes[size - 1] === undefined)
+    )
+      throw new RangeError('Invalid written byte count');
+    this.writeRawRange(bytes, 0, size);
   }
 
   writeRawRange(source: Uint8Array, start: number, end: number): void {
@@ -505,13 +521,18 @@ export class BinaryWriter {
     this.offset = 0;
   }
 
-  /** Copies the prefix bytes and reserves capacity for the remaining payload. */
-  static fromPrefix(prefix: BinaryWriter, remaining: number): BinaryWriter {
-    const writer = new BinaryWriter(prefix.offset + remaining);
+  /** Copies the prefix bytes and reserves capacity for the remainingBytes payload. */
+  static fromPrefix(prefix: BinaryWriter, remainingBytes: number): BinaryWriter {
+    const writer = new BinaryWriter(prefix.offset + remainingBytes);
 
-    writer.writeRawRange(prefix.buffer, 0, prefix.offset);
+    writer.writeFrom(prefix);
 
     return writer;
+  }
+
+  /** Read a written byte without creating a view or exposing unwritten capacity. */
+  static getByte(source: BinaryWriter, index: number): number | undefined {
+    return Number.isInteger(index) && index >= 0 && index < source.offset ? source.buffer[index] : undefined;
   }
 
   getBytes(): Uint8Array {

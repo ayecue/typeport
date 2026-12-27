@@ -15,4 +15,11 @@ internal sealed class PendingDelivery
         Key = key;
         Bytes = bytes;
     }
+
+    public bool IsBlockedByOrderedOutput(long offset, int orderedBytes)
+    {
+        // The outstanding distance is bounded by the outbox even when the counter wraps.
+        OrderedEnd ??= unchecked(offset + orderedBytes);
+        return unchecked(OrderedEnd.Value - offset) > 0;
+    }
 }

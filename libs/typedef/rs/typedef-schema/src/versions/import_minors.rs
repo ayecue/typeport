@@ -24,7 +24,7 @@ impl<'s> ImportMinorTable<'s> {
             mapping
                 .iter()
                 .enumerate()
-                .any(|(minor, imported)| usize::from(*imported) != minor)
+                .any(|(minor, imported_minor)| usize::from(*imported_minor) != minor)
         });
 
         Self { schema, minors }

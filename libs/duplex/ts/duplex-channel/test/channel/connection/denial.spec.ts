@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { describe, afterEach, beforeEach, expect, it } from 'vitest';
 
 import { ConnectionStateKind } from '../../../src/index.js';
 import { ErrorCode } from '@typeport/duplex-core';
@@ -14,28 +14,30 @@ import {
 import { denialCases } from '../../support/connection/denial.js';
 import { startTransport } from '../../support/transport.js';
 
-beforeEach(zeroRandomValues);
+describe('connection denial', () => {
+  beforeEach(zeroRandomValues);
 
-afterEach(restoreMocksAndTimers);
+  afterEach(restoreMocksAndTimers);
 
-it.each(denialCases())('should_distinguish_a_denial_from_other_errors ($name)', async ({ handlers, reason }) => {
-  const { port1, port2 } = new MessageChannel();
-  const provider = new service.ServiceChannel(startTransport(new UntrackedPortDriver(port2)), {
-    ...NO_CHECKS,
-    openHandlers: handlers
-  });
-  const member = new MemberChannel(startTransport(new UntrackedPortDriver(port1)), {
-    ...NO_CHECKS,
-    open: new Credentials({ user: 'ada', token: 'wrong' })
-  });
+  it.each(denialCases())('should distinguish a denial from other errors ($name)', async ({ handlers, reason }) => {
+    const { port1, port2 } = new MessageChannel();
+    const provider = new service.ServiceChannel(startTransport(new UntrackedPortDriver(port2)), {
+      ...NO_CHECKS,
+      handshakeHandlers: handlers
+    });
+    const member = new MemberChannel(startTransport(new UntrackedPortDriver(port1)), {
+      ...NO_CHECKS,
+      open: new Credentials({ user: 'ada', token: 'wrong' })
+    });
 
-  await expect(member.closeEvent).resolves.toBe(reason);
-  await waitForSettlement();
-  expect(member.state).toMatchObject({
-    kind: ConnectionStateKind.Failure,
-    reason,
-    refusal: reason === ErrorCode.Denial ? Denial.WrongToken : undefined
+    await expect(member.closeEvent).resolves.toBe(reason);
+    await waitForSettlement();
+    expect(member.state).toMatchObject({
+      kind: ConnectionStateKind.Failure,
+      reason,
+      refusal: reason === ErrorCode.Denial ? Denial.WrongToken : undefined
+    });
+    expect(provider.state.kind).toBe(ConnectionStateKind.Init);
+    provider.close();
   });
-  expect(provider.state.kind).toBe(ConnectionStateKind.Init);
-  provider.close();
 });

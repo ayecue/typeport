@@ -1,5 +1,6 @@
 use std::marker::PhantomData;
 use std::rc::Rc;
+use std::time::Duration;
 
 use duplex_core::definition::ErrorCode;
 use duplex_core::{ConnectionId, Peer};
@@ -8,6 +9,7 @@ use duplex_transport::frame::Control;
 use duplex_transport::{Driver, Error};
 use typecast_binary::BinaryWriter;
 
+use super::dispatch::DeadlineTimer;
 use super::input::ControlInput;
 use super::lifecycle::SessionLifecycle;
 use super::options::ChannelSettings;
@@ -65,6 +67,31 @@ impl<'a, P: Peer, D: Driver> ExchangeContext<'a, P, D> {
     pub(in crate::channel) fn start_input(&self, id: EntryId) {
         if let Some(count) = self.store.streams().start_input(id) {
             self.write_credit(id, count);
+        }
+    }
+
+    pub(in crate::channel) fn record_activity(
+        &self,
+        id: EntryId,
+        type_id: u32,
+    ) -> Result<(), Error> {
+        if let Some(timeout) = DeadlineTimer::<D>::find_timeout::<P>(self.settings, type_id) {
+            let now =
+                DeadlineTimer::current_time(self.transport).ok_or_else(|| self.end_error())?;
+
+            self.store.streams().record_activity(id, now, timeout)?;
+        }
+
+        Ok(())
+    }
+
+    pub(in crate::channel) fn resume_timeout(&self, id: EntryId, schedule: impl FnOnce(Duration)) {
+        if let Some(at) = self
+            .store
+            .deadlines()
+            .resume_timeout(id, || DeadlineTimer::current_time(self.transport))
+        {
+            schedule(at);
         }
     }
 

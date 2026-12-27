@@ -61,7 +61,7 @@ internal sealed class BatchWriter
         }
     }
 
-    public bool HasSpace()
+    public bool HasWriteCapacity()
     {
         lock (syncRoot)
         {

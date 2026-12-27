@@ -14,7 +14,7 @@ afterEach(() => session.stopCalculators());
 afterAll(() => session.close());
 
 describe('the Rust calculator over a WebSocket from a page in Chromium', () => {
-  it('should_serve_a_page_of_an_allowed_origin', async () => {
+  it('should serve a page of an allowed origin', async () => {
     const calculation = await session.calculateInPage(session.origin);
 
     expect(calculation).toEqual({
@@ -27,7 +27,7 @@ describe('the Rust calculator over a WebSocket from a page in Chromium', () => {
     });
   });
 
-  it('should_reject_a_page_of_a_disallowed_origin', async () => {
+  it('should reject a page of a disallowed origin', async () => {
     const calculation = await session.calculateInPage();
 
     expect(calculation).toEqual({ closeError: 'ConnectionLoss' });

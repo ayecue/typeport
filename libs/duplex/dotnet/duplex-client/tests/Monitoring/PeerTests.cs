@@ -17,16 +17,16 @@ public class PeerTests() : PeerSetup(MonitorSetup.Options)
 
         Assert.Equal(ErrorCode.Denial, member.CloseReason);
         var refusal = Assert.Single(MonitorSetup.TakeEvents(providerTransport));
-        Assert.Equal(LogEventKind.HandshakeRefused, refusal.Kind);
+        Assert.Equal(LogEventKind.HandshakeRefusal, refusal.Kind);
         Assert.Equal(Role.Provider, refusal.Role);
         Assert.Equal(ErrorCode.Denial, refusal.Reason);
         var failure = Assert.Single(MonitorSetup.TakeEvents(clientTransport));
-        Assert.Equal(LogEventKind.OpeningFailed, failure.Kind);
+        Assert.Equal(LogEventKind.HandshakeFailure, failure.Kind);
         Assert.Equal(Role.Client, failure.Role);
         Assert.Equal(ErrorCode.Denial, failure.Reason);
         Assert.Equal(
-            OpeningState.Listening,
-            MonitorSetup.ReadDetailed(service).Gauges!.Value.OpeningState
+            HandshakeState.Idle,
+            MonitorSetup.ReadDetailed(service).Gauges!.Value.HandshakeState
         );
     }
 
@@ -41,12 +41,12 @@ public class PeerTests() : PeerSetup(MonitorSetup.Options)
         foreach (var channel in new DuplexChannel[] { service, member })
         {
             var metrics = MonitorSetup.ReadDetailed(channel);
-            Assert.Equal(OpeningState.Active, metrics.Gauges!.Value.OpeningState);
+            Assert.Equal(HandshakeState.Success, metrics.Gauges!.Value.HandshakeState);
             Assert.Equal(1, metrics.Counters.SessionsStarted);
         }
         foreach (var transport in new[] { clientTransport, providerTransport })
             Assert.Equal(
-                LogEventKind.SessionActivated,
+                LogEventKind.SessionActivation,
                 Assert.Single(MonitorSetup.TakeEvents(transport)).Kind
             );
     }

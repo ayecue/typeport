@@ -1,5 +1,5 @@
 use crate::web::bootstrap::error::{BootstrapError, InvalidBootstrap};
-use crate::web::bootstrap::ports::{BootstrapPorts, StartableTransport};
+use crate::web::bootstrap::ports::{BootstrapPortTable, StartableTransport};
 
 /// Running transports of one bootstrap. Dropping the scope ends all of them.
 pub struct WorkerScope<H> {
@@ -9,8 +9,8 @@ pub struct WorkerScope<H> {
 
 impl<H> WorkerScope<H> {
     pub(in crate::web::bootstrap) fn open<E>(
-        ports: Result<BootstrapPorts, InvalidBootstrap>,
-        configure: impl FnOnce(&mut BootstrapPorts) -> Result<H, E>,
+        ports: Result<BootstrapPortTable, InvalidBootstrap>,
+        configure: impl FnOnce(&mut BootstrapPortTable) -> Result<H, E>,
     ) -> Result<Self, BootstrapError<E>> {
         let mut ports = ports.map_err(BootstrapError::Invalid)?;
         let handles = configure(&mut ports).map_err(BootstrapError::Setup)?;

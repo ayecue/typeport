@@ -4,14 +4,14 @@ use duplex_core::Capabilities;
 use duplex_provider_driver_websocket::{ProviderOptions, ProviderWebSocket, UpgradeHandshake};
 use duplex_test_support::fixtures::{calculator_client, calculator_provider};
 use duplex_test_support::local::LocalRuntime;
-use duplex_transport::{Driver, Mixed, TransportOptions};
+use duplex_transport::{ClientProviderPair, Driver, TransportOptions};
 use duplex_transport_websocket::WebSocketDriver;
 use tokio::net::TcpListener;
 
 #[test]
 fn should_host_both_client_and_provider_on_one_mixed_websocket_connection() {
     assert_eq!(
-        WebSocketDriver::<Mixed<ClientWebSocket, ProviderWebSocket>>::CAPABILITIES,
+        WebSocketDriver::<ClientProviderPair<ClientWebSocket, ProviderWebSocket>>::CAPABILITIES,
         Capabilities::DUPLEX
     );
 
@@ -37,11 +37,11 @@ fn should_host_both_client_and_provider_on_one_mixed_websocket_connection() {
 
         // Combine client and provider permissions explicitly on each peer's single connection.
         let peer_a_prepared = dialed.prepare(
-            Mixed::new(ClientWebSocket, ProviderWebSocket),
+            ClientProviderPair::new(ClientWebSocket, ProviderWebSocket),
             TransportOptions::default(),
         );
         let peer_b_prepared = accepted.prepare(
-            Mixed::new(ClientWebSocket, ProviderWebSocket),
+            ClientProviderPair::new(ClientWebSocket, ProviderWebSocket),
             TransportOptions::default(),
         );
 

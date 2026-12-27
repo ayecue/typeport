@@ -2,45 +2,48 @@ import { ChannelError } from '@typeport/duplex-transport';
 import { ErrorCode } from '@typeport/duplex-core';
 import type { AttemptCompletion } from '@typeport/duplex-channel/endpoint';
 
-/** Thrown by an opening handler to refuse the client with the refusal its protocol declares. */
-export class OpenDenial<Refusal = unknown> extends Error {
-  override readonly name = 'OpenDenial';
+/** Thrown by a handshake handler to refuse the client with the refusal its protocol declares. */
+export class HandshakeDenial<Refusal = unknown> extends Error {
+  override readonly name = 'HandshakeDenial';
 
   private constructor(readonly refusal: Refusal) {
     super('the provider denied the client');
   }
 
-  static create<Refusal>(refusal: Refusal): OpenDenial<Refusal> {
-    return new OpenDenial(refusal);
+  static create<Refusal>(refusal: Refusal): HandshakeDenial<Refusal> {
+    return new HandshakeDenial(refusal);
   }
 }
 
-export enum OpenOutcomeKind {
+export enum HandshakeOutcomeKind {
   Acceptance,
   Denial,
   Failure
 }
 
-export type OpenOutcome =
-  | { readonly kind: OpenOutcomeKind.Acceptance; readonly ack: unknown }
-  | { readonly kind: OpenOutcomeKind.Denial; readonly refusal: unknown }
-  | { readonly kind: OpenOutcomeKind.Failure; readonly reason: ErrorCode };
+export type HandshakeOutcome =
+  | { readonly kind: HandshakeOutcomeKind.Acceptance; readonly ack: unknown }
+  | { readonly kind: HandshakeOutcomeKind.Denial; readonly refusal: unknown }
+  | { readonly kind: HandshakeOutcomeKind.Failure; readonly reason: ErrorCode };
 
-export class OpenDecision {
-  static readonly ACCEPTANCE: OpenOutcome = { kind: OpenOutcomeKind.Acceptance, ack: undefined };
-  static readonly HANDLER_FAILURE: OpenOutcome = { kind: OpenOutcomeKind.Failure, reason: ErrorCode.HandlerFailure };
+export class HandshakeDecision {
+  static readonly ACCEPTANCE: HandshakeOutcome = { kind: HandshakeOutcomeKind.Acceptance, ack: undefined };
+  static readonly HANDLER_FAILURE: HandshakeOutcome = {
+    kind: HandshakeOutcomeKind.Failure,
+    reason: ErrorCode.HandlerFailure
+  };
 
-  static complete(decision: Promise<unknown>, completion: AttemptCompletion<OpenOutcome>): void {
+  static complete(decision: Promise<unknown>, completion: AttemptCompletion<HandshakeOutcome>): void {
     decision.then(
-      (ack) => completion.complete({ kind: OpenOutcomeKind.Acceptance, ack }),
-      (error: unknown) => completion.complete(OpenDecision.#createRefusal(error))
+      (ack) => completion.complete({ kind: HandshakeOutcomeKind.Acceptance, ack }),
+      (error: unknown) => completion.complete(HandshakeDecision.#createRefusal(error))
     );
   }
 
-  static #createRefusal(error: unknown): OpenOutcome {
-    if (error instanceof OpenDenial) return { kind: OpenOutcomeKind.Denial, refusal: error.refusal };
-    if (!(error instanceof ChannelError)) return OpenDecision.HANDLER_FAILURE;
+  static #createRefusal(error: unknown): HandshakeOutcome {
+    if (error instanceof HandshakeDenial) return { kind: HandshakeOutcomeKind.Denial, refusal: error.refusal };
+    if (!(error instanceof ChannelError)) return HandshakeDecision.HANDLER_FAILURE;
 
-    return { kind: OpenOutcomeKind.Failure, reason: error.code ?? ErrorCode.HandlerFailure };
+    return { kind: HandshakeOutcomeKind.Failure, reason: error.code ?? ErrorCode.HandlerFailure };
   }
 }

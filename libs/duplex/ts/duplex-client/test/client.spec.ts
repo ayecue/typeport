@@ -10,7 +10,7 @@ import { Ask, ClientChannel, PeerCheck, PeerCheckPeer } from './peers.client.gen
 import { encodeAck, encodeRefuse, LoopbackDriver, NoticeRecorder } from './support/client.js';
 
 describe('@typeport/duplex-client', () => {
-  it('should_export_the_1_0_marker_and_compile_and_run_with_aliased_client_peer_names', async () => {
+  it('should export the 1.0 marker and compile and run with aliased client peer names', async () => {
     expect(GENERATED_CODE_1_0).toBe(true);
 
     const driver = new LoopbackDriver();
@@ -30,7 +30,7 @@ describe('@typeport/duplex-client', () => {
     await expect(channel.closeEvent).resolves.toBe(ErrorCode.ClosedChannel);
   });
 
-  it('should_narrow_typed_ack_and_refusal_values_for_a_handshake_client', () => {
+  it('should narrow typed ack and refusal values for a handshake client', () => {
     const driver = new LoopbackDriver();
     const transport = startTransport(driver);
     const channel = new MemberChannel(transport, {
@@ -85,10 +85,10 @@ describe('@typeport/duplex-client', () => {
     expect(mismatchChannel.state.refusal).toBeUndefined();
   });
 
-  it('should_reject_provider_options_and_opening_handlers_on_client_channels', () => {
+  it('should reject provider options and handshake handlers on client channels', () => {
     const transport = startTransport(new LoopbackDriver());
 
-    const badProviderVariable = { openHandlers: [] };
+    const badProviderVariable = { handshakeHandlers: [] };
     const badMigrationVariable = { migrations: [] };
     const badOpenVariable = { open: 'unexpected' };
 
@@ -98,7 +98,7 @@ describe('@typeport/duplex-client', () => {
       // @ts-expect-error open is required inside options
       new MemberChannel(transport, { healthCheck: false });
 
-      // @ts-expect-error openHandlers is forbidden on client options even via a variable
+      // @ts-expect-error handshakeHandlers is forbidden on client options even via a variable
       const _a: ClientOptions<typeof PeerCheck, PeerCheckPeer.Client> = badProviderVariable;
       // @ts-expect-error migrations is forbidden on client options even via a variable
       const _b: ClientOptions<typeof PeerCheck, PeerCheckPeer.Client> = badMigrationVariable;
@@ -106,8 +106,8 @@ describe('@typeport/duplex-client', () => {
       const _c: ClientOptions<typeof PeerCheck, PeerCheckPeer.Client> = badOpenVariable;
       const _d: ClientOptions<typeof Login, LoginPeer.Member> = {
         open: new Credentials({ user: 'a', token: 'b' }),
-        // @ts-expect-error openHandlers is forbidden on login client options
-        openHandlers: []
+        // @ts-expect-error handshakeHandlers is forbidden on login client options
+        handshakeHandlers: []
       };
 
       void [_a, _b, _c, _d];
@@ -115,12 +115,12 @@ describe('@typeport/duplex-client', () => {
 
     expect(checkTypes).toBeTypeOf('function');
 
-    expect(() => new ClientChannel(transport, { openHandlers: [] } as never)).toThrow(TypeError);
+    expect(() => new ClientChannel(transport, { handshakeHandlers: [] } as never)).toThrow(TypeError);
     expect(() => new ClientChannel(transport, { migrations: [] } as never)).toThrow(TypeError);
     expect(() => new ClientChannel(transport, { open: 'bad' } as never)).toThrow(TypeError);
 
     const mixedRouter = Object.assign(new NoticeRecorder(), {
-      routeOpen: () => undefined
+      routeHandshake: () => undefined
     });
 
     expect(() => new ClientChannel(transport, { routers: [mixedRouter as never] })).toThrow(TypeError);

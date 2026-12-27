@@ -1,16 +1,15 @@
 import type { Transport } from '@typeport/duplex-transport';
 import { defineObservation, type EventLogFactory } from '@typeport/duplex-transport/observation';
+import { LogLevel } from './event.js';
 import { EventLog } from './log.js';
 import { LogReader } from './reader.js';
-
-export type LogLevel = 'information' | 'warning';
 
 export interface LogOptions {
   readonly level?: LogLevel;
   readonly capacity?: number;
 }
 
-const DEFAULT_LOG_LEVEL: LogLevel = 'warning';
+const DEFAULT_LOG_LEVEL: LogLevel = LogLevel.Warning;
 const DEFAULT_LOG_CAPACITY = 64;
 const MIN_LOG_CAPACITY = 1;
 const MAX_LOG_CAPACITY = 1024;
@@ -28,10 +27,10 @@ export class LogConfiguration {
     const level = option.level ?? DEFAULT_LOG_LEVEL;
     const capacity = option.capacity ?? DEFAULT_LOG_CAPACITY;
 
-    if (level !== 'information' && level !== 'warning')
-      throw new RangeError('logging level must be "information" or "warning"');
+    if (level !== LogLevel.Information && level !== LogLevel.Warning)
+      throw new RangeError('log level must be LogLevel.Information or LogLevel.Warning');
     if (!Number.isInteger(capacity) || capacity < MIN_LOG_CAPACITY || capacity > MAX_LOG_CAPACITY)
-      throw new RangeError(`logging capacity must be an integer between ${MIN_LOG_CAPACITY} and ${MAX_LOG_CAPACITY}`);
+      throw new RangeError(`log capacity must be an integer between ${MIN_LOG_CAPACITY} and ${MAX_LOG_CAPACITY}`);
 
     return new LogConfiguration(level, capacity);
   }

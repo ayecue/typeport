@@ -11,7 +11,7 @@ internal static class InvalidBatches
     private const uint UnknownChannel = 9999;
 
     /// <summary>A valid log, a slice for a missing channel, and a third slice that is only announced.</summary>
-    public static byte[] EncodeTruncated()
+    public static byte[] EncodeTruncatedBatch()
     {
         var frames = new BinaryWriter();
         var encoder = new FrameEncoder(frames);

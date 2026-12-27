@@ -3,20 +3,25 @@ using Typeport.Duplex.TestSupport;
 
 namespace Typeport.Duplex.Tests;
 
-public abstract class WakeupSetup
+internal sealed class WakeupSetup
 {
-    private protected const int FallbackMilliseconds = 10;
+    internal const int FallbackMilliseconds = 10;
 
-    private protected readonly ControlledDriver driver = new();
-    private protected readonly List<string> names = [];
-    private protected readonly Hub hub;
-    private protected readonly WriteWakeups wakeups;
-    private protected long now;
-    private protected bool hasCapacity = true;
+    internal readonly ControlledDriver driver = new();
+    internal readonly List<string> names = [];
+    internal readonly Hub hub;
+    internal readonly WriteResumeScheduler wakeups;
+    internal long now;
+    internal bool hasCapacity = true;
 
-    private protected WakeupSetup()
+    internal WakeupSetup()
     {
         hub = new Hub(() => now);
-        wakeups = new WriteWakeups(hub, driver, () => hasCapacity, () => names.Add("delivery"));
+        wakeups = new WriteResumeScheduler(
+            hub,
+            driver,
+            () => hasCapacity,
+            () => names.Add("delivery")
+        );
     }
 }

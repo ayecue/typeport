@@ -1,3 +1,4 @@
+import { RegistrationStatus } from '../../../examples/monitoring/sampler/registration.js';
 import { createEventLog } from '@typeport/duplex-event-log';
 import { collectTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,7 +10,7 @@ import { ExportSetup } from '../../support/export.js';
 import { startTransport } from '../../support/transport.js';
 
 describe('export slots shared by several owners', () => {
-  it('should_export_every_sampler_that_shares_a_sink_with_default_options', () => {
+  it('should export every sampler that shares a sink with default options', () => {
     const setup = new ExportSetup();
     const samplers = Array.from({ length: 3 }, () => setup.createSampler());
 
@@ -21,7 +22,7 @@ describe('export slots shared by several owners', () => {
     expect(new Set(setup.batches.map((batch) => batch.ownerId)).size).toBe(3);
   });
 
-  it('should_release_the_turn_of_an_owner_that_unregisters_its_last_reader', () => {
+  it('should release the turn of an owner that unregisters its last reader', () => {
     const setup = new ExportSetup();
     const active = setup.createSampler();
     const idle = setup.createSampler();
@@ -38,7 +39,7 @@ describe('export slots shared by several owners', () => {
     expect(active.sampleNow()).toBe(true);
   });
 
-  it('should_release_the_turn_of_an_owner_that_stops', async () => {
+  it('should release the turn of an owner that stops', async () => {
     const setup = new ExportSetup();
     const active = setup.createSampler();
     const stopped = setup.createSampler();
@@ -56,7 +57,7 @@ describe('export slots shared by several owners', () => {
     expect(active.sampleNow()).toBe(true);
   });
 
-  it('should_expire_the_turn_of_an_owner_that_no_longer_ticks', () => {
+  it('should expire the turn of an owner that no longer ticks', () => {
     const setup = new ExportSetup();
     const active = setup.createSampler({ intervalMs: 100 });
     const silent = setup.createSampler({ intervalMs: 1000 });
@@ -73,7 +74,7 @@ describe('export slots shared by several owners', () => {
     expect(active.sampleNow()).toBe(true);
   });
 
-  it('should_keep_the_turn_of_a_slow_owner_that_still_ticks', () => {
+  it('should keep the turn of a slow owner that still ticks', () => {
     const setup = new ExportSetup();
     const fast = setup.createSampler({ intervalMs: 100 });
     const slow = setup.createSampler({ intervalMs: 1000 });
@@ -89,7 +90,7 @@ describe('export slots shared by several owners', () => {
     expect(fast.sampleNow()).toBe(true);
   });
 
-  it('should_grant_slots_beyond_those_that_waiting_owners_need', () => {
+  it('should grant slots beyond those that waiting owners need', () => {
     const pool = new SlotPool({ maxSlots: 2, clock: () => 0 });
     const [first, second, third, fourth] = Array.from({ length: 4 }, () => pool.registerOwner(1000)!);
     const slots = [pool.tryReserve(first!, false)!, pool.tryReserve(second!, false)!];
@@ -101,7 +102,7 @@ describe('export slots shared by several owners', () => {
     expect(pool.tryReserve(third!, false)).toBeDefined();
   });
 
-  it('should_let_a_stopping_owner_pass_waiting_owners', async () => {
+  it('should let a stopping owner pass waiting owners', async () => {
     const setup = new ExportSetup();
     const stopping = setup.createSampler();
     const waiting = setup.createSampler();
@@ -116,19 +117,19 @@ describe('export slots shared by several owners', () => {
     expect(waiting.sampleNow()).toBe(true);
   });
 
-  it('should_bound_owners_and_leave_the_log_reader_of_a_rejected_transport', async () => {
+  it('should bound owners and leave the log reader of a rejected transport', async () => {
     const setup = new ExportSetup({ maxOwners: 1 });
     const first = setup.createSampler();
     const second = setup.createSampler();
-    const transport = ExportSetup.createTransport({ logging: createEventLog() });
+    const transport = ExportSetup.createTransport({ logger: createEventLog() });
 
     first.registerTransport(ExportSetup.createTransport());
-    expect(second.registerTransport(transport).status).toBe('full');
+    expect(second.registerTransport(transport).status).toBe(RegistrationStatus.Full);
     await first.stop();
-    expect(second.registerTransport(transport).status).toBe('registered');
+    expect(second.registerTransport(transport).status).toBe(RegistrationStatus.Registered);
   });
 
-  it('should_return_the_place_of_an_owner_whose_last_transport_unregistered_or_ended', () => {
+  it('should return the place of an owner whose last transport unregistered or ended', () => {
     const setup = new ExportSetup({ maxOwners: 1 });
     const [first, second, third] = Array.from({ length: 3 }, () => setup.createSampler());
     const driver = new MemoryDriver();
@@ -137,25 +138,27 @@ describe('export slots shared by several owners', () => {
     new UserChannel(ended, NO_CHECKS);
 
     first!.registerTransport(ExportSetup.createTransport()).unregister();
-    expect(second!.registerTransport(ended).status).toBe('registered');
-    expect(third!.registerTransport(ExportSetup.createTransport()).status).toBe('full');
+    expect(second!.registerTransport(ended).status).toBe(RegistrationStatus.Registered);
+    expect(third!.registerTransport(ExportSetup.createTransport()).status).toBe(RegistrationStatus.Full);
     driver.disconnect();
     second!.sampleNow();
-    expect(third!.registerTransport(ExportSetup.createTransport()).status).toBe('registered');
-    expect(first!.registerTransport(ExportSetup.createTransport()).status).toBe('full');
+    expect(third!.registerTransport(ExportSetup.createTransport()).status).toBe(RegistrationStatus.Registered);
+    expect(first!.registerTransport(ExportSetup.createTransport()).status).toBe(RegistrationStatus.Full);
   });
 
-  it('should_return_the_place_that_a_transport_without_monitoring_never_used', () => {
+  it('should return the place that a transport without monitoring never used', () => {
     const setup = new ExportSetup({ maxOwners: 1 });
     const scheduleInterval = vi.fn(() => () => {});
     const first = setup.createSampler({ scheduleInterval });
 
-    expect(first.registerTransport(ExportSetup.createTransport({})).status).toBe('disabled');
+    expect(first.registerTransport(ExportSetup.createTransport({})).status).toBe(RegistrationStatus.Disabled);
     expect(scheduleInterval).not.toHaveBeenCalled();
-    expect(setup.createSampler().registerTransport(ExportSetup.createTransport()).status).toBe('registered');
+    expect(setup.createSampler().registerTransport(ExportSetup.createTransport()).status).toBe(
+      RegistrationStatus.Registered
+    );
   });
 
-  it('should_count_an_outstanding_batch_towards_an_owner_that_was_idle', () => {
+  it('should count an outstanding batch towards an owner that was idle', () => {
     const setup = new ExportSetup({ maxSlots: 2, maxOwners: 2 });
     const returning = setup.createSampler();
     const waiting = setup.createSampler();
@@ -166,7 +169,7 @@ describe('export slots shared by several owners', () => {
     expect(returning.sampleNow()).toBe(true);
     handle.unregister();
     expect(setup.sink.getStatistics().inFlightSlots).toBe(1);
-    expect(returning.registerTransport(ExportSetup.createTransport()).status).toBe('registered');
+    expect(returning.registerTransport(ExportSetup.createTransport()).status).toBe(RegistrationStatus.Registered);
     expect(returning.sampleNow()).toBe(false);
     expect(waiting.sampleNow()).toBe(true);
     setup.sink.resume();
@@ -178,7 +181,7 @@ describe('export slots shared by several owners', () => {
     ]);
   });
 
-  it('should_queue_an_owner_that_was_idle_behind_waiting_owners', () => {
+  it('should queue an owner that was idle behind waiting owners', () => {
     const setup = new ExportSetup();
     const [active, returning, waiting] = Array.from({ length: 3 }, () => setup.createSampler());
 

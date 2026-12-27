@@ -3,7 +3,7 @@ namespace Typeport.Duplex.TestSupport;
 internal static class ScenarioManifest
 {
     public static IEnumerable<string> Supported =>
-        ClientScenarios.Names.Concat(ProviderScenarios.Names);
+        ClientScenarioCatalog.Names.Concat(ProviderScenarios.Names);
 
     public static IEnumerable<string> Unsecured => Supported.Except(SecurityScenarios.Names);
 

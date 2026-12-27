@@ -1,5 +1,5 @@
 import { ErrorCode } from '@typeport/duplex-core';
-import { Submission } from '@typeport/duplex-transport';
+import { FailureCategory, Submission } from '@typeport/duplex-transport';
 
 export class RecordCompletion {
   #inline = true;
@@ -10,7 +10,7 @@ export class RecordCompletion {
 
   readonly complete = (error?: Error | null): void => {
     if (this.#outcome !== undefined) return;
-    this.#outcome = error ? Submission.fail(ErrorCode.ConnectionLoss, 'write') : Submission.COMPLETE;
+    this.#outcome = error ? Submission.fail(ErrorCode.ConnectionLoss, FailureCategory.Write) : Submission.COMPLETE;
     this.settle(this.#inline, !!error);
   };
 
@@ -19,9 +19,9 @@ export class RecordCompletion {
   }
 
   fail(): Submission {
-    const failure = Submission.fail(ErrorCode.ConnectionLoss, 'write');
+    const failure = Submission.fail(ErrorCode.ConnectionLoss, FailureCategory.Write);
 
-    // A throwing uncork can leave the accepted write outstanding. Its callback
+    // A throwing uncork can cause the accepted write to remain outstanding. Its callback
     // still releases the lease but must never complete the failed submission.
     if (this.#accepted || this.#outcome !== undefined) return failure;
     this.#outcome = failure;

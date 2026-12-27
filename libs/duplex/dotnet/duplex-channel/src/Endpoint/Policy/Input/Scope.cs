@@ -4,7 +4,7 @@ using Typeport.Duplex.Internal.Channel;
 
 namespace Typeport.Duplex.Integration;
 
-/// <summary>One input invocation. A nested input keeps its own destination and correlation.</summary>
+/// <summary>One input invocation. A nested input retains its own destination and correlation.</summary>
 public sealed class HandshakeInput
 {
     private readonly EndpointPolicy policy;
@@ -22,7 +22,7 @@ public sealed class HandshakeInput
         revision = policy.Revision;
     }
 
-    internal DecisionAttempt? Claimed { get; private set; }
+    internal DecisionAttempt? Attempt { get; private set; }
     public HandshakeMessage Message { get; }
 
     internal void Expire() => expired = true;
@@ -69,8 +69,8 @@ public sealed class HandshakeInput
         )
             throw new InvalidOperationException("No unclaimed Open");
         consumed = true;
-        Claimed = policy.Begin(new DecisionAttempt(policy, Message, cancel));
-        return Claimed;
+        Attempt = policy.Begin(new DecisionAttempt(policy, Message, cancel));
+        return Attempt;
     }
 
     public ControlResult TryRefuse(RefusalDetails refusal)

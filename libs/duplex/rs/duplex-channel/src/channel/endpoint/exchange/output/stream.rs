@@ -9,6 +9,7 @@ use duplex_transport::{Driver, Error};
 use typecast_core::Codec;
 
 use crate::binding::{Exchange, OutboundMessage};
+use crate::channel::dispatch::DeadlineTimer;
 use crate::channel::endpoint::ChannelEndpoint;
 use crate::channel::options::SendOptions;
 use crate::channel::output::{DeliveryBinding, MessageSender};
@@ -101,11 +102,18 @@ impl<P: Peer, D: Driver> ExchangeOutput for ChannelEndpoint<P, D> {
     }
 
     fn poll_available(&self, id: EntryId, context: &mut Context<'_>) -> Poll<Result<(), Error>> {
-        ready!(
+        let credit = self
+            .store
+            .streams()
+            .poll_output(id, context, OutputHandle::poll_available);
+
+        if credit.is_pending() {
             self.store
-                .streams()
-                .poll_output(id, context, OutputHandle::poll_available)
-        )?;
+                .deadlines()
+                .pause_timeout(id, || DeadlineTimer::current_time(&self.transport));
+        }
+
+        ready!(credit)?;
 
         self.output
             .poll_write_capacity(&self.exchange(), id, context)
@@ -123,6 +131,11 @@ impl<P: Peer, D: Driver> ExchangeOutput for ChannelEndpoint<P, D> {
     }
 
     fn cancel_write_wait(&self, id: EntryId) {
+        if self.store.streams().cancel_credit_wait(id) {
+            self.exchange()
+                .resume_timeout(id, |at| self.schedule_deadline(at));
+        }
+
         self.output.withdraw_write(&self.transport, id);
     }
 

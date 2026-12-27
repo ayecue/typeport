@@ -46,6 +46,27 @@ fn should_sleep_and_fire_timers_on_tokios_clock() {
 }
 
 #[test]
+fn should_measure_timeouts_and_intervals_from_scheduling() {
+    LocalRuntime::run(async {
+        let scheduler = TokioScheduler::new();
+        let times = Rc::new(RefCell::new(Vec::new()));
+        let observe = || {
+            let times = Rc::clone(&times);
+            let clock = scheduler.clone();
+
+            Box::new(move || times.borrow_mut().push(clock.now()))
+        };
+        let _timeout = scheduler.schedule_timeout(Duration::from_secs(1), observe());
+        let _interval = scheduler.schedule_interval(Duration::from_secs(1), observe());
+
+        // The spawned tasks first run after 900 ms of their delay has elapsed.
+        tokio::time::advance(Duration::from_millis(900)).await;
+        scheduler.sleep(Duration::from_millis(200)).await;
+        assert_eq!(*times.borrow(), [Duration::from_secs(1); 2]);
+    });
+}
+
+#[test]
 fn should_not_run_a_dropped_timer() {
     LocalRuntime::run(async {
         let scheduler = TokioScheduler::new();

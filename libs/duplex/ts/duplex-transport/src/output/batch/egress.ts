@@ -1,4 +1,4 @@
-import { Bundle, MAX_BUFFERED_BYTES, type OrderedPlanner } from '@typeport/duplex-strategy';
+import { RoutePlan, Bundle, MAX_BUFFERED_BYTES, type OrderedPlanner } from '@typeport/duplex-strategy';
 import { BatchPlanner } from '@typeport/duplex-strategy-batch';
 
 import { ErrorCode } from '@typeport/duplex-core';
@@ -173,7 +173,7 @@ export class Egress {
     // The driver or the strategy can end the transport, which clears the outboxes.
     if (outbox === undefined || !this.#isCurrent(outbox)) return false;
     this.#preferOrdered = true;
-    if (this.#planner.planRoute(outbox) === 'direct') this.#sendOutboxInPlace(outbox, send, capacity, true);
+    if (this.#planner.planRoute(outbox) === RoutePlan.Direct) this.#sendOutboxInPlace(outbox, send, capacity, true);
     else this.#sendBatch([outbox], send, capacity, true);
 
     if (!outbox.isEmpty) this.#markReady(outbox);

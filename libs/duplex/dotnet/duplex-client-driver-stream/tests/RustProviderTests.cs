@@ -15,7 +15,7 @@ public class RustProviderTests
             async peer =>
             {
                 var token = TestContext.Current.CancellationToken;
-                var opening = peer.OpenAsync(transport => new UserChannel(
+                var handshake = peer.OpenAsync(transport => new UserChannel(
                     transport,
                     new UserRouter(),
                     new ChannelOptions { WithoutHealthCheck = true }
@@ -27,10 +27,10 @@ public class RustProviderTests
                 Assert.Equal(ErrorCode.Denial, denied.CloseReason);
                 Assert.Equal(Denial.WrongToken, denied.Denial);
                 Assert.Null(denied.Ack);
-                Assert.False(opening.IsCompleted);
+                Assert.False(handshake.IsCompleted);
 
                 var member = await peer.LoginAsync();
-                Assert.NotNull((await opening).Connection);
+                Assert.NotNull((await handshake).Connection);
                 var recovered = new TaskCompletionSource(
                     TaskCreationOptions.RunContinuationsAsynchronously
                 );
@@ -87,7 +87,7 @@ public class RustProviderTests
             async peer =>
             {
                 MemberChannel? member = null;
-                var opening = peer.OpenAsync(transport =>
+                var handshake = peer.OpenAsync(transport =>
                     member = new MemberChannel(transport, new Credentials("stall", ""))
                 );
                 await peer.WaitForPendingOpenAsync();
@@ -97,7 +97,7 @@ public class RustProviderTests
                         member!.RunHealthCheck();
                     return member!.CloseReason;
                 });
-                Assert.Equal(ErrorCode.Timeout, (await opening).CloseReason);
+                Assert.Equal(ErrorCode.Timeout, (await handshake).CloseReason);
             }
         );
 

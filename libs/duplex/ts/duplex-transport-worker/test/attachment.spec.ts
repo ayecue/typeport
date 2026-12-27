@@ -14,14 +14,14 @@ describe('WorkerAttachment', () => {
     [[CLIENT], Capabilities.CLIENT],
     [[PROVIDER], Capabilities.PROVIDER],
     [[CLIENT, PROVIDER], Capabilities.CLIENT | Capabilities.PROVIDER]
-  ])('should_permit_exactly_the_attached_roles_%#', (attachments, roles) => {
+  ])('should permit exactly the attached roles %#', (attachments, roles) => {
     const driver = new PortDriver(new TestTarget(), attachments);
 
     expect(driver.capabilities).toBe(roles | Capabilities.PERSISTENT);
     expect(() => Object.assign(driver, { capabilities: Capabilities.ALL })).toThrow(TypeError);
   });
 
-  it('should_reject_missing_duplicate_and_foreign_attachments', () => {
+  it('should reject missing duplicate and foreign attachments', () => {
     const create = (...attachments: unknown[]) => new PortDriver(new TestTarget(), attachments as WorkerAttachment[]);
 
     expect(() => create()).toThrow('requires the attachment');
@@ -32,7 +32,7 @@ describe('WorkerAttachment', () => {
     expect(Object.isFrozen(CLIENT)).toBe(true);
   });
 
-  it('should_refuse_a_channel_of_a_role_that_is_not_attached', () => {
+  it('should refuse a channel of a role that is not attached', () => {
     const driver = new PortDriver(new TestTarget(), [CLIENT]);
     const owner = Transport.prepare(driver);
 

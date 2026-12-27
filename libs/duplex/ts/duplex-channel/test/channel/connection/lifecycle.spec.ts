@@ -44,7 +44,7 @@ describe('a session that ends', () => {
   it.each([
     { mode: 'close', reason: ErrorCode.ClosedChannel },
     { mode: 'disconnect', reason: ErrorCode.ConnectionLoss }
-  ])('should_close_during_relisten ($mode)', async ({ mode, reason }) => {
+  ])('should close during relisten ($mode)', async ({ mode, reason }) => {
     const { driver, calculator } = await createConnectedProvider();
 
     calculator.subscribeClose(() => {
@@ -64,7 +64,7 @@ describe('a session that ends', () => {
     await expect(calculator.closeEvent).resolves.toBe(reason);
   });
 
-  it('should_accept_an_open_during_relisten', async () => {
+  it('should accept an open during relisten', async () => {
     const { driver, calculator } = await createConnectedProvider();
     const events = recordEvents(calculator);
     let isFirst = true;
@@ -83,9 +83,9 @@ describe('a session that ends', () => {
   });
 
   it.each([
-    { name: 'the last deferred open', nested: undefined, entered: ['open', 'ack'], expected: ['Ack:10'] },
+    { name: 'the last deferred open', nested: undefined, entered: ['handshake', 'ack'], expected: ['Ack:10'] },
     { name: 'an open during the end event', nested: 11, entered: ['ack'], expected: ['Ack:11', 'Refuse:10'] }
-  ])('should_select_one_open_after_a_deferred_close ($name)', async ({ nested, entered, expected }) => {
+  ])('should select one open after a deferred close ($name)', async ({ nested, entered, expected }) => {
     const { driver, calculator } = await createConnectedProvider();
     const events = recordEvents(calculator);
 
@@ -121,7 +121,7 @@ describe('a session that ends', () => {
     { name: 'the same connection ID', random: 0, queuedCount: 3 },
     { name: 'another connection ID', random: 1, queuedCount: 3 },
     { name: 'the last queued item', random: 0, queuedCount: 2 }
-  ])('should_stop_draining_after_session_end ($name)', async ({ random, queuedCount }) => {
+  ])('should stop draining after session end ($name)', async ({ random, queuedCount }) => {
     const { driver, calculator } = await createProvider();
     const events = recordEvents(calculator);
     const next = createProgress('NEXT');
@@ -147,20 +147,20 @@ describe('a session that ends', () => {
     });
     driver.deliver(Role.Provider, NO_CONNECTION, open(7));
     await settle();
-    expect(events).toEqual(['close:Denial', 'open']);
+    expect(events).toEqual(['close:Denial', 'handshake']);
     expect(calculator.connection).toBeUndefined();
     expect(countMessages(driver, next)).toEqual([]);
 
     vi.spyOn(driver, 'createRandomBytes').mockReturnValue(new Uint8Array(16).fill(random));
     driver.deliver(Role.Provider, NO_CONNECTION, open(8));
     await settle();
-    expect(events).toEqual(['close:Denial', 'open', 'ack']);
+    expect(events).toEqual(['close:Denial', 'handshake', 'ack']);
     expect(calculator.connection === CONNECTION).toBe(random === 0);
     expect(countMessages(driver, next)).toEqual([{ connection: calculator.connection, count: 1 }]);
     driver.disconnect();
   });
 
-  it('should_preserve_the_next_queue_when_a_capacity_check_ends_the_session', async () => {
+  it('should preserve the next queue when a capacity check ends the session', async () => {
     const { driver, calculator } = await createProvider();
     const next = createProgress('NEXT');
     const read = driver.getQueuedBytes.bind(driver);
@@ -185,7 +185,7 @@ describe('a session that ends', () => {
     expect(countMessages(driver, next)).toEqual([{ connection: CONNECTION, count: 1 }]);
   });
 
-  it('should_retire_response_credit_when_the_first_message_item_ends_the_session', async ({ onTestFinished }) => {
+  it('should retire response credit when the first message item ends the session', async ({ onTestFinished }) => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver);
     const channel = new EchoChannel(transport);
@@ -226,7 +226,7 @@ describe('a session that ends', () => {
     ]);
   });
 
-  it('should_reject_a_send_whose_codec_ends_the_session', async () => {
+  it('should reject a send whose codec ends the session', async () => {
     const codec = new CallbackCodec();
     const { driver, calculator } = await createConnectedProvider({ ...NO_CHECKS, codec });
     const message = createProgress('OLD');
@@ -248,13 +248,13 @@ describe('a session that ends', () => {
   });
 
   it.each([
-    { step: 'description', next: 'pending_close' },
+    { step: 'description', next: 'pending close' },
     { step: 'description', next: 'disconnect' },
-    { step: 'encoding', next: 'pending_close' },
+    { step: 'encoding', next: 'pending close' },
     { step: 'encoding', next: 'disconnect' },
-    { step: 'capacity', next: 'pending_close' },
+    { step: 'capacity', next: 'pending close' },
     { step: 'capacity', next: 'disconnect' }
-  ])('should_reject_a_send_with_the_end_of_its_own_session ($step, $next)', async ({ step, next }) => {
+  ])('should reject a send with the end of its own session ($step, $next)', async ({ step, next }) => {
     const codec = new CallbackCodec();
     const { driver, calculator } = await createConnectedProvider({ ...NO_CHECKS, codec });
     const endSession = () => endAndReplaceSession(driver, next);
@@ -277,12 +277,12 @@ describe('a session that ends', () => {
   });
 
   it.each([
-    { operation: 'send', next: 'pending_close' },
+    { operation: 'send', next: 'pending close' },
     { operation: 'send', next: 'disconnect' },
-    { operation: 'end', next: 'pending_close' },
+    { operation: 'end', next: 'pending close' },
     { operation: 'end', next: 'disconnect' }
   ])(
-    'should_reject_a_stream_write_with_the_end_of_its_own_session ($operation, $next)',
+    'should reject a stream write with the end of its own session ($operation, $next)',
     async ({ operation, next }) => {
       const driver = new MemoryDriver();
       const channel = new EchoChannel(startTransport(driver));
@@ -307,7 +307,7 @@ describe('a session that ends', () => {
     }
   );
 
-  it('should_reject_a_nested_send_while_encoding', async () => {
+  it('should reject a nested send while encoding', async () => {
     const codec = new CallbackCodec();
     const { driver, calculator } = await createConnectedProvider({ ...NO_CHECKS, codec });
     const [outer, nested] = [createProgress('OUTER'), createProgress('NESTED')];
@@ -325,7 +325,7 @@ describe('a session that ends', () => {
     driver.disconnect();
   });
 
-  it('should_finish_dispatch_after_disconnect_during_commit', async () => {
+  it('should finish dispatch after disconnect during commit', async () => {
     const { driver, user } = await createConnectedClient();
 
     vi.spyOn(driver, 'getQueuedBytes').mockReturnValue(0);
@@ -342,7 +342,7 @@ describe('a session that ends', () => {
     expect(user.closeReason).toBe(ErrorCode.ConnectionLoss);
   });
 
-  it('should_ignore_late_handler_results', async () => {
+  it('should ignore late handler results', async () => {
     const { driver, calculator } = await createConnectedProvider();
     const delayer = new Delayer();
 

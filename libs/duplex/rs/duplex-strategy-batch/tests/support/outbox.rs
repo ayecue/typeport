@@ -38,6 +38,7 @@ impl MetadataOutbox {
         let end = start + size;
 
         self.frames.push(FrameRange { start, end });
+
         match self.runs.back_mut() {
             Some(run) if run.bundle == bundle => {
                 run.end = end;

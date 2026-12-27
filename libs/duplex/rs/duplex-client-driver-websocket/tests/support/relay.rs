@@ -45,7 +45,7 @@ impl RelayFixture {
         let (mut first_sender, mut first_receiver) = first.split();
         let (mut second_sender, mut second_receiver) = second.split();
         let forward_first = async move {
-            while let Some(batch) = first_receiver.receive_pending().await {
+            while let Some(batch) = first_receiver.take_pending().await {
                 if second_sender.send(batch.bytes()).await.is_err()
                     || second_sender.flush().await.is_err()
                 {
@@ -56,7 +56,7 @@ impl RelayFixture {
             }
         };
         let forward_second = async move {
-            while let Some(batch) = second_receiver.receive_pending().await {
+            while let Some(batch) = second_receiver.take_pending().await {
                 if first_sender.send(batch.bytes()).await.is_err()
                     || first_sender.flush().await.is_err()
                 {

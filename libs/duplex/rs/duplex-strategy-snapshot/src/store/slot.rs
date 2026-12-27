@@ -11,6 +11,7 @@ pub(super) struct Slot {
     pub(super) bytes: usize,
     pub(super) expires: Duration,
     pub(super) eligible: bool,
+    pub(super) leaf: usize,
 }
 
 impl Slot {

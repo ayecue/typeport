@@ -101,7 +101,7 @@ fn should_revoke_factory_clones_on_partial_failure_and_listener_cancellation() {
                 let report = report.clone();
 
                 tokio::task::spawn_local(async move {
-                    retained.driver().disconnect_event().await;
+                    retained.driver().await_disconnect().await;
                     report.send(retained.end_reason()).unwrap();
                 });
 

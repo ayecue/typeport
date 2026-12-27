@@ -2,7 +2,8 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use duplex_strategy::{
-    Admission, BindingId, Delivery, DeliveryError, FrameId, Offer, Selection, Strategy,
+    BindingId, Delivery, DeliveryError, DeliverySubmission, FrameId, FrameStorage, Selection,
+    Strategy,
 };
 
 pub struct AdvanceQueue {
@@ -41,7 +42,11 @@ impl Strategy for AdvanceQueue {
 }
 
 impl Delivery for AdvanceQueue {
-    fn offer(&mut self, _: Offer, capacity: &mut dyn Admission) -> Result<(), DeliveryError> {
+    fn submit(
+        &mut self,
+        _: DeliverySubmission,
+        capacity: &mut dyn FrameStorage,
+    ) -> Result<(), DeliveryError> {
         self.frames.push_back(capacity.store(None)?);
 
         Ok(())

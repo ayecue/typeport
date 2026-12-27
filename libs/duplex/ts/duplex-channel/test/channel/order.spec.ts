@@ -24,7 +24,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('response ordering', () => {
-  it('should_deliver_a_response_after_2000_prior_notifications', async () => {
+  it('should deliver a response after 2000 prior notifications', async () => {
     const { driver, user } = await createConnectedClient();
     const receivedPhases: string[] = [];
 
@@ -48,7 +48,7 @@ describe('response ordering', () => {
     expect(handledCountAtSettlement).toBe(2000);
   });
 
-  it('should_preserve_response_order_across_notification_cycles', async () => {
+  it('should preserve response order across notification cycles', async () => {
     const { scheduler, driver, user } = await createConnectedClient();
     const receivedMessages: client.Progress[] = [];
     let now = 0;
@@ -76,7 +76,7 @@ describe('response ordering', () => {
     expect(handledCountAtSettlement).toBe(2000);
   });
 
-  it('should_deliver_responses_in_the_same_read_when_the_queue_is_empty', async () => {
+  it('should deliver responses in the same read when the queue is empty', async () => {
     const { scheduler, driver, user } = await createConnectedClient();
     const deferSpy = vi.spyOn(scheduler, 'defer');
     const response = user.send(new client.Add({ a: 1n, b: 2n }));
@@ -92,7 +92,7 @@ describe('response ordering', () => {
     await expect(response).resolves.toBe(3n);
   });
 
-  it('should_prevent_timeout_and_cancellation_of_queued_responses', async () => {
+  it('should prevent timeout and cancellation of queued responses', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
 
     const { driver, user } = await createConnectedClient();
@@ -117,7 +117,7 @@ describe('response ordering', () => {
     expect(receivedMessages).toHaveLength(1025);
   });
 
-  it('should_deliver_streamed_response_items_after_prior_notifications', async () => {
+  it('should deliver streamed response items after prior notifications', async () => {
     const { driver, user } = await createConnectedClient();
     const receivedMessages: client.Progress[] = [];
 
@@ -166,7 +166,7 @@ describe('response ordering', () => {
     await expect(stream.end()).resolves.toBe(100n);
   });
 
-  it('should_defer_responses_until_prior_notifications_on_other_channels_reassemble', async () => {
+  it('should defer responses until prior notifications on other channels reassemble', async () => {
     const link = new MemoryLink();
     const user = new client.UserChannel(link.clientTransport, NO_CHECKS);
     const logger = new Logger();

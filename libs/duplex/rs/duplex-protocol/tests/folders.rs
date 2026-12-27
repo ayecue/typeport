@@ -44,7 +44,7 @@ fn should_load_every_folder_of_versions() {
 
     assert!(
         definition_folders.len() > EXTERNAL_FOLDERS.len(),
-        "no folders under libs/duplex/"
+        "no folders under tests/duplex/fixtures/"
     );
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }

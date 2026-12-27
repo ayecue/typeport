@@ -30,7 +30,7 @@ fn should_write_what_its_channels_send_in_one_task_as_one_batch() {
         .unwrap();
     let _member = duplex_client::Client::<Member, _>::new(&near, ChannelOptions::default())
         .open(&Directory::create_credentials())
-        .expect("the login channel writes its opening credentials");
+        .expect("the login channel writes its handshake credentials");
     let posted_batches = queue.take();
 
     assert_eq!(posted_batches.len(), 1);
@@ -121,7 +121,7 @@ fn should_carry_the_channels_of_two_protocols_over_one_transport() {
         .unwrap();
     let member = duplex_client::Client::<Member, _>::new(&near, ChannelOptions::default())
         .open(&Directory::create_credentials())
-        .expect("the login channel writes its opening credentials");
+        .expect("the login channel writes its handshake credentials");
     let mut calculator =
         duplex_provider::Provider::<Calculator, _>::new(&far, ChannelOptions::default());
 
@@ -175,7 +175,7 @@ fn should_give_each_channel_its_share_of_a_batch() {
         .unwrap();
     let member = duplex_client::Client::<Member, _>::new(&near, ChannelOptions::default())
         .open(&Directory::create_credentials())
-        .expect("the login channel writes its opening credentials");
+        .expect("the login channel writes its handshake credentials");
     let _calculator =
         duplex_provider::Provider::<Calculator, _>::new(&far, ChannelOptions::default())
             .listen()
@@ -239,7 +239,7 @@ fn should_write_a_batch_for_each_bundle() {
         .unwrap();
     let _member = duplex_client::Client::<Member, _>::new(&near, ChannelOptions::default())
         .open(&Directory::create_credentials())
-        .expect("the login channel writes its opening credentials");
+        .expect("the login channel writes its handshake credentials");
     let mut aliases = AliasTable::default();
     let channels: Vec<Vec<u32>> = queue
         .take()
@@ -324,16 +324,16 @@ fn should_let_hooks_registered_right_after_a_channel_see_its_first_state() {
     let user = duplex_client::Client::<User, _>::new(&near, ChannelOptions::default())
         .connect()
         .unwrap();
-    let open_flag = Rc::new(Cell::new(false));
+    let handshake_started = Rc::new(Cell::new(false));
 
     {
-        let open_flag = Rc::clone(&open_flag);
+        let handshake_started = Rc::clone(&handshake_started);
 
-        user.subscribe_open(move |_| open_flag.set(true));
+        user.subscribe_handshake(move |_| handshake_started.set(true));
     }
 
     queue.run_tasks();
-    assert!(open_flag.get());
+    assert!(handshake_started.get());
 }
 
 #[test]

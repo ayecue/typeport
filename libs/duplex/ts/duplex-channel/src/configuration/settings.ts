@@ -45,7 +45,7 @@ export class ChannelSettings {
 
     const bundle = options.bundle ?? Bundle.COMMON;
 
-    this.bundle = bundle === 'common' ? bundle : Object.freeze({ key: bundle.key });
+    this.bundle = bundle === Bundle.COMMON ? bundle : Object.freeze({ key: bundle.key });
     this.limits = { ...DEFAULT_LIMITS, ...options.limits };
     this.timeout = flavour?.timeout;
     this.maxMessage = options.maxMessage ?? flavour?.maxMessage ?? DEFAULT_MAX_MESSAGE;

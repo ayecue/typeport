@@ -14,7 +14,7 @@ use super::{Batch, Status, Summary};
 #[derive(Default)]
 pub(super) struct State {
     pub rotation: Rotation,
-    pub pending: VecDeque<(usize, Batch)>,
+    pub queue: VecDeque<(usize, Batch)>,
     pub summary: Summary,
     deadline: Option<Instant>,
 }
@@ -25,7 +25,7 @@ pub(super) struct Queue {
     pub slots: usize,
     pub state: Mutex<State>,
     stopped: AtomicBool,
-    drained: Notify,
+    drain_notify: Notify,
 }
 
 impl Queue {
@@ -38,7 +38,7 @@ impl Queue {
         let mut state = State::default();
 
         state
-            .pending
+            .queue
             .try_reserve_exact(slots)
             .map_err(io::Error::other)?;
 
@@ -48,26 +48,26 @@ impl Queue {
             slots,
             state: Mutex::new(state),
             stopped: AtomicBool::default(),
-            drained: Notify::new(),
+            drain_notify: Notify::new(),
         })
     }
 
     pub fn check(&self) -> Result<(), Status> {
         if self.stopped.load(SeqCst) {
-            Err(Status::Failed)
+            Err(Status::Failure)
         } else {
             Ok(())
         }
     }
 
     fn discard(&self, state: &mut State) {
-        for (slot, _) in state.pending.drain(..) {
+        for (slot, _) in state.queue.drain(..) {
             self.owners[slot].release();
-            state.summary.discarded += 1;
+            state.summary.discards += 1;
             state.summary.outstanding -= 1;
         }
 
-        self.drained.notify_waiters();
+        self.drain_notify.notify_waiters();
     }
 
     pub async fn shutdown(&self, wake: &SyncSender<()>, deadline: Instant) -> Summary {
@@ -83,11 +83,11 @@ impl Queue {
 
         state.deadline = Some(deadline);
         if state.summary.outstanding != 0 && Instant::now() < deadline {
-            let drained = self.drained.notified();
+            let notification = self.drain_notify.notified();
 
             drop(state);
 
-            let _ = tokio::time::timeout_at(deadline.into(), drained).await;
+            let _ = tokio::time::timeout_at(deadline.into(), notification).await;
 
             state = self.state.lock().await;
         }
@@ -128,7 +128,7 @@ impl Queue {
                     return;
                 }
 
-                let Some(item) = state.pending.pop_front() else {
+                let Some(item) = state.queue.pop_front() else {
                     return;
                 };
 
@@ -140,7 +140,7 @@ impl Queue {
             self.owners[slot].release();
             state.summary.outstanding -= 1;
             if !matches!(result, Ok(Ok(()))) {
-                state.summary.discarded += 1;
+                state.summary.discards += 1;
                 if result.is_err() {
                     self.fail(&mut state);
 
@@ -150,8 +150,8 @@ impl Queue {
                 state.summary.failures += 1;
             }
 
-            if self.check().is_err() && state.pending.is_empty() {
-                self.drained.notify_waiters();
+            if self.check().is_err() && state.queue.is_empty() {
+                self.drain_notify.notify_waiters();
 
                 return;
             }

@@ -1,4 +1,4 @@
-import type { SendDescription, SendPolicy } from '@typeport/duplex-strategy';
+import { PendingEncoding, type SendDescription, type SendPolicy } from '@typeport/duplex-strategy';
 
 import { ErrorCode, type AnyMessage, type IMessage } from '@typeport/duplex-core';
 import { ChannelError } from '@typeport/duplex-transport';
@@ -27,7 +27,7 @@ export class MessageSender {
   readonly #flows: OutgoingFlowTable;
   readonly #host: OutgoingHost;
   readonly #metrics: ChannelObserver | undefined;
-  #admitting: symbol | undefined;
+  #admissionGeneration: symbol | undefined;
 
   constructor(
     policy: SendPolicy<IMessage>,
@@ -84,11 +84,11 @@ export class MessageSender {
     options: SendOptions,
     prompt: boolean
   ): SendDescription {
-    if (generation === this.#admitting) throw ChannelError.reject(ErrorCode.Overload);
+    if (generation === this.#admissionGeneration) throw ChannelError.reject(ErrorCode.Overload);
 
-    const previous = this.#admitting;
+    const previous = this.#admissionGeneration;
 
-    this.#admitting = generation;
+    this.#admissionGeneration = generation;
     try {
       const signal = flow && options.signal;
 
@@ -105,7 +105,7 @@ export class MessageSender {
 
       return description;
     } finally {
-      this.#admitting = previous;
+      this.#admissionGeneration = previous;
     }
   }
 
@@ -198,10 +198,10 @@ export class MessageSender {
   ): void {
     const settings = this.#settings;
     const output = this.#output;
-    const previous = this.#admitting;
+    const previous = this.#admissionGeneration;
     let permit: WritePermit;
 
-    this.#admitting = this.#messageQueue.generation;
+    this.#admissionGeneration = this.#messageQueue.generation;
     try {
       if ((this.#messageQueue.size > 0 && !this.flushQueue()) || !output.flushDeferredFrames()) {
         output.requireSession(session);
@@ -219,7 +219,7 @@ export class MessageSender {
 
       permit = output.beginFrame(session, description.bundle, settings.validates, limit);
     } finally {
-      this.#admitting = previous;
+      this.#admissionGeneration = previous;
     }
 
     try {
@@ -254,9 +254,9 @@ export class MessageSender {
 
   #writePendingItem(permit: WritePermit, session: Session, { type, body, flow }: QueueItem): void {
     const output = this.#output;
-    const encoding = this.#policy.selectPending(type, session.sendSession);
+    const encoding = this.#policy.selectPendingEncoding(type, session.sendSession);
 
-    if (encoding === 'unavailable') throw ChannelError.createUnavailable();
+    if (encoding === PendingEncoding.Unavailable) throw ChannelError.createUnavailable();
 
     const { encoder } = permit;
 

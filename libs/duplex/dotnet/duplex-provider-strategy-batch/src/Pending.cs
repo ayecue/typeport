@@ -3,11 +3,11 @@ using Typeport.Duplex.Strategy;
 
 namespace Typeport.Duplex.Internal.Provider.Batches;
 
-internal sealed class ProviderPending
+internal sealed class PendingProvider
 {
     private readonly VersionNumber version;
 
-    public ProviderPending(VersionNumber version) => this.version = version;
+    public PendingProvider(VersionNumber version) => this.version = version;
 
     public PendingEncoding Select(MessageType type, SendSession session)
     {

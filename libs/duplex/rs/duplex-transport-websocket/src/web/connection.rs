@@ -2,7 +2,7 @@ use std::fmt;
 
 #[cfg(feature = "security")]
 use duplex_transport::Security;
-use duplex_transport::{DriverRoles, PreparedTransport, TransportOptions};
+use duplex_transport::{DriverCapabilities, PreparedTransport, TransportOptions};
 use web_sys::WebSocket;
 
 use super::WebSocketDriver;
@@ -41,7 +41,7 @@ impl BrowserConnection {
         self.limits
     }
 
-    pub fn prepare<R: DriverRoles<Family = WebSocketFamily>>(
+    pub fn prepare<R: DriverCapabilities<TransportKind = WebSocketFamily>>(
         self,
         roles: R,
         options: TransportOptions,
@@ -50,7 +50,7 @@ impl BrowserConnection {
     }
 
     #[cfg(feature = "security")]
-    pub fn prepare_with_security<R: DriverRoles<Family = WebSocketFamily>>(
+    pub fn prepare_with_security<R: DriverCapabilities<TransportKind = WebSocketFamily>>(
         self,
         roles: R,
         security: Security,

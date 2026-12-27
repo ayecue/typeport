@@ -4,7 +4,7 @@ import type { Transport } from "@typeport/duplex-transport";
 import { Router, type NextHandler, type RouteContext, type RouteResult } from "@typeport/duplex-channel";
 import { ClientChannel, type ClientOptions } from "@typeport/duplex-client";
 import { BinaryReader, BinaryWriter } from "@typeport/typecast-binary";
-import { type Tag, BODY, type FieldMetadata } from "@typeport/typedef-core";
+import { ValueKind, type Tag, BODY, type FieldMetadata } from "@typeport/typedef-core";
 import { GENERATED_CODE_1_0 as DUPLEX_CORE_1_0 } from "@typeport/duplex-core";
 import { GENERATED_CODE_1_0 as DUPLEX_TRANSPORT_1_0 } from "@typeport/duplex-transport";
 import { GENERATED_CODE_1_0 as DUPLEX_CHANNEL_1_0 } from "@typeport/duplex-channel";
@@ -34,7 +34,7 @@ export class Shout extends Message<OfferedEchoPeer.Page, Shout.Fields, ValueResp
   static override readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "text",
     property: "text",
-    type: { kind: "string" },
+    type: { kind: ValueKind.String },
     tags: []
   }];
   get text(): string {

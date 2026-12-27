@@ -14,10 +14,10 @@ public static partial class ClientWorkerDriver
         WorkerAttachment? additional = null
     ) => Attachment.PrepareProcess(hub, startInfo, options, security, additional);
 
-    public static PreparedTransport PrepareStandardIO(
+    public static PreparedTransport PrepareStdio(
         Hub hub,
         TransportOptions? options = null,
         ITransportSecurity? security = null,
         WorkerAttachment? additional = null
-    ) => Attachment.PrepareStandardIO(hub, options, security, additional);
+    ) => Attachment.PrepareStdio(hub, options, security, additional);
 }

@@ -127,7 +127,7 @@ fn should_preserve_a_disconnect_during_submission() {
     for result in [
         Submission::Complete,
         Submission::Pending,
-        Submission::Failed(ErrorCode::Overload),
+        Submission::Failure(ErrorCode::Overload),
     ] {
         let (transport, clock) = LifecycleDriver::create_transport(Rc::default(), Rc::default());
         let mut result = Some(result);
@@ -175,7 +175,7 @@ fn should_preserve_the_first_failure_reported_inside_submit() {
 
             weak.fail_write(driver.sequence(), FailureCategory::Write);
 
-            Submission::Failed(ErrorCode::Overload)
+            Submission::Failure(ErrorCode::Overload)
         });
 
         let _channel = duplex_provider::Provider::<Calculator, _>::new(

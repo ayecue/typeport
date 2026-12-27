@@ -8,7 +8,7 @@ use crate::keys::EndpointId;
 pub(super) enum State {
     #[default]
     Idle,
-    Submitting,
+    Send,
     Pending,
 }
 

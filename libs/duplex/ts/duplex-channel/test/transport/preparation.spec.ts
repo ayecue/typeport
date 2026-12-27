@@ -33,7 +33,7 @@ describe('prepared transports', () => {
     { reason: ErrorCode.MalformedMessage, blocked: false },
     { reason: ErrorCode.VersionMismatch, blocked: true },
     { reason: ErrorCode.MalformedMessage, blocked: true }
-  ])('should_listen_after_an_early_refusal ($reason, blocked: $blocked)', async ({ reason, blocked }) => {
+  ])('should listen after an early refusal ($reason, blocked: $blocked)', async ({ reason, blocked }) => {
     const scheduler = new TurnScheduler();
     const driver = new ReentrantDriver();
     const owner = Transport.prepare(driver, { scheduler });
@@ -74,14 +74,14 @@ describe('prepared transports', () => {
     owner.dispose();
   });
 
-  it('should_announce_the_next_phase_once_after_an_early_open_and_close', async () => {
+  it('should announce the next phase once after an early open and close', async () => {
     const scheduler = new TurnScheduler();
     const driver = new ReentrantDriver();
     const owner = Transport.prepare(driver, { scheduler });
     const calculator = new CalculatorChannel(owner.transport, NO_CHECKS);
     const listening = vi.fn();
 
-    calculator.subscribeOpen(listening);
+    calculator.subscribeHandshake(listening);
     driver.handleOpen = (receiver) => {
       receiver.receive(createCalculatorOpenBatch(7));
       driver.deliver(Role.Provider, CONNECTION, { kind: FrameKind.Close, reason: ErrorCode.ClosedChannel });
@@ -98,7 +98,7 @@ describe('prepared transports', () => {
     owner.dispose();
   });
 
-  it.each([false, true])('should_keep_a_blocked_listen_unless_an_attempt_supersedes_it (%s)', async (accept) => {
+  it.each([false, true])('should keep a blocked listen unless an attempt supersedes it (%s)', async (accept) => {
     const scheduler = new TurnScheduler();
     const driver = new ReentrantDriver();
     const owner = Transport.prepare(driver, { scheduler });
@@ -123,7 +123,7 @@ describe('prepared transports', () => {
     owner.dispose();
   });
 
-  it('should_register_both_routes_before_the_first_read_and_start_each_once', async () => {
+  it('should register both routes before the first read and start each once', async () => {
     const scheduler = new TurnScheduler();
     const driver = new ReentrantDriver();
     const owner = Transport.prepare(driver, { scheduler });
@@ -133,7 +133,7 @@ describe('prepared transports', () => {
     const init = vi.fn();
 
     calculator.subscribeAck(active);
-    user.subscribeOpen(init);
+    user.subscribeHandshake(init);
     driver.handleOpen = (receiver) => {
       expect(() => owner.start()).toThrow(TypeError);
       receiver.receive(createCalculatorOpenBatch(7));
@@ -161,14 +161,14 @@ describe('prepared transports', () => {
     expect(driver.closeCount).toBe(1);
   });
 
-  it('should_release_a_prepared_driver_without_io_when_setup_is_cancelled', async () => {
+  it('should release a prepared driver without io when setup is cancelled', async () => {
     const driver = Object.assign(new IdleDriver(), { dispose: vi.fn() });
     const pause = vi.spyOn(driver, 'pause');
     const resume = vi.spyOn(driver, 'resume');
     const owner = Transport.prepare(driver);
     const user = new UserChannel(owner.transport, HEALTH_CHECK);
 
-    owner.transport.pauseReading();
+    owner.transport.pause();
     expect(() => Transport.prepare(driver)).toThrow(TypeError);
     expect(() => new UserChannel(owner.transport, NO_CHECKS)).toThrow(TypeError);
     owner.dispose();
@@ -185,7 +185,7 @@ describe('prepared transports', () => {
     expect(driver.dispose).toHaveBeenCalledTimes(2);
   });
 
-  it('should_close_all_prepared_endpoints_on_synchronous_disconnect', async () => {
+  it('should close all prepared endpoints on synchronous disconnect', async () => {
     const driver = Object.assign(new ReentrantDriver(), { dispose: vi.fn() });
     const owner = Transport.prepare(driver);
     const user = new UserChannel(owner.transport, HEALTH_CHECK);
@@ -201,7 +201,7 @@ describe('prepared transports', () => {
     expect(() => owner.start()).toThrow(TypeError);
   });
 
-  it('should_revoke_previous_attachments_when_start_fails_partway_through_activation', async () => {
+  it('should revoke previous attachments when start fails partway through activation', async () => {
     const scheduler = new TurnScheduler();
     const driver = new ReentrantDriver();
     const owner = Transport.prepare(driver, { scheduler });
@@ -223,7 +223,7 @@ describe('prepared transports', () => {
     expect(driver.postedBatches).toEqual([]);
   });
 
-  it('should_wait_for_deferred_startup_and_the_corresponding_write_receipt', async () => {
+  it('should wait for deferred startup and the corresponding write receipt', async () => {
     const scheduler = new TurnScheduler();
     const driver = new ReentrantDriver();
     const owner = Transport.prepare(driver, { scheduler });
@@ -248,7 +248,7 @@ describe('prepared transports', () => {
     owner.dispose();
   });
 
-  it('should_reject_a_role_added_to_the_driver_after_preparation', () => {
+  it('should reject a role added to the driver after preparation', () => {
     const driver = new ReentrantDriver();
 
     Object.defineProperty(driver, 'capabilities', { value: Capabilities.CLIENT, configurable: true });

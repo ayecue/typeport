@@ -294,7 +294,7 @@ public class DriverFailureTests : TransportSetup
         driver.ReadFrames();
         var strategy = transport.RegisterStrategy(new FirstValue());
         tracker.BindDelivery<FirstValue, int>(Location.MessageType, 80);
-        tracker.OfferDelivery(new Location(1, 2, 1));
+        tracker.SubmitDelivery(new Location(1, 2, 1));
         driver.OnSend = () => throw new ObjectDisposedException("stream");
         hub.RunReadyWork();
         Assert.Single(driver.SentBatches);

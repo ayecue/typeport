@@ -5,7 +5,7 @@ use duplex_local_messaging::{Port, PortSender};
 use duplex_scheduler::TokioScheduler;
 use duplex_tokio::{RandomBytes, ReadGate};
 use duplex_transport::{
-    CompletionMode, Driver, DriverRoles, StartError, Submission, WeakTransport,
+    CompletionMode, Driver, DriverCapabilities, StartError, Submission, WeakTransport,
 };
 use typecast_stream::OutboundRecord;
 
@@ -13,7 +13,7 @@ use super::tasks::PortTasks;
 use crate::WorkerFamily;
 
 /// Carries batches over a native port. Start the transport on a Tokio `LocalSet`.
-pub struct PortDriver<R: DriverRoles<Family = WorkerFamily>> {
+pub struct PortDriver<R: DriverCapabilities<TransportKind = WorkerFamily>> {
     port: Cell<Option<Port>>,
     sender: Cell<Option<PortSender>>,
     transport: OnceCell<WeakTransport<Self>>,
@@ -24,7 +24,7 @@ pub struct PortDriver<R: DriverRoles<Family = WorkerFamily>> {
     _attachment: R,
 }
 
-impl<R: DriverRoles<Family = WorkerFamily>> PortDriver<R> {
+impl<R: DriverCapabilities<TransportKind = WorkerFamily>> PortDriver<R> {
     #[must_use]
     pub fn new(port: Port, attachment: R) -> Self {
         Self {
@@ -45,7 +45,7 @@ impl<R: DriverRoles<Family = WorkerFamily>> PortDriver<R> {
     }
 }
 
-impl<R: DriverRoles<Family = WorkerFamily>> Driver for PortDriver<R> {
+impl<R: DriverCapabilities<TransportKind = WorkerFamily>> Driver for PortDriver<R> {
     type Scheduler = TokioScheduler;
 
     const CAPABILITIES: Capabilities = R::CAPABILITIES.with(Capabilities::PERSISTENT);
@@ -72,7 +72,7 @@ impl<R: DriverRoles<Family = WorkerFamily>> Driver for PortDriver<R> {
 
     fn submit(&self, batch: OutboundRecord, sequence: u64) -> Submission {
         let (Some(transport), Some(sender)) = (self.transport.get(), self.sender.take()) else {
-            return Submission::Failed(ErrorCode::ConnectionLoss);
+            return Submission::Failure(ErrorCode::ConnectionLoss);
         };
 
         self.pending_bytes.set(batch.len());

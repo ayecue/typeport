@@ -13,7 +13,7 @@ internal sealed class EndpointPolicy
         ProtocolDefinition protocol,
         Role role,
         ChannelSetup setup,
-        IEndpointEvents events
+        IEndpointHandler events
     )
     {
         Transport = transport;
@@ -22,7 +22,7 @@ internal sealed class EndpointPolicy
         Lifecycle = setup.Lifecycle;
         Output = setup.Output;
         Settings = setup.Settings;
-        Payloads = new HandshakePayloads(Settings);
+        Payloads = new HandshakePayloadCodec(Settings);
         Events = events;
         Reopens = events.Reopens;
     }
@@ -33,8 +33,8 @@ internal sealed class EndpointPolicy
     public ChannelLifecycle Lifecycle { get; }
     public FrameOutput Output { get; }
     public ChannelSettings Settings { get; }
-    public HandshakePayloads Payloads { get; }
-    public IEndpointEvents Events { get; }
+    public HandshakePayloadCodec Payloads { get; }
+    public IEndpointHandler Events { get; }
     public bool Reopens { get; }
     public EndpointAttempt? Attempt { get; private set; }
     public long Revision { get; private set; }
@@ -107,9 +107,9 @@ internal sealed class EndpointPolicy
         {
             Events.HandleInput(input);
         }
-        catch (Exception error) when (input.Claimed?.IsCurrent() == true)
+        catch (Exception error) when (input.Attempt?.IsCurrent() == true)
         {
-            input.Claimed.Abort(error);
+            input.Attempt.Abort(error);
         }
         finally
         {
@@ -121,9 +121,9 @@ internal sealed class EndpointPolicy
         control.Kind switch
         {
             FrameKind.Open => Role == Role.Provider,
-            FrameKind.Listen => Attempt is OpeningAttempt,
-            FrameKind.Ack or FrameKind.Refuse => Attempt is OpeningAttempt opening
-                && opening.Id == control.Id,
+            FrameKind.Listen => Attempt is HandshakeAttempt,
+            FrameKind.Ack or FrameKind.Refuse => Attempt is HandshakeAttempt attempt
+                && attempt.Id == control.Id,
             _ => false,
         };
 

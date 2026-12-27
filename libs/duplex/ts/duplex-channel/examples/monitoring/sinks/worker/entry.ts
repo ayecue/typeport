@@ -13,12 +13,12 @@ const { BatchProcessor } = (await import(
 )) as typeof import('../../processing/processor.js');
 const processor = new BatchProcessor();
 
-function respond({ slotId, batch, returnsProcessed, simulateFailure }: WorkerRequest): void {
+function respond({ slotId, batch, includeResult, simulateFailure }: WorkerRequest): void {
   try {
     if (simulateFailure) throw new Error('simulated export failure');
 
-    const processed = processor.processBatch(batch);
-    const response: WorkerResponse = returnsProcessed ? { slotId, ok: true, processed } : { slotId, ok: true };
+    const result = processor.processBatch(batch);
+    const response: WorkerResponse = includeResult ? { slotId, ok: true, processed: result } : { slotId, ok: true };
 
     port.postMessage(response);
   } catch {

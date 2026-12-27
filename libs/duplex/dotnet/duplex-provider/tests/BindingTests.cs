@@ -5,13 +5,14 @@ using static Typeport.Duplex.Tests.ProviderSetup;
 
 namespace Typeport.Duplex.Tests;
 
-public class BindingTests : BindingSetup
+public class BindingTests
 {
     [Fact]
     public void should_require_persistence_to_register_a_strategy()
     {
+        var fixture = new BindingSetup();
         var adapter = new MemoryDriver { Capabilities = Capabilities.None };
-        using var owner = Transport.Prepare(hub, adapter);
+        using var owner = Transport.Prepare(fixture.hub, adapter);
         adapter.Capabilities = Capabilities.Persistent;
         Assert.Throws<ChannelException>(() => owner.Transport.RegisterStrategy(new FirstValue()));
     }
@@ -25,16 +26,17 @@ public class BindingTests : BindingSetup
     [InlineData("afterCommit")]
     public void should_notify_the_peer_when_timeout_cleanup_closes_the_channel(string stage)
     {
+        var fixture = new BindingSetup();
         var peerDriver = new QueuingDriver();
-        var peer = new Transport(hub, peerDriver);
+        var peer = new Transport(fixture.hub, peerDriver);
         var tracker = new TrackerChannel(
             peer,
             new EventRecorder([]),
             new ChannelOptions { HealthCheck = new HealthCheck(100, 0, 0) }
         );
-        hub.RunReadyWork();
+        fixture.hub.RunReadyWork();
         peer.Receive(FixtureSetup.CreateOpenBatch(Tracking.Definition));
-        hub.RunReadyWork();
+        fixture.hub.RunReadyWork();
         peerDriver.ReadFrames();
         var first = peer.RegisterStrategy(new CallbackStrategy());
         tracker.BindDelivery<CallbackStrategy, int>(Location.MessageType, 80);
@@ -58,7 +60,7 @@ public class BindingTests : BindingSetup
                 tracker.Close(ErrorCode.Overload);
         };
         tracker.RunHealthCheck();
-        hub.RunReadyWork();
+        fixture.hub.RunReadyWork();
         Assert.Equal(ErrorCode.Overload, tracker.CloseReason);
         if (stage is "blocked" or "disconnect" or "end")
         {
@@ -68,8 +70,8 @@ public class BindingTests : BindingSetup
             if (stage == "disconnect")
                 peer.Disconnect();
             peerDriver.QueuedBytes = 0;
-            now = 10;
-            hub.RunReadyWork();
+            fixture.now = 10;
+            fixture.hub.RunReadyWork();
         }
         Assert.Equal(["end:Timeout", "close:Overload"], events);
         Assert.Null(peer.Endpoints.Find(Tracking.Definition.ChannelId, Role.Provider));
@@ -79,24 +81,25 @@ public class BindingTests : BindingSetup
             Assert.Equal(["Close(Timeout)"], peerDriver.ReadFrames());
         else
             Assert.Equal(["Close(Overload)"], peerDriver.ReadFrames());
-        now = 20;
-        Assert.False(hub.RunReadyWork());
+        fixture.now = 20;
+        Assert.False(fixture.hub.RunReadyWork());
     }
 
     [Fact]
-    public void should_report_connection_loss_to_sends_from_transport_release()
+    public void should_fail_release_callback_sends()
     {
-        var first = transport.RegisterStrategy(new CallbackStrategy());
-        channel.BindDelivery<CallbackStrategy, int>(Location.MessageType, 80);
+        var fixture = new BindingSetup();
+        var first = fixture.transport.RegisterStrategy(new CallbackStrategy());
+        fixture.channel.BindDelivery<CallbackStrategy, int>(Location.MessageType, 80);
         ChannelException? failure = null;
         first.OnRelease = () =>
             failure = Assert.Throws<ChannelException>(() =>
-                channel.SendPrompt(new Notice("released"))
+                fixture.channel.SendPrompt(new Notice("released"))
             );
-        transport.Disconnect();
+        fixture.transport.Disconnect();
         Assert.Equal(ChannelExceptionKind.ChannelEnd, failure?.Kind);
         Assert.Equal(ErrorCode.ConnectionLoss, failure?.Code);
-        Assert.Equal(ErrorCode.ConnectionLoss, channel.CloseReason);
+        Assert.Equal(ErrorCode.ConnectionLoss, fixture.channel.CloseReason);
     }
 
     [Theory]
@@ -107,36 +110,39 @@ public class BindingTests : BindingSetup
         string operation
     )
     {
-        var first = transport.RegisterStrategy(new CallbackStrategy());
-        channel.BindDelivery<CallbackStrategy, int>(Location.MessageType, 80);
+        var fixture = new BindingSetup();
+        var first = fixture.transport.RegisterStrategy(new CallbackStrategy());
+        fixture.channel.BindDelivery<CallbackStrategy, int>(Location.MessageType, 80);
         var events = new List<string>();
-        channel.OnEnd += reason => events.Add($"end:{reason}");
-        channel.OnClose += reason => events.Add($"close:{reason}");
-        channel.OnAck += _ => events.Add("ack");
+        fixture.channel.OnEnd += reason => events.Add($"end:{reason}");
+        fixture.channel.OnClose += reason => events.Add($"close:{reason}");
+        fixture.channel.OnAck += _ => events.Add("ack");
         first.OnRelease = () =>
         {
             if (operation == "disconnect")
-                transport.Disconnect();
+                fixture.transport.Disconnect();
             else if (operation == "close")
-                channel.Close(ErrorCode.Timeout);
+                fixture.channel.Close(ErrorCode.Timeout);
             else
-                transport.Receive(FixtureSetup.CreateOpenBatch(Tracking.Definition));
+                fixture.transport.Receive(FixtureSetup.CreateOpenBatch(Tracking.Definition));
         };
-        transport.Receive(close);
-        hub.RunReadyWork();
+        fixture.transport.Receive(fixture.close);
+        fixture.hub.RunReadyWork();
         Assert.Equal(1, first.ReleaseCount);
         if (operation == "open")
         {
             Assert.Equal(["end:Denial", "ack"], events);
-            Assert.Equal(1u, channel.Connection);
-            Assert.Equal(["Ack"], driver.ReadFrames());
+            Assert.Equal(1u, fixture.channel.Connection);
+            Assert.Equal(["Ack"], fixture.driver.ReadFrames());
         }
         else
         {
             var reason = operation == "disconnect" ? ErrorCode.ConnectionLoss : ErrorCode.Timeout;
             Assert.Equal(["end:Denial", $"close:{reason}"], events);
-            Assert.Null(channel.Connection);
-            Assert.Null(transport.Endpoints.Find(Tracking.Definition.ChannelId, Role.Provider));
+            Assert.Null(fixture.channel.Connection);
+            Assert.Null(
+                fixture.transport.Endpoints.Find(Tracking.Definition.ChannelId, Role.Provider)
+            );
         }
     }
 
@@ -145,59 +151,67 @@ public class BindingTests : BindingSetup
     [InlineData(false)]
     public void should_stop_selecting_without_progress_and_preserve_other_output(bool invalidHandle)
     {
-        var empty = transport.RegisterStrategy(new CallbackStrategy(invalidHandle));
-        channel.BindDelivery<CallbackStrategy, int>(Location.MessageType, 80);
-        channel.OfferDelivery(new Location(1, 2, 1));
-        hub.RunReadyWork();
+        var fixture = new BindingSetup();
+        var empty = fixture.transport.RegisterStrategy(new CallbackStrategy(invalidHandle));
+        fixture.channel.BindDelivery<CallbackStrategy, int>(Location.MessageType, 80);
+        fixture.channel.SubmitDelivery(new Location(1, 2, 1));
+        fixture.hub.RunReadyWork();
         Assert.Equal(1, empty.Attempts);
-        Assert.False(hub.RunReadyWork());
-        Assert.Empty(driver.SentBatches);
-        channel.Send(new Notice("ordered"));
-        channel.OfferDelivery(new Status("ready", 1));
-        channel.FlushDelivery();
-        hub.RunReadyWork();
-        Assert.Equal(1, strategy.GetStats().Committed);
-        Assert.Equal(2, driver.ReadFrames().Count);
-        Assert.False(hub.RunReadyWork());
+        Assert.False(fixture.hub.RunReadyWork());
+        Assert.Empty(fixture.driver.SentBatches);
+        fixture.channel.Send(new Notice("ordered"));
+        fixture.channel.SubmitDelivery(new Status("ready", 1));
+        fixture.channel.FlushDelivery();
+        fixture.hub.RunReadyWork();
+        Assert.Equal(1, fixture.strategy.GetStats().Committed);
+        Assert.Equal(2, fixture.driver.ReadFrames().Count);
+        Assert.False(fixture.hub.RunReadyWork());
         empty.CanSelect = true;
-        channel.FlushDelivery();
-        hub.RunReadyWork();
+        fixture.channel.FlushDelivery();
+        fixture.hub.RunReadyWork();
         Assert.Equal(1, empty.Committed);
-        Assert.Single(driver.ReadFrames());
-        Assert.False(hub.RunReadyWork());
+        Assert.Single(fixture.driver.ReadFrames());
+        Assert.False(fixture.hub.RunReadyWork());
     }
 
     [Fact]
     public void should_release_the_route_without_unregistering_the_strategy()
     {
+        var fixture = new BindingSetup();
         var protocol = CreatePeerProtocol(Tracking.Definition);
-        var otherChannel = new PeerChannel(transport, protocol);
-        hub.RunReadyWork();
-        transport.Receive(FixtureSetup.CreateOpenBatch(protocol));
-        hub.RunReadyWork();
-        driver.ReadFrames();
-        Assert.Equal(channel.Connection, otherChannel.Connection);
-        otherChannel.BindDelivery<Snapshots, SnapshotOptions>(Status.MessageType, options);
-        channel.OfferDelivery(new Status("first", 1));
-        otherChannel.OfferDelivery(new Status("sibling", 1));
-        Assert.Equal(2, strategy.GetStats().PendingKeys);
-        channel.OnEnd += _ =>
+        var otherChannel = new PeerChannel(fixture.transport, protocol);
+        fixture.hub.RunReadyWork();
+        fixture.transport.Receive(FixtureSetup.CreateOpenBatch(protocol));
+        fixture.hub.RunReadyWork();
+        fixture.driver.ReadFrames();
+        Assert.Equal(fixture.channel.Connection, otherChannel.Connection);
+        otherChannel.BindDelivery<SnapshotStrategy, SnapshotOptions>(
+            Status.MessageType,
+            fixture.options
+        );
+        fixture.channel.SubmitDelivery(new Status("first", 1));
+        otherChannel.SubmitDelivery(new Status("sibling", 1));
+        Assert.Equal(2, fixture.strategy.GetStats().PendingKeys);
+        fixture.channel.OnEnd += _ =>
         {
-            Assert.Equal(1, strategy.GetStats().PendingKeys);
-            transport.Receive(FixtureSetup.CreateOpenBatch(Tracking.Definition));
-            channel.BindDelivery<Snapshots, SnapshotOptions>(Status.MessageType, options);
+            Assert.Equal(1, fixture.strategy.GetStats().PendingKeys);
+            fixture.transport.Receive(FixtureSetup.CreateOpenBatch(Tracking.Definition));
+            fixture.channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(
+                Status.MessageType,
+                fixture.options
+            );
         };
-        transport.Receive(close);
-        Assert.Equal(channel.Connection, otherChannel.Connection);
-        Assert.Equal(DeliveryStatus.Stored, channel.OfferDelivery(new Status("new", 1)));
-        Assert.Equal(DeliveryStatus.Replaced, otherChannel.OfferDelivery(new Status("update", 1)));
-        Assert.Equal(2, strategy.GetStats().PendingKeys);
-        Assert.Equal(1, strategy.GetStats().Invalidated);
-        channel.FlushDelivery();
+        fixture.transport.Receive(fixture.close);
+        Assert.Equal(fixture.channel.Connection, otherChannel.Connection);
+        Assert.Equal(DeliveryStatus.Stored, fixture.channel.SubmitDelivery(new Status("new", 1)));
+        Assert.Equal(DeliveryStatus.Replaced, otherChannel.SubmitDelivery(new Status("update", 1)));
+        Assert.Equal(2, fixture.strategy.GetStats().PendingKeys);
+        Assert.Equal(1, fixture.strategy.GetStats().Invalidated);
+        fixture.channel.FlushDelivery();
         otherChannel.FlushDelivery();
-        hub.RunReadyWork();
-        Assert.Equal(2, strategy.GetStats().Committed);
-        Assert.Equal(2, driver.ReadFrames().Count(frame => frame.StartsWith("Message(")));
+        fixture.hub.RunReadyWork();
+        Assert.Equal(2, fixture.strategy.GetStats().Committed);
+        Assert.Equal(2, fixture.driver.ReadFrames().Count(frame => frame.StartsWith("Message(")));
     }
 
     [Theory]
@@ -205,24 +219,25 @@ public class BindingTests : BindingSetup
     [InlineData(false)]
     public void should_stop_a_selection_if_the_strategy_ends_the_transport(bool disconnect)
     {
-        var first = transport.RegisterStrategy(new FirstValue());
-        channel.BindDelivery<FirstValue, int>(Location.MessageType, 80);
-        channel.OfferDelivery(new Location(1, 2, 1));
+        var fixture = new BindingSetup();
+        var first = fixture.transport.RegisterStrategy(new FirstValue());
+        fixture.channel.BindDelivery<FirstValue, int>(Location.MessageType, 80);
+        fixture.channel.SubmitDelivery(new Location(1, 2, 1));
         first.OnSelection = () =>
         {
             if (disconnect)
-                transport.Disconnect();
+                fixture.transport.Disconnect();
             else
-                transport.CloseAll(ErrorCode.Denial);
+                fixture.transport.CloseAll(ErrorCode.Denial);
         };
-        hub.RunReadyWork();
-        Assert.True(transport.Writer.IsIdle());
+        fixture.hub.RunReadyWork();
+        Assert.True(fixture.transport.Writer.IsIdle());
         Assert.Equal(1, first.ReleaseCount);
         if (disconnect)
-            Assert.Empty(driver.SentBatches);
+            Assert.Empty(fixture.driver.SentBatches);
         else
             Assert.Collection(
-                driver.ReadFrames(),
+                fixture.driver.ReadFrames(),
                 value => Assert.StartsWith("Message(", value),
                 value => Assert.Equal("Close(Denial)", value)
             );
@@ -231,20 +246,21 @@ public class BindingTests : BindingSetup
     [Fact]
     public void should_release_a_stale_bind_without_overwriting_its_replacement()
     {
-        var first = transport.RegisterStrategy(new FirstValue());
+        var fixture = new BindingSetup();
+        var first = fixture.transport.RegisterStrategy(new FirstValue());
         first.OnBind = () =>
         {
-            transport.Receive(close);
-            transport.Receive(FixtureSetup.CreateOpenBatch(Tracking.Definition));
-            channel.BindDelivery<FirstValue, int>(Location.MessageType, 80);
+            fixture.transport.Receive(fixture.close);
+            fixture.transport.Receive(FixtureSetup.CreateOpenBatch(Tracking.Definition));
+            fixture.channel.BindDelivery<FirstValue, int>(Location.MessageType, 80);
         };
         var error = Assert.Throws<ChannelException>(() =>
-            channel.BindDelivery<FirstValue, int>(Location.MessageType, 80)
+            fixture.channel.BindDelivery<FirstValue, int>(Location.MessageType, 80)
         );
         Assert.Equal(ChannelExceptionKind.Unavailable, error.Kind);
         Assert.Equal(1, first.ReleaseCount);
-        Assert.Equal(DeliveryStatus.Stored, channel.OfferDelivery(new Location(1, 2, 1)));
-        transport.Disconnect();
+        Assert.Equal(DeliveryStatus.Stored, fixture.channel.SubmitDelivery(new Location(1, 2, 1)));
+        fixture.transport.Disconnect();
         Assert.Equal(2, first.ReleaseCount);
         Assert.Null(first.Pending);
     }
@@ -252,23 +268,30 @@ public class BindingTests : BindingSetup
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void should_reject_a_stale_offer_after_route_reuse(bool duringEncoding)
+    public void should_reject_a_stale_submission_after_route_reuse(bool duringEncoding)
     {
+        var fixture = new BindingSetup();
         Action replace = () =>
         {
-            transport.Receive(close);
-            transport.Receive(FixtureSetup.CreateOpenBatch(Tracking.Definition));
-            channel.BindDelivery<Snapshots, SnapshotOptions>(Status.MessageType, options);
+            fixture.transport.Receive(fixture.close);
+            fixture.transport.Receive(FixtureSetup.CreateOpenBatch(Tracking.Definition));
+            fixture.channel.BindDelivery<SnapshotStrategy, SnapshotOptions>(
+                Status.MessageType,
+                fixture.options
+            );
         };
         if (duringEncoding)
-            codec.OnEncode = replace;
+            fixture.codec.OnEncode = replace;
         else
-            driver.OnCapacity = replace;
+            fixture.driver.OnCapacity = replace;
         var error = Assert.Throws<ChannelException>(() =>
-            channel.OfferDelivery(new Status("stale", 1))
+            fixture.channel.SubmitDelivery(new Status("stale", 1))
         );
         Assert.Equal(ChannelExceptionKind.Unavailable, error.Kind);
-        Assert.Equal(0, strategy.GetStats().PendingKeys);
-        Assert.Equal(DeliveryStatus.Stored, channel.OfferDelivery(new Status("replacement", 1)));
+        Assert.Equal(0, fixture.strategy.GetStats().PendingKeys);
+        Assert.Equal(
+            DeliveryStatus.Stored,
+            fixture.channel.SubmitDelivery(new Status("replacement", 1))
+        );
     }
 }

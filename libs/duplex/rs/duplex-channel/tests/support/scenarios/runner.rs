@@ -18,8 +18,8 @@ use duplex_test_support::fixtures::calculator_provider::{
 };
 use duplex_test_support::fixtures::migration::{CalculationMigration1, Upgrade};
 use duplex_test_support::fixtures::{
-    CalculatorStreams, Directory, calculator_client, calculator_v2_provider as v2, login_client,
-    login_provider, vault_client, vault_provider,
+    CalculatorStreamFixture, Directory, calculator_client, calculator_v2_provider as v2,
+    login_client, login_provider, vault_client, vault_provider,
 };
 use duplex_test_support::frames::{AliasTable, Slice};
 use duplex_test_support::future::Executor;
@@ -514,7 +514,7 @@ impl Scenario {
             let driver = driver.clone();
 
             channel.handle(move |count: Count, responder, _next| {
-                driver.spawn(CalculatorStreams::count_to(
+                driver.spawn(CalculatorStreamFixture::count_to(
                     count.to,
                     Phase::Active,
                     responder,
@@ -526,7 +526,7 @@ impl Scenario {
             let driver = driver.clone();
 
             channel.handle(move |_: Sum, stream, _next| {
-                driver.spawn(CalculatorStreams::sum_terms(stream));
+                driver.spawn(CalculatorStreamFixture::sum_terms(stream));
             });
         }
 
@@ -589,7 +589,7 @@ impl Scenario {
             let driver = driver.clone();
 
             channel.handle(move |count: v2::Count, responder, _next| {
-                driver.spawn(CalculatorStreams::count_to(
+                driver.spawn(CalculatorStreamFixture::count_to(
                     count.to,
                     v2::Phase::Active,
                     responder,
@@ -601,7 +601,7 @@ impl Scenario {
             let driver = driver.clone();
 
             channel.handle(move |_: v2::Sum, stream, _next| {
-                driver.spawn(CalculatorStreams::sum_terms(stream));
+                driver.spawn(CalculatorStreamFixture::sum_terms(stream));
             });
         }
 

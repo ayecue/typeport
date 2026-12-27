@@ -8,19 +8,37 @@ use crate::driver::{Driver, TimerOf};
 
 const CAPACITY_RETRY: Duration = Duration::from_millis(10);
 
+#[derive(Clone, Copy, Default)]
+struct WakeupState(u8);
+
+impl WakeupState {
+    const CAPACITY_REQUEST: Self = Self(1 << 0);
+    const DELIVERY_WAIT: Self = Self(1 << 1);
+    const RECORD_WAIT: Self = Self(1 << 2);
+    const WAITERS: Self = Self::DELIVERY_WAIT.with(Self::RECORD_WAIT);
+
+    fn intersects(self, mask: Self) -> bool {
+        self.0 & mask.0 != 0
+    }
+
+    const fn with(self, mask: Self) -> Self {
+        Self(self.0 | mask.0)
+    }
+
+    fn without(self, mask: Self) -> Self {
+        Self(self.0 & !mask.0)
+    }
+}
+
 pub(super) struct CapacityWakeup<D: Driver> {
-    requested: Cell<bool>,
-    delivery_waiting: Cell<bool>,
-    record_waiting: Cell<bool>,
+    state: Cell<WakeupState>,
     retry: RefCell<Option<TimerOf<D>>>,
 }
 
 impl<D: Driver> Default for CapacityWakeup<D> {
     fn default() -> Self {
         Self {
-            requested: Cell::new(false),
-            delivery_waiting: Cell::new(false),
-            record_waiting: Cell::new(false),
+            state: Cell::default(),
             retry: RefCell::default(),
         }
     }
@@ -28,24 +46,27 @@ impl<D: Driver> Default for CapacityWakeup<D> {
 
 impl<D: Driver> CapacityWakeup<D> {
     pub(super) fn is_requested(&self) -> bool {
-        self.requested.get()
+        self.state.get().intersects(WakeupState::CAPACITY_REQUEST)
     }
 
     pub(super) fn clear(&self) {
         self.retry.take();
-        self.requested.set(false);
-        self.delivery_waiting.set(false);
-        self.record_waiting.set(false);
+        self.state.take();
     }
 
     pub(super) fn begin_retry(&self) -> bool {
         self.retry.take();
 
-        self.delivery_waiting.replace(false) || self.record_waiting.get()
+        // A record stays blocked until resume_record runs, even if delivery also needs a retry.
+        let before = self.state.get();
+
+        self.state.set(before.without(WakeupState::DELIVERY_WAIT));
+
+        before.intersects(WakeupState::WAITERS)
     }
 
     pub(super) fn is_record_waiting(&self) -> bool {
-        self.record_waiting.get()
+        self.state.get().intersects(WakeupState::RECORD_WAIT)
     }
 
     pub(super) fn wait_for_record(
@@ -54,12 +75,15 @@ impl<D: Driver> CapacityWakeup<D> {
         driver: &D,
         on_retry: impl FnOnce() + 'static,
     ) {
-        self.record_waiting.set(true);
+        self.state
+            .update(|state| state.with(WakeupState::RECORD_WAIT));
         self.schedule_retry(grants, driver, false, on_retry);
     }
 
     pub(super) fn resume_record(&self, grants: &WriteGrants) {
-        if self.record_waiting.replace(false) {
+        if self.is_record_waiting() {
+            self.state
+                .update(|state| state.without(WakeupState::RECORD_WAIT));
             self.cancel_unused_retry(grants);
         }
     }
@@ -71,12 +95,14 @@ impl<D: Driver> CapacityWakeup<D> {
         in_flight: bool,
         on_retry: impl FnOnce() + 'static,
     ) {
-        self.requested.set(true);
+        self.state
+            .update(|state| state.with(WakeupState::CAPACITY_REQUEST));
         self.schedule_retry(grants, driver, in_flight, on_retry);
     }
 
     pub(super) fn finish_request(&self, grants: &WriteGrants) {
-        self.requested.set(false);
+        self.state
+            .update(|state| state.without(WakeupState::CAPACITY_REQUEST));
         self.cancel_unused_retry(grants);
     }
 
@@ -87,11 +113,13 @@ impl<D: Driver> CapacityWakeup<D> {
         driver: &D,
         on_retry: impl FnOnce() + 'static,
     ) {
-        self.delivery_waiting.set(waiting);
-
         if waiting {
+            self.state
+                .update(|state| state.with(WakeupState::DELIVERY_WAIT));
             self.schedule_retry(grants, driver, false, on_retry);
         } else {
+            self.state
+                .update(|state| state.without(WakeupState::DELIVERY_WAIT));
             self.cancel_unused_retry(grants);
         }
     }
@@ -103,9 +131,10 @@ impl<D: Driver> CapacityWakeup<D> {
     }
 
     fn needs_retry(&self, grants: &WriteGrants) -> bool {
-        self.record_waiting.get()
-            || self.delivery_waiting.get()
-            || (self.requested.get() && !grants.is_granted())
+        let state = self.state.get();
+
+        state.intersects(WakeupState::WAITERS)
+            || (state.intersects(WakeupState::CAPACITY_REQUEST) && !grants.is_granted())
     }
 
     fn schedule_retry(

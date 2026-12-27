@@ -4,5 +4,6 @@ namespace Typeport.Duplex.Tests;
 
 internal sealed class ForeignReplacement(FirstValue source) : FirstValue
 {
-    public override void Offer(IOffer offer) => offer.Store(_ => Assert.Fail(), source.Pending);
+    public override void Submit(IDeliverySubmission submission) =>
+        submission.Store(_ => Assert.Fail(), source.Pending);
 }

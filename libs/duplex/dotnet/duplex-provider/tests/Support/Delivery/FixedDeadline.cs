@@ -14,7 +14,8 @@ internal sealed class FixedDeadline(bool isReady = false) : IDeliveryStrategy<in
 
     public int Bind(object binding, int limit) => limit;
 
-    public void Offer(IOffer offer) => offer.Store(handle => pending = handle, pending);
+    public void Submit(IDeliverySubmission submission) =>
+        submission.Store(handle => pending = handle, pending);
 
     public void Advance(long now, Action<object> discard)
     {

@@ -12,12 +12,12 @@ public sealed class DriverTests
     public void should_validate_setup_and_freeze_the_client_role()
     {
         Assert.Throws<ArgumentException>(() =>
-            new HttpOptions(new Uri("file:///local"), HttpMode.Stream)
+            new ClientHttpOptions(new Uri("file:///local"), HttpMode.Stream)
         );
         Assert.Throws<ArgumentException>(() =>
-            new HttpOptions(new Uri("https://user@host/"), HttpMode.Stream)
+            new ClientHttpOptions(new Uri("https://user@host/"), HttpMode.Stream)
         );
-        var options = new HttpOptions(Address, HttpMode.Events);
+        var options = new ClientHttpOptions(Address, HttpMode.Events);
         Assert.Equal("/api/events?key=1", options.Downstream.PathAndQuery);
         using var driver = new HttpDriver(options);
         Assert.Equal(DriverRoles.Client, driver.Roles);
@@ -34,7 +34,7 @@ public sealed class DriverTests
     public void should_disconnect_once_on_the_hub_when_disposed_from_another_thread()
     {
         var hub = new Hub();
-        var driver = new HttpDriver(new HttpOptions(Address, HttpMode.LongPoll));
+        var driver = new HttpDriver(new ClientHttpOptions(Address, HttpMode.LongPoll));
         using var owner = Transport.Prepare(hub, driver);
         var shutdowns = 0;
         owner.Transport.OnShutdown += () =>
@@ -63,7 +63,7 @@ public sealed class DriverTests
     public void should_preserve_owner_disposal_as_the_shutdown_reason()
     {
         var hub = new Hub();
-        var driver = new HttpDriver(new HttpOptions(Address, HttpMode.Events));
+        var driver = new HttpDriver(new ClientHttpOptions(Address, HttpMode.Events));
         var owner = Transport.Prepare(hub, driver);
         var shutdowns = 0;
         owner.Transport.OnShutdown += () => shutdowns++;
@@ -91,7 +91,7 @@ public sealed class DriverTests
             )
         );
         using var driver = new HttpDriver(
-            new HttpOptions(Address, HttpMode.Stream, maxQueuedBytes: 3),
+            new ClientHttpOptions(Address, HttpMode.Stream, maxQueuedBytes: 3),
             client
         );
         var receiver = new Receiver();
@@ -130,7 +130,10 @@ public sealed class DriverTests
                 }
             )
         );
-        using var driver = new HttpDriver(new HttpOptions(Address, HttpMode.LongPoll), client);
+        using var driver = new HttpDriver(
+            new ClientHttpOptions(Address, HttpMode.LongPoll),
+            client
+        );
         var receiver = new Receiver();
         driver.Start(receiver);
         driver.Submit([1], 0);
@@ -165,7 +168,10 @@ public sealed class DriverTests
                 }
             )
         );
-        using var driver = new HttpDriver(new HttpOptions(Address, HttpMode.LongPoll), client);
+        using var driver = new HttpDriver(
+            new ClientHttpOptions(Address, HttpMode.LongPoll),
+            client
+        );
         var receiver = new Receiver();
         driver.Start(receiver);
         driver.Submit([1], 0);
@@ -196,7 +202,10 @@ public sealed class DriverTests
                 }
             )
         );
-        using var driver = new HttpDriver(new HttpOptions(Address, HttpMode.LongPoll), client);
+        using var driver = new HttpDriver(
+            new ClientHttpOptions(Address, HttpMode.LongPoll),
+            client
+        );
         var receiver = new Receiver();
         driver.Start(receiver);
         driver.Submit([1], 0);
@@ -256,7 +265,10 @@ public sealed class DriverTests
                 }
             )
         );
-        using var driver = new HttpDriver(new HttpOptions(Address, HttpMode.LongPoll), client);
+        using var driver = new HttpDriver(
+            new ClientHttpOptions(Address, HttpMode.LongPoll),
+            client
+        );
         var received = new List<byte>();
         receiver.Input = batch =>
         {
@@ -339,7 +351,7 @@ public sealed class DriverTests
                 }
             )
         );
-        using var driver = new HttpDriver(new HttpOptions(Address, mode), client);
+        using var driver = new HttpDriver(new ClientHttpOptions(Address, mode), client);
         try
         {
             receiver.Hub.Post(() =>

@@ -12,7 +12,7 @@ internal sealed class SnapshotFixture
         Binding = AddBinding(options ?? Manual);
     }
 
-    public Snapshots Snapshots { get; }
+    public SnapshotStrategy Snapshots { get; }
     public object Binding { get; }
 
     public object AddBinding(SnapshotOptions options)
@@ -22,12 +22,12 @@ internal sealed class SnapshotFixture
         return binding;
     }
 
-    public TestOffer Offer(uint key, int bytes, long now, object? binding = null)
+    public TestSubmission Submit(uint key, int bytes, long now, object? binding = null)
     {
-        var offer = new TestOffer(binding ?? Binding, key, bytes, now);
-        Snapshots.Offer(offer);
-        offer.Commit();
-        return offer;
+        var submission = new TestSubmission(binding ?? Binding, key, bytes, now);
+        Snapshots.Submit(submission);
+        submission.Commit();
+        return submission;
     }
 
     public List<object> Advance(long now)
@@ -38,6 +38,18 @@ internal sealed class SnapshotFixture
     }
 
     public void Flush() => Snapshots.Flush(Binding);
+
+    public void ProcessSnapshots(bool expire, Action<object> callback)
+    {
+        if (expire)
+            Snapshots.Advance(100, callback);
+        else
+            Snapshots.Select(handle =>
+            {
+                callback(handle);
+                return Selection.Accepted;
+            });
+    }
 
     public List<object> SelectAll()
     {

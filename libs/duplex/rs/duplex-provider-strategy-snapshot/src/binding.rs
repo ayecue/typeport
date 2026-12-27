@@ -1,13 +1,16 @@
 use duplex_provider_strategy::{Delivery, Sender, SnapshotMessage};
 
-use crate::{Offers, SnapshotLimits, SnapshotOptions, Snapshots};
+use crate::{ProviderSnapshotBinding, SnapshotLimits, SnapshotOptions, SnapshotStrategy};
 
 pub trait SnapshotExt: Sender {
     fn register_snapshots(&self, limits: SnapshotLimits) -> Result<(), Self::Error> {
-        self.register_strategy(Snapshots::new(limits))
+        self.register_strategy(SnapshotStrategy::new(limits))
     }
 
-    fn bind_snapshot<M>(&self, options: SnapshotOptions) -> Result<Offers<Self, M>, Self::Error>
+    fn bind_snapshot<M>(
+        &self,
+        options: SnapshotOptions,
+    ) -> Result<ProviderSnapshotBinding<Self, M>, Self::Error>
     where
         M: SnapshotMessage<Sender = Self::Peer>,
         Self: Delivery<M>,
@@ -16,9 +19,9 @@ pub trait SnapshotExt: Sender {
         let session = sender.session()?;
 
         session.verify_snapshot::<M>()?;
-        sender.bind::<Snapshots>(options)?;
+        sender.bind::<SnapshotStrategy>(options)?;
 
-        Ok(Offers::new(sender, session))
+        Ok(ProviderSnapshotBinding::new(sender, session))
     }
 }
 

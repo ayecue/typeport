@@ -4,7 +4,7 @@ import {
   DOWNSTREAM_MODES,
   EventReader,
   RecordReader,
-  type Downstream
+  Downstream
 } from '@typeport/duplex-transport-http';
 
 import type { HttpSettings } from '../options.js';
@@ -63,9 +63,9 @@ export class DownstreamReader {
     if (body === undefined) return;
 
     const records =
-      this.#downstream === 'events'
+      this.#downstream === Downstream.Events
         ? new EventReader(this.#maxRecordBytes)
-        : new RecordReader(this.#maxRecordBytes, this.#downstream === 'stream');
+        : new RecordReader(this.#maxRecordBytes, this.#downstream === Downstream.Stream);
     const reader = body.getReader();
 
     for (;;) {
@@ -94,7 +94,7 @@ export class DownstreamReader {
     if (this.#target.isClosed) return;
     if (this.#cursor.advance(sequence)) this.#target.receive(batch);
     // Only a poll can overtake a second response that contains the missing sequence.
-    else if (sequence > this.#cursor.sequence && this.#downstream !== 'long-poll') throw new CodecError();
+    else if (sequence > this.#cursor.sequence && this.#downstream !== Downstream.LongPoll) throw new CodecError();
   }
 
   #checkContentType(response: Response): void {

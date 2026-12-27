@@ -51,7 +51,7 @@ impl Collectors {
 
         if self.log {
             transport = transport
-                .with_logging(LogLevel::Information, capacity)
+                .with_logger(LogLevel::Information, capacity)
                 .unwrap();
         }
 

@@ -4,12 +4,12 @@ using Typeport.Duplex.TestSupport.Calculator.Provider;
 
 namespace Typeport.Duplex.Tests.Exchange;
 
-public abstract class OverrunSetup
+internal sealed class OverrunSetup
 {
-    private protected const string Rejection = "Failure(id 0, Overload, )";
-    private protected const string Credit = "MessageCredit(id 0, count 1)";
+    internal const string Rejection = "Failure(id 0, Overload, )";
+    internal const string Credit = "MessageCredit(id 0, count 1)";
 
-    private protected sealed class SumRouter : CalculatorRouter
+    internal sealed class SumRouter : CalculatorRouter
     {
         public List<IStreamReader<long, Unit>> Readers { get; } = [];
         public List<CancellationToken> Cancellations { get; } = [];
@@ -27,12 +27,12 @@ public abstract class OverrunSetup
         }
     }
 
-    private protected readonly Hub hub = new(() => 0);
-    private protected readonly SumRouter router = new();
-    private protected readonly CallbackCodec codec = new();
-    private protected readonly Peers peers;
+    internal readonly Hub hub = new(() => 0);
+    internal readonly SumRouter router = new();
+    internal readonly CallbackCodec codec = new();
+    internal readonly Peers peers;
 
-    private protected OverrunSetup()
+    internal OverrunSetup()
     {
         peers = new Peers(
             hub,
@@ -48,10 +48,10 @@ public abstract class OverrunSetup
         peers.Receiver.Remote = null;
     }
 
-    private protected Transport Transport => peers.Receiver.Transport;
-    private protected List<string> Frames => peers.Receiver.Frames;
+    internal Transport Transport => peers.Receiver.Transport;
+    internal List<string> Frames => peers.Receiver.Frames;
 
-    private protected IStreamReader<long, Unit> StartSum()
+    internal IStreamReader<long, Unit> StartSum()
     {
         Send(WriteSum);
         Assert.Equal([Credit], Frames);
@@ -59,7 +59,7 @@ public abstract class OverrunSetup
         return Assert.Single(router.Readers);
     }
 
-    private protected void Send(Action<FrameEncoder> write)
+    internal void Send(Action<FrameEncoder> write)
     {
         Transport.Receive(
             TestFrames.Encode(
@@ -72,10 +72,10 @@ public abstract class OverrunSetup
         hub.RunReadyWork();
     }
 
-    private protected static void WriteSum(FrameEncoder frames) =>
+    internal static void WriteSum(FrameEncoder frames) =>
         frames.WriteMessage(Sum.MessageType.Id, 0, writer => SumCodec.Write(writer, new Sum()));
 
-    private protected void WriteItems(FrameEncoder frames, params long[] items)
+    internal void WriteItems(FrameEncoder frames, params long[] items)
     {
         foreach (var item in items)
             frames.WriteSegment(

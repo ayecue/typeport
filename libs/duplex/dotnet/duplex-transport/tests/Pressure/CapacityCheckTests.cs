@@ -99,7 +99,7 @@ public class CapacityCheckTests : RouteSetup
     }
 
     [Fact]
-    public void should_charge_a_nested_write_before_accepting_a_strategy_offer()
+    public void should_charge_a_nested_write_before_accepting_a_strategy_submission()
     {
         var sender = AttachRoute(1);
         var other = AttachRoute(2);
@@ -111,7 +111,7 @@ public class CapacityCheckTests : RouteSetup
         driver.QueuedBytes = DeliveryLimits.MaxBufferedBytes - 3;
         ReenterCheck(false, () => Assert.True(TryWrite(other, 0xA2)));
 
-        var error = Assert.Throws<ChannelException>(() => target.Offer(1, [0, 1, 1]));
+        var error = Assert.Throws<ChannelException>(() => target.Submit(1, [0, 1, 1]));
         Assert.Equal(ErrorCode.Overload, error.Code);
         Assert.False(strategy.IsReady);
         Assert.Equal(0, transport.Writer.StrategyBytes);

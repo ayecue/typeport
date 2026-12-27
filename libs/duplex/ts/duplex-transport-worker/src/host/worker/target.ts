@@ -1,4 +1,6 @@
-export type WorkerEventType = 'message' | 'error' | 'messageerror';
+export type WorkerEventType = keyof WorkerEventMap;
+
+type ThreadEvent = 'error' | 'exit';
 
 export interface WorkerLike {
   postMessage(message: unknown, transfer?: Transferable[]): void;
@@ -12,7 +14,7 @@ export interface NodeWorkerLike {
   /** -1 after the exit. Node then drops a message without transferring its ports. */
   readonly threadId: number;
   postMessage(message: unknown, transfer?: Transferable[]): void;
-  on(event: 'error' | 'exit', listener: () => void): unknown;
-  off(event: 'error' | 'exit', listener: () => void): unknown;
+  on(event: ThreadEvent, listener: () => void): unknown;
+  off(event: ThreadEvent, listener: () => void): unknown;
   terminate(): Promise<unknown>;
 }

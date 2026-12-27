@@ -8,7 +8,7 @@ use duplex_core::{ErrorCode, Role};
 use duplex_event_log::EventKind;
 use duplex_provider::Provider;
 use duplex_provider_strategy::{Delivery as _, Sender as _};
-use duplex_strategy_snapshot::Snapshots;
+use duplex_strategy_snapshot::SnapshotStrategy;
 use duplex_test_support::Recorder;
 use duplex_test_support::binary::{BinaryCodec, FixtureFile, Hex};
 use duplex_test_support::fixtures::calculator_client::{Add, Confirm, Count, User};
@@ -174,7 +174,7 @@ fn should_preserve_records_calls_and_deadlines_with_each_collector_selection() {
                     );
                     assert_eq!(sample.records_completed, None);
                     assert_eq!(sample.submission_failures, None);
-                    assert_eq!(sample.state, duplex_metrics_transport::SampleState::Ended);
+                    assert_eq!(sample.state, duplex_metrics_transport::SampleState::End);
                 }
 
                 if let Some(reader) = readers.channel {
@@ -182,7 +182,7 @@ fn should_preserve_records_calls_and_deadlines_with_each_collector_selection() {
 
                     assert_eq!(sample.role, role);
                     assert_eq!((sample.sessions_started, sample.sessions_ended), (1, 1));
-                    assert_eq!(sample.state, duplex_metrics_channel::SampleState::Ended);
+                    assert_eq!(sample.state, duplex_metrics_channel::SampleState::End);
                 }
 
                 if let Some(mut log) = readers.log {
@@ -191,7 +191,7 @@ fn should_preserve_records_calls_and_deadlines_with_each_collector_selection() {
                     assert_eq!(log.end_details(), transport.end_details());
                     assert_eq!(
                         log.read(2)[1].kind,
-                        EventKind::TransportEnded(transport.end_details().unwrap())
+                        EventKind::TransportEnd(transport.end_details().unwrap())
                     );
                 }
             }
@@ -220,19 +220,19 @@ fn should_preserve_pressure_and_teardown_with_each_collector_selection() {
         LifecycleDriver::drain_tasks(&clock);
         assert!(tracker.connection().is_some());
 
-        let opening = frames.take();
+        let handshake = frames.take();
 
         transport
-            .register_strategy(Snapshots::new(DeliveryFixture::LIMITS))
+            .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
             .unwrap();
 
         let updates = tracker.sender().unwrap();
 
         updates
-            .bind_delivery::<Status, Snapshots>(DeliveryFixture::MANUAL)
+            .bind_delivery::<Status, SnapshotStrategy>(DeliveryFixture::MANUAL)
             .unwrap();
         updates
-            .offer(&Status {
+            .submit(&Status {
                 entity_id: 1,
                 text: "expired".into(),
             })
@@ -244,7 +244,7 @@ fn should_preserve_pressure_and_teardown_with_each_collector_selection() {
         LifecycleDriver::drain_tasks(&clock);
         assert_eq!(
             transport
-                .delivery_stats::<Snapshots>()
+                .delivery_stats::<SnapshotStrategy>()
                 .unwrap()
                 .unwrap()
                 .expired,
@@ -334,7 +334,7 @@ fn should_preserve_pressure_and_teardown_with_each_collector_selection() {
             assert!(sample.capacity_requests > 0);
             assert_eq!(sample.records_completed, Some(sequence));
             assert_eq!(sample.submission_failures, Some(1));
-            assert_eq!(sample.state, duplex_metrics_transport::SampleState::Ended);
+            assert_eq!(sample.state, duplex_metrics_transport::SampleState::End);
             assert_eq!(sample.end_details, transport.end_details());
         }
 
@@ -342,7 +342,7 @@ fn should_preserve_pressure_and_teardown_with_each_collector_selection() {
             let sample = reader.read();
 
             assert_eq!((sample.overload_returns, sample.overload_closes), (1, 0));
-            assert_eq!(sample.state, duplex_metrics_channel::SampleState::Ended);
+            assert_eq!(sample.state, duplex_metrics_channel::SampleState::End);
             assert_eq!(sample.close_reason, tracker.close_reason());
         }
 
@@ -352,6 +352,6 @@ fn should_preserve_pressure_and_teardown_with_each_collector_selection() {
             assert_eq!((log.unread_events(), log.lost_events()), (2, 2));
         }
 
-        (opening, frames.take(), sequence)
+        (handshake, frames.take(), sequence)
     });
 }

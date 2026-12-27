@@ -19,5 +19,5 @@ pub trait OrderedPlanner: Default {
     );
 
     fn commit(&mut self, frames: &[impl OrderedFrames]);
-    fn flush_threshold(pending: usize) -> usize;
+    fn flush_threshold(pending_bytes: usize) -> usize;
 }

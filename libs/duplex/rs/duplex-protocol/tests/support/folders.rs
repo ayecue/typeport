@@ -15,7 +15,10 @@ impl DefinitionFolders {
     pub fn collect() -> Vec<PathBuf> {
         let mut folders = Vec::new();
 
-        Self::collect_under(&Path::new(env!("DUPLEX")).join("fixtures"), &mut folders);
+        Self::collect_under(
+            &Path::new(env!("TYPEPORT_TESTS")).join("duplex/fixtures"),
+            &mut folders,
+        );
         folders.extend(EXTERNAL_FOLDERS.map(|folder| Path::new(env!("DUPLEX_TS")).join(folder)));
         folders.sort();
 

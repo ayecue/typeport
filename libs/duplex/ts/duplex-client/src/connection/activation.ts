@@ -3,14 +3,14 @@ import type {
   AckControl,
   AckScope,
   HandshakePayload,
-  OpeningScope,
+  HandshakeScope,
   RefuseControl,
   VersionTable
 } from '@typeport/duplex-channel/endpoint';
 import { ErrorCode, HandshakeValue } from '@typeport/duplex-core';
 import { AckVerifier } from '../handshake/verification.js';
 import { VersionClassifier } from '../failure/classifier.js';
-import { OpenFailure, type ConnectionFailure } from './failure.js';
+import { HandshakeFailure, type ConnectionFailure } from './failure.js';
 
 export class ClientActivation {
   readonly #flavour: VersionTable;
@@ -38,7 +38,7 @@ export class ClientActivation {
     }
 
     if (reason !== undefined) {
-      scope.close(OpenFailure.create(reason));
+      scope.close(HandshakeFailure.create(reason));
 
       return;
     }
@@ -49,7 +49,7 @@ export class ClientActivation {
     scope.install({ openId: ack.id, core: ack.core, protocol: ack.protocol, ack: value, deprecation });
   }
 
-  handleRefuse(refuse: RefuseControl, scope: OpeningScope): void {
+  handleRefuse(refuse: RefuseControl, scope: HandshakeScope): void {
     let refusal: unknown;
 
     if (refuse.reason === ErrorCode.Denial && this.#hasHandshake) {

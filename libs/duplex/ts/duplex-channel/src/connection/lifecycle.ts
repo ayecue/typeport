@@ -1,6 +1,6 @@
 import { ErrorCode, type Role, type HealthCheck } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-core/wire';
-import { ChannelError, type OpeningState } from '@typeport/duplex-transport';
+import { ChannelError, HandshakeState } from '@typeport/duplex-transport';
 import type { AckControl, Control } from '@typeport/duplex-transport/endpoint';
 import type { ChannelObserver } from '../monitoring/channel.js';
 import type { RouteEventSink } from '@typeport/duplex-transport/observation';
@@ -10,8 +10,8 @@ import type { ConnectionRole, HandshakeControl, SessionDefinition } from '../end
 import { Session } from '../session/identity.js';
 import { Health } from '../session/health.js';
 import { HandshakePolicy } from '../endpoint/policy.js';
-import { HandshakeControls, type TransitionHost } from '../endpoint/transition/handshake.js';
-import { OpeningScope } from '../endpoint/transition/input/opening.js';
+import { HandshakeController, type TransitionHost } from '../endpoint/transition/handshake.js';
+import { HandshakeScope } from '../endpoint/transition/input/handshake.js';
 import { SessionScope } from '../endpoint/transition/session.js';
 import {
   ConnectionStateKind,
@@ -25,10 +25,10 @@ import {
   type ControlTransition
 } from './state.js';
 import { ActiveState } from './states/active.js';
-import { ClosedState } from './states/closed.js';
+import { EndState } from './states/end.js';
 import { InitState } from './states/init.js';
 
-type ConnectionPhase = InitState | ActiveState | ClosedState;
+type ConnectionPhase = InitState | ActiveState | EndState;
 
 export class Connection implements TransitionHost {
   readonly role: Role;
@@ -39,7 +39,7 @@ export class Connection implements TransitionHost {
   readonly #controls: ControlHost;
   readonly #metrics: ChannelObserver | undefined;
   readonly #log: RouteEventSink | undefined;
-  readonly #handshake: HandshakeControls;
+  readonly #handshake: HandshakeController;
   #phase: ConnectionPhase;
   #active: ActiveState | undefined;
   /** How the last session ended, if the connection didn't end with it. */
@@ -65,7 +65,7 @@ export class Connection implements TransitionHost {
     this.#controls = controls;
     this.#metrics = metrics;
     this.#log = log;
-    this.#handshake = new HandshakeControls(this, role, listener, controls, log);
+    this.#handshake = new HandshakeController(this, role, listener, controls, log);
     this.#phase = this.#createInitialPhase();
   }
 
@@ -73,14 +73,13 @@ export class Connection implements TransitionHost {
     return this.#phase.state;
   }
 
-  getOpeningState(hasPendingHandshake: boolean): OpeningState {
+  getHandshakeState(hasPendingHandshake: boolean): HandshakeState {
     const { kind } = this.#phase.state;
 
-    if (kind === ConnectionStateKind.Active) return 'active';
-    if (kind === ConnectionStateKind.Failure) return 'failed';
-    if (kind === ConnectionStateKind.End) return 'ended';
+    if (kind === ConnectionStateKind.Active) return HandshakeState.Success;
+    if (this.#phase instanceof EndState) return HandshakeState.Idle;
 
-    return this.#handshake.getOpeningState(hasPendingHandshake);
+    return this.#handshake.getHandshakeState(hasPendingHandshake);
   }
 
   get activeState(): ConnectionActive | undefined {
@@ -217,21 +216,21 @@ export class Connection implements TransitionHost {
     return true;
   }
 
-  installSession(definition: SessionDefinition, connection: number): void {
+  initSession(definition: SessionDefinition, connection: number): void {
     const active = this.#createActivePhase(definition, connection);
 
     this.#enter(active);
     this.#publishActive(active);
   }
 
-  closeOpening(closure: ConnectionClosure, connection?: number): void {
+  closeHandshake(closure: ConnectionClosure, connection?: number): void {
     const state = Object.freeze({ ...closure });
     const { reason } = state;
 
     this.#listener.handleEndBegin(reason);
     try {
-      this.#log?.recordOpeningFailed(this.#listener.getOpeningState(), reason);
-      this.#enter(new ClosedState(state));
+      this.#log?.recordHandshakeFailure(this.#listener.getHandshakeState(), reason);
+      this.#enter(new EndState(state));
       if (connection !== undefined) this.#listener.handleControlOut({ kind: FrameKind.Close, reason }, connection);
       this.#listener.handleEnd(undefined, reason);
       this.#listener.handleClose(reason);
@@ -259,8 +258,8 @@ export class Connection implements TransitionHost {
       this.#sessionEnd = Connection.#createEnd(reason);
       this.#unpublishedEnds.push(this.#sessionEnd);
       this.#reportedHealth = Health.Healthy;
-      this.#metrics?.recordSessionEnded();
-      this.#log?.recordSessionEnded(reason);
+      this.#metrics?.recordSessionEnd();
+      this.#log?.recordSessionEnd(reason);
       this.#listener.handleEnd(connection, reason);
     };
 
@@ -282,7 +281,7 @@ export class Connection implements TransitionHost {
   #createInitialPhase(): InitState {
     return new InitState(
       Object.freeze({ ...this.#connectionRole.createInitialState() }),
-      new OpeningScope(this.#handshake)
+      new HandshakeScope(this.#handshake)
     );
   }
 
@@ -301,15 +300,15 @@ export class Connection implements TransitionHost {
     try {
       const isLocalOverload = isLocal && reason === ErrorCode.Overload;
 
-      if (connection !== undefined) this.#metrics?.recordSessionEnded();
+      if (connection !== undefined) this.#metrics?.recordSessionEnd();
       if (isLocalOverload) this.#metrics?.recordOverloadClose();
-      this.#log?.recordChannelClosed(reason, isLocalOverload);
+      this.#log?.recordChannelClosure(reason, isLocalOverload);
 
       const state = Connection.#createEnd(reason);
       const { session } = this;
 
       if (session !== undefined) this.#endReasons.set(session, reason);
-      this.#enter(new ClosedState(state));
+      this.#enter(new EndState(state));
       if (notifyRemote) this.#listener.handleControlOut({ kind: FrameKind.Close, reason }, connection);
       this.#listener.handleEnd(connection, reason);
       this.#listener.handleClose(reason);
@@ -323,7 +322,7 @@ export class Connection implements TransitionHost {
   #enter(phase: ConnectionPhase): void {
     const previous = this.#phase;
 
-    if (!(previous instanceof ClosedState)) previous.scope.revoke();
+    if (!(previous instanceof EndState)) previous.scope.revoke();
     this.#handshake.revoke();
     this.#connectionRole.handlePhaseExit(phase instanceof ActiveState ? phase.scope.session : undefined);
     this.#phase = phase;
@@ -335,11 +334,11 @@ export class Connection implements TransitionHost {
     const { session } = this;
 
     if (session === undefined) return;
-    this.#metrics?.recordSessionStarted();
+    this.#metrics?.recordSessionStart();
 
     const { core, protocol } = session;
 
-    this.#log?.recordSessionActivated(core.major, core.minor, protocol.major, protocol.minor);
+    this.#log?.recordSessionActivation(core.major, core.minor, protocol.major, protocol.minor);
   }
 
   /** Each step can run user code that ends the session. */
@@ -365,8 +364,8 @@ export class Connection implements TransitionHost {
     this.#reportedHealth = health;
     if (this.activeId === undefined) return;
     this.#metrics?.recordHealth(health);
-    if (health === Health.Unhealthy) this.#log?.recordHealthUnhealthy();
-    else this.#log?.recordHealthRecovered();
+    if (health === Health.Unhealthy) this.#log?.recordHealthDegradation();
+    else this.#log?.recordHealthRecovery();
     this.#listener.handleHealth(health);
   }
 }

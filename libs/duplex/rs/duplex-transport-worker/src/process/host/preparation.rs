@@ -2,7 +2,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use duplex_transport::{
-    Driver, DriverRoles, PreparedTransport, StartError, Transport, TransportOptions,
+    Driver, DriverCapabilities, PreparedTransport, StartError, Transport, TransportOptions,
 };
 use duplex_transport_stream::{StreamDriver, StreamFamily};
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -23,7 +23,7 @@ pub struct PreparedProcess<D: Driver> {
     exit_wait: Duration,
 }
 
-impl<R: DriverRoles<Family = StreamFamily>> PreparedProcess<StreamDriver<R>> {
+impl<R: DriverCapabilities<TransportKind = StreamFamily>> PreparedProcess<StreamDriver<R>> {
     pub fn adopt(
         roles: R,
         child: impl Child,
@@ -59,7 +59,7 @@ impl<R: DriverRoles<Family = StreamFamily>> PreparedProcess<StreamDriver<R>> {
         let (stdin, writer) = Stdin::create(stdin);
 
         Self {
-            transport: StreamDriver::prepare_named(roles, TRANSPORT, stdout, writer, options),
+            transport: StreamDriver::prepare_with_name(roles, TRANSPORT, stdout, writer, options),
             stdin,
             supervisor,
             stderr,

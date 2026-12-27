@@ -7,7 +7,7 @@ import { ErrorCode } from '@typeport/duplex-core';
 import { ClientStreamDriver } from '../src/index.js';
 
 describe('Client dialing', () => {
-  it('should_validate_the_destination_and_abort_before_start', () => {
+  it('should validate the destination and abort before start', () => {
     const controller = new AbortController();
     const destination = { host: '127.0.0.1', port: 12345, signal: controller.signal };
 
@@ -22,7 +22,7 @@ describe('Client dialing', () => {
     owner.dispose();
   });
 
-  it('should_cancel_an_incomplete_tls_connection', async () => {
+  it('should cancel an incomplete TLS connection', async () => {
     const host = '127.0.0.1';
     const controller = new AbortController();
     const server = createServer();

@@ -4,7 +4,7 @@ use std::rc::Rc;
 use duplex_channel::endpoint::{Completion, Transition};
 use duplex_core::{Peer, Protocol, ProviderSide};
 
-use crate::handshake::{Acceptance, Candidate, OpenOutcome};
+use crate::handshake::{Acceptance, Candidate, HandshakeOutcome};
 
 /// The claimed `Open` and the work that remains to complete it. The channel decides whether
 /// the claim is current.
@@ -52,7 +52,7 @@ impl<Pr: Protocol> Claim<Pr> {
         &self,
         completion: Completion,
         candidate: Candidate,
-    ) -> impl FnOnce(OpenOutcome<Pr>) + 'static {
+    ) -> impl FnOnce(HandshakeOutcome<Pr>) + 'static {
         let work = Rc::downgrade(&self.work);
 
         move |outcome| {

@@ -1,10 +1,10 @@
-import type { DeliveryStrategy, Offer, Selection } from '@typeport/duplex-strategy';
+import type { DeliveryStrategy, DeliverySubmission, Selection } from '@typeport/duplex-strategy';
 import { LimitChecks, type SnapshotLimits, type SnapshotOptions } from './limits.js';
 import { snapshot, type DeliveryPolicy } from './policy.js';
 import type { SnapshotStats } from './stats.js';
 import { Store } from './store/values.js';
 
-export class Snapshots implements DeliveryStrategy<SnapshotOptions, SnapshotStats> {
+export class SnapshotStrategy implements DeliveryStrategy<SnapshotOptions, SnapshotStats> {
   readonly #policy: DeliveryPolicy;
   readonly #limits: SnapshotLimits;
   readonly #store: Store;
@@ -35,17 +35,17 @@ export class Snapshots implements DeliveryStrategy<SnapshotOptions, SnapshotStat
   bind(id: symbol, options: SnapshotOptions): number {
     const limits = LimitChecks.copyValid(options.limits);
     const { interval, maxAge } = options;
-    const accepted: SnapshotOptions = { interval, maxAge, limits };
+    const snapshotOptions: SnapshotOptions = { interval, maxAge, limits };
 
-    if (this.#store.hasBinding(id) || !LimitChecks.accepts(this.#limits, accepted))
+    if (this.#store.hasBinding(id) || !LimitChecks.accepts(this.#limits, snapshotOptions))
       throw new RangeError('Invalid or duplicate snapshot binding');
-    this.#store.addBinding(id, accepted);
+    this.#store.addBinding(id, snapshotOptions);
 
     return limits.updateBytes;
   }
 
-  offer(offer: Offer): void {
-    this.#store.offer(offer, this.#policy);
+  submit(submission: DeliverySubmission): void {
+    this.#store.submit(submission, this.#policy);
   }
 
   advance(now: number, discard: (id: symbol) => void): void {

@@ -4,18 +4,18 @@ use std::rc::Rc;
 
 use duplex_core::Role;
 use duplex_transport::{
-    EventKind, EventSink, EventSinkFactory, OpeningState, RouteEvents, TransportEnd,
+    EventKind, EventSink, EventSinkFactory, HandshakeState, RouteEvents, TransportEnd,
     TransportOptions,
 };
 
 use super::{LogEvent, LogLevel};
 
 pub trait EventLogOptions: Sized {
-    fn with_logging(self, filter: LogLevel, capacity: usize) -> Result<Self, InvalidLogCapacity>;
+    fn with_logger(self, filter: LogLevel, capacity: usize) -> Result<Self, InvalidLogCapacity>;
 }
 
 impl EventLogOptions for TransportOptions {
-    fn with_logging(self, filter: LogLevel, capacity: usize) -> Result<Self, InvalidLogCapacity> {
+    fn with_logger(self, filter: LogLevel, capacity: usize) -> Result<Self, InvalidLogCapacity> {
         if !(1..=1024).contains(&capacity) {
             return Err(InvalidLogCapacity);
         }
@@ -46,7 +46,7 @@ pub(crate) struct EventLog {
     pub(super) entries: RefCell<VecDeque<LogEvent>>,
     pub(super) taken: Cell<bool>,
     sequence: Cell<u64>,
-    pub(super) lost: Cell<u64>,
+    pub(super) eviction_count: Cell<u64>,
     pub(super) end_details: Cell<Option<TransportEnd>>,
     pub(super) finished: Cell<bool>,
 }
@@ -59,7 +59,7 @@ impl EventLog {
             entries: RefCell::new(VecDeque::with_capacity(capacity)),
             taken: Cell::default(),
             sequence: Cell::default(),
-            lost: Cell::default(),
+            eviction_count: Cell::default(),
             end_details: Cell::default(),
             finished: Cell::default(),
         })
@@ -74,7 +74,7 @@ impl EventLog {
 
         if entries.len() == self.capacity {
             entries.pop_front();
-            self.lost.update(|n| n.saturating_add(1));
+            self.eviction_count.update(|n| n.saturating_add(1));
         }
 
         event.sequence = self.sequence.get().saturating_add(1);
@@ -104,7 +104,7 @@ impl EventSink for EventLog {
 
         self.record(LogEvent {
             sequence: 0,
-            kind: EventKind::TransportEnded(end),
+            kind: EventKind::TransportEnd(end),
             channel: None,
             role: None,
             session: None,
@@ -122,9 +122,9 @@ struct Route {
 }
 
 impl RouteEvents for Route {
-    fn record(&self, phase: OpeningState, kind: EventKind) {
+    fn record(&self, phase: HandshakeState, kind: EventKind) {
         // Activation advances the sequence even when the level filter excludes it.
-        if matches!(kind, EventKind::SessionActivated { .. }) {
+        if matches!(kind, EventKind::SessionActivation { .. }) {
             self.sequence.update(|n| n.saturating_add(1));
         }
 
@@ -133,8 +133,12 @@ impl RouteEvents for Route {
             kind,
             channel: Some(self.channel),
             role: Some(self.role),
-            session: (phase == OpeningState::Active).then(|| self.sequence.get()),
+            session: (phase == HandshakeState::Success).then(|| self.sequence.get()),
             phase: Some(phase),
         });
     }
 }
+
+#[cfg(test)]
+#[path = "tests/recorder.rs"]
+mod tests;

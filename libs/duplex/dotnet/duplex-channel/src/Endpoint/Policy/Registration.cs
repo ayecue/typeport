@@ -16,7 +16,7 @@ public static class EndpointRegistration
         Role role,
         Router router,
         ChannelOptions? options,
-        IEndpointEvents events,
+        IEndpointHandler events,
         ISendPolicy<MessageType> sends
     )
     {
@@ -42,7 +42,7 @@ public static class EndpointRegistration
     }
 }
 
-/// <summary>Prepares the opening request before the route is visible to the peer.</summary>
+/// <summary>Prepares the handshake request before the route is visible to the peer.</summary>
 public sealed class EndpointPreparation
 {
     private readonly EndpointPolicy policy;
@@ -72,7 +72,7 @@ public sealed class EndpointPreparation
             throw new InvalidOperationException("The Open was already prepared");
         prepared = true;
         if (!policy.Supports(core, protocol, fingerprint))
-            throw new ArgumentException("Unsupported opening version");
+            throw new ArgumentException("Unsupported handshake version");
         var payload = policy.Payloads.Encode(policy.Protocol.Handshake?.Open, value);
         return new HandshakeMessage(
             policy,

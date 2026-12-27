@@ -58,7 +58,7 @@ export class HttpSettings {
   readonly maxTransports: number;
 
   constructor(options: HttpOptions) {
-    if (!Object.hasOwn(DOWNSTREAM_MODES, options.downstream))
+    if (!(typeof options.downstream === 'number' && Object.hasOwn(DOWNSTREAM_MODES, options.downstream)))
       throw new TypeError(`unknown downstream mode "${options.downstream}"`);
     if (typeof options.configure !== 'function') throw new TypeError('configure must be a function');
 

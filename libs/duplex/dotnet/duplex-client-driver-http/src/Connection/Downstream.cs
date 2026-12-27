@@ -17,10 +17,10 @@ public sealed partial class HttpDriver
         {
             while (true)
             {
-                await WaitForReadingAsync().ConfigureAwait(false);
+                await AwaitReadingAsync().ConfigureAwait(false);
                 ulong cursor;
                 lock (sync)
-                    cursor = received;
+                    cursor = receivedCursor;
                 using var request = CreateRequest(HttpMethod.Get, options.Downstream, cursor);
                 using var response = await SendAsync(request).ConfigureAwait(false);
                 if (!CheckStatus(response, reopened))
@@ -30,7 +30,7 @@ public sealed partial class HttpDriver
                     continue;
                 // Only a new cursor lets the next GET acknowledge records while a POST is blocked.
                 lock (sync)
-                    reopened = received != cursor;
+                    reopened = receivedCursor != cursor;
                 if (!reopened)
                 {
                     End(ErrorCode.ConnectionLoss, eof: true);
@@ -74,7 +74,7 @@ public sealed partial class HttpDriver
         while (true)
         {
             if (!empty)
-                await WaitForReadingAsync().ConfigureAwait(false);
+                await AwaitReadingAsync().ConfigureAwait(false);
             var count = await stream
                 .ReadAsync(buffer, 0, buffer.Length, stop.Token)
                 .ConfigureAwait(false);
@@ -91,12 +91,12 @@ public sealed partial class HttpDriver
         records?.Finish();
     }
 
-    private Task WaitForReadingAsync()
+    private Task AwaitReadingAsync()
     {
         lock (sync)
         {
             stop.Token.ThrowIfCancellationRequested();
-            return paused?.Task ?? Task.CompletedTask;
+            return pauseGate?.Task ?? Task.CompletedTask;
         }
     }
 
@@ -105,7 +105,7 @@ public sealed partial class HttpDriver
         var target = receiver!;
         while (true)
         {
-            await WaitForReadingAsync().ConfigureAwait(false);
+            await AwaitReadingAsync().ConfigureAwait(false);
             var delivery = new TaskCompletionSource<bool>(
                 TaskCreationOptions.RunContinuationsAsynchronously
             );
@@ -115,17 +115,17 @@ public sealed partial class HttpDriver
                 {
                     lock (sync)
                     {
-                        if (IsClosed || sequence <= received)
+                        if (IsClosed || sequence <= receivedCursor)
                         {
                             delivery.TrySetResult(true);
                             return;
                         }
-                        if (paused != null)
+                        if (pauseGate != null)
                         {
                             delivery.TrySetResult(false);
                             return;
                         }
-                        if (sequence != received + 1)
+                        if (sequence != receivedCursor + 1)
                         {
                             // Poll and POST can overtake one another. The next poll starts at the contiguous cursor.
                             if (options.Mode == HttpMode.LongPoll)
@@ -136,7 +136,7 @@ public sealed partial class HttpDriver
                                 );
                             return;
                         }
-                        received = sequence;
+                        receivedCursor = sequence;
                     }
                     try
                     {
@@ -146,7 +146,7 @@ public sealed partial class HttpDriver
                     {
                         lock (sync)
                             if (!IsClosed && options.Mode != HttpMode.LongPoll)
-                                StartPosting();
+                                Start();
                         delivery.TrySetResult(true);
                     }
                 })

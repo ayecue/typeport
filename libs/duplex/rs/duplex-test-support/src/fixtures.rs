@@ -9,7 +9,7 @@ pub use adder::Adder;
 pub use directory::Directory;
 #[cfg(feature = "tokio")]
 pub use service::CalculatorService;
-pub use streams::CalculatorStreams;
+pub use streams::CalculatorStreamFixture;
 
 #[rustfmt::skip]
 #[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]

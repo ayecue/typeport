@@ -7,14 +7,14 @@ use crate::channel::session::Session;
 use crate::endpoint::{ClientHost, FailureDetail, OpenControl, SessionProposal};
 
 impl<P: Peer, D: Driver> TransitionCall<'_, P, D> {
-    fn is_opening(&self) -> bool {
+    fn is_handshake_in_flight(&self) -> bool {
         self.is_valid() && self.is_idle()
     }
 }
 
 impl<P: Peer, D: Driver> ClientHost for TransitionCall<'_, P, D> {
     fn open(&self, control: &OpenControl<'_>) {
-        if self.is_opening()
+        if self.is_handshake_in_flight()
             && matches!(
                 self.event,
                 Event::Start | Event::Tick | Event::Input(Control::Listen)
@@ -47,7 +47,7 @@ impl<P: Peer, D: Driver> ClientHost for TransitionCall<'_, P, D> {
             return;
         };
 
-        if self.is_opening() && id == self.channel.initial_id {
+        if self.is_handshake_in_flight() && id == self.channel.initial_id {
             self.used.set(true);
 
             let session = Session {
@@ -67,7 +67,7 @@ impl<P: Peer, D: Driver> ClientHost for TransitionCall<'_, P, D> {
     }
 
     fn fail(&self, reason: ErrorCode, detail: FailureDetail) {
-        if !self.is_opening() {
+        if !self.is_handshake_in_flight() {
             return;
         }
 

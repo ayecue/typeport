@@ -16,7 +16,7 @@ public sealed class EndpointHandle
     private readonly NotificationSender sender;
     private readonly FrameOutput output;
     private readonly DeliveryBinding delivery;
-    private readonly ChannelEvents events;
+    private readonly ChannelEventSource events;
 
     internal EndpointHandle(Hub hub, ChannelSetup setup, ISendPolicy<MessageType> policy)
     {
@@ -135,8 +135,8 @@ public sealed class EndpointHandle
         where TStrategy : class, IDeliveryStrategy<TOptions> =>
         delivery.Bind<TStrategy, TOptions>(lifecycle.GetSession(), type, options);
 
-    public DeliveryStatus OfferDelivery<T>(T message)
-        where T : Message, ISnapshotMessage => delivery.Offer(lifecycle.GetSession(), message);
+    public DeliveryStatus SubmitDelivery<T>(T message)
+        where T : Message, ISnapshotMessage => delivery.Submit(lifecycle.GetSession(), message);
 
     public bool InvalidateDelivery(MessageType type, uint key) =>
         delivery.Invalidate(lifecycle.GetSession(), type, key);

@@ -10,7 +10,7 @@ export class StreamBinding {
   // Two PassThrough streams can connect opposite directions in the same process.
   static readonly #inputs = new WeakMap<object, StreamBinding>();
   static readonly #outputs = new WeakMap<object, StreamBinding>();
-  #pending = 0;
+  #activeWrites = 0;
   #disposed = false;
 
   constructor(
@@ -43,15 +43,15 @@ export class StreamBinding {
   }
 
   get hasPendingWrites(): boolean {
-    return this.#pending !== 0;
+    return this.#activeWrites !== 0;
   }
 
   beginWrite(): void {
-    this.#pending++;
+    this.#activeWrites++;
   }
 
   finishWrite(): void {
-    this.#pending--;
+    this.#activeWrites--;
     if (!this.#disposed || this.hasPendingWrites) return;
     this.#release();
   }

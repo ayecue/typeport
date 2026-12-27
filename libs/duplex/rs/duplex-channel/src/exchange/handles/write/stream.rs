@@ -30,9 +30,7 @@ impl<E, I> StreamWriter<E, I> {
     }
 
     pub async fn send(&mut self, item: &I) -> Result<(), Error> {
-        self.writer
-            .write_item(&self.item.encode_payload(item))
-            .await
+        self.writer.write_item(&self.item, item).await
     }
 
     pub async fn send_all<T: Borrow<I>>(

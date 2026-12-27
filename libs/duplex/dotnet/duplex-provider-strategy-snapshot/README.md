@@ -1,27 +1,19 @@
 # Typeport.Duplex.Provider.Strategy.Snapshot
 
-Typed keyed snapshots that a Typeport Duplex provider sends.
+Register `SnapshotStrategy` once per transport. Bind provider snapshots for each accepted connection.
 
 ```csharp
-var limits = new SnapshotLimits(keys: 1024, bytes: 1 << 20, updateBytes: 4096);
-var snapshots = transport.RegisterStrategy(new Snapshots(limits));
+using Typeport.Duplex.Provider.Strategy.Snapshot;
+using Typeport.Duplex.Strategy;
 
-var binding = ProviderSnapshots.Bind<Status>(
-    tracker,
-    Status.MessageType,
-    new SnapshotOptions(limits, maxAge: 1000, interval: 50)
-);
-binding.Offer(new Status("ready", 7));
+var limits = new SnapshotLimits(keys: 1024, bytes: 1 << 20, updateBytes: 4096);
+transport.RegisterStrategy(new SnapshotStrategy(limits));
+
+var options = new SnapshotOptions(limits, maxAge: 1000, interval: 50);
+var binding = ProviderSnapshotBinder.Bind<Status>(tracker, Status.MessageType, options);
+binding.Submit(new Status("ready", 7));
 ```
 
-Bind after the connection is accepted, and again for each new connection. An offer replaces the pending value of the
-same key. If it fails, the pending value stays and the failed one isn't kept. `Flush` applies to every binding of the
-connection.
+`Submit` replaces the pending status for that key only on success. `binding.Flush()` makes every binding on the connection ready to send.
 
-Register one `Snapshots` per transport, even if it has channels of both roles. Its limits and `GetStats()` cover both;
-equal keys of different channels or messages stay separate.
-
-It targets `netstandard2.1`. Of Core it uses only the protocol definitions, never a channel or a transport.
-
-`Typeport.Duplex.Provider.Strategy.Snapshot.Sources` contains the same library as C# sources, for projects that
-compile it into their own assembly, such as Unity plugins.
+`netstandard2.1` · [Typeport.Duplex.Provider.Strategy.Snapshot.Sources](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages)

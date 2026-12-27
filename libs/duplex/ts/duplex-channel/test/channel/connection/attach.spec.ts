@@ -22,7 +22,7 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe('endpoint attachment and setup unwinding', () => {
-  it('should_handle_a_nested_sibling_attachment_inside_driver_open_without_double_opening', async () => {
+  it('should handle a nested sibling attachment inside driver open without double opening', async () => {
     let transport!: Transport;
     let sibling: login.ServiceChannel | undefined;
     let openCalls = 0;
@@ -57,7 +57,7 @@ describe('endpoint attachment and setup unwinding', () => {
     sibling!.close();
   });
 
-  it('should_dispose_the_returned_subscription_immediately_on_synchronous_disconnect_inside_driver_open', async () => {
+  it('should dispose the returned subscription immediately on synchronous disconnect inside driver open', async () => {
     const dispose = vi.fn();
 
     class SyncDisconnectDriver extends MemoryDriver {
@@ -83,7 +83,7 @@ describe('endpoint attachment and setup unwinding', () => {
     await expect(channel.closeEvent).resolves.toBe(ErrorCode.ConnectionLoss);
   });
 
-  it('should_unwind_endpoint_registration_when_driver_open_throws', async () => {
+  it('should unwind endpoint registration when driver open throws', async () => {
     let shouldFail = true;
 
     class FlakyOpenDriver extends MemoryDriver {
@@ -109,7 +109,7 @@ describe('endpoint attachment and setup unwinding', () => {
     calculator.close();
   });
 
-  it('should_unwind_only_the_failing_endpoint_when_defer_throws_with_an_existing_sibling', async () => {
+  it('should unwind only the failing endpoint when defer throws with an existing sibling', async () => {
     const { driver, transport, scheduler } = createMemoryTransport();
     const sibling = new provider.CalculatorChannel(transport, NO_CHECKS).use(new Adder());
 

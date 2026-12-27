@@ -91,7 +91,7 @@ internal sealed class ChannelSetup
 
     public NotificationSender Sender { get; }
 
-    public ChannelEvents Events { get; } = new ChannelEvents();
+    public ChannelEventSource Events { get; } = new ChannelEventSource();
 
     public ChannelLifecycle Lifecycle { get; }
 

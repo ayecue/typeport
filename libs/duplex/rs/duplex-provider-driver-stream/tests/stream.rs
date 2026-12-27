@@ -81,10 +81,10 @@ fn should_signal_its_disconnect_when_the_stream_ends() {
         let transport = ClientStream::prepare(reader, writer, StreamOptions::default())
             .start()
             .unwrap();
-        let disconnect = transport.driver().disconnect_event();
+        let disconnect = transport.driver().await_disconnect();
 
         assert!(
-            tokio::time::timeout(SETTLE_DELAY, transport.driver().disconnect_event())
+            tokio::time::timeout(SETTLE_DELAY, transport.driver().await_disconnect())
                 .await
                 .is_err(),
             "the stream is open"
@@ -95,7 +95,7 @@ fn should_signal_its_disconnect_when_the_stream_ends() {
             .expect("the disconnect is signalled");
         tokio::time::timeout(
             Duration::from_secs(5),
-            transport.driver().disconnect_event(),
+            transport.driver().await_disconnect(),
         )
         .await
         .expect("a later wait completes at once");
@@ -117,7 +117,7 @@ fn should_carry_the_channels_of_two_protocols_over_one_stream() {
             ChannelOptions::without_health_checks(),
         )
         .open(&Directory::create_credentials())
-        .expect("the login channel writes its opening credentials");
+        .expect("the login channel writes its handshake credentials");
         let mut calculator = duplex_provider::Provider::<calculator_provider::Calculator, _>::new(
             &far,
             ChannelOptions::without_health_checks(),
@@ -231,7 +231,7 @@ fn should_hold_no_queued_bytes_after_a_failed_write() {
         let (broken, waker) = (Rc::clone(&writer.broken), Rc::clone(&writer.waker));
         let options = duplex_transport::TransportOptions::new()
             .with_metrics()
-            .with_logging(LogLevel::Warning, 2)
+            .with_logger(LogLevel::Warning, 2)
             .unwrap();
         let transport = ClientStream::prepare(reader, writer, options)
             .start()
@@ -258,7 +258,7 @@ fn should_hold_no_queued_bytes_after_a_failed_write() {
             waker.wake();
         }
 
-        tokio::time::timeout(DEADLINE, transport.driver().disconnect_event())
+        tokio::time::timeout(DEADLINE, transport.driver().await_disconnect())
             .await
             .unwrap();
 
@@ -306,7 +306,7 @@ fn should_count_the_record_until_the_final_flush_after_short_writes() {
             }
         })
         .await
-        .expect("the opening record reaches flush");
+        .expect("the handshake record reaches flush");
         assert!(
             tokio::time::timeout(SETTLE_DELAY, transport.drain())
                 .await
@@ -320,7 +320,7 @@ fn should_count_the_record_until_the_final_flush_after_short_writes() {
         wake.wake();
         tokio::time::timeout(
             Duration::from_secs(5),
-            transport.driver().disconnect_event(),
+            transport.driver().await_disconnect(),
         )
         .await
         .unwrap();

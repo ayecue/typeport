@@ -35,6 +35,6 @@ impl Validatable for ValidationStatus {
 
 impl Encode<Binary> for ValidationStatus {
     fn encode(&self, _: &mut BinaryWriter) -> Result<(), Error> {
-        panic!("a retired generation cannot encode an offer")
+        panic!("a retired generation cannot encode a submitted value")
     }
 }

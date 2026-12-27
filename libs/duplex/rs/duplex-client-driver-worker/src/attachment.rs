@@ -19,13 +19,13 @@ use duplex_transport_worker::WorkerFamily;
 use duplex_transport_worker::{MessageTarget, PostMessageDriver};
 
 /// Permits client channels on a worker transport. Combine it with the provider driver's
-/// attachment in [`duplex_transport::Mixed`] to run both roles on one port.
+/// attachment in [`duplex_transport::ClientProviderPair`] to run both roles on one port.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ClientWorker;
 
 impl RoleAttachment for ClientWorker {
-    type Family = WorkerFamily;
     type Side = ClientSide;
+    type TransportKind = WorkerFamily;
 }
 
 impl ClientWorker {
@@ -46,3 +46,7 @@ impl ClientWorker {
         setup.into().prepare(PostMessageDriver::new(target, Self))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/attachment.rs"]
+mod tests;

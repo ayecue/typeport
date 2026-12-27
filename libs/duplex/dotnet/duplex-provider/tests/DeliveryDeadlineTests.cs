@@ -7,14 +7,14 @@ namespace Typeport.Duplex.Tests;
 public class DeliveryDeadlineTests : QueuedBytesSetup
 {
     [Fact]
-    public void should_preserve_an_immediate_offer_during_submission()
+    public void should_preserve_an_immediate_update_during_driver_submission()
     {
         var driver = new QueuingDriver();
         var tracker = ConnectTracker(driver);
         driver.ReadFrames();
         var limits = new SnapshotLimits(3, 240, 80);
         driver.Transport!.RegisterStrategy(
-            new Snapshots(
+            new SnapshotStrategy(
                 limits,
                 update =>
                     Proposal.Insert(
@@ -23,14 +23,14 @@ public class DeliveryDeadlineTests : QueuedBytesSetup
                     )
             )
         );
-        tracker.BindDelivery<Snapshots, SnapshotOptions>(
+        tracker.BindDelivery<SnapshotStrategy, SnapshotOptions>(
             Status.MessageType,
             new SnapshotOptions(limits, 100)
         );
         var first = CreateStatus(1, 1);
         var second = CreateStatus(2, 2);
-        driver.OnSend = () => Assert.Equal(DeliveryStatus.Stored, tracker.OfferDelivery(second));
-        tracker.OfferDelivery(first);
+        driver.OnSend = () => Assert.Equal(DeliveryStatus.Stored, tracker.SubmitDelivery(second));
+        tracker.SubmitDelivery(first);
         now = 5;
         hub.RunReadyWork();
         Assert.Equal([DescribeStatus(first), DescribeStatus(second)], driver.ReadFrames());
@@ -62,12 +62,12 @@ public class DeliveryDeadlineTests : QueuedBytesSetup
         hub.RunReadyWork();
         driver.SentBatches.Clear();
         var limits = new SnapshotLimits(3, 240, 80);
-        var snapshots = transport.RegisterStrategy(new Snapshots(limits));
-        tracker.BindDelivery<Snapshots, SnapshotOptions>(
+        var snapshots = transport.RegisterStrategy(new SnapshotStrategy(limits));
+        tracker.BindDelivery<SnapshotStrategy, SnapshotOptions>(
             Status.MessageType,
             new SnapshotOptions(limits, 100, 40)
         );
-        tracker.OfferDelivery(CreateStatus(1, 1));
+        tracker.SubmitDelivery(CreateStatus(1, 1));
         driver.QueuedBytes = MaxBufferedBytes;
         now = 40;
         Assert.True(hub.RunReadyWork());

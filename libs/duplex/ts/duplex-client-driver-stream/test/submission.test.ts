@@ -1,3 +1,5 @@
+import { SampleState } from '@typeport/duplex-transport/observation';
+import { FailureCategory } from '@typeport/duplex-transport';
 import { once } from 'node:events';
 import { PassThrough, Writable } from 'node:stream';
 
@@ -7,12 +9,12 @@ import { ErrorCode, Role } from '@typeport/duplex-core';
 import { Relay } from '@typeport/duplex-relay';
 import { StreamAttachment, StreamDriver } from '@typeport/duplex-transport-stream';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
-import { createEventLog, takeLogReader } from '@typeport/duplex-event-log';
+import { LogLevel, createEventLog, takeLogReader } from '@typeport/duplex-event-log';
 import { ClientStreamDriver, clientStreamAttachment } from '../src/index.js';
 import { Calculation, UserChannel } from './calculator.client.generated.js';
 
 describe('Client stream submissions', () => {
-  it('should_wait_for_capacity_before_submitting_open_and_drain_only_after_completion', async () => {
+  it('should wait for capacity before submitting open and drain only after completion', async () => {
     let finish!: () => void;
     const output = new Writable({
       highWaterMark: 1,
@@ -50,7 +52,7 @@ describe('Client stream submissions', () => {
     }
   });
 
-  it('should_pause_a_relay_source_inside_a_read_until_each_receipt', async () => {
+  it('should pause a relay source inside a read until each receipt', async () => {
     const output = new PassThrough();
     const source = ClientStreamDriver.adopt(new PassThrough(), output);
     const input = new PassThrough();
@@ -85,7 +87,7 @@ describe('Client stream submissions', () => {
     }
   });
 
-  it('should_release_paused_reads_before_streams_are_reused', async () => {
+  it('should release paused reads before streams are reused', async () => {
     const input = new PassThrough();
     const output = new PassThrough();
     const driver = StreamDriver.createFromStreams(input, output, [clientStreamAttachment]);
@@ -96,8 +98,8 @@ describe('Client stream submissions', () => {
     new UserChannel(first, { healthCheck: false });
     firstOwner.start();
     await first.drain();
-    first.pauseReading();
-    first.pauseReading();
+    first.pause();
+    first.pause();
     expect(input.isPaused()).toBe(true);
     input.emit('error', new Error('read failed'));
     expect(first.endReason).toBe(ErrorCode.ConnectionLoss);
@@ -114,19 +116,19 @@ describe('Client stream submissions', () => {
 
     new UserChannel(second, { healthCheck: false });
     secondOwner.start();
-    second.pauseReading();
-    first.resumeReading();
-    first.resumeReading();
+    second.pause();
+    first.resume();
+    first.resume();
     expect(input.isPaused()).toBe(true);
     input.write(Buffer.from([2, 1, 0]));
-    second.resumeReading();
+    second.resume();
     await vi.waitFor(() => expect(getTransportMetrics(second)!.read().recordsReceived).toBe(2));
     expect(second.endReason).toBeUndefined();
     input.end();
     secondOwner.dispose();
   });
 
-  it.each([false, true])('should_preserve_the_pending_gauge_on_deferred_failure_with_prior_eof_%s', async (eof) => {
+  it.each([false, true])('should preserve the pending gauge on deferred failure with prior EOF %s', async (eof) => {
     const input = new PassThrough();
     let finish!: (error?: Error | null) => void;
     const output = new Writable({
@@ -135,7 +137,7 @@ describe('Client stream submissions', () => {
       }
     });
     const owner = ClientStreamDriver.adopt(input, output, {
-      transport: { metrics: collectTransportMetrics, logging: createEventLog() }
+      transport: { metrics: collectTransportMetrics, logger: createEventLog() }
     });
     const transport = owner.transport;
     const metrics = getTransportMetrics(transport)!;
@@ -144,13 +146,13 @@ describe('Client stream submissions', () => {
     new UserChannel(transport, { healthCheck: false });
     owner.start();
     await vi.waitFor(() => expect(metrics.read().submittedRecordPending).toBe(true));
-    expect(metrics.read()).toMatchObject({ state: 'live', submissionFailures: 0 });
+    expect(metrics.read()).toMatchObject({ state: SampleState.Live, submissionFailures: 0 });
     if (eof) {
       const end = once(input, 'end');
 
       input.end();
       await end;
-      expect(metrics.read().state).toBe('ended');
+      expect(metrics.read().state).toBe(SampleState.End);
     }
 
     const closed = new Promise<void>((resolve) => output.once('close', resolve));
@@ -158,22 +160,22 @@ describe('Client stream submissions', () => {
     finish(new Error('broken pipe'));
     await closed;
     expect(metrics.read()).toMatchObject({
-      state: 'ended',
+      state: SampleState.End,
       endReason: ErrorCode.ConnectionLoss,
       gaugesAtTeardownStart: true,
       submittedRecordPending: true,
       recordsSubmitted: 1,
       recordsCompleted: 0,
       submissionFailures: eof ? 0 : 1,
-      failureCategory: eof ? undefined : 'write'
+      failureCategory: eof ? undefined : FailureCategory.Write
     });
     expect(log.endDetails).toEqual({
       reason: ErrorCode.ConnectionLoss,
-      failureCategory: eof ? undefined : 'write'
+      failureCategory: eof ? undefined : FailureCategory.Write
     });
   });
 
-  it('should_exclude_a_stream_error_without_a_failed_write_callback', async () => {
+  it('should exclude a stream error without a failed write callback', async () => {
     let finish!: () => void;
     const output = new Writable({
       write(_bytes, _encoding, callback) {
@@ -192,7 +194,7 @@ describe('Client stream submissions', () => {
     output.emit('error', new Error('stream interrupted'));
     finish();
     expect(metrics.read()).toMatchObject({
-      state: 'ended',
+      state: SampleState.End,
       submittedRecordPending: true,
       recordsCompleted: 0,
       submissionFailures: 0,
@@ -200,13 +202,13 @@ describe('Client stream submissions', () => {
     });
   });
 
-  it('should_omit_write_attribution_when_output_is_already_closed', async () => {
+  it('should omit write attribution when output is already closed', async () => {
     const output = new PassThrough();
 
     output.end();
 
     const owner = ClientStreamDriver.adopt(new PassThrough(), output, {
-      transport: { metrics: collectTransportMetrics, logging: createEventLog() }
+      transport: { metrics: collectTransportMetrics, logger: createEventLog() }
     });
     const transport = owner.transport;
 
@@ -222,14 +224,14 @@ describe('Client stream submissions', () => {
     expect(takeLogReader(transport)!.endDetails?.failureCategory).toBeUndefined();
   });
 
-  it('should_ignore_input_before_start', () => {
+  it('should ignore input before start', () => {
     const input = new PassThrough();
     const owner = ClientStreamDriver.adopt(input, new PassThrough(), {
-      transport: { metrics: collectTransportMetrics, logging: createEventLog({ level: 'warning', capacity: 8 }) }
+      transport: { metrics: collectTransportMetrics, logger: createEventLog({ level: LogLevel.Warning, capacity: 8 }) }
     });
 
     input.write(Buffer.from([0x80, 0x80, 0x80, 0x80, 0x80, 0x80]));
-    expect(getTransportMetrics(owner.transport)!.read().state).toBe('live');
+    expect(getTransportMetrics(owner.transport)!.read().state).toBe(SampleState.Live);
     owner.dispose();
   });
 });

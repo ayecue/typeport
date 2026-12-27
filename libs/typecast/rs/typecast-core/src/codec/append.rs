@@ -43,12 +43,16 @@ impl<'a> Append<'a> {
     fn fits(&mut self, additional: usize) -> bool {
         if *self.overflow != 0 {
             *self.overflow = self.overflow.saturating_add(additional);
+
             return false;
         }
+
         if additional <= self.limit.saturating_sub(self.bytes.len()) {
             return true;
         }
+
         *self.overflow = self.bytes.len().saturating_add(additional);
+
         false
     }
 
@@ -72,12 +76,16 @@ impl<'a> Append<'a> {
         if !self.fits(length) {
             return false;
         }
+
         let start = self.bytes.len();
+
         self.bytes.extend(bytes.take(length));
         if self.bytes.len() - start != length {
             self.bytes.truncate(start);
+
             return false;
         }
+
         true
     }
 
@@ -85,8 +93,11 @@ impl<'a> Append<'a> {
         if !self.fits(length) {
             return None;
         }
+
         let start = self.bytes.len();
+
         self.bytes.resize(start + length, 0);
+
         Some(&mut self.bytes[start..])
     }
 }

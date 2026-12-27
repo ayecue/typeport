@@ -1,5 +1,6 @@
 use std::future::poll_fn;
 use std::rc::Weak;
+use std::task::Poll;
 
 use duplex_core::definition::ErrorCode;
 use duplex_transport::Error;
@@ -46,17 +47,18 @@ impl ResponseState {
             .try_response(|channel, id| channel.respond(id, segment, value))
     }
 
-    pub(in crate::exchange::handles) async fn write_item(
+    pub(in crate::exchange::handles) fn write_item<T>(
         &self,
-        value: &dyn Payload,
-    ) -> Result<(), Error> {
-        if self.is_final {
-            return Err(Error::ChannelEnd(ErrorCode::ClosedChannel));
-        }
+        codec: &ValueCodec<T>,
+        value: &T,
+    ) -> impl Future<Output = Result<(), Error>> {
+        self.message.wait_for_output(move |channel, id, context| {
+            if self.is_final {
+                return Poll::Ready(Err(Error::ChannelEnd(ErrorCode::ClosedChannel)));
+            }
 
-        self.message
-            .wait_for_output(|channel, id, context| channel.poll_response_item(id, value, context))
-            .await
+            channel.poll_response_item(id, &codec.encode_payload(value), context)
+        })
     }
 
     pub(super) async fn wait_for_capacity(&self) -> Result<(), Error> {

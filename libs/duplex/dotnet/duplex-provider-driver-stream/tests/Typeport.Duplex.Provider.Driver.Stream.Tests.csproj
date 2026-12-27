@@ -20,7 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../../duplex-bench/Clients/ClientTls.cs" LinkBase="Support" />
+    <Compile Include="$(Typeport)bench/duplex/dotnet/Clients/ClientTls.cs" LinkBase="Support" />
     <Compile
       Include="../../duplex-transport-stream/tests/Support/Streams/FailingSecurity.cs"
       LinkBase="Support"

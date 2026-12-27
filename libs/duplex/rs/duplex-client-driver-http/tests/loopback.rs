@@ -103,7 +103,7 @@ fn should_cancel_a_pending_post_without_storing_a_second_submission() {
         Fixture::read_post(&mut socket).await;
         assert!(matches!(
             transport.driver().submit(vec![43].into(), 2),
-            Submission::Failed(ErrorCode::Overload)
+            Submission::Failure(ErrorCode::Overload)
         ));
         assert_eq!(transport.driver().queued_bytes(), 2);
         drop(transport);
@@ -151,7 +151,7 @@ fn should_fail_on_a_partial_record_even_when_http_ends_cleanly() {
 }
 
 #[test]
-fn should_finish_a_stream_that_delivered_only_heartbeats() {
+fn should_fail_when_a_stream_delivers_only_heartbeats() {
     Fixture::run(async {
         let (transport, _listener, mut socket) = Fixture::start_stream::<EventStream>().await;
 
@@ -164,7 +164,7 @@ fn should_finish_a_stream_that_delivered_only_heartbeats() {
 }
 
 #[test]
-fn should_finish_a_binary_stream_without_content() {
+fn should_fail_when_a_binary_stream_has_no_content() {
     Fixture::run(async {
         let (transport, _listener, mut socket) = Fixture::start_stream::<ByteStream>().await;
 
@@ -180,7 +180,7 @@ fn should_finish_a_binary_stream_without_content() {
 }
 
 #[test]
-fn should_finish_an_event_stream_that_only_repeats_a_record() {
+fn should_fail_when_an_event_stream_only_repeats_a_record() {
     Fixture::run(Fixture::check_duplicate_stream::<EventStream>(
         "text/event-stream",
         b"id: 1\ndata: LA==\n\n",
@@ -188,7 +188,7 @@ fn should_finish_an_event_stream_that_only_repeats_a_record() {
 }
 
 #[test]
-fn should_finish_a_binary_stream_that_only_repeats_a_record() {
+fn should_fail_when_a_binary_stream_only_repeats_a_record() {
     Fixture::run(Fixture::check_duplicate_stream::<ByteStream>(
         "application/octet-stream",
         &[2, 1, 44],
@@ -212,7 +212,7 @@ fn should_refuse_oversized_posts_before_io() {
 
         assert!(matches!(
             driver.submit(vec![1, 2].into(), 1),
-            Submission::Failed(ErrorCode::Overload)
+            Submission::Failure(ErrorCode::Overload)
         ));
         assert_eq!(driver.queued_bytes(), 0);
     });

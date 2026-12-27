@@ -20,8 +20,8 @@ pub(crate) struct ChannelEmitter {
 }
 
 impl ChannelEmitter {
-    pub(crate) fn subscribe_open(&self, listener: Rc<Listener<ConnectionInit>>) -> HookId {
-        self.hooks.subscribe_open(listener)
+    pub(crate) fn subscribe_handshake(&self, listener: Rc<Listener<ConnectionInit>>) -> HookId {
+        self.hooks.subscribe_handshake(listener)
     }
 
     pub(crate) fn subscribe_ack(&self, listener: Rc<Listener<ConnectionActive>>) -> HookId {

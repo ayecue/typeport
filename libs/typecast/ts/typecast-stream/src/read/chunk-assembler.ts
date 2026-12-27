@@ -47,8 +47,8 @@ export class ChunkAssembler {
   }
 
   /**
-   * Keeps the capacity within twice the received bytes, because a first chunk can announce any limit. Doubling keeps
-   * the copies of tiny chunks linear. Once half the limit has arrived, one allocation covers the remainder.
+   * The first chunk can announce any limit, so capacity stays within twice the bytes received. Doubling makes total
+   * copying linear for tiny chunks. Once half the limit arrives, one allocation covers the remainder.
    */
   #reserveCapacity(requiredLength: number, limit: number, isFinal: boolean): Uint8Array {
     const current = this.#bytes;

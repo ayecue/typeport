@@ -4,7 +4,7 @@ import type { Transport } from "@typeport/duplex-transport";
 import { Router, type NextHandler, type RouteContext, type RouteResult, type IncomingStream, type ResponseWriter } from "@typeport/duplex-channel";
 import { ProviderChannel, type ProviderOptions } from "@typeport/duplex-provider";
 import { BinaryReader, BinaryWriter } from "@typeport/typecast-binary";
-import { type Tag, BODY, type FieldMetadata, type MemberMetadata } from "@typeport/typedef-core";
+import { ValueKind, type Tag, BODY, type FieldMetadata, type MemberMetadata } from "@typeport/typedef-core";
 import { GENERATED_CODE_1_0 as DUPLEX_CORE_1_0 } from "@typeport/duplex-core";
 import { GENERATED_CODE_1_0 as DUPLEX_TRANSPORT_1_0 } from "@typeport/duplex-transport";
 import { GENERATED_CODE_1_0 as DUPLEX_CHANNEL_1_0 } from "@typeport/duplex-channel";
@@ -31,13 +31,13 @@ export class Map {
     name: "units",
     property: "units",
     type: {
-      kind: "record",
+      kind: ValueKind.Record,
       key: {
-        kind: "enumeration",
+        kind: ValueKind.Enumeration,
         resolve: () => DuplexReader.Unit
       },
       value: {
-        kind: "struct",
+        kind: ValueKind.Struct,
         resolve: () => DuplexReader.Length
       }
     },
@@ -46,7 +46,7 @@ export class Map {
     name: "data",
     property: "data",
     type: {
-      kind: "struct",
+      kind: ValueKind.Struct,
       resolve: () => Uint8Array
     },
     tags: []
@@ -101,7 +101,7 @@ export class Uint8Array {
   static readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "data",
     property: "data",
-    type: { kind: "bytes" },
+    type: { kind: ValueKind.Bytes },
     tags: []
   }];
   protected readonly [BODY]: Uint8Array.Fields;
@@ -156,7 +156,7 @@ export class Infinity {
     name: "error",
     property: "error",
     type: {
-      kind: "enumeration",
+      kind: ValueKind.Enumeration,
       resolve: () => RangeError
     },
     tags: []
@@ -199,7 +199,7 @@ export class Promise extends Message<ObjectPeer.Member, Promise.Fields, ValueRes
       name: "length",
       property: "length",
       type: {
-        kind: "struct",
+        kind: ValueKind.Struct,
         resolve: () => DuplexReader.Length
       },
       tags: []
@@ -208,9 +208,9 @@ export class Promise extends Message<ObjectPeer.Member, Promise.Fields, ValueRes
       name: "signals",
       property: "signals",
       type: {
-        kind: "list",
+        kind: ValueKind.List,
         item: {
-          kind: "enumeration",
+          kind: ValueKind.Enumeration,
           resolve: () => DuplexWriter.Signal
         }
       },
@@ -220,9 +220,9 @@ export class Promise extends Message<ObjectPeer.Member, Promise.Fields, ValueRes
       name: "tag",
       property: "tag",
       type: {
-        kind: "nullable",
+        kind: ValueKind.Nullable,
         value: {
-          kind: "union",
+          kind: ValueKind.Union,
           resolve: () => DuplexValue.ReleaseTag
         }
       },
@@ -232,7 +232,7 @@ export class Promise extends Message<ObjectPeer.Member, Promise.Fields, ValueRes
       name: "map",
       property: "map",
       type: {
-        kind: "struct",
+        kind: ValueKind.Struct,
         resolve: () => Map
       },
       tags: []
@@ -241,9 +241,9 @@ export class Promise extends Message<ObjectPeer.Member, Promise.Fields, ValueRes
       name: "counts",
       property: "counts",
       type: {
-        kind: "record",
-        key: { kind: "string" },
-        value: { kind: "number" }
+        kind: ValueKind.Record,
+        key: { kind: ValueKind.String },
+        value: { kind: ValueKind.Number }
       },
       tags: []
     }
@@ -376,7 +376,7 @@ export class M extends Message<ObjectPeer.Service, M.Fields> {
     name: "shape",
     property: "shape",
     type: {
-      kind: "union",
+      kind: ValueKind.Union,
       resolve: () => DuplexWriter.Shape
     },
     tags: []

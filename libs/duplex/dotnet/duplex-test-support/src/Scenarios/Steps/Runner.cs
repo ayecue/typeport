@@ -76,7 +76,7 @@ internal sealed class ScenarioRunner(ScenarioOwner owner, ScenarioConnection con
         call!.Cancel();
     }
 
-    private void Notify(JsonObject message, JsonNode? expected)
+    private void Notify(JsonObject message, JsonNode? failureSpec)
     {
         var (name, fields) = message.Single();
         JsonNode? outcome = null;
@@ -89,7 +89,7 @@ internal sealed class ScenarioRunner(ScenarioOwner owner, ScenarioConnection con
             outcome = ScenarioOutcome.DescribeError(error);
         }
         var expectation = new ScenarioExpectation(
-            new JsonObject { ["fails"] = expected?.DeepClone() }
+            new JsonObject { ["fails"] = failureSpec?.DeepClone() }
         );
         expectation.Compare("fails", () => outcome);
         expectation.Finish();

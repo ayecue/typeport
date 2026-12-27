@@ -1,7 +1,7 @@
 use duplex_core::Peer;
 use duplex_transport::endpoint::FrameSettings;
 use duplex_transport::frame::Control;
-use duplex_transport::{Driver, Error, OpeningState};
+use duplex_transport::{Driver, Error, HandshakeState};
 
 use super::TransitionCall;
 use crate::channel::session::Session;
@@ -16,7 +16,7 @@ impl<P: Peer, D: Driver> TransitionCall<'_, P, D> {
         if let Some(monitor) = &self.channel.lifecycle.monitor
             && self.is_decision()
         {
-            monitor.set_phase(OpeningState::PreparedAck);
+            monitor.set_phase(HandshakeState::Processing);
         }
 
         let Some(transport) = self
@@ -65,7 +65,7 @@ impl<P: Peer, D: Driver> TransitionCall<'_, P, D> {
                 self.used.set(true);
                 self.channel.apply(effects);
 
-                Commit::Installed
+                Commit::Valid
             }
             Err(Error::ChannelEnd(_)) => Commit::Stale,
             Err(_) => Commit::EncodingFailure,

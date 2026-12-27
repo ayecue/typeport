@@ -1,5 +1,5 @@
 import type { TransportMetrics } from '@typeport/duplex-metrics-transport';
-import type { LogEvent, EndDetails } from '@typeport/duplex-event-log';
+import type { LogEvent, TransportEnd } from '@typeport/duplex-event-log';
 
 import type { TransportCounters } from './counters.js';
 
@@ -11,5 +11,5 @@ export interface DetachedTransportSample {
   readonly previous: TransportCounters | undefined;
   readonly events: readonly LogEvent[];
   readonly lostEvents: number;
-  readonly endDetails: EndDetails | undefined;
+  readonly endDetails: TransportEnd | undefined;
 }

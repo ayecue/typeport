@@ -51,7 +51,7 @@ export class SessionRegistry {
       return undefined;
     }
 
-    this.#sweep ??= setInterval(() => this.#disconnectExpired(), SWEEP_INTERVAL).unref();
+    this.#sweep ??= setInterval(() => this.#clearExpiredDisconnections(), SWEEP_INTERVAL).unref();
 
     return { id, session };
   }
@@ -93,7 +93,7 @@ export class SessionRegistry {
     this.#sweep = undefined;
   }
 
-  #disconnectExpired(): void {
+  #clearExpiredDisconnections(): void {
     for (const session of [...this.#sessions.values()])
       if (session.isExpired(this.#settings.idleTimeout)) session.disconnect();
   }

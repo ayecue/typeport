@@ -10,7 +10,7 @@ fn should_match_the_csharp_fixture() {
     let text = encode(&create_scene());
     let fixture = GeneratedFixture::with_path(
         "scene",
-        Path::new(env!("TYPECAST")).join("dotnet/typecast-termbase/tests/Fixtures/Scene.termbase"),
+        Path::new(env!("TYPEPORT_TESTS")).join("typecast/termbase/Scene.termbase"),
         "UPDATE_FIXTURES",
         "typecast-termbase",
     );

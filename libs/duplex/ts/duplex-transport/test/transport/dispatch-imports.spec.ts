@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { listImports } from '../support/imports.js';
 
 describe('the imports of the dispatch modules', () => {
-  it('should_reach_only_the_dispatch_hub_and_scheduler_modules', () => {
+  it('should reach only the dispatch hub and scheduler modules', () => {
     expect(listImports('dispatch/transport.ts')).toEqual(
       [
         'fifo.ts',
@@ -21,7 +21,7 @@ describe('the imports of the dispatch modules', () => {
     );
   });
 
-  it('should_not_reach_the_hub_from_the_scheduler_or_the_transport_from_the_hub', () => {
+  it('should not reach the hub from the scheduler or the transport from the hub', () => {
     expect(listImports('scheduler/runtime.ts')).toEqual(['scheduler/contract.ts', 'scheduler/runtime.ts']);
     expect(listImports('scheduler/deadline.ts')).toEqual(['scheduler/contract.ts', 'scheduler/deadline.ts']);
     expect(listImports('hub/runtime.ts')).toEqual(['fifo.ts', 'hub/cycle.ts', 'hub/runtime.ts']);

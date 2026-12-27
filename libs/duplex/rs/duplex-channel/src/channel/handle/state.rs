@@ -56,8 +56,11 @@ impl<P: Peer, D: Driver, C: Codec> Channel<P, D, C> {
         self.0.endpoint().version()
     }
 
-    pub fn subscribe_open(&self, hook: impl Fn(&ConnectionInit) + 'static) -> HookId {
-        self.0.endpoint().events().subscribe_open(Rc::new(hook))
+    pub fn subscribe_handshake(&self, hook: impl Fn(&ConnectionInit) + 'static) -> HookId {
+        self.0
+            .endpoint()
+            .events()
+            .subscribe_handshake(Rc::new(hook))
     }
 
     pub fn subscribe_ack(&self, hook: impl Fn(&ConnectionActive) + 'static) -> HookId {

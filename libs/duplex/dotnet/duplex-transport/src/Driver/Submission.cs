@@ -12,7 +12,7 @@ public enum SubmissionKind
     Complete = 1,
     Pending,
     Untracked,
-    Failed,
+    Failure,
 }
 
 public readonly struct Submission
@@ -41,5 +41,5 @@ public readonly struct Submission
     public static Submission Untracked => new(SubmissionKind.Untracked);
 
     public static Submission Fail(ErrorCode reason, FailureCategory? failure = null) =>
-        new(SubmissionKind.Failed, reason, failure);
+        new(SubmissionKind.Failure, reason, failure);
 }

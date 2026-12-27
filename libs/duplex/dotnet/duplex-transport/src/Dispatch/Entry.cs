@@ -13,14 +13,14 @@ internal readonly struct DispatchEntry
         Frame? frame = null,
         IDispatchWork? work = null,
         EndpointDispatch? owner = null,
-        bool hasPrivateBody = false
+        bool hasExclusiveBody = false
     )
     {
         Task = task;
         Frame = frame;
         Work = work;
         Owner = owner;
-        HasPrivateBody = hasPrivateBody;
+        HasExclusiveBody = hasExclusiveBody;
         var body = frame?.Body;
         Body =
             body == null
@@ -42,7 +42,7 @@ internal readonly struct DispatchEntry
     // Accounting must survive a caller replacing or advancing the public frame's reader.
     public ArraySegment<byte> Body { get; }
     private ushort Minor { get; }
-    public bool HasPrivateBody { get; }
+    public bool HasExclusiveBody { get; }
 
     public DispatchEntry MoveBody(byte[] buffer, int start, int end, bool isPrivate)
     {

@@ -1,11 +1,15 @@
 import { onTestFinished } from 'vitest';
 
-import type { Downstream } from '../../src/index.js';
+import { Downstream } from '../../src/index.js';
 import { CalculatorExample } from './example.js';
 import { createBody, post as sendPost, startServer } from './server.js';
 
 export const BINARY = 'application/octet-stream';
-export const SUFFIXES = Object.freeze({ 'long-poll': '', events: '/events', stream: '/stream' });
+export const SUFFIXES = Object.freeze({
+  [Downstream.LongPoll]: '',
+  [Downstream.Events]: '/events',
+  [Downstream.Stream]: '/stream'
+});
 
 export const servers = Object.freeze({
   TypeScript: async (downstream: Downstream, allowOrigin?: string) =>

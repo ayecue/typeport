@@ -12,7 +12,7 @@ internal sealed class FinalClose
     private readonly FrameOutput output;
     private readonly ControlWriter controls;
     private readonly CapacityRetry retry;
-    private readonly ChannelEvents events;
+    private readonly ChannelEventSource events;
     private Action? detach;
     private uint? connection;
 
@@ -22,7 +22,7 @@ internal sealed class FinalClose
         FrameOutput output,
         ControlWriter controls,
         CapacityRetry retry,
-        ChannelEvents events
+        ChannelEventSource events
     )
     {
         this.lifecycle = lifecycle;
@@ -81,6 +81,6 @@ internal sealed class FinalClose
         failure.Invoke(() => events.RaiseClose(lifecycle.CloseReason!.Value));
         // During hub shutdown this check can run inline.
         failure.Invoke(output.Route.CheckShutdown);
-        failure.ThrowIfFailed();
+        failure.ThrowOnFailure();
     }
 }

@@ -24,7 +24,7 @@ internal sealed class EventRoute : IRouteEvents
         session++;
         log.Append(
             new LogEvent(
-                LogEventKind.SessionActivated,
+                LogEventKind.SessionActivation,
                 LogSeverity.Information,
                 channel,
                 role,
@@ -36,36 +36,36 @@ internal sealed class EventRoute : IRouteEvents
     }
 
     public void RecordSessionEnd(ErrorCode reason) =>
-        Append(LogEventKind.SessionEnded, LogSeverity.Information, session, reason);
+        Append(LogEventKind.SessionEnd, LogSeverity.Information, session, reason);
 
     public void RecordDegradation() =>
-        Append(LogEventKind.HealthDegraded, LogSeverity.Warning, session);
+        Append(LogEventKind.HealthDegradation, LogSeverity.Warning, session);
 
     public void RecordRecovery() =>
-        Append(LogEventKind.HealthRecovered, LogSeverity.Information, session);
+        Append(LogEventKind.HealthRecovery, LogSeverity.Information, session);
 
-    public void RecordClose(ErrorCode reason, OpeningState state, bool isLocal) =>
+    public void RecordClose(ErrorCode reason, HandshakeState state, bool isLocal) =>
         Append(
-            LogEventKind.ChannelClosed,
+            LogEventKind.ChannelClosure,
             isLocal && reason == ErrorCode.Overload ? LogSeverity.Warning : LogSeverity.Information,
-            state == OpeningState.Active ? session : null,
+            state == HandshakeState.Success ? session : null,
             reason,
             state
         );
 
     // Both omit the session, because a previous one is unrelated to the client that tried to open.
-    public void RecordOpeningFailure(OpeningState state, ErrorCode? reason) =>
-        Append(LogEventKind.OpeningFailed, LogSeverity.Warning, null, reason, state);
+    public void RecordHandshakeFailure(HandshakeState state, ErrorCode? reason) =>
+        Append(LogEventKind.HandshakeFailure, LogSeverity.Warning, null, reason, state);
 
-    public void RecordRefusal(OpeningState state, ErrorCode reason) =>
-        Append(LogEventKind.HandshakeRefused, LogSeverity.Warning, null, reason, state);
+    public void RecordRefusal(HandshakeState state, ErrorCode reason) =>
+        Append(LogEventKind.HandshakeRefusal, LogSeverity.Warning, null, reason, state);
 
     private void Append(
         LogEventKind kind,
         LogSeverity severity,
         long? session,
         ErrorCode? reason = null,
-        OpeningState? state = null
+        HandshakeState? state = null
     ) =>
         log.Append(
             new LogEvent(kind, severity, channel, role, session, reason: reason, state: state)

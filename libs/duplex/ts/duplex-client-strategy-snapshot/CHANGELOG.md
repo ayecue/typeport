@@ -4,4 +4,4 @@
 
 ### Minor changes
 
-- Bind a declared keyed notification to a client sender with `ClientSnapshots.bind`. Both roles use the shared snapshot algorithm for replacement and expiry.
+- Bind a declared keyed notification to a client sender with `ClientSnapshotBinder.bind`. Both roles use the shared snapshot algorithm for replacement and expiry.

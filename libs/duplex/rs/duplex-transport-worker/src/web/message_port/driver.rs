@@ -4,7 +4,8 @@ use std::hash::{BuildHasher, RandomState};
 use duplex_core::{Capabilities, ErrorCode};
 use duplex_scheduler::{Clock, WebScheduler};
 use duplex_transport::{
-    CompletionMode, Driver, DriverRoles, FailureCategory, StartError, Submission, WeakTransport,
+    CompletionMode, Driver, DriverCapabilities, FailureCategory, StartError, Submission,
+    WeakTransport,
 };
 use typecast_stream::OutboundRecord;
 use wasm_bindgen::JsCast;
@@ -17,7 +18,7 @@ use super::state::{PortSink, PortState};
 use crate::{MessageTarget, WorkerFamily};
 
 /// Carries batches over `postMessage`. The port stays silent until the transport starts.
-pub struct PostMessageDriver<R: DriverRoles<Family = WorkerFamily>> {
+pub struct PostMessageDriver<R: DriverCapabilities<TransportKind = WorkerFamily>> {
     target: MessageTarget,
     transport: OnceCell<WeakTransport<Self>>,
     listeners: OnceCell<PortListeners>,
@@ -27,7 +28,7 @@ pub struct PostMessageDriver<R: DriverRoles<Family = WorkerFamily>> {
     _attachment: R,
 }
 
-impl<R: DriverRoles<Family = WorkerFamily>> PostMessageDriver<R> {
+impl<R: DriverCapabilities<TransportKind = WorkerFamily>> PostMessageDriver<R> {
     #[must_use]
     pub fn new(target: MessageTarget, attachment: R) -> Self {
         let seed = RandomState::new().hash_one(WebScheduler.now());
@@ -63,7 +64,7 @@ impl<R: DriverRoles<Family = WorkerFamily>> PostMessageDriver<R> {
     }
 }
 
-impl<R: DriverRoles<Family = WorkerFamily>> PortSink for PostMessageDriver<R> {
+impl<R: DriverCapabilities<TransportKind = WorkerFamily>> PortSink for PostMessageDriver<R> {
     fn detach_listeners(&self) {
         // A replaying target may install the listener after invoking it.
         if self.starting.get() {
@@ -106,7 +107,7 @@ impl<R: DriverRoles<Family = WorkerFamily>> PortSink for PostMessageDriver<R> {
     }
 }
 
-impl<R: DriverRoles<Family = WorkerFamily>> Driver for PostMessageDriver<R> {
+impl<R: DriverCapabilities<TransportKind = WorkerFamily>> Driver for PostMessageDriver<R> {
     type Scheduler = WebScheduler;
 
     const CAPABILITIES: Capabilities = R::CAPABILITIES.with(Capabilities::PERSISTENT);
@@ -177,7 +178,7 @@ impl<R: DriverRoles<Family = WorkerFamily>> Driver for PostMessageDriver<R> {
     }
 }
 
-impl<R: DriverRoles<Family = WorkerFamily>> Drop for PostMessageDriver<R> {
+impl<R: DriverCapabilities<TransportKind = WorkerFamily>> Drop for PostMessageDriver<R> {
     fn drop(&mut self) {
         self.state.disconnect(self, true);
     }

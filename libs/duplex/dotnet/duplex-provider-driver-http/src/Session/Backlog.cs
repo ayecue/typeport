@@ -9,19 +9,19 @@ internal sealed class Backlog
 {
     private readonly int limit;
     private readonly Dictionary<ulong, byte[]> records = new();
-    private int retained;
-    private ulong handed;
+    private int retainedBytes;
+    private ulong lastHandoff;
 
     internal Backlog(int limit) => this.limit = limit;
 
-    internal int Outstanding { get; private set; }
+    internal int OutstandingBytes { get; private set; }
     internal ulong Last { get; private set; }
-    internal ulong Acknowledged { get; private set; }
+    internal ulong Ackd { get; private set; }
     internal RecordCapacity Capacity =>
         Last == ulong.MaxValue
             ? default
             : new RecordCapacity(
-                Records.GetCapacity(limit - retained, Last + 1),
+                Records.GetCapacity(limit - retainedBytes, Last + 1),
                 Records.GetCapacity(limit, Last + 1)
             );
 
@@ -31,39 +31,39 @@ internal sealed class Backlog
             return false;
         var record = Records.Encode(batch, Last + 1);
         records.Add(++Last, record);
-        retained += record.Length;
-        Outstanding += record.Length;
+        retainedBytes += record.Length;
+        OutstandingBytes += record.Length;
         return true;
     }
 
-    internal bool Acknowledge(ulong sequence)
+    internal bool Ack(ulong sequence)
     {
-        if (sequence <= Acknowledged)
+        if (sequence <= Ackd)
             return false;
-        while (Acknowledged < sequence)
+        while (Ackd < sequence)
         {
-            var record = records[++Acknowledged];
-            records.Remove(Acknowledged);
-            retained -= record.Length;
-            if (Acknowledged > handed)
-                Outstanding -= record.Length;
+            var record = records[++Ackd];
+            records.Remove(Ackd);
+            retainedBytes -= record.Length;
+            if (Ackd > lastHandoff)
+                OutstandingBytes -= record.Length;
         }
-        handed = Math.Max(handed, sequence);
+        lastHandoff = Math.Max(lastHandoff, sequence);
         return true;
     }
 
     internal bool HandOff(ulong sequence)
     {
-        if (sequence <= handed)
+        if (sequence <= lastHandoff)
             return false;
         if (sequence == Last)
-            Outstanding = 0;
+            OutstandingBytes = 0;
         else
         {
-            while (handed < sequence)
-                Outstanding -= records[++handed].Length;
+            while (lastHandoff < sequence)
+                OutstandingBytes -= records[++lastHandoff].Length;
         }
-        handed = sequence;
+        lastHandoff = sequence;
         return true;
     }
 
@@ -71,7 +71,7 @@ internal sealed class Backlog
     {
         if (cursor >= Last || records.Count == 0)
             return Array.Empty<byte[]>();
-        var index = Math.Max(cursor, Acknowledged);
+        var index = Math.Max(cursor, Ackd);
         var result = new byte[(int)(Last - index)][];
         for (var i = 0; i < result.Length; i++)
             result[i] = records[++index];
@@ -81,7 +81,7 @@ internal sealed class Backlog
     internal void Clear()
     {
         records.Clear();
-        Outstanding = retained = 0;
-        Acknowledged = handed = Last;
+        OutstandingBytes = retainedBytes = 0;
+        Ackd = lastHandoff = Last;
     }
 }

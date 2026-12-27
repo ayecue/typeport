@@ -8,8 +8,8 @@ internal static class MetricSetup
     internal const long FullQueue = 16 << 20;
     internal const int FallbackMilliseconds = 10;
 
-    internal static OpeningState ReadState(DuplexChannel channel) =>
-        MonitorSetup.ReadDetailed(channel).Gauges!.Value.OpeningState;
+    internal static HandshakeState ReadState(DuplexChannel channel) =>
+        MonitorSetup.ReadDetailed(channel).Gauges!.Value.HandshakeState;
 
     public static TheoryData<string, bool, bool, bool> GetScenarios()
     {

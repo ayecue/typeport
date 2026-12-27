@@ -46,3 +46,19 @@ async fn should_accept_every_connection() {
         assert_eq!(accepted_stream.peer_addr().expect("a peer"), peer_address);
     }
 }
+
+#[test]
+fn should_not_wait_on_refused_or_would_block_and_should_wait_on_timeout() {
+    assert_eq!(
+        Acceptor::compute_retry_delay(&io::Error::from(ErrorKind::ConnectionRefused)),
+        Duration::ZERO
+    );
+    assert_eq!(
+        Acceptor::compute_retry_delay(&io::Error::from(ErrorKind::WouldBlock)),
+        Duration::ZERO
+    );
+    assert_eq!(
+        Acceptor::compute_retry_delay(&io::Error::from(ErrorKind::TimedOut)),
+        RESOURCE_RETRY_DELAY
+    );
+}

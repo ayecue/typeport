@@ -1,8 +1,5 @@
 # Typeport.Duplex.Core.Sources
 
-The C# sources of [Typeport.Duplex.Core](https://www.nuget.org/packages/Typeport.Duplex.Core) as content files with the
-build action `Compile`, and no assembly: they compile into the project that references the package, for projects that
-ship one assembly, such as Unity plugins. The package depends on the source packages of the libraries
-Typeport.Duplex.Core references. The referencing project sets `LangVersion` to `latest`.
+Compile protocol descriptors and wire types into your assembly. NuGet includes `Typeport.Typedef.Core.Sources`. Keep the Core, Client and Provider source packages on the same version.
 
-[Source packages](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages) describes their use.
+Set `LangVersion` to `latest`. [Source package setup](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages)

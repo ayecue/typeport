@@ -48,3 +48,7 @@ impl<P: Peer<Side = ClientSide>> Session<P> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/session.rs"]
+mod tests;

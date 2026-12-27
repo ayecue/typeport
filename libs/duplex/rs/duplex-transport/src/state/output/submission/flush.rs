@@ -66,11 +66,15 @@ impl<D: Driver> TransportState<D> {
         }
     }
 
+    #[inline]
     pub(in crate::state::output) fn defer_flush(&self) {
-        if !self.writer.request_deferred_flush() {
-            return;
+        if self.writer.request_deferred_flush() {
+            self.schedule_flush();
         }
+    }
 
+    #[inline(never)]
+    fn schedule_flush(&self) {
         let this = self.downgrade();
 
         self.driver.scheduler().defer(Box::new(move || {

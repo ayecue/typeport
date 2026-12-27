@@ -7,15 +7,15 @@ public readonly struct ChannelGauges
 {
     internal ChannelGauges(in ChannelOccupancy occupancy, Health health)
     {
-        OpeningState = occupancy.OpeningState;
+        HandshakeState = occupancy.HandshakeState;
         Health = health;
         PreconnectionMessages = occupancy.PreconnectionMessages;
         OutboundRequests = occupancy.OutboundRequests;
         InboundRequests = occupancy.InboundRequests;
-        WaitingForCredit = occupancy.WaitingForCredit;
+        AwaitingCredit = occupancy.AwaitingCredit;
     }
 
-    public OpeningState OpeningState { get; }
+    public HandshakeState HandshakeState { get; }
 
     /// <summary>The last health published for the current session.</summary>
     public Health Health { get; }
@@ -32,5 +32,5 @@ public readonly struct ChannelGauges
     /// Streams of both directions with an item that the peer has not granted credit for. Null unless the sample is
     /// detailed or from the start of the cleanup.
     /// </summary>
-    public int? WaitingForCredit { get; }
+    public int? AwaitingCredit { get; }
 }

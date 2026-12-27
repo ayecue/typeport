@@ -27,7 +27,7 @@ impl RecordSubmission {
         };
 
         self.sequence.set(sequence);
-        self.state.set(State::Submitting);
+        self.state.set(State::Send);
 
         if let Some(observer) = observer {
             observer.publish(crate::TransportFact::Submitted(record.len()));
@@ -38,7 +38,7 @@ impl RecordSubmission {
         teardown.run(|| result = Some(driver.submit(record, sequence)));
 
         // A synchronous disconnect clears the submission before the driver returns.
-        if self.state.get() != State::Submitting {
+        if self.state.get() != State::Send {
             return;
         }
 
@@ -49,7 +49,7 @@ impl RecordSubmission {
             }
             (CompletionMode::Tracked, Some(Submission::Pending)) => self.state.set(State::Pending),
             (CompletionMode::Untracked, Some(Submission::Untracked)) => self.state.set(State::Idle),
-            (_, Some(Submission::Failed(reason))) => teardown.run(|| on_fail(reason)),
+            (_, Some(Submission::Failure(reason))) => teardown.run(|| on_fail(reason)),
             // A driver that panicked may have written part of the record, so it cannot be retried.
             _ => teardown.run(|| on_fail(ErrorCode::ConnectionLoss)),
         }

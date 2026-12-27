@@ -12,8 +12,8 @@ export class RouterChain<P extends Protocol, L extends PeerOf<P>> {
   add(routers: readonly MessageRouter<P, L>[]): void {
     for (const router of routers) {
       if (typeof router?.route !== 'function') throw new TypeError('message routers must implement route');
-      if ('routeOpen' in router && (router as { routeOpen?: unknown }).routeOpen !== undefined)
-        throw new TypeError('opening handlers must be configured on the provider options, not as message routers');
+      if ('routeHandshake' in router && (router as { routeHandshake?: unknown }).routeHandshake !== undefined)
+        throw new TypeError('handshake handlers must be configured on the provider options, not as message routers');
     }
 
     this.#routers = [...this.#routers, ...routers];

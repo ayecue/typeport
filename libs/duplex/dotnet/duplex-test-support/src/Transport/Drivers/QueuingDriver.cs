@@ -1,6 +1,6 @@
 namespace Typeport.Duplex.TestSupport;
 
-internal sealed class QueuingDriver : TestDriver, IQueuingDriver
+internal sealed class QueuingDriver : TestDriver, IQueuedBytes
 {
     private readonly TestFrames.Reader reader = new();
 

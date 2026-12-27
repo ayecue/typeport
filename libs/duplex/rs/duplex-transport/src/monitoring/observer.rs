@@ -31,12 +31,12 @@ pub enum TransportFact {
     Received(usize),
     Submitted(usize),
     Completed,
-    WriteFailed,
+    WriteFailure,
     InvalidBatch,
     MalformedSlice,
     UnroutedSlice,
     CapacityRequested,
-    ReadsPaused,
+    ReadPause,
     DriverBytes(usize),
 }
 

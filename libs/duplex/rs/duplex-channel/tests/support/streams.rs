@@ -4,7 +4,7 @@ use std::rc::Rc;
 use duplex_channel::{Channel, ChannelOptions, IncomingStream, Responder};
 use duplex_client::ClientChannel;
 use duplex_provider::ProviderChannel;
-use duplex_test_support::fixtures::CalculatorStreams;
+use duplex_test_support::fixtures::CalculatorStreamFixture;
 use duplex_test_support::fixtures::calculator_client::User;
 use duplex_test_support::fixtures::calculator_provider::{Calculator, Count, Phase, Sum};
 use duplex_test_support::{Memory, MemoryQueue, Recorder, TaskQueue};
@@ -50,7 +50,7 @@ impl StreamFixture {
         calculator.handle({
             let tasks = tasks.clone();
 
-            move |_: Sum, stream, _next| tasks.spawn(CalculatorStreams::sum_terms(stream))
+            move |_: Sum, stream, _next| tasks.spawn(CalculatorStreamFixture::sum_terms(stream))
         });
 
         (tasks, send_records)
@@ -71,7 +71,9 @@ impl StreamFixture {
         (user, calculator, queue)
     }
 
-    pub fn store_sum_exchanges(calculator: &Channel<Calculator, Memory>) -> SumExchangeStore {
+    pub fn store_sum_exchanges(
+        calculator: &Channel<Calculator, impl duplex_transport::Driver>,
+    ) -> SumExchangeStore {
         let (records, record) = Recorder::create();
 
         calculator.handle(move |_: Sum, (terms, responder), _next| record((terms, responder)));

@@ -3,7 +3,7 @@ import type { OpenOf, PeerOf, Protocol } from '@typeport/duplex-core';
 
 export interface ClientBaseOptions<P extends Protocol, L extends PeerOf<P>> extends ChannelOptions {
   readonly routers?: readonly MessageRouter<P, L>[];
-  readonly openHandlers?: never;
+  readonly handshakeHandlers?: never;
   readonly migrations?: never;
 }
 

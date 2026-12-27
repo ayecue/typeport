@@ -14,7 +14,7 @@ internal sealed class ReceiveWindow
     private uint largest;
     private uint target;
     private uint outstanding = 1;
-    private uint buffered;
+    private uint bufferedItems;
     private bool closed;
 
     public ReceiveWindow(ExchangeEntry entry, StreamType stream, bool response)
@@ -46,12 +46,12 @@ internal sealed class ReceiveWindow
     public bool TryReceive(uint bytes)
     {
         var allowance = entry is Inbound { IsResponding: false } ? target : outstanding;
-        if (closed || buffered >= allowance)
+        if (closed || bufferedItems >= allowance)
             return false;
-        buffered++;
+        bufferedItems++;
         if (measure && bytes > largest)
             largest = bytes;
-        if (response && buffered >= outstanding)
+        if (response && bufferedItems >= outstanding)
             entry.SuspendTimeout();
         return true;
     }
@@ -60,13 +60,13 @@ internal sealed class ReceiveWindow
     {
         if (closed)
             return;
-        buffered--;
+        bufferedItems--;
         outstanding--;
         if (largest != 0)
             target = GetWindow(largest);
         if (outstanding <= target / 2)
             Grant();
-        if (response && buffered < outstanding)
+        if (response && bufferedItems < outstanding)
             entry.ResumeTimeout();
     }
 

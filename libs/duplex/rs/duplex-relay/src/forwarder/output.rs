@@ -9,17 +9,17 @@ use super::RelayClose;
 
 pub(crate) struct RelayForwarder {
     pub(super) channel: u32,
-    pub(super) role: Role,
+    pub(super) local_role: Role,
     bundle: Cell<Bundle>,
     batch: RefCell<Option<Vec<u8>>>,
     aliases: RefCell<RemoteAliasTable>,
 }
 
 impl RelayForwarder {
-    pub(crate) fn new(channel: u32, role: Role) -> Self {
+    pub(crate) fn new(channel: u32, local_role: Role) -> Self {
         Self {
             channel,
-            role,
+            local_role,
             bundle: Cell::new(Bundle::Common),
             batch: RefCell::default(),
             aliases: RefCell::default(),

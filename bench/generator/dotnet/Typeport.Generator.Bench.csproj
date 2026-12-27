@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../Benchmarks.props" />
+
+  <ItemGroup>
+    <AssemblyMetadata Include="Typeport" Value="$(Typeport)" />
+  </ItemGroup>
+</Project>

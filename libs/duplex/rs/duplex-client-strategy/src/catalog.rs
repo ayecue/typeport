@@ -18,7 +18,15 @@ impl<P: Peer<Side = ClientSide>> Catalog<P> {
         Self::resolve_limit(validates, M::REQUIREMENTS.limit as usize)
     }
 
-    pub fn resolve_limit(validates: bool, declared: usize) -> usize {
-        if validates { declared } else { usize::MAX }
+    pub fn resolve_limit(validates: bool, declared_limit: usize) -> usize {
+        if validates {
+            declared_limit
+        } else {
+            usize::MAX
+        }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/catalog.rs"]
+mod tests;

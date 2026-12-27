@@ -18,4 +18,4 @@ export abstract class Router<P extends Protocol, L extends PeerOf<P>> {
   ): RouteResult<M>;
 }
 
-export type MessageRouter<P extends Protocol, L extends PeerOf<P>> = Router<P, L> & { routeOpen?: never };
+export type MessageRouter<P extends Protocol, L extends PeerOf<P>> = Router<P, L> & { routeHandshake?: never };

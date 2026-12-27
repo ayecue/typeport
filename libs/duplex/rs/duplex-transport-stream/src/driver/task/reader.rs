@@ -1,6 +1,6 @@
 use duplex_core::ErrorCode;
 use duplex_tokio::ReadGate;
-use duplex_transport::{DriverRoles, FailureCategory, WeakTransport};
+use duplex_transport::{DriverCapabilities, FailureCategory, WeakTransport};
 use tokio::io::{AsyncRead, AsyncReadExt};
 use typecast_binary::LengthEnvelope;
 use typecast_stream::RecordStream;
@@ -8,7 +8,7 @@ use typecast_stream::RecordStream;
 use super::guard::Task;
 use crate::{StreamDriver, StreamFamily};
 
-impl<R: DriverRoles<Family = StreamFamily>> StreamDriver<R> {
+impl<R: DriverCapabilities<TransportKind = StreamFamily>> StreamDriver<R> {
     pub(in crate::driver) async fn read(
         mut reader: impl AsyncRead + Unpin,
         gate: ReadGate,

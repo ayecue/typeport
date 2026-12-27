@@ -20,8 +20,8 @@ public static class Program
         var client = args[0] == "client";
         var hub = new Hub();
         using var owner = client
-            ? ClientWorkerDriver.PrepareStandardIO(hub)
-            : ProviderWorkerDriver.PrepareStandardIO(hub);
+            ? ClientWorkerDriver.PrepareStdio(hub)
+            : ProviderWorkerDriver.PrepareStdio(hub);
         UserChannel? user = null;
         if (client)
             user = new UserChannel(owner.Transport, new UserRouter());

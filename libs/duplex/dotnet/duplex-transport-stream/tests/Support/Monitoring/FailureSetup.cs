@@ -34,7 +34,7 @@ internal static class FailureSetup
         );
         Assert.True(driver.Transport.TryGetMetrics(out var metrics));
         var final = metrics.Read();
-        Assert.Equal(TransportPhase.Ended, final.Phase);
+        Assert.Equal(TransportPhase.End, final.Phase);
         Assert.Equal(ErrorCode.ConnectionLoss, final.EndReason);
         Assert.Equal(failure, final.Failure);
         Assert.Equal(submissionFailures, final.Counters.SubmissionFailures);

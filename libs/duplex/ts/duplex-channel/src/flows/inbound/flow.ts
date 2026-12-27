@@ -319,12 +319,19 @@ export class IncomingFlow implements ItemSource, ItemSink, ItemTarget, Work {
 
   refreshDeadline(): void {
     if (this.#timeout === undefined) return;
+
+    const suspended = this.deadline === undefined;
+
+    if (suspended && this.itemWriter?.isWaitingForCredit) return;
     this.deadline = this.#host.deadlines.getTime() + this.#timeout;
+    if (!suspended) return;
+    this.#host.deadlines.scheduleDeadline(this.deadline);
   }
 
-  handleDeadline(now: number): void {
+  handleDeadline(): void {
     if (this.itemWriter?.isWaitingForCredit === true) {
-      this.deadline = now + this.#timeout!;
+      // Grant writes the pending item synchronously. That activity starts the next interval.
+      this.deadline = undefined;
 
       return;
     }

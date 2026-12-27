@@ -10,7 +10,7 @@ namespace Typeport.Typecast.Json.Tests;
 public class ImportMinorTests
 {
     [Fact]
-    public void ShouldCheckEnumKeysAndValuesAtTheImportedMinor()
+    public void should_check_enum_keys_and_values_at_the_imported_minor()
     {
         var record = JsonValue.CreateRecord(UnitCodec.Json, JsonValue.Bool);
         var entries = new Dictionary<Unit, bool> { [Unit.Inch] = true };
@@ -24,7 +24,7 @@ public class ImportMinorTests
     }
 
     [Fact]
-    public void ShouldWriteTheImportedTypesAtTheMinorOfTheirSchemaThatTheMinorImports()
+    public void should_write_the_imported_types_at_the_minor_of_their_schema_that_the_minor_imports()
     {
         var gauge = new Gauge(
             new Ruler(marks: 7),

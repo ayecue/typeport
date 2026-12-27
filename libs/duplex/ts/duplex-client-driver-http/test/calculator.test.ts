@@ -3,7 +3,7 @@ import { Bundle, ChannelError } from '@typeport/duplex-transport';
 import { LengthEnvelope } from '@typeport/typecast-binary';
 import { RecordStream } from '@typeport/typecast-stream';
 
-import { type Downstream } from '../src/index.js';
+import { Downstream } from '../src/index.js';
 import { Add, Count, Divide, DivisionFailure, Log, Phase, Quotient, Sum } from './calculator.client.generated.js';
 import { BUILD_TIMEOUT, CalculatorExample } from './support/example.js';
 import { calculate, calculators } from './support/calculator.js';
@@ -17,17 +17,17 @@ afterEach(() => {
   }
 });
 
-describe.each<Downstream>(['long-poll', 'events', 'stream'])(
+describe.each<Downstream>([Downstream.LongPoll, Downstream.Events, Downstream.Stream])(
   'the Rust calculator over HTTP, downstream by %s',
   (downstream) => {
-    it('should_respond_to_a_calculator_request', async () => {
+    it('should respond to a calculator request', async () => {
       const { user } = await calculate(downstream);
       const sum = await user.send(new Add({ a: 20n, b: 22n }));
 
       expect(sum).toBe(42n);
     });
 
-    it('should_match_concurrent_requests_to_their_responses', async () => {
+    it('should match concurrent requests to their responses', async () => {
       const { user } = await calculate(downstream);
       const sums = await Promise.all(
         Array.from({ length: 50 }, (_, index) => user.send(new Add({ a: BigInt(index), b: 1n })))
@@ -36,7 +36,7 @@ describe.each<Downstream>(['long-poll', 'events', 'stream'])(
       expect(sums).toEqual(Array.from({ length: 50 }, (_, index) => BigInt(index + 1)));
     });
 
-    it('should_return_the_declared_division_by_zero_failure', async () => {
+    it('should return the declared division by zero failure', async () => {
       const { user } = await calculate(downstream);
       const quotient = user.send(new Divide({ dividend: 7n, divisor: 0n }));
 
@@ -46,7 +46,7 @@ describe.each<Downstream>(['long-poll', 'events', 'stream'])(
       );
     });
 
-    it('should_stream_responses_beyond_the_receive_window', async () => {
+    it('should stream responses beyond the receive window', async () => {
       const { user } = await calculate(downstream);
       const stream = user.send(new Count({ to: 100 }));
       const start = await stream.start();
@@ -58,7 +58,7 @@ describe.each<Downstream>(['long-poll', 'events', 'stream'])(
       expect(await stream.end()).toBe(5050n);
     });
 
-    it('should_respond_to_streamed_calculator_inputs', async () => {
+    it('should respond to streamed calculator inputs', async () => {
       const { user } = await calculate(downstream);
       const { stream, response } = user.send(new Sum());
 
@@ -67,7 +67,7 @@ describe.each<Downstream>(['long-poll', 'events', 'stream'])(
       expect(await response).toBe(5050n);
     });
 
-    it('should_deliver_notifications_without_a_request', async () => {
+    it('should deliver notifications without a request', async () => {
       const { user, notes } = await calculate(downstream);
       const waitForNote = notes.waitForNote();
 
@@ -79,14 +79,14 @@ describe.each<Downstream>(['long-poll', 'events', 'stream'])(
 );
 
 describe('the Rust calculator over HTTP, downstream by long polls', () => {
-  it('should_respond_within_each_post_while_the_poll_waits', async () => {
+  it('should respond within each post while the poll waits', async () => {
     const requests: string[] = [];
     const countRequests = ((input: string, init?: RequestInit) => {
       requests.push(init?.method ?? 'GET');
 
       return fetch(input, init);
     }) as typeof fetch;
-    const { user } = await calculate('long-poll', countRequests);
+    const { user } = await calculate(Downstream.LongPoll, countRequests);
 
     await user.send(new Add({ a: 0n, b: 0n }));
     requests.length = 0;
@@ -101,14 +101,14 @@ describe('the Rust calculator over HTTP, downstream by long polls', () => {
 });
 
 describe('the batches of the Rust calculator over HTTP', () => {
-  it('should_send_concurrent_bundles_in_one_post', async () => {
+  it('should send concurrent bundles in one post', async () => {
     const requests: string[] = [];
     const countRequests = ((input: string, init?: RequestInit) => {
       requests.push(init?.method ?? 'GET');
 
       return fetch(input, init);
     }) as typeof fetch;
-    const { user } = await calculate('long-poll', countRequests);
+    const { user } = await calculate(Downstream.LongPoll, countRequests);
 
     await user.send(new Add({ a: 0n, b: 0n }));
     requests.length = 0;
@@ -125,23 +125,23 @@ describe('the batches of the Rust calculator over HTTP', () => {
 });
 
 describe('the transports of the Rust calculator over HTTP', () => {
-  it('should_assign_a_unique_transport_id_on_the_first_post', async () => {
-    const calculator = await CalculatorExample.start('long-poll');
+  it('should assign a unique transport ID on the first POST', async () => {
+    const calculator = await CalculatorExample.start(Downstream.LongPoll);
 
     calculators.push({ calculator });
 
-    const openingBatch = RecordStream.enclose(LengthEnvelope.instance, Uint8Array.of(1, 0));
+    const handshakeBatch = RecordStream.enclose(LengthEnvelope.instance, Uint8Array.of(1, 0));
     const openResponse = await fetch(calculator.url, {
       method: 'POST',
       headers: { 'content-type': 'application/octet-stream' },
-      body: openingBatch
+      body: handshakeBatch
     });
 
     expect(openResponse.headers.get('duplex-transport')).toMatch(/^[0-9a-f]{32}$/);
   });
 
-  it('should_refuse_requests_for_unknown_transport_ids', async () => {
-    const calculator = await CalculatorExample.start('long-poll');
+  it('should refuse requests for unknown transport ids', async () => {
+    const calculator = await CalculatorExample.start(Downstream.LongPoll);
 
     calculators.push({ calculator });
 
@@ -159,8 +159,8 @@ describe('the transports of the Rust calculator over HTTP', () => {
     expect(unnamedResponse.status).toBe(400);
   });
 
-  it.each<Downstream>(['long-poll', 'events', 'stream'])(
-    'should_send_transport_ids_only_in_headers_with_%s_downstream',
+  it.each<Downstream>([Downstream.LongPoll, Downstream.Events, Downstream.Stream])(
+    'should send transport ids only in headers with %s downstream',
     async (downstream) => {
       const urls: string[] = [];
       const recordUrls = ((input: string, init?: RequestInit) => {

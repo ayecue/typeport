@@ -9,14 +9,14 @@ use duplex_client_driver_stream::ClientStream;
 use duplex_provider_driver_stream::{ProviderStream, StreamDriver, StreamOptions};
 use duplex_test_support::fixtures::calculator_provider::CalculatorRouter;
 use duplex_test_support::fixtures::{Adder, calculator_client, calculator_provider};
-use duplex_transport::{Mixed, Transport};
+use duplex_transport::{ClientProviderPair, Transport};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
 pub const STREAM_BYTES: usize = 1024;
 
 pub const SETTLE_DELAY: Duration = Duration::from_millis(20);
 
-pub type MixedTransport = Transport<StreamDriver<Mixed<ClientStream, ProviderStream>>>;
+pub type MixedTransport = Transport<StreamDriver<ClientProviderPair<ClientStream, ProviderStream>>>;
 type ClientDriver = StreamDriver<ClientStream>;
 type ProviderDriver = StreamDriver<ProviderStream>;
 
@@ -44,7 +44,7 @@ impl StreamFixture {
             let (reader, writer) = tokio::io::split(stream);
 
             StreamDriver::prepare(
-                Mixed::new(ClientStream, ProviderStream),
+                ClientProviderPair::new(ClientStream, ProviderStream),
                 reader,
                 writer,
                 StreamOptions::default(),

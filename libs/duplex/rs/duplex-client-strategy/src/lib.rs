@@ -9,3 +9,7 @@ pub use delivery::Delivery;
 pub use duplex_core::{ClientSide, Message, Peer, SnapshotMessage};
 pub use sender::Sender;
 pub use session::Session;
+
+#[cfg(test)]
+#[path = "tests/support/shared.rs"]
+mod test_support;

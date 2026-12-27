@@ -2,8 +2,8 @@ use typecast_binary::BinaryReader;
 
 use super::slice::Slice;
 use super::{CORE_MAJOR, SliceKey};
+use crate::codec::BatchHeaderCodec;
 use crate::error::{DecodeFailure, Error};
-use crate::wire::BatchHeaderCodec;
 
 const ERR_NO_SLICES: DecodeFailure = DecodeFailure::EmptyBatch;
 

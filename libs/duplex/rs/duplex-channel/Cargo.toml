@@ -42,7 +42,6 @@ duplex-provider = { path = "../duplex-provider" }
 duplex-provider-strategy = { path = "../duplex-provider-strategy" }
 duplex-provider-strategy-snapshot = { path = "../duplex-provider-strategy-snapshot" }
 duplex-strategy-snapshot.workspace = true
-criterion.workspace = true
 duplex-transport = { workspace = true, features = ["security"] }
 duplex-relay = { path = "../duplex-relay" }
 duplex-local-messaging = { path = "../duplex-local-messaging" }
@@ -64,10 +63,6 @@ typeport-generator-core = { path = "../../../generator/core" }
 typeport-generator-cs = { path = "../../../generator/cs" }
 typeport-generator-rs = { path = "../../../generator/rs" }
 typeport-generator-ts = { path = "../../../generator/ts" }
-
-[[bench]]
-name = "channel"
-harness = false
 
 [[test]]
 name = "main"

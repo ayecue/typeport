@@ -5,7 +5,7 @@ namespace Typeport.Typedef.Core.Tests.Values;
 public class OptionalTests
 {
     [Fact]
-    public void ShouldContainAValueOnlyWhenGivenOne()
+    public void should_contain_a_value_only_when_given_one()
     {
         Optional<int> absent = default;
         Optional<int> present = 3;

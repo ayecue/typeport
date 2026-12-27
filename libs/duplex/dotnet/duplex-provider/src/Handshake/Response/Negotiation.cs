@@ -38,7 +38,7 @@ internal sealed class VersionNegotiation
         DecisionAttempt attempt,
         HandshakeMessage open,
         VersionInfo? info,
-        OpenOutcome outcome
+        HandshakeOutcome outcome
     )
     {
         if (outcome.RefusalReason is ErrorCode reason)

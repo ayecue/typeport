@@ -1,16 +1,16 @@
 use duplex_core::{ErrorCode, Protocol};
 
-pub(crate) type OpenOutcome<Pr> =
+pub(crate) type HandshakeOutcome<Pr> =
     Result<<Pr as Protocol>::Ack, Result<<Pr as Protocol>::Refusal, ErrorCode>>;
 
-type SettleCallback<Pr> = Box<dyn FnOnce(OpenOutcome<Pr>)>;
+type SettleCallback<Pr> = Box<dyn FnOnce(HandshakeOutcome<Pr>)>;
 
 pub struct PendingConnection<Pr: Protocol> {
     settle: Option<SettleCallback<Pr>>,
 }
 
 impl<Pr: Protocol> PendingConnection<Pr> {
-    pub(crate) fn new(settle: impl FnOnce(OpenOutcome<Pr>) + 'static) -> Self {
+    pub(crate) fn new(settle: impl FnOnce(HandshakeOutcome<Pr>) + 'static) -> Self {
         Self {
             settle: Some(Box::new(settle)),
         }
@@ -24,7 +24,7 @@ impl<Pr: Protocol> PendingConnection<Pr> {
         self.settle(Err(Ok(refusal)));
     }
 
-    fn settle(&mut self, outcome: OpenOutcome<Pr>) {
+    fn settle(&mut self, outcome: HandshakeOutcome<Pr>) {
         if let Some(settle) = self.settle.take() {
             settle(outcome);
         }

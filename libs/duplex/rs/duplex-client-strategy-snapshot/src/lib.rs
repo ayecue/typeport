@@ -1,6 +1,12 @@
 mod binding;
-mod offers;
+mod submissions;
 
 pub use binding::SnapshotExt;
-pub use duplex_strategy_snapshot::{SnapshotLimits, SnapshotOptions, SnapshotStats, Snapshots};
-pub use offers::Offers;
+pub use duplex_strategy_snapshot::{
+    SnapshotLimits, SnapshotOptions, SnapshotStats, SnapshotStrategy,
+};
+pub use submissions::ClientSnapshotBinding;
+
+#[cfg(test)]
+#[path = "tests/lib.rs"]
+mod tests;

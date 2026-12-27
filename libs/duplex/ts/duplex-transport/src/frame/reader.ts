@@ -1,4 +1,4 @@
-import { BinaryReader, PAYLOAD, SHIFT } from '@typeport/typecast-binary';
+import { BinaryReader, BinaryWriter, CONTINUATION, PAYLOAD, SHIFT } from '@typeport/typecast-binary';
 import { AckCodec, CloseCodec, OpenCodec, RefuseCodec, ViolationCodec } from '../codec/definition.generated.js';
 import { ErrorCode, type Violation, type VersionNumber } from '@typeport/duplex-core';
 import { FrameKind, type Version } from '@typeport/duplex-core/wire';
@@ -8,6 +8,13 @@ import { DECLARED_FAILURE } from './encoder.js';
 import { FRAME_KIND_MASK, LAST_FRAME, MessageKey } from './key.js';
 
 export const ERR_FRAME_TRUNCATION = 'a truncated frame';
+
+/** A one-byte length lets the permit check the frame without creating a view of its scratch buffer. */
+export function getShortFrameEnd(source: BinaryWriter): number | undefined {
+  const length = BinaryWriter.getByte(source, 1);
+
+  return length !== undefined && length < CONTINUATION ? 2 + length : undefined;
+}
 
 export type SegmentKind =
   | FrameKind.ResponseEnd
@@ -75,7 +82,7 @@ export class FrameReader {
     try {
       return AckCodec.read(new BinaryReader(this.#reader.buffer, frame.start, frame.end)).connection;
     } catch {
-      // The relay leaves malformed acknowledgments for the peer to reject.
+      // The relay defers rejecting malformed acknowledgments to the peer.
       return undefined;
     }
   }

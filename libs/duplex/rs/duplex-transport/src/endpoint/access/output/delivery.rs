@@ -49,7 +49,7 @@ impl<D: Driver> EndpointTransport<D> {
             .delivery_binding(self.route(Some(connection)), message)
     }
 
-    pub fn offer(
+    pub fn submit(
         &self,
         connection: ConnectionId,
         message: u32,
@@ -60,7 +60,7 @@ impl<D: Driver> EndpointTransport<D> {
         self.check_registration()?;
 
         self.state()
-            .offer(self.route(Some(connection)), message, binding, key, bytes)
+            .submit(self.route(Some(connection)), message, binding, key, bytes)
     }
 
     pub fn invalidate(&self, connection: ConnectionId, message: u32, key: u32) -> bool {

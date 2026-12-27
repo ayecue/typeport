@@ -40,8 +40,8 @@ public sealed class ExchangeOperations
         return new ExchangeOperations(
             type,
             factory => factory.Create<I, E, S, O, CallResult<R, F>>(),
-            (value, failed) =>
-                failed
+            (value, isFailure) =>
+                isFailure
                     ? CallResult<R, F>.Fail((F)value!)
                     : CallResult<R, F>.CreateSuccess((R)value!)
         );

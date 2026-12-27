@@ -25,7 +25,7 @@ fn should_reject_a_record_larger_than_the_http_limit() {
 
     assert!(matches!(
         driver.submit(vec![1, 2, 3].into(), 1),
-        Submission::Failed(ErrorCode::Overload)
+        Submission::Failure(ErrorCode::Overload)
     ));
     assert_eq!(client.backlog().last_sequence(), 0);
     assert_eq!(driver.queued_bytes(), 0);

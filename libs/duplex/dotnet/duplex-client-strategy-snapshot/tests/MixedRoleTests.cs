@@ -10,7 +10,7 @@ public class MixedRoleTests : MixedRoleSetup
     [Fact]
     public void should_register_the_strategy_once_for_both_roles() =>
         Assert.Throws<ChannelException>(() =>
-            pair.Transports.Local.RegisterStrategy(new Snapshots(Limits))
+            pair.Transports.Local.RegisterStrategy(new SnapshotStrategy(Limits))
         );
 
     [Fact]
@@ -18,18 +18,18 @@ public class MixedRoleTests : MixedRoleSetup
     {
         var positions = BindPosition();
         var statuses = BindStatus();
-        Assert.Equal(DeliveryStatus.Stored, positions.Offer(new Position(Key, "client")));
-        Assert.Equal(DeliveryStatus.Stored, statuses.Offer(new Status("provider", Key)));
+        Assert.Equal(DeliveryStatus.Stored, positions.Submit(new Position(Key, "client")));
+        Assert.Equal(DeliveryStatus.Stored, statuses.Submit(new Status("provider", Key)));
         Assert.Equal(2, strategy.GetStats().PendingKeys);
         Assert.True(positions.Invalidate(Key));
         Assert.Equal(1, strategy.GetStats().PendingKeys);
-        positions.Offer(new Position(Key, "client"));
+        positions.Submit(new Position(Key, "client"));
         positions.Flush();
         pair.Transports.Run();
-        Assert.Equal(["position:7:client"], pair.Received);
+        Assert.Equal(["position:7:client"], pair.Trace);
         statuses.Flush();
         pair.Transports.Run();
-        Assert.Equal(["position:7:client", "status:7:provider"], pair.Received);
+        Assert.Equal(["position:7:client", "status:7:provider"], pair.Trace);
     }
 
     [Fact]
@@ -39,18 +39,14 @@ public class MixedRoleTests : MixedRoleSetup
         var statuses = BindStatus();
         observer.Send(new TestSupport.Tracking.Client.Event("ordered"));
         tracker.Send(new TestSupport.Tracking.Provider.Notice("ordered"));
-        positions.Offer(new Position(Key, "keyed"));
-        statuses.Offer(new Status("keyed", Key));
+        positions.Submit(new Position(Key, "keyed"));
+        statuses.Submit(new Status("keyed", Key));
         positions.Flush();
         statuses.Flush();
         pair.Transports.Run();
-        Assert.Equal(4, pair.Received.Count);
-        Assert.True(
-            pair.Received.IndexOf("event:ordered") < pair.Received.IndexOf("position:7:keyed")
-        );
-        Assert.True(
-            pair.Received.IndexOf("notice:ordered") < pair.Received.IndexOf("status:7:keyed")
-        );
+        Assert.Equal(4, pair.Trace.Count);
+        Assert.True(pair.Trace.IndexOf("event:ordered") < pair.Trace.IndexOf("position:7:keyed"));
+        Assert.True(pair.Trace.IndexOf("notice:ordered") < pair.Trace.IndexOf("status:7:keyed"));
     }
 
     [Theory]
@@ -60,13 +56,13 @@ public class MixedRoleTests : MixedRoleSetup
     {
         var positions = BindPosition();
         var statuses = BindStatus();
-        positions.Offer(new Position(Key, "x"));
+        positions.Submit(new Position(Key, "x"));
         var bytes = strategy.GetStats().PendingBytes;
         positions.Invalidate(Key);
         pair.Transports.Driver.QueuedBytes = DeliveryLimits.MaxBufferedBytes - 2 * bytes + 1;
 
-        Action first = () => positions.Offer(new Position(Key, "x"));
-        Action second = () => statuses.Offer(new Status("x", Key));
+        Action first = () => positions.Submit(new Position(Key, "x"));
+        Action second = () => statuses.Submit(new Status("x", Key));
         if (!clientFirst)
             (first, second) = (second, first);
         first();
@@ -80,7 +76,7 @@ public class MixedRoleTests : MixedRoleSetup
         statuses.Flush();
         pair.Transports.Unblock();
         pair.Transports.Advance(10);
-        Assert.Equal([clientFirst ? "status:7:x" : "position:7:x"], pair.Received);
+        Assert.Equal([clientFirst ? "status:7:x" : "position:7:x"], pair.Trace);
     }
 
     [Fact]
@@ -88,16 +84,16 @@ public class MixedRoleTests : MixedRoleSetup
     {
         var positions = BindPosition(interval: 10);
         var statuses = BindStatus(maxAge: 20);
-        positions.Offer(new Position(Key, "timed"));
-        statuses.Offer(new Status("expired", Key));
+        positions.Submit(new Position(Key, "timed"));
+        statuses.Submit(new Status("expired", Key));
         pair.Transports.Advance(9);
-        Assert.Empty(pair.Received);
+        Assert.Empty(pair.Trace);
         pair.Transports.Advance(1);
-        Assert.Equal(["position:7:timed"], pair.Received);
+        Assert.Equal(["position:7:timed"], pair.Trace);
         pair.Transports.Advance(10);
         statuses.Flush();
         pair.Transports.Run();
-        Assert.Equal(["position:7:timed"], pair.Received);
+        Assert.Equal(["position:7:timed"], pair.Trace);
         Assert.Equal(1, strategy.GetStats().Expired);
     }
 
@@ -106,15 +102,15 @@ public class MixedRoleTests : MixedRoleSetup
     {
         var positions = BindPosition(maxAge: 20, interval: 10);
         var statuses = BindStatus(interval: 10);
-        positions.Offer(new Position(Key, "expired"));
-        statuses.Offer(new Status("delayed", Key));
+        positions.Submit(new Position(Key, "expired"));
+        statuses.Submit(new Status("delayed", Key));
         pair.Transports.Block();
         pair.Transports.Advance(20);
-        Assert.Empty(pair.Received);
+        Assert.Empty(pair.Trace);
         Assert.Equal(1, strategy.GetStats().Expired);
         pair.Transports.Unblock();
         pair.Transports.Advance(10);
-        Assert.Equal(["status:7:delayed"], pair.Received);
+        Assert.Equal(["status:7:delayed"], pair.Trace);
     }
 
     [Fact]
@@ -122,13 +118,13 @@ public class MixedRoleTests : MixedRoleSetup
     {
         var positions = BindPosition();
         var statuses = BindStatus();
-        positions.Offer(new Position(Key, "ended"));
-        statuses.Offer(new Status("current", Key));
+        positions.Submit(new Position(Key, "ended"));
+        statuses.Submit(new Status("current", Key));
         observer.Close();
-        Assert.Throws<ChannelException>(() => positions.Offer(new Position(Key, "late")));
+        Assert.Throws<ChannelException>(() => positions.Submit(new Position(Key, "late")));
         Assert.Equal(1, strategy.GetStats().PendingKeys);
         statuses.Flush();
         pair.Transports.Run();
-        Assert.Equal(["status:7:current"], pair.Received);
+        Assert.Equal(["status:7:current"], pair.Trace);
     }
 }

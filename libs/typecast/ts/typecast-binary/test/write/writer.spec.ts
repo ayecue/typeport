@@ -5,6 +5,39 @@ import { Requirement, ValidationError } from '@typeport/typedef-core';
 import { BinaryReader, BinaryWriter, LengthEnvelope } from '../../src/index.js';
 
 describe('BinaryWriter', () => {
+  it('should inspect and copy only the written bytes after truncation', () => {
+    for (const size of [0, 1, 31, 32, 33, 128]) {
+      const source = new BinaryWriter();
+      const target = new BinaryWriter(1);
+      const bytes = new Uint8Array(size).fill(7);
+
+      source.writeRaw(bytes);
+      source.writeByte(9);
+      source.truncate(size);
+      expect(BinaryWriter.getByte(source, -1)).toBeUndefined();
+      expect(BinaryWriter.getByte(source, 0.5)).toBeUndefined();
+      expect(BinaryWriter.getByte(source, size - 1)).toBe(size ? 7 : undefined);
+      expect(BinaryWriter.getByte(source, size)).toBeUndefined();
+      target.writeByte(5);
+      target.writeFrom(source, size);
+      source.getBytes().fill(0);
+      expect([...target.getBytes()]).toEqual([5, ...bytes]);
+    }
+  });
+
+  it('should preserve the destination if the source size changed since validation', () => {
+    const source = new BinaryWriter();
+    const target = new BinaryWriter();
+
+    source.writeByte(1);
+    target.writeByte(2);
+    for (const size of [0, 2, -1, 0.5, Infinity, NaN]) {
+      expect(() => target.writeFrom(source, size)).toThrow(RangeError);
+    }
+
+    expect([...target.getBytes()]).toEqual([2]);
+  });
+
   it('bounds string encoding by the encoded length', () => {
     for (const text of ['a', '漢', '🙂', 'a漢🙂'.repeat(256), 'a'.repeat(4096)]) {
       for (const encoding of ['writeString', 'writeUtf16Le'] as const) {

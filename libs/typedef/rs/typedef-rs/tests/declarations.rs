@@ -67,6 +67,40 @@ fn should_derive_copy_and_eq_only_where_every_field_has_them() {
 }
 
 #[test]
+fn should_propagate_copy_and_eq_independently_through_recursive_types() {
+    use typedef_rs::{DeriveSet, RuntimeImportTable, RustTypeMapper};
+    use typedef_schema::{Schema, TypeShape};
+
+    let schema = Schema::parse(
+        "struct A { nodes: list<B>, score: f64 }
+         union B { More { entries: record<A> }, End }
+         struct C { children: list<C> }
+         struct D { value: f32 }
+         struct E extends D { label: string }",
+    )
+    .unwrap();
+    let runtime = RuntimeImportTable::new();
+    let mapper = RustTypeMapper::new(&schema, None, &runtime);
+
+    for (shape, expected) in [
+        (TypeShape::Union("B"), DeriveSet::NONE),
+        (TypeShape::Struct("A"), DeriveSet::NONE),
+        (TypeShape::Struct("C"), DeriveSet::ALL.without_copy()),
+        (
+            TypeShape::Struct("D"),
+            DeriveSet {
+                copy: true,
+                eq: false,
+            },
+        ),
+        (TypeShape::Struct("E"), DeriveSet::NONE),
+        (TypeShape::Struct("Unknown"), DeriveSet::NONE),
+    ] {
+        assert_eq!(mapper.resolve_derives(&shape), expected, "{shape:?}");
+    }
+}
+
+#[test]
 fn should_default_fields_to_their_defaults_and_optional_fields_to_none() {
     let items = declare(SETTINGS);
     let default = format_item(&items, |item| {

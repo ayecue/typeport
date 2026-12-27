@@ -8,7 +8,7 @@ mod write;
 
 pub use codec::Binary;
 pub use encoding::varint::{CONTINUATION, PAYLOAD, Varuint};
-pub use envelope::length_envelope::LengthEnvelope;
+pub use envelope::length::LengthEnvelope;
 pub use error::{DecodeFailure, EncodeFailure, Error};
 pub use read::reader::BinaryReader;
 #[doc(hidden)]

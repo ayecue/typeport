@@ -27,7 +27,7 @@ public static class TransportMetricsExtensions
     /// <summary>Returns false unless the options of the transport contain the collector.</summary>
     public static bool TryGetMetrics(
         this IObservedTransport transport,
-        [NotNullWhen(true)] out MetricsReader? reader
+        [NotNullWhen(true)] out TransportMetricsReader? reader
     )
     {
         reader = (transport.Observer as TransportRecorder)?.Reader;

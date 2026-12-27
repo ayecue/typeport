@@ -7,13 +7,13 @@ namespace Typeport.Duplex.Client.Strategy.Batch;
 /// <summary>Ordered and prompt sends of a client.</summary>
 public sealed class ClientBatchPolicy : ISendPolicy<MessageType>
 {
-    private readonly ClientPending pending;
+    private readonly PendingClient pending;
     private readonly bool validates;
 
     public ClientBatchPolicy(ProtocolDefinition protocol, ClientBatchOptions options)
     {
         Catalog = new ClientCatalog(protocol);
-        pending = new ClientPending(protocol.Version);
+        pending = new PendingClient(protocol.Version);
         validates = options.Validates;
     }
 

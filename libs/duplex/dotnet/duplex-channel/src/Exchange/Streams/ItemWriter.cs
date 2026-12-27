@@ -13,6 +13,7 @@ internal sealed class ItemWriter<I, E> : WriteWork, IStreamWriter<I, E>, IRespon
     private readonly bool response;
     private bool waiting;
     private Exception? failure;
+    private PayloadOperations? itemOperations;
     private FrameKind kind;
     private I item = default!;
     private E boundary = default!;
@@ -97,7 +98,7 @@ internal sealed class ItemWriter<I, E> : WriteWork, IStreamWriter<I, E>, IRespon
         {
             waiting = true;
             if (response)
-                Entry.SuspendTimeout();
+                Entry.SuspendForCredit();
             return;
         }
         Submit();
@@ -130,7 +131,8 @@ internal sealed class ItemWriter<I, E> : WriteWork, IStreamWriter<I, E>, IRespon
         else
         {
             credit.ValidateItem();
-            codec.WriteSegment(encoder, kind, Entry.Id, stream.Item, item);
+            itemOperations ??= codec.GetPayload(stream.Item);
+            codec.WriteBoundSegment(encoder, kind, Entry.Id, itemOperations, item);
         }
     }
 

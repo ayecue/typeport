@@ -7,8 +7,8 @@ use duplex_scheduler::{Clock, WebScheduler};
 #[cfg(feature = "security")]
 use duplex_transport::Security;
 use duplex_transport::{
-    CompletionMode, Driver, DriverRoles, PreparedTransport, RecordCapacity, StartError, Submission,
-    Transport, TransportOptions, WeakTransport,
+    CompletionMode, Driver, DriverCapabilities, PreparedTransport, RecordCapacity, StartError,
+    Submission, Transport, TransportOptions, WeakTransport,
 };
 use typecast_stream::OutboundRecord;
 use web_sys::WebSocket;
@@ -19,7 +19,7 @@ use crate::{MessageLimits, WebSocketFamily};
 
 /// Sends one binary message per batch. Browsers report no write completion, so relays and
 /// draining are unavailable.
-pub struct WebSocketDriver<R: DriverRoles<Family = WebSocketFamily>> {
+pub struct WebSocketDriver<R: DriverCapabilities<TransportKind = WebSocketFamily>> {
     roles: PhantomData<R>,
     limits: MessageLimits,
     source: Cell<Option<BrowserSource>>,
@@ -27,7 +27,7 @@ pub struct WebSocketDriver<R: DriverRoles<Family = WebSocketFamily>> {
     connection_id_rng: RefCell<fastrand::Rng>,
 }
 
-impl<R: DriverRoles<Family = WebSocketFamily>> WebSocketDriver<R> {
+impl<R: DriverCapabilities<TransportKind = WebSocketFamily>> WebSocketDriver<R> {
     pub fn prepare(
         _roles: R,
         connection: BrowserConnection,
@@ -79,7 +79,7 @@ impl<R: DriverRoles<Family = WebSocketFamily>> WebSocketDriver<R> {
     }
 }
 
-impl<R: DriverRoles<Family = WebSocketFamily>> Driver for WebSocketDriver<R> {
+impl<R: DriverCapabilities<TransportKind = WebSocketFamily>> Driver for WebSocketDriver<R> {
     type Scheduler = WebScheduler;
 
     const CAPABILITIES: Capabilities = R::CAPABILITIES.with(Capabilities::PERSISTENT);
@@ -136,11 +136,11 @@ impl<R: DriverRoles<Family = WebSocketFamily>> Driver for WebSocketDriver<R> {
 
     fn submit(&self, batch: OutboundRecord, _sequence: u64) -> Submission {
         if !self.is_writable() {
-            return Submission::Failed(ErrorCode::ConnectionLoss);
+            return Submission::Failure(ErrorCode::ConnectionLoss);
         }
 
         if self.queued_bytes().saturating_add(batch.len()) > self.limits.max_pending_bytes {
-            return Submission::Failed(ErrorCode::Overload);
+            return Submission::Failure(ErrorCode::Overload);
         }
 
         let was_sent = self
@@ -152,7 +152,7 @@ impl<R: DriverRoles<Family = WebSocketFamily>> Driver for WebSocketDriver<R> {
         if was_sent {
             Submission::Untracked
         } else {
-            Submission::Failed(ErrorCode::ConnectionLoss)
+            Submission::Failure(ErrorCode::ConnectionLoss)
         }
     }
 
@@ -171,7 +171,7 @@ impl<R: DriverRoles<Family = WebSocketFamily>> Driver for WebSocketDriver<R> {
     }
 }
 
-impl<R: DriverRoles<Family = WebSocketFamily>> Drop for WebSocketDriver<R> {
+impl<R: DriverCapabilities<TransportKind = WebSocketFamily>> Drop for WebSocketDriver<R> {
     fn drop(&mut self) {
         self.stop();
     }

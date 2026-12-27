@@ -8,8 +8,7 @@ pub struct FloatCase {
 
 impl FloatCase {
     pub fn read_all() -> Vec<Self> {
-        let path =
-            Path::new(env!("TYPECAST")).join("dotnet/typecast-termbase/tests/Fixtures/Floats.tsv");
+        let path = Path::new(env!("TYPEPORT_TESTS")).join("typecast/termbase/Floats.tsv");
         let text = std::fs::read_to_string(path).expect("the float cases");
 
         text.lines()

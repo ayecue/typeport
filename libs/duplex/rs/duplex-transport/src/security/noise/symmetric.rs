@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use super::{CipherState, Hash, PROTOCOL_NAME};
 
 pub(in crate::security) struct SymmetricState {
-    chaining_key: Hash,
+    chain_key: Hash,
     hash: Hash,
     cipher: CipherState,
 }
@@ -12,7 +12,7 @@ pub(in crate::security) struct SymmetricState {
 impl SymmetricState {
     pub(in crate::security) fn new(prologue: &[u8]) -> Self {
         let mut state = Self {
-            chaining_key: *PROTOCOL_NAME,
+            chain_key: *PROTOCOL_NAME,
             hash: *PROTOCOL_NAME,
             cipher: CipherState::default(),
         };
@@ -35,9 +35,9 @@ impl SymmetricState {
     }
 
     pub(in crate::security) fn mix_key(&mut self, input: &[u8]) {
-        let [chaining_key, key] = Self::hkdf(&self.chaining_key, input);
+        let [chain_key, key] = Self::hkdf(&self.chain_key, input);
 
-        self.chaining_key = chaining_key;
+        self.chain_key = chain_key;
         self.cipher = CipherState::from_key(key);
     }
 
@@ -58,7 +58,7 @@ impl SymmetricState {
     }
 
     pub(in crate::security) fn split(&self) -> (CipherState, CipherState) {
-        let [initiator, responder] = Self::hkdf(&self.chaining_key, &[]);
+        let [initiator, responder] = Self::hkdf(&self.chain_key, &[]);
 
         (
             CipherState::from_key(initiator),
@@ -66,8 +66,8 @@ impl SymmetricState {
         )
     }
 
-    fn hkdf(chaining_key: &Hash, input: &[u8]) -> [Hash; 2] {
-        let temporary = Self::hmac(chaining_key, &[input]);
+    fn hkdf(chain_key: &Hash, input: &[u8]) -> [Hash; 2] {
+        let temporary = Self::hmac(chain_key, &[input]);
         let first = Self::hmac(&temporary, &[&[1]]);
         let second = Self::hmac(&temporary, &[&first, &[2]]);
 

@@ -33,10 +33,10 @@ fn main() {
             .await
             .expect("the calculator accepts");
         let client = Client::<User, _>::new(owner.transport(), ChannelOptions::default());
-        let reported = Cell::new(false);
+        let did_report = Cell::new(false);
 
         client.subscribe::<Progress>(move |message, _next| {
-            if !reported.replace(true) {
+            if !did_report.replace(true) {
                 println!("{:?}", message.phase);
             }
         });

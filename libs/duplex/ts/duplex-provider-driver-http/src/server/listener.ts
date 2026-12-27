@@ -15,7 +15,7 @@ export interface ListenAddress {
 export class HttpServer {
   readonly #server: Server;
   readonly #handler: HttpHandler;
-  #closing: Promise<void> | undefined;
+  #closePromise: Promise<void> | undefined;
 
   private constructor(server: Server, handler: HttpHandler) {
     this.#server = server;
@@ -50,12 +50,12 @@ export class HttpServer {
 
   /** Disconnects every transport and connection. */
   close(): Promise<void> {
-    this.#closing ??= new Promise((resolve) => {
+    this.#closePromise ??= new Promise((resolve) => {
       this.#server.close(() => resolve());
       this.#handler.close();
       this.#server.closeAllConnections();
     });
 
-    return this.#closing;
+    return this.#closePromise;
   }
 }

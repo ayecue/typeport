@@ -10,7 +10,7 @@ use crate::output::delivery::storage::{Binding, Storage};
 
 pub(super) struct Advance {
     pub(super) through: Duration,
-    pub(super) completed: bool,
+    pub(super) did_return: bool,
     pub(super) can_repeat: bool,
 }
 
@@ -90,7 +90,7 @@ impl DeliveryRegistry {
         // A panic or a write from inside advance must not repeat on the resulting timer or flush.
         let advance = self.advances[owner].insert(Advance {
             through: now,
-            completed: false,
+            did_return: false,
             can_repeat: false,
         });
 
@@ -104,7 +104,7 @@ impl DeliveryRegistry {
                 self.storage.remove(id);
             }
         });
-        advance.completed = true;
+        advance.did_return = true;
         advance.can_repeat = !wrote.get();
     }
 

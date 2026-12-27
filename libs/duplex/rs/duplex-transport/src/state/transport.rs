@@ -31,7 +31,7 @@ pub(crate) struct TransportState<D: Driver> {
 impl<D: Driver> TransportState<D> {
     pub(crate) fn new(this: Weak<Self>, driver: D, options: TransportOptions) -> Self {
         Self {
-            startup: Cell::new(Startup::Prepared),
+            startup: Cell::new(Startup::Ready),
             this,
             driver,
             endpoints: EndpointTable::default(),

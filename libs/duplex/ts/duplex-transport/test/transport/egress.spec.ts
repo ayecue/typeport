@@ -6,7 +6,7 @@ import { ErrorCode } from '@typeport/duplex-core';
 import { BATCH_BYTES, flushAll, OTHER, collectPayloads, ROUTE, write } from '../support/egress.js';
 
 describe('the egress of a transport', () => {
-  it('should_transfer_batches_while_later_bundles_and_fragments_need_the_outbox', () => {
+  it('should transfer batches while later bundles and fragments need the outbox', () => {
     const egress = new Egress();
     const payloads = [
       Uint8Array.of(1),
@@ -31,7 +31,7 @@ describe('the egress of a transport', () => {
     expect(collectPayloads(received, ROUTE.channel)).toEqual(payloads);
   });
 
-  it('should_reject_writes_at_the_transport_buffer_limit', () => {
+  it('should reject writes at the transport buffer limit', () => {
     const egress = new Egress();
 
     write(egress, ROUTE, new Uint8Array(16 * 1024 * 1024));
@@ -41,7 +41,7 @@ describe('the egress of a transport', () => {
     expect(writeBeyondCapacity).toThrow(ChannelError.reject(ErrorCode.Overload));
   });
 
-  it('should_reject_writes_at_the_combined_driver_and_transport_buffer_limit', () => {
+  it('should reject writes at the combined driver and transport buffer limit', () => {
     const writeWithinCapacity = () =>
       write(new Egress(), ROUTE, new Uint8Array(1), undefined, Bundle.COMMON, 16 * 1024 * 1024 - 1);
     const writeBeyondCapacity = () =>
@@ -51,7 +51,7 @@ describe('the egress of a transport', () => {
     expect(writeBeyondCapacity).toThrow(ChannelError.reject(ErrorCode.Overload));
   });
 
-  it('should_reject_oversized_frames_without_partial_writes', () => {
+  it('should reject oversized frames without partial writes', () => {
     const egress = new Egress();
     const writeBeyondCapacity = () => write(egress, ROUTE, new Uint8Array(100), 100);
 
@@ -59,7 +59,7 @@ describe('the egress of a transport', () => {
     expect(egress.isEmpty).toBe(true);
   });
 
-  it('should_defer_whole_frames_in_order_when_the_batch_is_full', () => {
+  it('should send frames in order across batches', () => {
     const egress = new Egress();
 
     for (let index = 0; index < 200; index++) write(egress, ROUTE, new Uint8Array(1000).fill(index));
@@ -73,7 +73,7 @@ describe('the egress of a transport', () => {
     );
   });
 
-  it('should_split_large_frames_into_batch_sized_fragments', () => {
+  it('should split large frames into batch sized fragments', () => {
     const egress = new Egress();
     const frame = Uint8Array.from({ length: 300_000 }, (_, index) => index & 0xff);
 
@@ -86,7 +86,7 @@ describe('the egress of a transport', () => {
     expect(collectPayloads(sentBatches, ROUTE.channel)).toEqual([frame]);
   });
 
-  it('should_share_batches_across_channels_during_fragmentation', () => {
+  it('should share batches across channels during fragmentation', () => {
     const egress = new Egress();
     const large = new Uint8Array(4 * BATCH_BYTES).fill(1);
     const small = new Uint8Array(100).fill(2);
@@ -106,7 +106,7 @@ describe('the egress of a transport', () => {
     expect(collectPayloads(sentBatches, ROUTE.channel)).toEqual([large]);
   });
 
-  it('should_allocate_uneven_batch_shares_in_whole_bytes_as_channels_finish', () => {
+  it('should allocate uneven batch shares in whole bytes as channels finish', () => {
     const egress = new Egress();
     const payloads = [30_000, 70_000, 120_000].map((length, channel) =>
       Uint8Array.from({ length }, (_, index) => (index + channel) & 0xff)
@@ -120,7 +120,7 @@ describe('the egress of a transport', () => {
     payloads.forEach((payload, index) => expect(collectPayloads(batches, index + 1)).toEqual([payload]));
   });
 
-  it('should_stop_after_the_first_frame_exceeding_the_channel_share', () => {
+  it('should stop after the first frame exceeding the channel share', () => {
     const egress = new Egress();
     const large = new Uint8Array(BATCH_BYTES / 5 + 1000).fill(5);
 
@@ -134,7 +134,7 @@ describe('the egress of a transport', () => {
     expect(collectPayloads(first, ROUTE.channel)).toEqual([large]);
   });
 
-  it('should_preserve_frame_order_after_a_fragmented_frame', () => {
+  it('should preserve frame order after a fragmented frame', () => {
     const egress = new Egress();
     const large = new Uint8Array(2 * BATCH_BYTES).fill(3);
     const after = new Uint8Array(10).fill(4);
@@ -147,7 +147,7 @@ describe('the egress of a transport', () => {
     expect(collectPayloads(sentBatches, ROUTE.channel)).toEqual([large, after]);
   });
 
-  it('should_compact_complete_frames_and_a_fragment_after_commit', () => {
+  it('should compact complete frames and a fragment after commit', () => {
     const egress = new Egress();
     const payloads = [
       new Uint8Array(40_000).fill(1),
@@ -166,7 +166,7 @@ describe('the egress of a transport', () => {
     expect(collectPayloads(batches, ROUTE.channel)).toEqual(payloads);
   });
 
-  it('should_flush_one_batch_per_bundle_in_write_order', () => {
+  it('should flush one batch per bundle in write order', () => {
     const egress = new Egress();
 
     for (let key = 1; key <= 3; key++) {
@@ -185,7 +185,7 @@ describe('the egress of a transport', () => {
     });
   });
 
-  it('should_defer_later_bundles_until_the_fragmented_frame_completes', () => {
+  it('should defer later bundles until the fragmented frame completes', () => {
     const egress = new Egress();
     const large = new Uint8Array(150_000).fill(2);
 
@@ -205,7 +205,7 @@ describe('the egress of a transport', () => {
     ]);
   });
 
-  it('should_defer_writes_to_a_previous_bundle_until_the_next_flush', () => {
+  it('should defer writes to a previous bundle until the next flush', () => {
     const egress = new Egress();
 
     write(egress, ROUTE, Uint8Array.of(1));
@@ -223,7 +223,7 @@ describe('the egress of a transport', () => {
     expect(egress.isEmpty).toBe(true);
   });
 
-  it('should_preserve_channel_order_across_a_discard', () => {
+  it('should preserve channel order across a discard', () => {
     const egress = new Egress();
 
     write(egress, ROUTE, Uint8Array.of(1));
@@ -240,7 +240,7 @@ describe('the egress of a transport', () => {
     expect(collectPayloads(sentBatches, OTHER.channel)).toEqual([Uint8Array.of(2), Uint8Array.of(5)]);
   });
 
-  it('should_resolve_the_peer_for_each_write_after_a_flush', () => {
+  it('should resolve the peer for each write after a flush', () => {
     const egress = new Egress();
     const route = { ...ROUTE };
 
@@ -252,7 +252,7 @@ describe('the egress of a transport', () => {
     expect(egress.hasOutput(route.channel * 2 + route.from)).toBe(true);
   });
 
-  it('should_reset_the_open_frame_and_reuse_the_channel_after_clear', () => {
+  it('should reset the open frame and reuse the channel after clear', () => {
     const egress = new Egress();
 
     write(egress, ROUTE, Uint8Array.of(1));

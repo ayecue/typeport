@@ -18,10 +18,10 @@ export function checkChannelTypes(
   new provider.CalculatorChannel(driver);
   // @ts-expect-error: a protocol with a declared Open payload requires `open`
   new member.MemberChannel(transport);
-  // @ts-expect-error: a protocol without a handshake forbids `openHandlers`
-  new provider.CalculatorChannel(transport, { openHandlers: [] });
+  // @ts-expect-error: a protocol without a handshake forbids `handshakeHandlers`
+  new provider.CalculatorChannel(transport, { handshakeHandlers: [] });
 
-  const providerOnlyVariable = { openHandlers: [] };
+  const providerOnlyVariable = { handshakeHandlers: [] };
   const clientOnlyVariable = { open: new member.Credentials({ user: 'a', token: 'b' }) };
 
   // @ts-expect-error: forbidden provider options are rejected even on assigned variables
@@ -42,6 +42,6 @@ export function checkChannelTypes(
   user.use(new Adder());
   calculator.use(new InvalidAdder());
 
-  // @ts-expect-error: opening handlers cannot be passed to `use`
-  calculator.use(Object.assign(new Adder(), { routeOpen: () => undefined }));
+  // @ts-expect-error: handshake handlers cannot be passed to `use`
+  calculator.use(Object.assign(new Adder(), { routeHandshake: () => undefined }));
 }

@@ -4,7 +4,7 @@ import type { Transport } from "@typeport/duplex-transport";
 import { Router, type NextHandler, type RouteContext, type RouteResult } from "@typeport/duplex-channel";
 import { ProviderChannel, type ProviderOptions } from "@typeport/duplex-provider";
 import { BinaryReader, BinaryWriter } from "@typeport/typecast-binary";
-import { type Tag, BODY, type FieldMetadata } from "@typeport/typedef-core";
+import { ValueKind, type Tag, BODY, type FieldMetadata } from "@typeport/typedef-core";
 import { GENERATED_CODE_1_0 as DUPLEX_CORE_1_0 } from "@typeport/duplex-core";
 import { GENERATED_CODE_1_0 as DUPLEX_TRANSPORT_1_0 } from "@typeport/duplex-transport";
 import { GENERATED_CODE_1_0 as DUPLEX_CHANNEL_1_0 } from "@typeport/duplex-channel";
@@ -42,7 +42,7 @@ export namespace HookChange {
       name: "tag",
       property: "tag",
       type: {
-        kind: "union",
+        kind: ValueKind.Union,
         resolve: () => DuplexSetup.ReleaseTag
       },
       tags: []
@@ -50,7 +50,7 @@ export namespace HookChange {
       name: "channel",
       property: "channel",
       type: {
-        kind: "enumeration",
+        kind: ValueKind.Enumeration,
         resolve: () => DuplexSetup.Channel
       },
       tags: []
@@ -99,7 +99,7 @@ export namespace HookChange {
       name: "value",
       property: "value",
       type: {
-        kind: "union",
+        kind: ValueKind.Union,
         resolve: () => DuplexSetup.ReleaseTag
       },
       tags: []
@@ -133,9 +133,9 @@ export namespace HookChange {
       name: "releases",
       property: "releases",
       type: {
-        kind: "list",
+        kind: ValueKind.List,
         item: {
-          kind: "struct",
+          kind: ValueKind.Struct,
           resolve: () => DuplexSetup.Release
         }
       },
@@ -189,7 +189,7 @@ export class Installation {
       name: "tag",
       property: "tag",
       type: {
-        kind: "union",
+        kind: ValueKind.Union,
         resolve: () => DuplexSetup.ReleaseTag
       },
       tags: []
@@ -198,7 +198,7 @@ export class Installation {
       name: "previous",
       property: "previous",
       type: {
-        kind: "union",
+        kind: ValueKind.Union,
         resolve: () => DuplexSetup.ReleaseTag
       },
       tags: []
@@ -207,7 +207,7 @@ export class Installation {
       name: "channel",
       property: "channel",
       type: {
-        kind: "enumeration",
+        kind: ValueKind.Enumeration,
         resolve: () => DuplexSetup.Channel
       },
       tags: []
@@ -216,9 +216,9 @@ export class Installation {
       name: "releases",
       property: "releases",
       type: {
-        kind: "list",
+        kind: ValueKind.List,
         item: {
-          kind: "struct",
+          kind: ValueKind.Struct,
           resolve: () => DuplexSetup.Release
         }
       },
@@ -306,7 +306,7 @@ export class Install extends Message<HooksPeer.User, Install.Fields, ValueRespon
       name: "tag",
       property: "tag",
       type: {
-        kind: "union",
+        kind: ValueKind.Union,
         resolve: () => DuplexSetup.ReleaseTag
       },
       tags: []
@@ -315,7 +315,7 @@ export class Install extends Message<HooksPeer.User, Install.Fields, ValueRespon
       name: "pin",
       property: "pin",
       type: {
-        kind: "union",
+        kind: ValueKind.Union,
         resolve: () => DuplexSetup.ReleaseTag
       },
       tags: []
@@ -324,9 +324,9 @@ export class Install extends Message<HooksPeer.User, Install.Fields, ValueRespon
       name: "candidates",
       property: "candidates",
       type: {
-        kind: "list",
+        kind: ValueKind.List,
         item: {
-          kind: "union",
+          kind: ValueKind.Union,
           resolve: () => DuplexSetup.ReleaseTag
         }
       },
@@ -336,7 +336,7 @@ export class Install extends Message<HooksPeer.User, Install.Fields, ValueRespon
       name: "channel",
       property: "channel",
       type: {
-        kind: "enumeration",
+        kind: ValueKind.Enumeration,
         resolve: () => DuplexSetup.Channel
       },
       tags: []
@@ -345,9 +345,9 @@ export class Install extends Message<HooksPeer.User, Install.Fields, ValueRespon
       name: "channels",
       property: "channels",
       type: {
-        kind: "list",
+        kind: ValueKind.List,
         item: {
-          kind: "enumeration",
+          kind: ValueKind.Enumeration,
           resolve: () => DuplexSetup.Channel
         }
       },
@@ -357,7 +357,7 @@ export class Install extends Message<HooksPeer.User, Install.Fields, ValueRespon
       name: "current",
       property: "current",
       type: {
-        kind: "struct",
+        kind: ValueKind.Struct,
         resolve: () => DuplexSetup.Release
       },
       tags: []
@@ -366,9 +366,9 @@ export class Install extends Message<HooksPeer.User, Install.Fields, ValueRespon
       name: "history",
       property: "history",
       type: {
-        kind: "list",
+        kind: ValueKind.List,
         item: {
-          kind: "struct",
+          kind: ValueKind.Struct,
           resolve: () => DuplexSetup.Release
         }
       },
@@ -483,7 +483,7 @@ export class Change extends Message<HooksPeer.User, Change.Fields, ValueResponse
     name: "change",
     property: "change",
     type: {
-      kind: "union",
+      kind: ValueKind.Union,
       resolve: () => HookChange
     },
     tags: []
@@ -525,7 +525,7 @@ export class InstallationStatus extends Message<HooksPeer.Installer, Installatio
     name: "installation",
     property: "installation",
     type: {
-      kind: "struct",
+      kind: ValueKind.Struct,
       resolve: () => Installation
     },
     tags: []

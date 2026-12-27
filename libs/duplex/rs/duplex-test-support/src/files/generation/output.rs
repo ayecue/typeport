@@ -99,13 +99,26 @@ impl OutputFolder {
             std::fs::write(&path, &text).expect("the generated file is written");
         }
 
-        let on_disk_text = std::fs::read_to_string(&path).unwrap_or_default();
+        self.verify(&path, &text);
+    }
+
+    fn verify(&self, path: &Path, text: &str) {
+        let variable = self.language.variable();
+        let matches = match std::fs::read_to_string(path) {
+            Ok(current) => current == text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+            Err(error) => panic!("{}: {error}", path.display()),
+        };
 
         assert!(
-            on_disk_text == text,
+            matches,
             "{} is out of date; run `{variable}=1 cargo test -p {}`",
             path.display(),
             self.package
         );
     }
 }
+
+#[cfg(test)]
+#[path = "tests/output.rs"]
+mod tests;

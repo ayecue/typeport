@@ -122,8 +122,10 @@ impl BinaryWriter {
         // Prefix reservations and padding count toward the same attempted end as encoded values.
         if self.overflow != 0 {
             self.overflow = self.overflow.saturating_add(additional);
+
             return false;
         }
+
         if additional <= self.limit.saturating_sub(self.bytes.len()) {
             return true;
         }
@@ -139,6 +141,7 @@ impl BinaryWriter {
         write: impl FnOnce(&mut Self) -> T,
     ) -> Result<T, usize> {
         let end = self.len().saturating_add(additional);
+
         if end >= self.limit || self.overflow != 0 {
             return Ok(write(self));
         }
@@ -148,8 +151,11 @@ impl BinaryWriter {
             writer: self,
             limit,
         };
+
         guard.writer.limit = end;
+
         let result = write(guard.writer);
+
         if guard.writer.overflow == 0 {
             Ok(result)
         } else {
@@ -202,18 +208,28 @@ impl BinaryWriter {
         offset
     }
 
+    #[inline]
     pub fn finish_reserved_length(&mut self, offset: usize) -> Result<(), Error> {
+        if self.overflow == 0 && self.length_bytes == 1 {
+            let length = self.bytes.len() - offset - 1;
+
+            if length < usize::from(CONTINUATION) {
+                self.bytes[offset] = length.to_le_bytes()[0];
+
+                return Ok(());
+            }
+        }
+
+        self.finish_length_header(offset)
+    }
+
+    #[inline(never)]
+    fn finish_length_header(&mut self, offset: usize) -> Result<(), Error> {
         if self.overflow != 0 {
             return Err(Error::Encode(ERR_TOO_LONG));
         }
         let header_len = usize::from(self.length_bytes);
         let length = Self::validate_length(self.bytes.len() - offset - header_len)?;
-
-        if header_len == 1 && length < u32::from(CONTINUATION) {
-            self.bytes[offset] = length.to_le_bytes()[0];
-
-            return Ok(());
-        }
 
         let header = Varuint::new(u64::from(length));
         let header = header.as_bytes();
@@ -260,6 +276,7 @@ impl BinaryWriter {
             committed: false,
         };
         let mut overflow = self.overflow;
+
         value.encode_append(Append::new(
             guard.bytes,
             self.limit,
@@ -269,6 +286,7 @@ impl BinaryWriter {
         ))?;
         self.overflow = overflow;
         guard.committed = overflow == 0;
+
         Ok(())
     }
 

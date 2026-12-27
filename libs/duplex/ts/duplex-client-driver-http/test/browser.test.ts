@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import type { Downstream } from '../src/index.js';
+import { Downstream } from '../src/index.js';
 import { session } from './support/browser.js';
 import { BUILD_TIMEOUT } from './support/example.js';
 
@@ -10,10 +10,10 @@ afterEach(() => session.stopCalculators());
 
 afterAll(() => session.close());
 
-describe.each<Downstream>(['long-poll', 'events', 'stream'])(
+describe.each<Downstream>([Downstream.LongPoll, Downstream.Events, Downstream.Stream])(
   'the Rust calculator over HTTP from a page in Chromium, downstream by %s',
   (downstream) => {
-    it('should_allow_cross_origin_requests_from_an_approved_page', async () => {
+    it('should allow cross origin requests from an approved page', async () => {
       const calculation = await session.calculateInPage(downstream, session.origin);
 
       expect(calculation).toEqual({
@@ -26,7 +26,7 @@ describe.each<Downstream>(['long-poll', 'events', 'stream'])(
       });
     });
 
-    it('should_block_cross_origin_requests_from_an_unapproved_page', async () => {
+    it('should block cross origin requests from an unapproved page', async () => {
       const calculation = await session.calculateInPage(downstream);
 
       expect(calculation).toEqual({ closeError: 'ConnectionLoss' });

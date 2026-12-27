@@ -12,7 +12,8 @@ internal sealed class ManualExpiry : IDeliveryStrategy<int>
 
     public int Bind(object binding, int limit) => limit;
 
-    public void Offer(IOffer offer) => offer.Store(handle => Pending = handle, Pending);
+    public void Submit(IDeliverySubmission submission) =>
+        submission.Store(handle => Pending = handle, Pending);
 
     public void Advance(long now, Action<object> discard)
     {

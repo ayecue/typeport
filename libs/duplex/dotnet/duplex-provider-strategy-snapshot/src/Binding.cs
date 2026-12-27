@@ -17,12 +17,12 @@ public sealed class ProviderSnapshotBinding<T>
         this.type = type;
     }
 
-    /// <summary>Replaces the pending value of the same key. A failed offer keeps it and isn't retried.</summary>
-    public DeliveryStatus Offer(T message)
+    /// <summary>Replaces the pending value of the same key. A failed submission retains it and isn't retried.</summary>
+    public DeliveryStatus Submit(T message)
     {
         if (message.GetMessageType() != type)
             throw new ArgumentException($"Expected a value of {type}.", nameof(message));
-        return session.Offer(message);
+        return session.Submit(message);
     }
 
     public bool Invalidate(uint key) => session.Invalidate(type, key);

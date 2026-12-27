@@ -5,7 +5,7 @@ import { Hub } from '../../src/hub/runtime.js';
 import { FlushSchedule } from '../../src/output/flush.js';
 import { MemoryDriver } from '../support/drivers.js';
 import { captureReportedErrors } from '../support/reported-errors.js';
-import { FailingScheduler, TurnScheduler } from '../support/scheduler.js';
+import { SchedulerOperation, FailingScheduler, TurnScheduler } from '../support/scheduler.js';
 import { CycleReads, enqueue, runAll } from '../support/work-queue.js';
 
 describe('a flush whose scheduling fails', () => {
@@ -19,14 +19,14 @@ describe('a flush whose scheduling fails', () => {
     return { scheduler, schedule };
   };
 
-  it('should_flush_at_once_when_another_settle_round_is_not_scheduled', () => {
+  it('should flush at once when another settle round is not scheduled', () => {
     let flushCount = 0;
     const { scheduler, schedule } = createFlushSchedule(() => flushCount++);
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
 
     schedule.recordWrite(false);
     schedule.recordWrite(false);
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     scheduler.drainDeferred();
     expect(reportedErrors).toEqual([scheduler.failure]);
     expect(flushCount).toBe(1);
@@ -35,14 +35,14 @@ describe('a flush whose scheduling fails', () => {
     expect(flushCount).toBe(2);
   });
 
-  it('should_keep_the_flush_scheduled_inside_a_task_that_ran_inline', () => {
+  it('should keep the flush scheduled inside a task that ran inline', () => {
     let flushCount = 0;
     const { scheduler, schedule } = createFlushSchedule(() => {
       if (++flushCount > 1) return;
       schedule.schedule();
     });
 
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     scheduler.prepareFailure = (task) => task();
     expect(() => schedule.schedule()).toThrow(scheduler.failure);
     expect(scheduler.deferredTasks).toHaveLength(1);
@@ -52,25 +52,25 @@ describe('a flush whose scheduling fails', () => {
     expect(flushCount).toBe(2);
   });
 
-  it('should_throw_the_error_of_a_task_that_ran_inline', () => {
+  it('should throw the error of a task that ran inline', () => {
     const { reportedErrors } = captureReportedErrors();
     const failure = new Error('flush failed');
     const { scheduler, schedule } = createFlushSchedule(() => {
       throw failure;
     });
 
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     scheduler.prepareFailure = (task) => task();
     expect(() => schedule.schedule()).toThrow(failure);
     expect(reportedErrors).toEqual([]);
   });
 
-  it('should_flush_once_when_the_scheduler_accepts_the_task_before_failing', () => {
+  it('should flush once when the scheduler accepts the task before failing', () => {
     let flushCount = 0;
     const { scheduler, schedule } = createFlushSchedule(() => flushCount++);
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
 
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     scheduler.prepareFailure = (task) => scheduler.deferredTasks.push(task);
     schedule.schedule();
     schedule.schedule();
@@ -79,14 +79,14 @@ describe('a flush whose scheduling fails', () => {
     expect(flushCount).toBe(1);
   });
 
-  it('should_flush_once_when_scheduling_fails_twice', async () => {
+  it('should flush once when scheduling fails twice', async () => {
     let flushCount = 0;
     const { scheduler, schedule } = createFlushSchedule(() => flushCount++);
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
 
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     schedule.schedule();
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     schedule.schedule();
     expect(reportedErrors).toEqual([scheduler.failure, scheduler.failure]);
     expect(flushCount).toBe(0);
@@ -94,12 +94,12 @@ describe('a flush whose scheduling fails', () => {
     expect(flushCount).toBe(1);
   });
 
-  it('should_leave_the_flush_to_a_later_schedule_that_succeeds', async () => {
+  it('should leave the flush to a later schedule that succeeds', async () => {
     let flushCount = 0;
     const { scheduler, schedule } = createFlushSchedule(() => flushCount++);
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
 
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     schedule.schedule();
     schedule.schedule();
     expect(reportedErrors).toEqual([scheduler.failure]);
@@ -109,12 +109,12 @@ describe('a flush whose scheduling fails', () => {
     expect(flushCount).toBe(1);
   });
 
-  it('should_not_flush_after_the_schedule_is_cleared', async () => {
+  it('should not flush after the schedule is cleared', async () => {
     const flush = vi.fn();
     const { scheduler, schedule } = createFlushSchedule(flush);
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
 
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     schedule.schedule();
     schedule.clear();
     expect(reportedErrors).toEqual([scheduler.failure]);
@@ -130,12 +130,12 @@ describe('a dispatch cycle whose scheduling fails', () => {
     return { scheduler, queue: new WorkQueue(scheduler, Hub.current, new CycleReads()) };
   };
 
-  it('should_process_the_waiting_work_with_the_next_work', () => {
+  it('should process the waiting work with the next work', () => {
     const { scheduler, queue } = createQueue();
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
     const handled: string[] = [];
 
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     queue.enqueue({ proceed: () => handled.push('first') });
     expect(reportedErrors).toEqual([scheduler.failure]);
     queue.enqueue({ proceed: () => handled.push('second') });
@@ -144,7 +144,7 @@ describe('a dispatch cycle whose scheduling fails', () => {
     expect(Hub.current.queuedCount).toBe(0);
   });
 
-  it('should_process_the_work_of_a_sibling_with_the_scheduler_of_the_sibling', () => {
+  it('should process the work of a sibling with the scheduler of the sibling', () => {
     const { scheduler, queue } = createQueue();
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
     const siblingScheduler = new TurnScheduler();
@@ -155,7 +155,7 @@ describe('a dispatch cycle whose scheduling fails', () => {
     queue.enqueue({ proceed: () => handled.push('first') });
     queue.enqueue({ proceed: () => handled.push('second') });
     sibling.enqueue({ proceed: () => handled.push('sibling') });
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     Hub.current.endEvent();
     expect(reportedErrors).toEqual([scheduler.failure]);
     expect(scheduler.deferredTasks).toHaveLength(0);
@@ -165,7 +165,7 @@ describe('a dispatch cycle whose scheduling fails', () => {
     expect(Hub.current.queuedCount).toBe(0);
   });
 
-  it('should_finish_the_event_and_continue_when_the_next_turn_is_not_scheduled', () => {
+  it('should finish the event and continue when the next turn is not scheduled', () => {
     const { scheduler, queue } = createQueue();
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
     const handled: string[] = [];
@@ -194,7 +194,7 @@ describe('a dispatch cycle whose scheduling fails', () => {
     expect(Hub.current.queuedCount).toBe(0);
   });
 
-  it('should_preserve_the_error_of_a_receiver', () => {
+  it('should preserve the error of a receiver', () => {
     const { scheduler, queue } = createQueue();
     const { reportedErrors } = captureReportedErrors(scheduler.failure);
     const failure = new Error('receive failed');
@@ -208,19 +208,19 @@ describe('a dispatch cycle whose scheduling fails', () => {
       }
     };
 
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     expect(receive).toThrow(failure);
     expect(reportedErrors).toEqual([scheduler.failure]);
     Hub.current.processAfterBatch(queue);
     expect(Hub.current.queuedCount).toBe(0);
   });
 
-  it('should_throw_the_error_of_a_cycle_that_ran_inline', () => {
+  it('should throw the error of a cycle that ran inline', () => {
     const { reportedErrors } = captureReportedErrors();
     const { scheduler, queue } = createQueue();
     const failure = new Error('work failed');
 
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     scheduler.prepareFailure = (task) => task();
     expect(() =>
       queue.enqueue({
@@ -241,7 +241,7 @@ describe('a dispatch cycle whose scheduling fails', () => {
     expect(Hub.current.queuedCount).toBe(0);
   });
 
-  it('should_continue_with_a_sibling_and_reentrant_work_after_a_deferred_handler_throws', () => {
+  it('should continue with a sibling and reentrant work after a deferred handler throws', () => {
     const { scheduler, queue } = createQueue();
     const sibling = createQueue();
     const failure = new Error('work failed');
@@ -266,7 +266,7 @@ describe('a dispatch cycle whose scheduling fails', () => {
     expect(Hub.current.queuedCount).toBe(0);
   });
 
-  it('should_preserve_work_that_has_not_left_the_queue_when_preparation_throws', () => {
+  it('should preserve work that has not left the queue when preparation throws', () => {
     const { scheduler, queue } = createQueue();
     const failure = new Error('preparation failed');
     const handled: string[] = [];
@@ -285,14 +285,14 @@ describe('a dispatch cycle whose scheduling fails', () => {
     expect(Hub.current.queuedCount).toBe(0);
   });
 
-  it('should_continue_from_the_remaining_work_when_resuming_reads_throws', () => {
+  it('should continue from the remaining work when resuming reads throws', () => {
     const scheduler = new TurnScheduler();
     const reads = new CycleReads();
     const queue = new WorkQueue(scheduler, Hub.current, reads);
     const failure = new Error('resume failed');
     const handled: number[] = [];
 
-    reads.resumeReading = () => {
+    reads.resume = () => {
       throw failure;
     };
 
@@ -304,7 +304,7 @@ describe('a dispatch cycle whose scheduling fails', () => {
     expect(Hub.current.queuedCount).toBe(0);
   });
 
-  it('should_schedule_new_work_after_clearing_a_queue_blocked_on_capacity', () => {
+  it('should schedule new work after clearing a queue blocked on capacity', () => {
     const { scheduler, queue } = createQueue();
     const proceed = vi.fn();
 
@@ -322,7 +322,7 @@ describe('a dispatch cycle whose scheduling fails', () => {
     expect(Hub.current.queuedCount).toBe(0);
   });
 
-  it('should_prepare_the_replacement_when_preparation_clears_the_queue', () => {
+  it('should prepare the replacement when preparation clears the queue', () => {
     const { scheduler, queue } = createQueue();
     const handled: string[] = [];
 
@@ -347,7 +347,7 @@ describe('a dispatch cycle whose scheduling fails', () => {
     expect(Hub.current.queuedCount).toBe(0);
   });
 
-  it('should_resume_once_when_capacity_returns_during_the_turn', () => {
+  it('should resume once when capacity returns during the turn', () => {
     const scheduler = new TurnScheduler();
     const queue = new WorkQueue(scheduler, Hub.current, new CycleReads(), () => queue.resumeDispatch());
     const processTurn = vi.spyOn(queue, 'processTurn');
@@ -361,11 +361,11 @@ describe('a dispatch cycle whose scheduling fails', () => {
     expect(Hub.current.queuedCount).toBe(0);
   });
 
-  it('should_keep_the_next_turn_scheduled_inside_a_cycle_that_ran_inline', () => {
+  it('should keep the next turn scheduled inside a cycle that ran inline', () => {
     const { scheduler, queue } = createQueue();
     const handled: string[] = [];
 
-    scheduler.failsNext = 'defer';
+    scheduler.failsNext = SchedulerOperation.Defer;
     scheduler.prepareFailure = (task) => task();
     expect(() =>
       queue.enqueue({

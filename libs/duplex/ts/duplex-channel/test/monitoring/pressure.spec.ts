@@ -1,11 +1,11 @@
 import { ErrorCode, Role } from '@typeport/duplex-core';
-import { BATCH_RECEIVED } from '@typeport/duplex-local-messaging';
+import { BATCH_RECEIVE_TAG } from '@typeport/duplex-local-messaging';
 import { Relay } from '@typeport/duplex-relay';
 import { MAX_BUFFERED_BYTES } from '@typeport/duplex-strategy';
-import { Snapshots } from '@typeport/duplex-strategy-snapshot';
+import { SnapshotStrategy } from '@typeport/duplex-strategy-snapshot';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { takeLogReader } from '@typeport/duplex-event-log';
+import { LogEventKind, takeLogReader } from '@typeport/duplex-event-log';
 import { getChannelMetrics } from '@typeport/duplex-metrics-channel';
 import { getTransportMetrics } from '@typeport/duplex-metrics-transport';
 import { TurnScheduler } from '../../../duplex-transport/test/support/scheduler.js';
@@ -33,14 +33,14 @@ beforeEach(zeroRandomValues);
 afterEach(restoreMocksAndTimers);
 
 describe.each(CONFIGURATIONS)('pressure: transport=$transport channel=$channel events=$events', (config) => {
-  it('should_expire_only_overdue_snapshots_while_output_is_blocked', () => {
+  it('should expire only overdue snapshots while output is blocked', () => {
     const { transportOptions, channelOptions } = monitoring(config);
     const driver = new MemoryDriver();
     const scheduler = new TurnScheduler();
     const transport = startTransport(driver, { ...transportOptions, scheduler });
     const metrics = getTransportMetrics(transport);
     const limits = { keys: 2, bytes: 160, updateBytes: 80 };
-    const snapshots = new Snapshots(limits);
+    const snapshots = new SnapshotStrategy(limits);
     const tracker = new TrackerChannel(transport, channelOptions);
     const fresh = new Status({ entityId: 2, text: 'fresh' });
 
@@ -48,10 +48,10 @@ describe.each(CONFIGURATIONS)('pressure: transport=$transport channel=$channel e
     deliverTracking(driver, Role.Client, NO_CONNECTION, open());
     scheduler.drainDeferred();
     driver.take();
-    tracker.bindDelivery(Status, Snapshots, { limits, interval: 40, maxAge: 100 });
-    tracker.offerDelivery(new Status({ entityId: 1, text: 'stale' }));
+    tracker.bindDelivery(Status, SnapshotStrategy, { limits, interval: 40, maxAge: 100 });
+    tracker.submitDelivery(new Status({ entityId: 1, text: 'stale' }));
     scheduler.advanceTime(10);
-    tracker.offerDelivery(fresh);
+    tracker.submitDelivery(fresh);
     driver.queuedBytes = MAX_BUFFERED_BYTES;
     vi.spyOn(driver, 'notifiesCapacity', 'get').mockReturnValue(true);
     scheduler.advanceTime(89);
@@ -74,7 +74,7 @@ describe.each(CONFIGURATIONS)('pressure: transport=$transport channel=$channel e
     expect(scheduler.timerCount).toBe(0);
   });
 
-  it('should_pause_until_the_relay_receipt_and_never_replay_rejected_sends', async () => {
+  it('should pause until the relay receipt and never replay rejected sends', async () => {
     const { transportOptions, channelOptions } = monitoring(config, 2);
     const driver = new MemoryDriver();
     const transport = startTransport(driver, transportOptions);
@@ -113,7 +113,7 @@ describe.each(CONFIGURATIONS)('pressure: transport=$transport channel=$channel e
       await settle();
       expect(driver.take()).toEqual([]);
       expect(resume).not.toHaveBeenCalled();
-      relay.port.postMessage(BATCH_RECEIVED);
+      relay.port.postMessage(BATCH_RECEIVE_TAG);
       await resumed;
       expect(resume).toHaveBeenCalledOnce();
       expect(metrics?.read().readPauseActive).toBe(config.transport ? false : undefined);
@@ -125,7 +125,7 @@ describe.each(CONFIGURATIONS)('pressure: transport=$transport channel=$channel e
       driver.disconnect();
       expect(log?.lostEvents).toBe(config.events ? 1 : undefined);
       expect(log?.read().map(({ kind }) => kind)).toEqual(
-        config.events ? ['channelClosed', 'transportError'] : undefined
+        config.events ? [LogEventKind.ChannelClosure, LogEventKind.TransportError] : undefined
       );
     } finally {
       driver.disconnect();

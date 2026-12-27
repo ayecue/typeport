@@ -87,13 +87,10 @@ impl<'a, P: Peer, D: Driver> RequestItemWriter<'a, P, D> {
             }
         }
 
-        self.exchange.store.streams().finish_bulk_items(
-            id,
-            MESSAGE_STREAM,
-            credit,
-            item_count,
-            |_| None,
-        );
+        self.exchange
+            .store
+            .streams()
+            .finish_bulk_items(id, MESSAGE_STREAM, credit, item_count);
 
         if let Err(error) = &result
             && !matches!(error, Error::Invalid(_))

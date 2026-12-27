@@ -5,7 +5,6 @@ use duplex_transport::frame::{MessageSegment, Rejection};
 
 use super::SegmentInput;
 use super::target::FrameTarget;
-use crate::channel::dispatch::DeadlineTimer;
 use crate::channel::output::{RejectionSender, ResponseSender};
 use crate::channel::session::Session;
 use crate::codec::Body;
@@ -78,12 +77,8 @@ impl<'a, P: Peer, D: Driver> SegmentInput<'a, P, D> {
             .exchange
             .store
             .streams()
-            .inbound_stream_target(exchange_id, |type_id| {
-                DeadlineTimer::<D>::compute_deadline::<P>(
-                    self.exchange.transport,
-                    self.exchange.settings,
-                    type_id,
-                )
+            .inbound_stream_target(exchange_id, |id, type_id| {
+                self.exchange.record_activity(id, type_id)
             })?;
 
         Some(FrameTarget {

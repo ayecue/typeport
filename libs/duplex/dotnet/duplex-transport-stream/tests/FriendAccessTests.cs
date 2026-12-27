@@ -6,5 +6,5 @@ public class FriendAccessTests
 {
     [Fact]
     public void should_use_only_public_core_contracts() =>
-        CoreInternals.VerifyReferences(typeof(StreamDriver).Assembly, []);
+        CoreReferenceCheck.VerifyReferences(typeof(StreamDriver).Assembly, []);
 }

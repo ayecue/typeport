@@ -104,6 +104,6 @@ export class BootstrapPorts {
     this.#isSealed = true;
     for (const owner of this.#owners.values()) cleanup.run(() => owner.dispose());
     for (const port of [this.#mainPort, ...this.#channelPorts.values()]) cleanup.run(() => port.close());
-    cleanup.throwIfFailed();
+    cleanup.throwOnFailure();
   }
 }

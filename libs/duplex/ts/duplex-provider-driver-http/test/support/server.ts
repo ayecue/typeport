@@ -1,9 +1,9 @@
 import { onTestFinished } from 'vitest';
 
-import { HttpServer, type Downstream, type HttpOptions } from '../../src/index.js';
+import { HttpServer, Downstream, type HttpOptions } from '../../src/index.js';
 import { serveCalculator } from './calculator.js';
 
-export const DOWNSTREAMS: readonly Downstream[] = ['long-poll', 'events', 'stream'];
+export const DOWNSTREAMS: readonly Downstream[] = [Downstream.LongPoll, Downstream.Events, Downstream.Stream];
 
 export async function startServer(
   downstream: Downstream,

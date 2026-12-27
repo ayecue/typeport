@@ -287,7 +287,7 @@ impl TestPortDriver {
         };
 
         match event {
-            WireEvent::Ack => self.state.handle_batch_received(self),
+            WireEvent::Ack => self.state.handle_batch_receival(self),
             WireEvent::Disconnect(reason) => self.state.handle_peer_disconnect(self, reason),
             WireEvent::Batch(bytes) => self.state.handle_batch(self, || {
                 let callback = self.on_receive.borrow_mut().take();

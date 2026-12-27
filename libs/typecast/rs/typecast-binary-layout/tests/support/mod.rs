@@ -1,7 +1,9 @@
+pub mod plans;
+
 use typecast_binary_layout::{BinaryLayout, Bit, FieldsPlan, TypeContent};
 use typedef_schema::{AdditionTable, Schema};
 
-static ADDITIONS: AdditionTable = AdditionTable::EMPTY;
+pub static ADDITIONS: AdditionTable = AdditionTable::EMPTY;
 
 pub const fn create_bit(unit: usize, mask: u16) -> Bit {
     Bit { unit, mask }

@@ -47,7 +47,7 @@ internal sealed class SecureSession : ISecureSession
         }
         var headerLength =
             MeasureHeader(batch) ?? throw new ArgumentException("no batch", nameof(batch));
-        var signedLength = batch.Length + NoiseLengths.Tag;
+        var signedLength = batch.Length + Noise.TagLength;
         var sealedBatch = new byte[
             signedLength + (security.SignsBatches ? Ed25519.SignatureSize : 0)
         ];
@@ -113,13 +113,13 @@ internal sealed class SecureSession : ISecureSession
 
     private bool TryUnseal(
         HandshakeOutcome outcome,
-        byte[] received,
+        byte[] sealedBatch,
         int headerLength,
         out byte[]? batch
     )
     {
         batch = null;
-        var end = received.Length;
+        var end = sealedBatch.Length;
         if (security.SignsBatches)
         {
             end -= Ed25519.SignatureSize;
@@ -127,23 +127,33 @@ internal sealed class SecureSession : ISecureSession
             {
                 return false;
             }
-            var signed = Bytes.Concat(BatchContext, received.AsSpan(0, end));
-            if (!Ed25519.Verify(received, end, outcome.RemoteIdentity, 0, signed, 0, signed.Length))
+            var signedBytes = Bytes.Concat(BatchContext, sealedBatch.AsSpan(0, end));
+            if (
+                !Ed25519.Verify(
+                    sealedBatch,
+                    end,
+                    outcome.RemoteIdentity,
+                    0,
+                    signedBytes,
+                    0,
+                    signedBytes.Length
+                )
+            )
             {
                 return false;
             }
         }
-        if (end - headerLength < NoiseLengths.Tag)
+        if (end - headerLength < Noise.TagLength)
         {
             return false;
         }
-        var header = received[..headerLength];
-        var plaintext = new byte[end - NoiseLengths.Tag];
+        var header = sealedBatch[..headerLength];
+        var plaintext = new byte[end - Noise.TagLength];
         header.CopyTo(plaintext, 0);
         if (
             !outcome.ReceiveCipher.TryDecrypt(
                 header,
-                new ArraySegment<byte>(received, headerLength, end - headerLength),
+                new ArraySegment<byte>(sealedBatch, headerLength, end - headerLength),
                 plaintext,
                 headerLength
             )
@@ -157,7 +167,7 @@ internal sealed class SecureSession : ISecureSession
 
     private KeyPair CreateKey()
     {
-        var secret = new byte[NoiseLengths.Key];
+        var secret = new byte[Noise.KeyLength];
         security.FillRandomBytes(secret);
         return new KeyPair(secret);
     }

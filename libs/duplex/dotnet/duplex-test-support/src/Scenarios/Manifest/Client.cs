@@ -1,6 +1,6 @@
 namespace Typeport.Duplex.TestSupport;
 
-internal static class ClientScenarios
+internal static class ClientScenarioCatalog
 {
     public static readonly string[] Names =
     [

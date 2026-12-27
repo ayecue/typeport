@@ -4,7 +4,7 @@ import { Backlog } from '../src/session/backlog.js';
 import { collect } from './support/session.js';
 
 describe('Backlog', () => {
-  it('should_retain_batches_until_client_acknowledgement', () => {
+  it('should retain batches until client acknowledgement', () => {
     const backlog = new Backlog(1024);
 
     for (const byte of [1, 2, 3]) expect(backlog.push(Uint8Array.of(byte))).toBe(true);
@@ -18,7 +18,7 @@ describe('Backlog', () => {
     expect(collect(backlog, 3n)).toEqual([]);
   });
 
-  it('should_track_outstanding_bytes_until_handoff_and_retained_bytes_until_ack', () => {
+  it('should track outstanding bytes until handoff and retained bytes until ack', () => {
     const backlog = new Backlog(10);
 
     backlog.push(Uint8Array.of(1, 2, 3));
@@ -32,7 +32,7 @@ describe('Backlog', () => {
     expect(backlog.capacity).toEqual({ available: 8, limit: 8 });
   });
 
-  it('should_accept_exact_capacity_without_retaining_rejected_batches', () => {
+  it('should accept exact capacity without retaining rejected batches', () => {
     const backlog = new Backlog(300);
 
     backlog.push(new Uint8Array(20));
@@ -46,7 +46,7 @@ describe('Backlog', () => {
     expect(backlog.push(Uint8Array.of(1))).toBe(false);
   });
 
-  it('should_stop_before_sequence_number_reuse', () => {
+  it('should stop before sequence number reuse', () => {
     const MAX_SEQUENCE = 0xffff_ffff_ffff_ffffn;
     const backlog = new Backlog(64, MAX_SEQUENCE - 1n);
 
@@ -57,7 +57,7 @@ describe('Backlog', () => {
     expect(backlog.push(Uint8Array.of(43))).toBe(false);
   });
 
-  it('should_match_a_batch_queue_across_operation_orders', () => {
+  it('should match a batch queue across operation orders', () => {
     const backlog = new Backlog(2048);
     const queue: [bigint, number[]][] = [];
     let state = 1;

@@ -5,7 +5,7 @@ use typecast_binary_layout_ts::{ENCODE_ERROR, ENCODE_FAILURE};
 use typecast_binary_ts::{READER_TYPE, TYPECAST_BINARY, WRITER_TYPE};
 use typedef_ts::{
     BODY_SYMBOL, FIELD_METADATA_SYMBOL, MEMBER_METADATA_SYMBOL, PATTERN_SYMBOL, RuntimeSymbol,
-    TAG_SYMBOL, TYPEDEF_CORE, Ts,
+    TAG_SYMBOL, TYPEDEF_CORE, Ts, VALUE_KIND_SYMBOL,
 };
 
 use super::{
@@ -22,6 +22,7 @@ pub(crate) const STREAM_RESPONSE: RuntimeSymbol =
 pub(crate) const STREAM_EXCHANGE: RuntimeSymbol =
     RuntimeSymbol::new_type_only(CORE, "StreamExchange");
 pub(crate) const CAPABILITIES: RuntimeSymbol = RuntimeSymbol::new_value(CORE, "Capabilities");
+pub(crate) const SECURITY_LEVEL: RuntimeSymbol = RuntimeSymbol::new_value(CORE, "SecurityLevel");
 pub(crate) const HANDSHAKE_PAYLOAD_DESCRIPTOR: RuntimeSymbol =
     RuntimeSymbol::new_type_only(CORE, "HandshakePayloadDescriptor");
 pub(crate) const ROUTER: RuntimeSymbol = RuntimeSymbol::new_value(CHANNEL, "Router");
@@ -57,6 +58,7 @@ const IMPORT_ORDER: &[RuntimeSymbol] = &[
     STREAM_RESPONSE,
     STREAM_EXCHANGE,
     CAPABILITIES,
+    SECURITY_LEVEL,
     HANDSHAKE_PAYLOAD_DESCRIPTOR,
     ROUTER,
     TRANSPORT,
@@ -80,6 +82,7 @@ const IMPORT_ORDER: &[RuntimeSymbol] = &[
     RuntimeSymbol::new_value(TYPECAST_BINARY, ENCODE_ERROR),
     RuntimeSymbol::new_value(TYPECAST_BINARY, ENCODE_FAILURE),
     PATTERN_SYMBOL,
+    VALUE_KIND_SYMBOL,
     TAG_SYMBOL,
     BODY_SYMBOL,
     FIELD_METADATA_SYMBOL,
@@ -145,8 +148,8 @@ impl Module<'_> {
         });
         if self.declares_types() {
             runtimes.extend([
-                (TYPECAST_BINARY, TYPECAST_BINARY),
-                (TYPEDEF_CORE, TYPEDEF_CORE),
+                (TYPECAST_BINARY, self.typecast_binary),
+                (TYPEDEF_CORE, self.typedef_core),
             ]);
         }
 

@@ -1,13 +1,14 @@
 use duplex_client_driver_websocket::ClientWebSocket;
 use duplex_provider_driver_websocket::ProviderWebSocket;
-use duplex_transport::{Mixed, Transport, TransportOptions};
+use duplex_transport::{ClientProviderPair, Transport, TransportOptions};
 use duplex_transport_websocket::{MessageLimits, WebSocketConnection, WebSocketDriver};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::protocol::Role;
 
 const PIPE_BYTES: usize = 1024;
 
-pub type MixedTransport = Transport<WebSocketDriver<Mixed<ClientWebSocket, ProviderWebSocket>>>;
+pub type MixedTransport =
+    Transport<WebSocketDriver<ClientProviderPair<ClientWebSocket, ProviderWebSocket>>>;
 
 pub struct PairFixture;
 
@@ -28,7 +29,7 @@ impl PairFixture {
 
         WebSocketConnection::from_stream(socket, limits)
             .prepare(
-                Mixed::new(ClientWebSocket, ProviderWebSocket),
+                ClientProviderPair::new(ClientWebSocket, ProviderWebSocket),
                 TransportOptions::default(),
             )
             .start()

@@ -1,3 +1,4 @@
+import { LogLevel, LogEventKind } from '@typeport/duplex-event-log';
 import { Relay } from '@typeport/duplex-relay';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ChannelError } from '@typeport/duplex-transport';
@@ -37,7 +38,7 @@ import * as offeredPage from './support/offered-echo.provider.generated.js';
 import * as offeredWorker from './support/offered-echo.client.generated.js';
 
 describe('WorkerHost', () => {
-  it('should_acknowledge_each_batch_once_after_port_reuse', async () => {
+  it('should acknowledge each batch once after port reuse', async () => {
     const { port1, port2 } = new MessageChannel();
 
     onTestFinished(() => {
@@ -75,7 +76,7 @@ describe('WorkerHost', () => {
       });
     });
 
-    replacement.pauseReading();
+    replacement.pause();
 
     const reply = client.send(new Shout({ text: 'paused' }));
 
@@ -92,7 +93,7 @@ describe('WorkerHost', () => {
 
     const earlyReceipts = await paused;
 
-    replacement.resumeReading();
+    replacement.resume();
     await expect(reply).resolves.toBe('paused');
     await remote.drain();
     expect(earlyReceipts).toBe(0);
@@ -100,7 +101,7 @@ describe('WorkerHost', () => {
     expect(original.endReason).toBe(ErrorCode.ConnectionLoss);
   });
 
-  it.each(['unused', 'closed'])('should_keep_sibling_channels_active_when_the_relay_port_is_%s', async (state) => {
+  it.each(['unused', 'closed'])('should keep sibling channels active when the relay port is %s', async (state) => {
     const worker = createFakeWorker();
     const { port1, port2 } = new MessageChannel();
     const main = startTransport(createDriver(port2));
@@ -135,7 +136,7 @@ describe('WorkerHost', () => {
     await expect(channel.send(new Shout({ text: 'next' }))).resolves.toBe('next');
   });
 
-  it('should_connect_to_the_worker_messages_pending_reply_until_it_listens', async () => {
+  it('should connect to the worker messages pending reply until it listens', async () => {
     const worker = createFakeWorker();
     const { echo } = createEchoHost(worker).channels;
     const reply = echo.send(new Shout({ text: 'hi' }));
@@ -148,7 +149,7 @@ describe('WorkerHost', () => {
     expect(echo.connection).toBeDefined();
   });
 
-  it('should_offer_a_channel_the_worker_connects_to', async () => {
+  it('should offer a channel the worker connects to', async () => {
     const worker = createFakeWorker();
     const host = createHost(worker, {
       echo: (transport) => new offeredPage.PageChannel(transport, NO_CHECKS)
@@ -162,7 +163,7 @@ describe('WorkerHost', () => {
     await expect(reply).resolves.toBe('hi');
   });
 
-  it('should_relay_a_channel_of_another_transport_to_the_worker_over_a_port_of_its_own', async () => {
+  it('should relay a channel of another transport to the worker over a port of its own', async () => {
     const worker = createFakeWorker();
     const { port1, port2 } = new MessageChannel();
     const remote = new PageChannel(startTransport(createDriver(port1)), NO_CHECKS);
@@ -191,7 +192,7 @@ describe('WorkerHost', () => {
     expect(worker.postedMessages[0]).toEqual(Uint32Array.of(Echo.channelId));
   });
 
-  it('should_open_a_channel_on_a_port_another_worker_opened_the_other_worker_listening_for_it', async () => {
+  it('should open a channel on a port another worker opened the other worker listening for it', async () => {
     const server = createFakeWorker();
     const serverHost = createHost(server, {});
     const scopes: WorkerScope[] = [];
@@ -216,7 +217,7 @@ describe('WorkerHost', () => {
     expect(scopes).toHaveLength(2);
   });
 
-  it('should_close_a_relayed_channel_for_its_remote_when_the_worker_fails', async () => {
+  it('should close a relayed channel for its remote when the worker fails', async () => {
     const worker = createFakeWorker();
     const { port1, port2 } = new MessageChannel();
     const remote = new PageChannel(startTransport(createDriver(port1)), NO_CHECKS);
@@ -242,7 +243,7 @@ describe('WorkerHost', () => {
     await expect(remote.closeEvent).resolves.toBe(ErrorCode.Panic);
   });
 
-  it('should_close_the_channels_when_the_worker_throws', async () => {
+  it('should close the channels when the worker throws', async () => {
     const worker = createFakeWorker();
     const host = createEchoHost(worker);
     const reply = host.channels.echo.send(new Shout({ text: 'hi' }));
@@ -254,7 +255,7 @@ describe('WorkerHost', () => {
     expect(worker.listenerCount).toBe(0);
   });
 
-  it('should_fail_a_request_the_worker_does_not_route', async () => {
+  it('should fail a request the worker does not route', async () => {
     const worker = createFakeWorker();
     const { echo } = createEchoHost(worker).channels;
 
@@ -265,7 +266,7 @@ describe('WorkerHost', () => {
     await expect(reply).rejects.toEqual(ChannelError.reject(ErrorCode.UnhandledMessage));
   });
 
-  it('should_close_a_channel_the_worker_closed', async () => {
+  it('should close a channel the worker closed', async () => {
     const worker = createFakeWorker();
     const { echo } = createEchoHost(worker).channels;
     const workerChannel = new WorkerChannel((await acceptScope(worker.scope)).transport, NO_CHECKS);
@@ -275,7 +276,7 @@ describe('WorkerHost', () => {
     await expect(echo.closeEvent).resolves.toBe(ErrorCode.Panic);
   });
 
-  it('should_terminate_the_worker_and_close_its_channels', async () => {
+  it('should terminate the worker and close its channels', async () => {
     const worker = createFakeWorker();
     const host = createEchoHost(worker);
     const { echo } = host.channels;
@@ -299,7 +300,7 @@ describe('WorkerHost', () => {
     expect([...(parseFrames(receivedBatches.at(-1)!).at(-1)?.payload ?? [])]).toEqual([ErrorCode.ClosedChannel]);
   });
 
-  it('should_hand_the_worker_a_port_of_its_own_apart_from_what_else_is_posted_to_it', async () => {
+  it('should hand the worker a port of its own apart from what else is posted to it', async () => {
     const worker = createFakeWorker();
     const { echo } = createEchoHost(worker).channels;
 
@@ -312,7 +313,7 @@ describe('WorkerHost', () => {
     expect(worker.postedMessages[0]).toEqual(new Uint32Array());
   });
 
-  it('should_type_its_channels_by_their_factory', () => {
+  it('should type its channels by their factory', () => {
     const host = createEchoHost(createFakeWorker());
 
     onTestFinished(() => host.close());
@@ -323,7 +324,7 @@ describe('WorkerHost', () => {
     expect(echoes).toBeUndefined();
   });
 
-  it('should_reject_routers_that_do_not_fit_their_channel', () => {
+  it('should reject routers that do not fit their channel', () => {
     const worker = createFakeWorker();
     const declare = () =>
       createHost(worker, {
@@ -334,7 +335,7 @@ describe('WorkerHost', () => {
     expect(declare).toBeTypeOf('function');
   });
 
-  it('should_close_created_channels_and_relays_and_detach_listeners_when_a_factory_throws', async () => {
+  it('should close created channels and relays and detach listeners when a factory throws', async () => {
     const worker = createFakeWorker();
     const { port1, port2 } = new MessageChannel();
     const remoteTransport = startTransport(createDriver(port2));
@@ -372,7 +373,7 @@ describe('WorkerHost', () => {
     recovered.port.close();
   });
 
-  it('should_validate_port_declarations_before_posting_to_the_worker', () => {
+  it('should validate port declarations before posting to the worker', () => {
     const worker = createFakeWorker();
     const { port1, port2 } = new MessageChannel();
     const other = new MessageChannel();
@@ -398,7 +399,7 @@ describe('WorkerHost', () => {
     expect(worker.listenerCount).toBe(0);
   });
 
-  it('should_release_transferred_ports_when_scope_configuration_fails', async () => {
+  it('should release transferred ports when scope configuration fails', async () => {
     const worker = createFakeWorker();
     const { port1, port2 } = new MessageChannel();
     const remote = startTransport(createDriver(port1));
@@ -423,13 +424,16 @@ describe('WorkerHost', () => {
     });
   });
 
-  it('should_enable_independent_monitoring_handles_via_host_and_scope_options', async () => {
+  it('should enable independent monitoring handles via host and scope options', async () => {
     const worker = createFakeWorker();
     const host = createHost(
       worker,
       { echo: (transport) => new PageChannel(transport, NO_CHECKS) },
       {
-        transport: { metrics: collectTransportMetrics, logging: createEventLog({ level: 'information', capacity: 16 }) }
+        transport: {
+          metrics: collectTransportMetrics,
+          logger: createEventLog({ level: LogLevel.Information, capacity: 16 })
+        }
       }
     );
 
@@ -437,7 +441,7 @@ describe('WorkerHost', () => {
 
     const scopeOptions = {
       metrics: collectTransportMetrics,
-      logging: createEventLog({ level: 'information', capacity: 16 })
+      logger: createEventLog({ level: LogLevel.Information, capacity: 16 })
     };
     const scope = await acceptScope(worker.scope, scopeOptions);
     const workerChannel = new WorkerChannel(scope.transport, {
@@ -455,11 +459,11 @@ describe('WorkerHost', () => {
     expect(hostMetrics.recordsSubmitted).toBeGreaterThan(0);
     expect(scopeMetrics.recordsSubmitted).toBeGreaterThan(0);
     expect(getChannelMetrics(workerChannel)!.read().sessionsStarted).toBe(1);
-    expect(hostLog.read(16).some((event) => event.kind === 'sessionActivated')).toBe(true);
-    expect(scopeLog.read(16).some((event) => event.kind === 'sessionActivated')).toBe(true);
+    expect(hostLog.read(16).some((event) => event.kind === LogEventKind.SessionActivation)).toBe(true);
+    expect(scopeLog.read(16).some((event) => event.kind === LogEventKind.SessionActivation)).toBe(true);
   });
 
-  it('should_create_independent_monitoring_handles_per_accepted_listener_scope', async () => {
+  it('should create independent monitoring handles per accepted listener scope', async () => {
     const server = createFakeWorker();
     const serverHost = createHost(server, {});
     const scopes: WorkerScope[] = [];
@@ -469,7 +473,10 @@ describe('WorkerHost', () => {
         claimAll(ports, () => {
           factoryCalls++;
 
-          return { metrics: collectTransportMetrics, logging: createEventLog({ level: 'information', capacity: 8 }) };
+          return {
+            metrics: collectTransportMetrics,
+            logger: createEventLog({ level: LogLevel.Information, capacity: 8 })
+          };
         }),
       handleScope: (scope) => {
         new WorkerChannel(scope.transport, NO_CHECKS).use(new Echoer());

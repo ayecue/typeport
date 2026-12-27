@@ -83,7 +83,7 @@ impl MinorHistory {
     pub const FILES: &[&str] = &["model.schema", ".history/1.data", ".history/1.notes"];
 
     pub fn find_folder() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/minors")
+        Path::new(env!("TYPEPORT_TESTS")).join("typecast/fixtures/minors")
     }
 
     pub fn record(root: &Path) -> PathBuf {

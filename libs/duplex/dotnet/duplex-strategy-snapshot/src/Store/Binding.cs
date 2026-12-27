@@ -20,11 +20,11 @@ internal sealed class Binding
     public LinkedListNode<Slot>? FindSlot(uint key) =>
         Slots.TryGetValue(key, out var node) ? node : null;
 
-    public Update Describe(IOffer offer, Slot? slot) =>
+    public Update Describe(IDeliverySubmission submission, Slot? slot) =>
         new Update(
-            offer.Key,
-            offer.Bytes,
-            offer.Now,
+            submission.Key,
+            submission.Bytes,
+            submission.Now,
             Options.Interval,
             Options.MaxAge,
             Deadline,
@@ -42,7 +42,7 @@ internal sealed class Binding
             && proposal.Deadline <= Deadline;
     }
 
-    public bool HasRoom(Slot? slot, int bytes)
+    public bool FitsLimits(Slot? slot, int bytes)
     {
         var limits = Options.Limits;
         return bytes <= limits.UpdateBytes

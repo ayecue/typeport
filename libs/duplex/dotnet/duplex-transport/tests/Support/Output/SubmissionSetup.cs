@@ -56,13 +56,13 @@ internal sealed class SubmissionSetup : IDriver, IRecordCapacity, IWriteNotifica
         Assert.Null(peer.Session.EndReason);
     }
 
-    public SelectionStrategy OfferDelivery()
+    public SelectionStrategy SubmitDelivery()
     {
         var strategy = new SelectionStrategy();
         var message = new MessageType("Position", 0, 0, Role.Client, 100, null);
         Writer.Register(strategy);
         Writer.Bind<SelectionStrategy, int>(Route, message, 100, () => true);
-        Writer.OfferDelivery(Writer.GetBinding(Route, message), message, 1, [0, 1, 1]);
+        Writer.SubmitDelivery(Writer.GetBinding(Route, message), message, 1, [0, 1, 1]);
         return strategy;
     }
 

@@ -111,7 +111,7 @@ impl<M: DownstreamMode> Server<M> {
 
                 last_batch = last_sequence;
                 client.record_handoff(last_batch);
-            } else if client.should_release_stream(last_batch)
+            } else if client.should_end_stream(last_batch)
                 || client.backlog().is_overloaded()
                 || sender
                     .send(Bytes::from_static(format.heartbeat))

@@ -1,14 +1,18 @@
 pub(crate) mod imports;
 mod protocol;
 
+#[cfg(test)]
+#[path = "tests/mod.rs"]
+mod tests;
+
 use std::fmt::{self, Display, Formatter};
 
 use duplex_protocol::{Definition, MigrationPlan, Plan, Role, Status};
 use oxc_allocator::Allocator;
 use typecast_binary_layout_ts::{BinaryCodec, BinaryStatementBuilder};
-use typecast_binary_ts::Binary;
+use typecast_binary_ts::{Binary, TYPECAST_BINARY};
 use typedef_schema::MinorVersionTable;
-use typedef_ts::{Ts, TsDeclarationBuilder, TsImportTable};
+use typedef_ts::{TYPEDEF_CORE, Ts, TsDeclarationBuilder, TsImportTable};
 
 use crate::declaration::{MigrationClass, RoleDeclarationBuilder};
 
@@ -41,12 +45,18 @@ pub struct Module<'a> {
     channel: &'a str,
     client: &'a str,
     provider: &'a str,
+    typecast_binary: &'a str,
+    typedef_core: &'a str,
     migration: Option<Migration<'a>>,
     imports: Option<&'a TsImportTable>,
 }
 
 impl<'a> Module<'a> {
     /// `source` is the generated-code header's source, such as `calculator 1.1 for the provider (calculator)`.
+    ///
+    /// # Panics
+    /// The latest minor must declare an available protocol with compatible import minors
+    /// and a supported binary encoding revision.
     #[must_use]
     pub fn generate_role(
         major: MinorVersionTable<'a, Definition>,
@@ -86,11 +96,15 @@ impl<'a> Module<'a> {
             channel: CHANNEL,
             client: CLIENT,
             provider: PROVIDER,
+            typecast_binary: TYPECAST_BINARY,
+            typedef_core: TYPEDEF_CORE,
             migration: None,
             imports: None,
         }
     }
 
+    /// # Panics
+    /// The majors must be consecutive, use supported encoding revisions and allow a migration plan.
     #[must_use]
     pub fn generate_migration(
         older_versions: MinorVersionTable<'a, Definition>,
@@ -160,6 +174,20 @@ impl<'a> Module<'a> {
     #[must_use]
     pub fn with_provider(mut self, provider: &'a str) -> Self {
         self.provider = provider;
+
+        self
+    }
+
+    #[must_use]
+    pub fn with_typecast_binary(mut self, specifier: &'a str) -> Self {
+        self.typecast_binary = specifier;
+
+        self
+    }
+
+    #[must_use]
+    pub fn with_typedef_core(mut self, specifier: &'a str) -> Self {
+        self.typedef_core = specifier;
 
         self
     }

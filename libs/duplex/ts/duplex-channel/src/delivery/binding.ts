@@ -44,7 +44,7 @@ export class DeliveryBinding {
       connection: this.#connection.activeId!,
       maxMessage: this.#settings.maxMessage,
       bind: (type, strategy, options) => this.bind(type, strategy, options, session),
-      offer: (message) => this.offer(message, session),
+      submit: (message) => this.submit(message, session),
       invalidate: (type, key) => this.invalidate(type, key, session),
       flush: () => this.flush(session)
     };
@@ -60,7 +60,7 @@ export class DeliveryBinding {
     this.#route.require(session);
   }
 
-  offer(message: AnyMessage, session = this.#connection.session): DeliveryStatus {
+  submit(message: AnyMessage, session = this.#connection.session): DeliveryStatus {
     if (!session) throw ChannelError.createUnavailable();
 
     const type = message.constructor as IMessage;
@@ -96,7 +96,7 @@ export class DeliveryBinding {
     this.#route.require(session, type);
 
     try {
-      return this.#delivery.offerDelivery(route, id, key, frame);
+      return this.#delivery.submitDelivery(route, id, key, frame);
     } catch (error) {
       if (ChannelError.isOverloadRejection(error)) this.#metrics?.recordOverloadReturn();
       throw error;

@@ -29,3 +29,7 @@ impl LocalRuntime {
         });
     }
 }
+
+#[cfg(all(test, feature = "tokio"))]
+#[path = "tests/local.rs"]
+mod tests;

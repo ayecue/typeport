@@ -6,16 +6,16 @@ using Typeport.Duplex.TestSupport.Tracking.Provider;
 
 namespace Typeport.Duplex.Tests.Pressure;
 
-public abstract class ControlSetup
+internal sealed class ControlSetup
 {
-    private protected const long Full = 1 << 24;
-    private protected readonly ControlledDriver driver = new();
+    internal const long Full = 1 << 24;
+    internal readonly ControlledDriver driver = new();
     private readonly TestFrames.Reader reader = new();
-    private protected readonly Transport transport;
-    private protected readonly CalculatorChannel calculator;
-    private protected long now;
+    internal readonly Transport transport;
+    internal readonly CalculatorChannel calculator;
+    internal long now;
 
-    private protected ControlSetup()
+    internal ControlSetup()
     {
         transport = new Transport(new Hub(() => now), driver);
         calculator = new CalculatorChannel(
@@ -45,7 +45,7 @@ public abstract class ControlSetup
         driver.QueuedBytes = 0;
     }
 
-    private protected void Receive(Control control) =>
+    internal void Receive(Control control) =>
         transport.Receive(
             TestFrames.Encode(
                 Calculation.Definition.ChannelId,
@@ -55,14 +55,14 @@ public abstract class ControlSetup
             )
         );
 
-    private protected void CheckControl(string prefix)
+    internal void CheckControl(string prefix)
     {
         Assert.StartsWith(prefix, Assert.Single(ReadFrames()));
         Assert.True(transport.Writer.IsWaitingForCapacity);
         CheckRejection();
     }
 
-    private protected void CheckRejection()
+    internal void CheckRejection()
     {
         transport.ResumeWrites();
         Assert.StartsWith("Failure(id 40,", Assert.Single(ReadFrames()));
@@ -70,7 +70,7 @@ public abstract class ControlSetup
         Assert.Equal(1, driver.NotificationRequests);
     }
 
-    private protected string[] ReadFrames()
+    internal string[] ReadFrames()
     {
         transport.Hub.RunReadyWork();
         var frames = driver

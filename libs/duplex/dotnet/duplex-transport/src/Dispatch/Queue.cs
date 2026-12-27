@@ -14,7 +14,7 @@ internal sealed class TransportWork
     private IDisposable? wait;
     private long revision;
     private bool waiting;
-    private bool recheckCapacity;
+    private bool requiresCapacityCheck;
     private readonly ReadPressure pressure;
     private bool isAwaitingTurn;
 
@@ -39,7 +39,7 @@ internal sealed class TransportWork
 
     public int ReadyCount => work.Count;
 
-    public bool HasWork() => work.Count > 0 && (!waiting || recheckCapacity);
+    public bool HasWork() => work.Count > 0 && (!waiting || requiresCapacityCheck);
 
     public void Clear()
     {
@@ -159,7 +159,7 @@ internal sealed class TransportWork
     {
         // The driver can deliver more input before returning the registration.
         waiting = true;
-        recheckCapacity = false;
+        requiresCapacityCheck = false;
         if (wait != null)
             return;
         work.Compact();
@@ -205,7 +205,7 @@ internal sealed class TransportWork
 
     private void RequestTurn()
     {
-        recheckCapacity = waiting;
+        requiresCapacityCheck = waiting;
         if (isAwaitingTurn || work.Count == 0)
             return;
         isAwaitingTurn = true;
@@ -220,7 +220,7 @@ internal sealed class TransportWork
 
     public void Enqueue(DispatchEntry entry) => work.Enqueue(entry);
 
-    public void ScheduleReleased()
+    public void ScheduleRelease()
     {
         work.Compact();
         Schedule();

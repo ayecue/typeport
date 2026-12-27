@@ -7,7 +7,7 @@ namespace Typeport.Typedef.Core.Tests;
 public class DeclarationTests
 {
     [Fact]
-    public void ShouldGiveAStructTagValueAsADictionaryOfItsFields()
+    public void should_give_a_struct_tag_value_as_a_dictionary_of_its_fields()
     {
         var tag = Typedef.Core.Tags.Tag.Find(LineLimits.StructType.Fields[0].Tags, "scale");
 
@@ -18,7 +18,7 @@ public class DeclarationTests
     }
 
     [Fact]
-    public void ShouldDefaultListsAndRecordsToTheirLiterals()
+    public void should_default_lists_and_records_to_their_literals()
     {
         var settings = new Settings();
 
@@ -32,7 +32,7 @@ public class DeclarationTests
     }
 
     [Fact]
-    public void ShouldUseGivenListsAndRecords()
+    public void should_use_given_lists_and_records()
     {
         var settings = new Settings(extensions: [], levels: new Dictionary<Level, Signal>());
 
@@ -41,7 +41,7 @@ public class DeclarationTests
     }
 
     [Fact]
-    public void ShouldPassTheFieldsAStructExtendsToItsBase()
+    public void should_pass_the_fields_a_struct_extends_to_its_base()
     {
         var program = new GameProgram("backup");
         var programWithDelay = new ScheduledProgram("backup", ["-v"], "guest", 5);
@@ -57,7 +57,7 @@ public class DeclarationTests
     }
 
     [Fact]
-    public void ShouldApplyOnlyTheChangesOfAnOverlay()
+    public void should_apply_only_the_changes_of_an_overlay()
     {
         var overlay = new SettingsOverlay(
             greeting: "hi",
@@ -83,7 +83,7 @@ public class DeclarationTests
     }
 
     [Fact]
-    public void ShouldClearANullableStructAnOverlaySetsToNull()
+    public void should_clear_a_nullable_struct_an_overlay_sets_to_null()
     {
         var original = new SettingsOverlay(lineLimits: new LineLimitsOverlay()).Apply(
             new Settings()

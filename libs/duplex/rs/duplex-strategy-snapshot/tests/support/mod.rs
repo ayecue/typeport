@@ -1,2 +1,2 @@
-pub mod admission;
 pub mod fixture;
+pub mod store;

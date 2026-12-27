@@ -61,14 +61,8 @@ impl Storage {
         self.frames.clear();
         self.bytes = 0;
     }
-
-    pub(in crate::output::delivery) fn advance_ordered_end(&mut self, route: Route, size: u64) {
-        for frame in self.frames.values_mut() {
-            if frame.route == route
-                && let Some(end) = &mut frame.ordered_end
-            {
-                *end += size;
-            }
-        }
-    }
 }
+
+#[cfg(test)]
+#[path = "tests/index.rs"]
+mod tests;

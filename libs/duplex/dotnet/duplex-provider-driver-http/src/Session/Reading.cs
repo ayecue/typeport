@@ -16,7 +16,10 @@ internal sealed partial class Connection
     {
         lock (sync)
         {
-            paused = value;
+            if (value)
+                state |= State.IsPaused;
+            else
+                state &= ~State.IsPaused;
             Signal();
         }
     }
@@ -32,13 +35,14 @@ internal sealed partial class Connection
             return true;
         lock (sync)
         {
-            if (posting || closed)
+            if ((state & (State.IsPosting | State.IsClosed)) != 0)
                 return false;
-            posting = true;
+            state |= State.IsPosting;
             Signal();
         }
         try
         {
+            const State readBlockers = State.IsPaused | State.IsClosed;
             var end = body.Offset + body.Count;
             for (var offset = body.Offset; offset < end; )
             {
@@ -49,7 +53,10 @@ internal sealed partial class Connection
                     token.ThrowIfCancellationRequested();
                     Task? wait;
                     lock (sync)
-                        wait = paused && !closed ? WaitAsync(Timeout.Infinite, token) : null;
+                        wait =
+                            (state & readBlockers) == State.IsPaused
+                                ? WaitAsync(Timeout.Infinite, token)
+                                : null;
                     if (wait != null)
                         await wait.ConfigureAwait(false);
                     await RunAsync(
@@ -59,7 +66,7 @@ internal sealed partial class Connection
                                 IDriverReceiver? target;
                                 lock (sync)
                                 {
-                                    if (paused || closed)
+                                    if ((state & readBlockers) != 0)
                                         return;
                                     target = receiver;
                                 }
@@ -79,7 +86,7 @@ internal sealed partial class Connection
         {
             lock (sync)
             {
-                posting = false;
+                state &= ~State.IsPosting;
                 Signal();
             }
         }
@@ -92,10 +99,10 @@ internal sealed partial class Connection
         bool reportOnHub = false
     )
     {
-        var done = new TaskCompletionSource<bool>(
+        var completionSource = new TaskCompletionSource<bool>(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
-        using var cancel = token.Register(() => done.TrySetCanceled());
+        using var cancel = token.Register(() => completionSource.TrySetCanceled());
         if (
             !hub.Post(() =>
             {
@@ -107,16 +114,16 @@ internal sealed partial class Connection
                 }
                 catch (Exception error) when (!reportOnHub)
                 {
-                    done.TrySetException(error);
+                    completionSource.TrySetException(error);
                 }
                 finally
                 {
                     // Application callback failures propagate on the hub without invalidating the HTTP session.
-                    done.TrySetResult(true);
+                    completionSource.TrySetResult(true);
                 }
             })
         )
             throw new OperationCanceledException();
-        await done.Task.ConfigureAwait(false);
+        await completionSource.Task.ConfigureAwait(false);
     }
 }

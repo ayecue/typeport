@@ -3,7 +3,7 @@ use std::rc::Rc;
 use duplex_channel::endpoint::{AckControl, SessionProposal};
 use duplex_core::{ErrorCode, Protocol};
 
-use super::{Candidate, EncodedRefusal, HandshakeCodec, OpenOutcome};
+use super::{Candidate, EncodedRefusal, HandshakeCodec, HandshakeOutcome};
 
 /// An encoded `Ack` and the session it announces. A commit that waits for capacity reuses both.
 pub(crate) struct Acknowledgment {
@@ -12,13 +12,13 @@ pub(crate) struct Acknowledgment {
 }
 
 pub(crate) enum Acceptance<Pr: Protocol> {
-    Decision(Candidate, OpenOutcome<Pr>),
+    Decision(Candidate, HandshakeOutcome<Pr>),
     Reply(Acknowledgment),
 }
 
 impl<Pr: Protocol> Acceptance<Pr> {
     pub(crate) fn encode_outcome(
-        outcome: OpenOutcome<Pr>,
+        outcome: HandshakeOutcome<Pr>,
         codec: &HandshakeCodec<Pr>,
     ) -> Result<Vec<u8>, EncodedRefusal> {
         match outcome {

@@ -14,24 +14,30 @@ export interface Update {
   readonly previous: PendingUpdate | undefined;
 }
 
-export type Proposal =
-  | { readonly kind: 'insert'; readonly deadline: number; readonly expires: number }
-  | { readonly kind: 'replace'; readonly handle: symbol; readonly expires: number }
-  | { readonly kind: 'refuse' };
+export enum ProposalKind {
+  Insert,
+  Replace,
+  Refuse
+}
 
-export type StorableProposal = Exclude<Proposal, { readonly kind: 'refuse' }>;
+export type Proposal =
+  | { readonly kind: ProposalKind.Insert; readonly deadline: number; readonly expires: number }
+  | { readonly kind: ProposalKind.Replace; readonly handle: symbol; readonly expires: number }
+  | { readonly kind: ProposalKind.Refuse };
+
+export type StorableProposal = Exclude<Proposal, { readonly kind: ProposalKind.Refuse }>;
 
 export type DeliveryPolicy = (update: Update) => Proposal;
 
-/** The default policy: a pending key keeps its position and deadline and takes the newest value. */
+/** The default policy: a pending key retains its position and deadline and takes the newest value. */
 const SnapshotPolicy = {
   propose(this: void, { now, maxAge, interval, deadline, previous }: Update): Proposal {
     const expires = now + maxAge;
 
-    if (previous) return { kind: 'replace', handle: previous.handle, expires };
+    if (previous) return { kind: ProposalKind.Replace, handle: previous.handle, expires };
 
     return {
-      kind: 'insert',
+      kind: ProposalKind.Insert,
       deadline: interval === undefined ? deadline : Math.min(deadline, now + interval),
       expires
     };

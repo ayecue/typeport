@@ -2,9 +2,9 @@ use duplex_core::ConnectionId;
 use typecast_binary::{BinaryReader, BinaryWriter};
 use typedef_core::Fixed32;
 
+use crate::codec::{AckCodec, CloseCodec, OpenCodec, RefuseCodec};
 use crate::definition::{Ack, Close, ErrorCode, FrameKind, Open, Refuse, Version};
 use crate::error::{DecodeFailure, Error};
-use crate::wire::{AckCodec, CloseCodec, OpenCodec, RefuseCodec};
 
 const ERR_NO_CONTROL: DecodeFailure = DecodeFailure::MessageAsControl;
 const ERR_NO_CONNECTION: DecodeFailure = DecodeFailure::EmptyConnection;

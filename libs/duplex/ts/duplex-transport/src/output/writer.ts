@@ -15,7 +15,7 @@ import { NO_LIMIT, type FrameEncoder } from '../frame/encoder.js';
 import type { Route } from '../frame/route.js';
 import type { Hub } from '../hub/runtime.js';
 import type { TransportObserver } from '../monitoring/transport.js';
-import type { FailureCategory } from '../monitoring/events.js';
+import { FailureCategory } from '../monitoring/events.js';
 import type { Scheduler } from '../scheduler/contract.js';
 import type { WorkQueue } from '../dispatch/queue.js';
 import type { Endpoint, EndpointTable } from '../endpoint/table.js';
@@ -60,7 +60,7 @@ export class TransportWriter {
   readonly #sealAndSend = (batch: Uint8Array): void => {
     const record = this.#security.seal(batch);
 
-    if (record === undefined) return this.#disconnect(ErrorCode.Insecure, 'security');
+    if (record === undefined) return this.#disconnect(ErrorCode.Insecure, FailureCategory.Security);
     this.#submission.submit(record);
   };
 
@@ -197,8 +197,8 @@ export class TransportWriter {
     return this.#requireDelivery().getLimit(route, type, key);
   }
 
-  offerDelivery(route: Route, type: number, key: number, frame: Uint8Array): DeliveryStatus {
-    return this.#requireDelivery().offer(route, type, key, frame);
+  submitDelivery(route: Route, type: number, key: number, frame: Uint8Array): DeliveryStatus {
+    return this.#requireDelivery().submit(route, type, key, frame);
   }
 
   invalidateDelivery(route: Route, type: number, key: number): boolean {
@@ -445,7 +445,7 @@ export class TransportWriter {
   }
 
   #handleWrite(): void {
-    if (this.#delivery?.registry.isAdvancing) this.#delivery.registry.recordWrite();
+    if (this.#delivery?.registry.isAdvancing) this.#delivery.registry.handleWriteDuringAdvance();
     this.#capacity.consumeTurn();
     this.#schedule.recordWrite(this.#egress.isFull);
   }

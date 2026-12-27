@@ -60,7 +60,7 @@ internal sealed class HealthMonitor : IDisposable
             ? Health.Unhealthy
             : Health.Healthy;
 
-    public void Report(ActiveSession? session, ChannelEvents events, ChannelMonitor? monitor)
+    public void Report(ActiveSession? session, ChannelEventSource events, ChannelMonitor? monitor)
     {
         var health = GetHealth(session);
         if (health == reportedHealth)

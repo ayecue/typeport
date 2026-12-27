@@ -20,7 +20,7 @@ export class Session {
   #scope: ConnectionScope | undefined;
   #isEnded = false;
   #posts = 0;
-  #waitingPosts = 0;
+  #pendingPosts = 0;
   #requests = 0;
   #lastRequest = performance.now();
   #lastResponse = 0n;
@@ -41,14 +41,14 @@ export class Session {
     return this.#receiver !== undefined;
   }
 
-  /** A POST that waits for the transport to resume reading has no response soon, so polls must not wait for it. */
+  /** A POST that waits for the transport to resume readiness has no response soon, so polls must not wait for it. */
   get #isHandlingPost(): boolean {
     return this.#posts > 0 && !this.#readGate.isPaused;
   }
 
   /** Infinity unless the client has to acknowledge the response of a POST. */
   get #pollReleaseTime(): number {
-    const needsAcknowledgement = this.backlog.lastAcknowledged < this.#lastResponse;
+    const needsAcknowledgement = this.backlog.lastAckdIdx < this.#lastResponse;
 
     return needsAcknowledgement && !this.#isHandlingPost ? this.#nextRelease : Infinity;
   }
@@ -84,25 +84,25 @@ export class Session {
     this.#releaseScope();
   }
 
-  pauseReading(): void {
+  pause(): void {
     this.#readGate.pause();
     this.#change.notify();
   }
 
-  resumeReading(): void {
+  resume(): void {
     this.#readGate.resume();
   }
 
-  waitForReading(cancellation: AbortSignal): Promise<void> {
-    const reading = this.#readGate.wait(cancellation);
+  next(cancellation: AbortSignal): Promise<void> {
+    const readiness = this.#readGate.wait(cancellation);
 
-    if (!this.#readGate.isPaused || cancellation.aborted) return reading;
+    if (!this.#readGate.isPaused || cancellation.aborted) return readiness;
     // The stream may already be idle when a POST reaches a paused reader.
-    this.#waitingPosts++;
+    this.#pendingPosts++;
     this.#change.notify();
 
-    return reading.finally(() => {
-      this.#waitingPosts--;
+    return readiness.finally(() => {
+      this.#pendingPosts--;
     });
   }
 
@@ -192,7 +192,7 @@ export class Session {
 
   /** While a paused POST blocks the next acknowledgement, let a fresh GET carry the stream's cursor. */
   shouldReleaseStream(sequence: bigint): boolean {
-    return this.#waitingPosts > 0 && this.backlog.lastAcknowledged < sequence;
+    return this.#pendingPosts > 0 && this.backlog.lastAckdIdx < sequence;
   }
 
   /** Resolves once records follow `lastBatch`, the session changes, or after `timeout` milliseconds. */
@@ -219,7 +219,7 @@ export class Session {
     Promise.resolve(scope.dispose() as unknown).catch((error: unknown) => handleError(error, this.#errorContext));
   }
 
-  /** An error of an application callback leaves the transport usable, so it must not fail the request. */
+  /** An application callback error preserves transport usability, so it must not fail the request. */
   #notify(callback: () => void): void {
     try {
       callback();

@@ -4,6 +4,7 @@ import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-m
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  FailureCategory,
   ChannelError,
   ReceiveOutcomeKind,
   Transport,
@@ -11,7 +12,7 @@ import {
   type RecordSecurity,
   type SecurityFactory
 } from '@typeport/duplex-transport';
-import { ErrorCode, Role, type SecurityLevel } from '@typeport/duplex-core';
+import { ErrorCode, Role, SecurityLevel } from '@typeport/duplex-core';
 import { TurnScheduler } from '../../../duplex-transport/test/support/scheduler.js';
 import { createCalculatorOpenBatch } from '../support/role-tests.js';
 import * as client from '../calculator.client.generated.js';
@@ -38,9 +39,9 @@ import {
 afterEach(restoreMocksAndTimers);
 
 describe('transport security contract', () => {
-  it('should_reject_a_batch_while_the_handshake_reply_still_needs_capacity', () => {
+  it('should reject a batch while the handshake reply still needs capacity', () => {
     const driver = new MemoryDriver();
-    const security = createStubFactory('encrypted', false, { repliesToHandshake: true });
+    const security = createStubFactory(SecurityLevel.Encrypted, false, { repliesToHandshake: true });
     const owner = Transport.prepare(driver, { security });
     const calculator = new provider.CalculatorChannel(owner.transport, NO_CHECKS);
 
@@ -54,10 +55,10 @@ describe('transport security contract', () => {
     expect(driver.postedBatches).toEqual([]);
   });
 
-  it('should_wait_for_the_last_security_record_before_activating_a_prepared_channel', async () => {
+  it('should wait for the last security record before activating a prepared channel', async () => {
     const scheduler = new TurnScheduler();
     const driver = new MemoryDriver();
-    const security = createStubFactory('encrypted', false, { repliesToHandshake: true });
+    const security = createStubFactory(SecurityLevel.Encrypted, false, { repliesToHandshake: true });
     const owner = Transport.prepare(driver, { security, scheduler });
     const writable = vi.spyOn(driver, 'isWritable', 'get').mockReturnValue(false);
 
@@ -87,9 +88,9 @@ describe('transport security contract', () => {
     owner.dispose();
   });
 
-  it('should_accept_a_synchronous_secured_reply_during_an_application_write', async () => {
+  it('should accept a synchronous secured reply during an application write', async () => {
     const driver = new MemoryDriver();
-    const security = createStubFactory('encrypted', false, { ready: true });
+    const security = createStubFactory(SecurityLevel.Encrypted, false, { ready: true });
     const owner = Transport.prepare(driver, { security });
     const calculator = new provider.CalculatorChannel(owner.transport, NO_CHECKS);
     const submit = driver.submit.bind(driver);
@@ -108,7 +109,7 @@ describe('transport security contract', () => {
     owner.dispose();
   });
 
-  it('should_provide_randomness_on_plain_transports_without_security', async () => {
+  it('should provide randomness on plain transports without security', async () => {
     const link = new MemoryLink();
     const randomBytes = link.client.createRandomBytes();
 
@@ -125,8 +126,8 @@ describe('transport security contract', () => {
     await expect(sum).resolves.toBe(42n);
   });
 
-  it('should_create_a_fresh_security_session_for_each_transport', () => {
-    const factory = createStubFactory('encrypted', false, { startsHandshake: true });
+  it('should create a fresh security session for each transport', () => {
+    const factory = createStubFactory(SecurityLevel.Encrypted, false, { startsHandshake: true });
     const first = new MemoryDriver();
     const second = new MemoryDriver();
 
@@ -139,15 +140,15 @@ describe('transport security contract', () => {
     expect(second.postedBatches).toEqual([HANDSHAKE_START]);
   });
 
-  it('should_withhold_output_until_handshake_completes_and_then_flush', async () => {
+  it('should withhold output until handshake completes and then flush', async () => {
     const link = new MemoryLink();
     const initiator = startTransport(link.client, {
       scheduler: link.scheduler,
-      security: createStubFactory('authenticated', true, { startsHandshake: true })
+      security: createStubFactory(SecurityLevel.Authenticated, true, { startsHandshake: true })
     });
     const responder = startTransport(link.provider, {
       scheduler: link.scheduler,
-      security: createStubFactory('authenticated', true, { repliesToHandshake: true })
+      security: createStubFactory(SecurityLevel.Authenticated, true, { repliesToHandshake: true })
     });
 
     expect(link.deliveredBatches).toEqual([]);
@@ -168,7 +169,7 @@ describe('transport security contract', () => {
     expect(link.deliveredBatches.slice(2).every((batch) => batch[0] === SEAL_MARKER)).toBe(true);
   });
 
-  it('should_enforce_required_security_level_and_batch_signing_without_falling_back_to_plaintext', async () => {
+  it('should enforce required security level and batch signing without falling back to plaintext', async () => {
     const plainEncryptedDriver = new MemoryDriver();
     const plainAuthenticatedDriver = new MemoryDriver();
     const encryptedDriver = new MemoryDriver();
@@ -176,9 +177,11 @@ describe('transport security contract', () => {
     const signedDriver = new MemoryDriver();
     const plainEncrypted = startTransport(plainEncryptedDriver);
     const plainAuthenticated = startTransport(plainAuthenticatedDriver);
-    const encrypted = startTransport(encryptedDriver, { security: createStubFactory('encrypted', false) });
-    const authenticated = startTransport(authenticatedDriver, { security: createStubFactory('authenticated', false) });
-    const signed = startTransport(signedDriver, { security: createStubFactory('authenticated', true) });
+    const encrypted = startTransport(encryptedDriver, { security: createStubFactory(SecurityLevel.Encrypted, false) });
+    const authenticated = startTransport(authenticatedDriver, {
+      security: createStubFactory(SecurityLevel.Authenticated, false)
+    });
+    const signed = startTransport(signedDriver, { security: createStubFactory(SecurityLevel.Authenticated, true) });
 
     const encryptedOnPlain = new EncryptedVaultChannel(plainEncrypted);
     const authenticatedOnPlain = new vaultClient.AskerChannel(plainAuthenticated, NO_CHECKS);
@@ -200,10 +203,10 @@ describe('transport security contract', () => {
     expect(signedDriver.postedBatches).toEqual([]);
   });
 
-  it('should_fail_closed_as_insecure_when_the_security_factory_throws_during_initialization', async () => {
+  it('should fail closed as insecure when the security factory throws during initialization', async () => {
     const driver = new MemoryDriver();
     const factory: SecurityFactory = {
-      level: 'authenticated',
+      level: SecurityLevel.Authenticated,
       signsBatches: false,
       batchOverhead: 0,
       createSession(): RecordSecurity {
@@ -226,10 +229,10 @@ describe('transport security contract', () => {
     expect(driver.postedBatches).toEqual([]);
   });
 
-  it('should_fail_closed_as_insecure_on_invalid_factory_metadata_invalid_session_or_throwing_start_handshake', async () => {
+  it('should fail closed as insecure on invalid factory metadata invalid session or throwing start handshake', async () => {
     const invalidFactories: SecurityFactory[] = [
       {
-        level: 'plain' as SecurityLevel,
+        level: 'plain' as unknown as SecurityLevel,
         signsBatches: false,
         batchOverhead: 0,
         createSession: () => new StubSession({ ready: true })
@@ -243,13 +246,13 @@ describe('transport security contract', () => {
         createSession: () => new StubSession({ ready: true })
       },
       {
-        level: 'encrypted',
+        level: SecurityLevel.Encrypted,
         signsBatches: false,
         batchOverhead: 0,
         createSession: () => null as unknown as RecordSecurity
       },
       {
-        level: 'encrypted',
+        level: SecurityLevel.Encrypted,
         signsBatches: false,
         batchOverhead: 0,
         createSession: () => ({
@@ -275,12 +278,12 @@ describe('transport security contract', () => {
     }
   });
 
-  it.each(['throws', 'non-boolean'])('should_end_when_security_readiness_is_invalid (%s)', async (mode) => {
+  it.each(['throws', 'non-boolean'])('should end when security readiness is invalid (%s)', async (mode) => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver, {
       metrics: collectTransportMetrics,
       security: {
-        level: 'encrypted',
+        level: SecurityLevel.Encrypted,
         signsBatches: false,
         batchOverhead: 0,
         createSession: () => ({
@@ -299,17 +302,17 @@ describe('transport security contract', () => {
 
     await waitForSettlement();
     expect(transport.endReason).toBe(ErrorCode.Insecure);
-    expect(getTransportMetrics(transport)?.read().failureCategory).toBe('security');
+    expect(getTransportMetrics(transport)?.read().failureCategory).toBe(FailureCategory.Security);
     await expect(new EncryptedVaultChannel(transport).closeEvent).resolves.toBe(ErrorCode.Insecure);
     expect(driver.postedBatches).toEqual([]);
     await expect(user.closeEvent).resolves.toBe(ErrorCode.Insecure);
   });
 
-  it('should_close_as_insecure_when_seal_or_unseal_fails_or_throws', async () => {
+  it('should close as insecure when seal or unseal fails or throws', async () => {
     const sealDriver = new MemoryDriver();
     const sealTransport = startTransport(sealDriver, {
       security: {
-        level: 'encrypted',
+        level: SecurityLevel.Encrypted,
         signsBatches: false,
         batchOverhead: 0,
         createSession: () => ({
@@ -330,7 +333,7 @@ describe('transport security contract', () => {
     const unsealDriver = new MemoryDriver();
     const unsealTransport = startTransport(unsealDriver, {
       security: {
-        level: 'encrypted',
+        level: SecurityLevel.Encrypted,
         signsBatches: false,
         batchOverhead: 0,
         createSession: () => ({
@@ -349,11 +352,11 @@ describe('transport security contract', () => {
     await expect(unsealUser.closeEvent).resolves.toBe(ErrorCode.Insecure);
   });
 
-  it('should_fail_closed_as_insecure_on_malformed_unseal_outcomes', async () => {
+  it('should fail closed as insecure on malformed unseal outcomes', async () => {
     const driver = new MemoryDriver();
     const transport = startTransport(driver, {
       security: {
-        level: 'encrypted',
+        level: SecurityLevel.Encrypted,
         signsBatches: false,
         batchOverhead: 0,
         createSession: () => ({
@@ -370,16 +373,16 @@ describe('transport security contract', () => {
     await expect(user.closeEvent).resolves.toBe(ErrorCode.Insecure);
   });
 
-  it.each([false, true])('should_reject_secure_overload_before_submission_with_metrics_%s', async (metrics) => {
+  it.each([false, true])('should reject secure overload before submission with metrics %s', async (metrics) => {
     const link = new MemoryLink();
     const initiator = startTransport(link.client, {
       metrics: metrics ? collectTransportMetrics : undefined,
       scheduler: link.scheduler,
-      security: createStubFactory('authenticated', true, { startsHandshake: true })
+      security: createStubFactory(SecurityLevel.Authenticated, true, { startsHandshake: true })
     });
     const responder = startTransport(link.provider, {
       scheduler: link.scheduler,
-      security: createStubFactory('authenticated', true, { repliesToHandshake: true })
+      security: createStubFactory(SecurityLevel.Authenticated, true, { repliesToHandshake: true })
     });
     const user = new vaultClient.AskerChannel(initiator, NO_CHECKS);
 

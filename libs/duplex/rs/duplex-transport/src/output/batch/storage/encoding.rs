@@ -122,10 +122,22 @@ impl BatchStorage {
             return Ok(None);
         }
 
-        frames[last] |= LAST_FRAME;
-        frames.copy_within(last + 1 + length_bytes..slice.end, last + 1);
-        frames.truncate(slice.end - length_bytes);
-        frames[start..slice.start].copy_from_slice(self.header.as_slice());
+        // The last frame omits its length. For a single frame, move the header
+        // and tag into the gap so that the payload stays in place.
+        let tag = frames[last] | LAST_FRAME;
+        let start = if slice.start == last {
+            frames[last + length_bytes] = tag;
+
+            start + length_bytes
+        } else {
+            frames[last] = tag;
+            frames.copy_within(last + 1 + length_bytes..slice.end, last + 1);
+            frames.truncate(slice.end - length_bytes);
+
+            start
+        };
+
+        frames[start..start + self.header.len()].copy_from_slice(self.header.as_slice());
 
         let spare = std::mem::take(writer.bytes_mut());
 
@@ -134,3 +146,7 @@ impl BatchStorage {
         Ok(Some(start))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/encoding.rs"]
+mod tests;

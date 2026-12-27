@@ -7,9 +7,9 @@ pub enum SampleState {
     #[default]
     Live,
     /// Gauges are frozen at entry to teardown.
-    Ending,
+    EndTransition,
     /// Counters are final; gauges still describe entry to teardown.
-    Ended,
+    End,
     Detached,
 }
 
@@ -87,3 +87,7 @@ impl TransportMetrics {
         Counter::add(&mut self.read_pauses, 1, &mut self.saturated);
     }
 }
+
+#[cfg(test)]
+#[path = "tests/snapshot.rs"]
+mod tests;

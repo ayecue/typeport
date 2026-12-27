@@ -2,7 +2,7 @@ using Typeport.Duplex.TestSupport.Vault.Provider;
 
 namespace Typeport.Duplex.TestSupport;
 
-internal sealed class KeeperHandlers(ScenarioSettings settings) : KeeperRouter
+internal sealed class KeeperScenarioRouter(ScenarioSettings settings) : KeeperRouter
 {
     public override ValueTask<string> HandleReveal(
         Reveal message,

@@ -69,9 +69,9 @@ export function createGaugeReader() {
 
     return {
       observeDriverBytes() {},
-      recordReceived() {},
-      recordSubmitted() {},
-      recordCompleted() {},
+      recordReceival() {},
+      recordSubmit() {},
+      recordCompletion() {},
       recordSubmissionFailure() {},
       recordInvalidBatch() {},
       recordMalformedSlice() {},

@@ -17,7 +17,7 @@ use super::sampler::Sampler;
 #[derive(Debug, PartialEq, Eq)]
 pub enum Status {
     Full,
-    Failed,
+    Failure,
     Disabled,
     Idle,
     Skipped,
@@ -27,7 +27,7 @@ pub enum Status {
 #[derive(Clone, Copy, Default)]
 pub struct Summary {
     pub failures: usize,
-    pub discarded: usize,
+    pub discards: usize,
     pub outstanding: usize,
 }
 
@@ -56,11 +56,11 @@ impl ExportWorker {
         let queue = Arc::new(Queue::new(owners, slots)?);
         // One wake per outstanding batch plus one for shutdown with live senders.
         let (wake, receiver) = sync_channel(slots + 1);
-        let shared = Arc::clone(&queue);
+        let worker_queue = Arc::clone(&queue);
 
         thread::Builder::new()
             .name("duplex export".into())
-            .spawn(move || shared.run(&receiver, initialize, emit))?;
+            .spawn(move || worker_queue.run(&receiver, initialize, emit))?;
 
         Ok(Self {
             queue,
@@ -81,7 +81,7 @@ impl ExportWorker {
         let owner = Owner {
             worker: self.clone(),
             slot,
-            deferred: None,
+            deferred_request: None,
         };
 
         owner.check()?;
@@ -104,7 +104,7 @@ impl ExportWorker {
 pub(super) struct Owner {
     worker: ExportWorker,
     slot: usize,
-    deferred: Option<(u64, usize)>,
+    deferred_request: Option<(u64, usize)>,
 }
 
 impl Owner {
@@ -120,7 +120,7 @@ impl Owner {
         let queue = &self.worker.queue;
 
         if self.check().is_err() {
-            return Status::Failed;
+            return Status::Failure;
         }
 
         if !queue.owners[self.slot].request() {
@@ -132,13 +132,13 @@ impl Owner {
         };
 
         if self.check().is_err() {
-            return Status::Failed;
+            return Status::Failure;
         }
 
         if state.summary.outstanding == queue.slots
             || !state
                 .rotation
-                .grant(&queue.owners, self.slot, &mut self.deferred)
+                .grant(&queue.owners, self.slot, &mut self.deferred_request)
         {
             return Status::Skipped;
         }
@@ -148,13 +148,13 @@ impl Owner {
         let batch = capture();
 
         if self.worker.wake.try_send(()).is_err() {
-            state.summary.discarded += 1;
+            state.summary.discards += 1;
             queue.owners[self.slot].release();
 
-            return Status::Failed;
+            return Status::Failure;
         }
 
-        state.pending.push_back((self.slot, batch));
+        state.queue.push_back((self.slot, batch));
         state.summary.outstanding += 1;
 
         Status::Submitted

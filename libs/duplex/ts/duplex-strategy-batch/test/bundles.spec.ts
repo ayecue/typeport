@@ -4,7 +4,7 @@ import { Flush } from './support/flush.js';
 import { MetadataOutbox } from './support/outbox.js';
 
 describe('bundles', () => {
-  it('should_send_bundles_in_the_order_they_first_appear', () => {
+  it('should send bundles in the order they first appear', () => {
     const flush = new Flush(
       MetadataOutbox.withFrames('a', [
         [2, 10],
@@ -27,7 +27,7 @@ describe('bundles', () => {
     expect(flush.commitNext()).toBeUndefined();
   });
 
-  it('should_order_the_outboxes_of_a_bundle_by_readiness', () => {
+  it('should order the outboxes of a bundle by readiness', () => {
     const a = MetadataOutbox.withFrames('a', [[1, 10]]);
     const b = MetadataOutbox.withFrames('b', [[1, 10]]);
     const c = MetadataOutbox.withFrames('c', [
@@ -46,7 +46,7 @@ describe('bundles', () => {
     ]);
   });
 
-  it('should_send_a_bundle_once_per_pass', () => {
+  it('should send a bundle once per pass', () => {
     const flush = new Flush(
       MetadataOutbox.withFrames('a', [
         [1, 10],
@@ -64,7 +64,7 @@ describe('bundles', () => {
     expect(flush.commitNext()).toEqual([['a', 20, 30]]);
   });
 
-  it('should_resume_an_interrupted_pass_then_start_a_fresh_one', () => {
+  it('should resume an interrupted pass then start a fresh one', () => {
     const frames = [
       [1, 10],
       [2, 10]
@@ -88,7 +88,7 @@ describe('bundles', () => {
     expect(flush.commitNext()).toEqual([['c', 0, 10]]);
   });
 
-  it('should_exclude_a_separately_sent_route_from_the_pass', () => {
+  it('should exclude a separately sent route from the pass', () => {
     const route = MetadataOutbox.withFrames('b', [
       [1, 10],
       [2, 10]

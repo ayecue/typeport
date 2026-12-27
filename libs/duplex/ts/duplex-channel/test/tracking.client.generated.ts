@@ -4,7 +4,7 @@ import type { Transport } from "@typeport/duplex-transport";
 import { Router, type NextHandler, type RouteContext, type RouteResult } from "@typeport/duplex-channel";
 import { ClientChannel, type ClientOptions } from "@typeport/duplex-client";
 import { BinaryReader, BinaryWriter } from "@typeport/typecast-binary";
-import { type Tag, BODY, type FieldMetadata } from "@typeport/typedef-core";
+import { ValueKind, type Tag, BODY, type FieldMetadata } from "@typeport/typedef-core";
 import { GENERATED_CODE_1_0 as DUPLEX_CORE_1_0 } from "@typeport/duplex-core";
 import { GENERATED_CODE_1_0 as DUPLEX_TRANSPORT_1_0 } from "@typeport/duplex-transport";
 import { GENERATED_CODE_1_0 as DUPLEX_CHANNEL_1_0 } from "@typeport/duplex-channel";
@@ -24,12 +24,12 @@ export class Point {
   static readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "x",
     property: "x",
-    type: { kind: "number" },
+    type: { kind: ValueKind.Number },
     tags: []
   }, {
     name: "y",
     property: "y",
-    type: { kind: "number" },
+    type: { kind: ValueKind.Number },
     tags: []
   }];
   protected readonly [BODY]: Point.Fields;
@@ -78,7 +78,7 @@ export class Event extends Message<TrackingPeer.Observer, Event.Fields> {
   static override readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "text",
     property: "text",
-    type: { kind: "string" },
+    type: { kind: ValueKind.String },
     tags: []
   }];
   get text(): string {
@@ -109,7 +109,7 @@ export class Echo extends Message<TrackingPeer.Observer, Echo.Fields, ValueRespo
   static override readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "value",
     property: "value",
-    type: { kind: "number" },
+    type: { kind: ValueKind.Number },
     tags: []
   }];
   get value(): number {
@@ -152,12 +152,12 @@ export class Position extends Message<TrackingPeer.Observer, Position.Fields> {
   static override readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "entity_id",
     property: "entityId",
-    type: { kind: "number" },
+    type: { kind: ValueKind.Number },
     tags: []
   }, {
     name: "text",
     property: "text",
-    type: { kind: "string" },
+    type: { kind: ValueKind.String },
     tags: []
   }];
   get entityId(): number {
@@ -201,7 +201,7 @@ export class Notice extends Message<TrackingPeer.Tracker, Notice.Fields> {
   static override readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "text",
     property: "text",
-    type: { kind: "string" },
+    type: { kind: ValueKind.String },
     tags: []
   }];
   get text(): string {
@@ -235,12 +235,12 @@ export class Status extends Message<TrackingPeer.Tracker, Status.Fields> {
   static override readonly fields: ReadonlyArray<FieldMetadata> = [{
     name: "text",
     property: "text",
-    type: { kind: "string" },
+    type: { kind: ValueKind.String },
     tags: []
   }, {
     name: "entity_id",
     property: "entityId",
-    type: { kind: "number" },
+    type: { kind: ValueKind.Number },
     tags: []
   }];
   get text(): string {
@@ -288,19 +288,19 @@ export class Location extends Message<TrackingPeer.Tracker, Location.Fields> {
     {
       name: "x",
       property: "x",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: []
     },
     {
       name: "y",
       property: "y",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: []
     },
     {
       name: "entity_id",
       property: "entityId",
-      type: { kind: "number" },
+      type: { kind: ValueKind.Number },
       tags: []
     }
   ];

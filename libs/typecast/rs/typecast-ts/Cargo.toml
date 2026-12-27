@@ -7,6 +7,7 @@ license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 include.workspace = true
+autotests = false
 
 [lib]
 doctest = false
@@ -16,5 +17,13 @@ oxc_ast.workspace = true
 typedef-schema.workspace = true
 typedef-ts.workspace = true
 
+[dev-dependencies]
+oxc_allocator.workspace = true
+typedef-test-support.workspace = true
+
 [lints]
 workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

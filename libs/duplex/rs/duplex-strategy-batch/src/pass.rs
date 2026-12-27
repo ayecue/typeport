@@ -5,7 +5,7 @@ use rustc_hash::FxHashMap;
 
 pub(crate) enum Group {
     Single(Bundle, usize),
-    Shared(Bundle, Vec<usize>),
+    Multi(Bundle, Vec<usize>),
 }
 
 /// The order in which a flush sends bundles. An interrupted pass resumes at its next bundle.
@@ -128,7 +128,7 @@ impl BundlePass {
                 self.ready_order.get(index).copied().unwrap_or(usize::MAX)
             });
 
-            return Some(Group::Shared(bundle, outboxes));
+            return Some(Group::Multi(bundle, outboxes));
         }
     }
 

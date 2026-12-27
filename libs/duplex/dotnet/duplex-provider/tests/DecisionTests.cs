@@ -4,108 +4,132 @@ using Typeport.Duplex.TestSupport.Login.Provider;
 
 namespace Typeport.Duplex.Tests;
 
-public class DecisionTests : DecisionSetup
+public class DecisionTests
 {
     [Fact]
     public void should_acknowledge_with_the_payload_of_an_acceptance()
     {
-        var router = new DecisionRouter { OnOpen = (_, _) => new(acceptance) };
-        var service = CreateService(router);
+        var fixture = new DecisionSetup();
+        var router = new DecisionRouter { OnHandshake = (_, _) => new(DecisionSetup.acceptance) };
+        var service = fixture.CreateService(router);
 
-        transport.Receive(EncodeOpen(3));
+        fixture.transport.Receive(DecisionSetup.EncodeOpen(3));
 
         Assert.Equal(1u, service.Connection);
-        Assert.Equal([DescribeAck(3)], TakeFrames());
-        transport.Receive(EncodeOpen(3));
-        Assert.Equal([DescribeAck(3)], TakeFrames());
+        Assert.Equal([DecisionSetup.DescribeAck(3)], fixture.TakeFrames());
+        fixture.transport.Receive(DecisionSetup.EncodeOpen(3));
+        Assert.Equal([DecisionSetup.DescribeAck(3)], fixture.TakeFrames());
         Assert.Equal(1, router.OpenCount);
     }
 
     [Fact]
     public void should_refuse_with_the_payload_of_a_denial_and_decide_the_next_open()
     {
-        var decisions = new Queue<OpenDecision<Session, Denial>>([
-            OpenDecision<Session, Denial>.Refuse(Denial.WrongToken),
-            acceptance,
+        var fixture = new DecisionSetup();
+        var decisions = new Queue<HandshakeDecision<Session, Denial>>([
+            HandshakeDecision<Session, Denial>.Refuse(Denial.WrongToken),
+            DecisionSetup.acceptance,
         ]);
-        var service = CreateService(
-            new DecisionRouter { OnOpen = (_, _) => new(decisions.Dequeue()) }
+        var service = fixture.CreateService(
+            new DecisionRouter { OnHandshake = (_, _) => new(decisions.Dequeue()) }
         );
 
-        transport.Receive(EncodeOpen());
-        Assert.Equal([DescribeRefusal(ErrorCode.Denial, "01")], TakeFrames());
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
+        Assert.Equal([DecisionSetup.DescribeRefusal(ErrorCode.Denial, "01")], fixture.TakeFrames());
         Assert.Null(service.Connection);
-        Assert.Equal(0, driver.IdentityCount);
-        transport.Receive(EncodeOpen());
+        Assert.Equal(0, fixture.driver.IdentityCount);
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
 
-        Assert.Equal([DescribeAck()], TakeFrames());
+        Assert.Equal([DecisionSetup.DescribeAck()], fixture.TakeFrames());
     }
 
     [Fact]
     public void should_refuse_every_open_nothing_handles()
     {
-        CreateService(new ServiceRouter());
+        var fixture = new DecisionSetup();
+        fixture.CreateService(new ServiceRouter());
 
-        transport.Receive(EncodeOpen());
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
 
-        Assert.Equal([DescribeRefusal(ErrorCode.UnhandledMessage)], TakeFrames());
+        Assert.Equal(
+            [DecisionSetup.DescribeRefusal(ErrorCode.UnhandledMessage)],
+            fixture.TakeFrames()
+        );
     }
 
     [Fact]
     public void should_refuse_if_the_handler_throws()
     {
-        CreateService(
-            new DecisionRouter { OnOpen = (_, _) => throw new ApplicationException("secret") }
+        var fixture = new DecisionSetup();
+        fixture.CreateService(
+            new DecisionRouter { OnHandshake = (_, _) => throw new ApplicationException("secret") }
         );
 
-        transport.Receive(EncodeOpen());
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
 
-        Assert.Equal([DescribeRefusal(ErrorCode.HandlerFailure)], TakeFrames());
+        Assert.Equal(
+            [DecisionSetup.DescribeRefusal(ErrorCode.HandlerFailure)],
+            fixture.TakeFrames()
+        );
     }
 
     [Fact]
     public void should_refuse_if_the_handler_fails_on_another_thread()
     {
-        var decision = new TaskCompletionSource<OpenDecision<Session, Denial>>();
-        CreateService(new DecisionRouter { OnOpen = (_, _) => new(decision.Task) });
-        transport.Receive(EncodeOpen());
+        var fixture = new DecisionSetup();
+        var decision = new TaskCompletionSource<HandshakeDecision<Session, Denial>>();
+        fixture.CreateService(new DecisionRouter { OnHandshake = (_, _) => new(decision.Task) });
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
 
         var thread = new Thread(() => decision.SetException(new ApplicationException("secret")));
         thread.Start();
         thread.Join();
-        Assert.Empty(driver.SentBatches);
+        Assert.Empty(fixture.driver.SentBatches);
 
-        Assert.Equal([DescribeRefusal(ErrorCode.HandlerFailure)], TakeFrames());
+        Assert.Equal(
+            [DecisionSetup.DescribeRefusal(ErrorCode.HandlerFailure)],
+            fixture.TakeFrames()
+        );
     }
 
     [Fact]
     public void should_refuse_with_the_code_of_a_channel_exception()
     {
-        CreateService(
+        var fixture = new DecisionSetup();
+        fixture.CreateService(
             new DecisionRouter
             {
-                OnOpen = (_, _) => throw ChannelException.CreateRejection(ErrorCode.Busy),
+                OnHandshake = (_, _) => throw ChannelException.CreateRejection(ErrorCode.Busy),
             }
         );
 
-        transport.Receive(EncodeOpen());
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
 
-        Assert.Equal([DescribeRefusal(ErrorCode.Busy)], TakeFrames());
+        Assert.Equal([DecisionSetup.DescribeRefusal(ErrorCode.Busy)], fixture.TakeFrames());
     }
 
     [Fact]
     public void should_refuse_if_the_handler_returns_nothing_usable()
     {
-        var results = new Queue<OpenDecision<Session, Denial>?>([
+        var fixture = new DecisionSetup();
+        var results = new Queue<HandshakeDecision<Session, Denial>?>([
             null,
-            OpenDecision<Session, Denial>.Accept(null!),
+            HandshakeDecision<Session, Denial>.Accept(null!),
         ]);
-        CreateService(new DecisionRouter { OnOpen = (_, _) => new(results.Dequeue()!) });
+        fixture.CreateService(
+            new DecisionRouter { OnHandshake = (_, _) => new(results.Dequeue()!) }
+        );
 
-        transport.Receive(EncodeOpen());
-        Assert.Equal([DescribeRefusal(ErrorCode.HandlerFailure)], TakeFrames());
-        transport.Receive(EncodeOpen());
-        Assert.Equal([DescribeRefusal(ErrorCode.MalformedMessage)], TakeFrames());
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
+        Assert.Equal(
+            [DecisionSetup.DescribeRefusal(ErrorCode.HandlerFailure)],
+            fixture.TakeFrames()
+        );
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
+        Assert.Equal(
+            [DecisionSetup.DescribeRefusal(ErrorCode.MalformedMessage)],
+            fixture.TakeFrames()
+        );
     }
 
     [Theory]
@@ -114,30 +138,35 @@ public class DecisionTests : DecisionSetup
     [InlineData("036164610374306b00")]
     public void should_refuse_a_malformed_payload_without_deciding(string payload)
     {
-        var router = new DecisionRouter { OnOpen = (_, _) => new(acceptance) };
-        CreateService(router);
+        var fixture = new DecisionSetup();
+        var router = new DecisionRouter { OnHandshake = (_, _) => new(DecisionSetup.acceptance) };
+        fixture.CreateService(router);
 
-        transport.Receive(EncodeOpen(0, payload));
+        fixture.transport.Receive(DecisionSetup.EncodeOpen(0, payload));
 
-        Assert.Equal([DescribeRefusal(ErrorCode.MalformedMessage)], TakeFrames());
+        Assert.Equal(
+            [DecisionSetup.DescribeRefusal(ErrorCode.MalformedMessage)],
+            fixture.TakeFrames()
+        );
         Assert.Equal(0, router.OpenCount);
     }
 
     [Fact]
     public void should_keep_one_decision_pending_and_apply_it_on_the_hub()
     {
-        var decision = new TaskCompletionSource<OpenDecision<Session, Denial>>();
-        var router = new DecisionRouter { OnOpen = (_, _) => new(decision.Task) };
-        var service = CreateService(router);
-        transport.Receive(EncodeOpen(3));
-        transport.Receive(EncodeOpen(3));
-        transport.Receive(EncodeOpen(4));
-        Assert.Empty(TakeFrames());
+        var fixture = new DecisionSetup();
+        var decision = new TaskCompletionSource<HandshakeDecision<Session, Denial>>();
+        var router = new DecisionRouter { OnHandshake = (_, _) => new(decision.Task) };
+        var service = fixture.CreateService(router);
+        fixture.transport.Receive(DecisionSetup.EncodeOpen(3));
+        fixture.transport.Receive(DecisionSetup.EncodeOpen(3));
+        fixture.transport.Receive(DecisionSetup.EncodeOpen(4));
+        Assert.Empty(fixture.TakeFrames());
 
-        decision.SetResult(acceptance);
+        decision.SetResult(DecisionSetup.acceptance);
         Assert.Null(service.Connection);
 
-        Assert.Equal([DescribeAck(3)], TakeFrames());
+        Assert.Equal([DecisionSetup.DescribeAck(3)], fixture.TakeFrames());
         Assert.Equal(1u, service.Connection);
         Assert.Equal(1, router.OpenCount);
     }
@@ -149,31 +178,32 @@ public class DecisionTests : DecisionSetup
         bool disconnects
     )
     {
-        var decision = new TaskCompletionSource<OpenDecision<Session, Denial>>();
+        var fixture = new DecisionSetup();
+        var decision = new TaskCompletionSource<HandshakeDecision<Session, Denial>>();
         var token = CancellationToken.None;
-        var service = CreateService(
+        var service = fixture.CreateService(
             new DecisionRouter
             {
-                OnOpen = (_, cancellation) =>
+                OnHandshake = (_, cancellation) =>
                 {
                     token = cancellation;
                     return new(decision.Task);
                 },
             }
         );
-        transport.Receive(EncodeOpen());
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
         Assert.False(token.IsCancellationRequested);
 
         if (disconnects)
-            transport.Disconnect();
+            fixture.transport.Disconnect();
         else
             service.Close();
         Assert.True(token.IsCancellationRequested);
-        decision.SetResult(acceptance);
+        decision.SetResult(DecisionSetup.acceptance);
 
-        Assert.Empty(TakeFrames());
+        Assert.Empty(fixture.TakeFrames());
         Assert.Null(service.Connection);
-        Assert.Equal(0, driver.IdentityCount);
+        Assert.Equal(0, fixture.driver.IdentityCount);
     }
 
     [Theory]
@@ -181,115 +211,132 @@ public class DecisionTests : DecisionSetup
     [InlineData(false)]
     public void should_hold_a_decided_reply_until_capacity_returns(bool accepts)
     {
+        var fixture = new DecisionSetup();
         var router = new DecisionRouter
         {
-            OnOpen = (_, _) =>
+            OnHandshake = (_, _) =>
                 new(
-                    accepts ? acceptance : OpenDecision<Session, Denial>.Refuse(Denial.UnknownUser)
+                    accepts
+                        ? DecisionSetup.acceptance
+                        : HandshakeDecision<Session, Denial>.Refuse(Denial.UnknownUser)
                 ),
         };
-        CreateService(router);
-        driver.QueuedBytes = 16 << 20;
-        transport.Receive(EncodeOpen());
-        transport.Receive(EncodeOpen());
-        Assert.Empty(TakeFrames());
+        fixture.CreateService(router);
+        fixture.driver.QueuedBytes = 16 << 20;
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
+        Assert.Empty(fixture.TakeFrames());
 
-        driver.QueuedBytes = 0;
-        now += 10;
+        fixture.driver.QueuedBytes = 0;
+        fixture.now += 10;
 
         Assert.Equal(
-            [accepts ? DescribeAck() : DescribeRefusal(ErrorCode.Denial, "00")],
-            TakeFrames()
+            [
+                accepts
+                    ? DecisionSetup.DescribeAck()
+                    : DecisionSetup.DescribeRefusal(ErrorCode.Denial, "00"),
+            ],
+            fixture.TakeFrames()
         );
         Assert.Equal(1, router.OpenCount);
-        now += 10;
-        Assert.Empty(TakeFrames());
+        fixture.now += 10;
+        Assert.Empty(fixture.TakeFrames());
     }
 
     [Fact]
     public void should_decide_an_open_that_arrives_while_a_refusal_is_sent()
     {
+        var fixture = new DecisionSetup();
         var count = 0;
-        var service = CreateService(
+        var service = fixture.CreateService(
             new DecisionRouter
             {
-                OnOpen = (_, _) =>
+                OnHandshake = (_, _) =>
                     new(
                         count++ == 0
-                            ? OpenDecision<Session, Denial>.Refuse(Denial.WrongToken)
-                            : acceptance
+                            ? HandshakeDecision<Session, Denial>.Refuse(Denial.WrongToken)
+                            : DecisionSetup.acceptance
                     ),
             }
         );
-        driver.OnSend = () => transport.Receive(EncodeOpen(0));
+        fixture.driver.OnSend = () => fixture.transport.Receive(DecisionSetup.EncodeOpen(0));
 
-        transport.Receive(EncodeOpen(0));
+        fixture.transport.Receive(DecisionSetup.EncodeOpen(0));
 
-        Assert.Equal([DescribeRefusal(ErrorCode.Denial, "01"), DescribeAck()], TakeFrames());
+        Assert.Equal(
+            [DecisionSetup.DescribeRefusal(ErrorCode.Denial, "01"), DecisionSetup.DescribeAck()],
+            fixture.TakeFrames()
+        );
         Assert.Equal(1u, service.Connection);
     }
 
     [Fact]
     public void should_decide_an_open_the_flush_of_a_refusal_delivers()
     {
-        var decisions = new Queue<OpenDecision<Session, Denial>>([
-            OpenDecision<Session, Denial>.Refuse(Denial.WrongToken),
-            acceptance,
+        var fixture = new DecisionSetup();
+        var decisions = new Queue<HandshakeDecision<Session, Denial>>([
+            HandshakeDecision<Session, Denial>.Refuse(Denial.WrongToken),
+            DecisionSetup.acceptance,
         ]);
-        var service = CreateService(
-            new DecisionRouter { OnOpen = (_, _) => new(decisions.Dequeue()) }
+        var service = fixture.CreateService(
+            new DecisionRouter { OnHandshake = (_, _) => new(decisions.Dequeue()) }
         );
-        ProviderSetup.FillFlushBuffer(hub, transport, driver);
-        driver.OnSend = () => transport.Receive(EncodeOpen());
+        ProviderSetup.FillFlushBuffer(fixture.hub, fixture.transport, fixture.driver);
+        fixture.driver.OnSend = () => fixture.transport.Receive(DecisionSetup.EncodeOpen());
 
-        transport.Receive(EncodeOpen());
-        Assert.Single(driver.SentBatches);
-        hub.RunReadyWork();
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
+        Assert.Single(fixture.driver.SentBatches);
+        fixture.hub.RunReadyWork();
 
         Assert.Equal(1u, service.Connection);
         Assert.Empty(decisions);
-        Assert.Equal("Ack", driver.ReadFrames()[^1]);
+        Assert.Equal("Ack", fixture.driver.ReadFrames()[^1]);
     }
 
     [Fact]
     public void should_drop_a_decision_made_after_the_hub_starts_to_stop()
     {
-        var decision = new TaskCompletionSource<OpenDecision<Session, Denial>>();
-        var service = CreateService(new DecisionRouter { OnOpen = (_, _) => new(decision.Task) });
-        transport.Receive(EncodeOpen());
+        var fixture = new DecisionSetup();
+        var decision = new TaskCompletionSource<HandshakeDecision<Session, Denial>>();
+        var service = fixture.CreateService(
+            new DecisionRouter { OnHandshake = (_, _) => new(decision.Task) }
+        );
+        fixture.transport.Receive(DecisionSetup.EncodeOpen());
 
-        hub.Stop();
-        decision.SetResult(acceptance);
+        fixture.hub.Stop();
+        decision.SetResult(DecisionSetup.acceptance);
 
-        Assert.Empty(TakeFrames());
+        Assert.Empty(fixture.TakeFrames());
         Assert.Null(service.Connection);
     }
 
     [Fact]
     public void should_ignore_a_payload_whose_codec_closes_the_channel()
     {
+        var fixture = new DecisionSetup();
         var codec = new MarkerPayloadCodec();
-        var router = new DecisionRouter { OnOpen = (_, _) => new(acceptance) };
-        var service = CreateService(router, codec);
+        var router = new DecisionRouter { OnHandshake = (_, _) => new(DecisionSetup.acceptance) };
+        var service = fixture.CreateService(router, codec);
         codec.OnDecode = () => service.Close();
 
-        transport.Receive(EncodeOpen(0, "a5036164610374306b"));
+        fixture.transport.Receive(DecisionSetup.EncodeOpen(0, "a5036164610374306b"));
 
-        Assert.Empty(TakeFrames());
+        Assert.Empty(fixture.TakeFrames());
         Assert.Equal(0, router.OpenCount);
     }
 
     [Fact]
     public void should_reject_a_codec_without_a_payload_before_registering()
     {
+        var fixture = new DecisionSetup();
         Assert.Throws<ArgumentException>(() =>
-            CreateService(
+            fixture.CreateService(
                 new ServiceRouter(),
                 new MarkerPayloadCodec { UnsupportedName = "Login.Ack" }
             )
         );
 
-        CreateService(new ServiceRouter());
-        Assert.NotNull(transport.Endpoints.Find(Login.Definition.ChannelId, Role.Provider));
+        fixture.CreateService(new ServiceRouter());
+        Assert.NotNull(fixture.transport.Endpoints.Find(Login.Definition.ChannelId, Role.Provider));
     }
 }

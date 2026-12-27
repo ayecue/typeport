@@ -1,20 +1,25 @@
 import type { ErrorCode, Role, VersionNumber } from '@typeport/duplex-core';
-import type { FailureCategory, OpeningState } from '@typeport/duplex-transport';
-import type { LogLevel } from './factory.js';
+import type { FailureCategory, HandshakeState } from '@typeport/duplex-transport';
 
-export type LogEventKind =
-  | 'sessionActivated'
-  | 'sessionEnded'
-  | 'channelClosed'
-  | 'channelClosedForOverload'
-  | 'openingFailed'
-  | 'handshakeRefused'
-  | 'healthUnhealthy'
-  | 'healthRecovered'
-  | 'transportEnded'
-  | 'transportError';
+export enum LogLevel {
+  Information,
+  Warning
+}
 
-export interface EndDetails {
+export enum LogEventKind {
+  SessionActivation,
+  SessionEnd,
+  ChannelClosure,
+  ChannelClosureForOverload,
+  HandshakeFailure,
+  HandshakeRefusal,
+  HealthDegradation,
+  HealthRecovery,
+  TransportEnd,
+  TransportError
+}
+
+export interface TransportEnd {
   readonly reason: ErrorCode;
   readonly failureCategory: FailureCategory | undefined;
 }
@@ -27,7 +32,7 @@ export interface LogEvent {
   readonly channel: string | undefined;
   readonly role: Role | undefined;
   readonly sessionSequence: number | undefined;
-  readonly openingState: OpeningState | undefined;
+  readonly handshakeState: HandshakeState | undefined;
   readonly reason: ErrorCode | undefined;
   readonly failureCategory: FailureCategory | undefined;
   readonly coreVersion: VersionNumber | undefined;

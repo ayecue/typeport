@@ -15,3 +15,7 @@ impl Version {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/version.rs"]
+mod tests;

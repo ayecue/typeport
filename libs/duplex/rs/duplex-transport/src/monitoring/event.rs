@@ -16,27 +16,26 @@ pub trait EventSink: Any {
 }
 
 pub trait RouteEvents {
-    fn record(&self, phase: OpeningState, kind: EventKind);
+    fn record(&self, phase: HandshakeState, kind: EventKind);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OpeningState {
-    Listening,
-    Opening,
-    AwaitingDecision,
-    AwaitingOutput,
-    PreparedAck,
-    Active,
+pub enum HandshakeState {
+    Idle,
+    InFlight,
+    Validating,
+    Processing,
+    Success,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventKind {
-    SessionActivated { core: Version, protocol: Version },
-    SessionEnded(ErrorCode),
-    ChannelClosed(ErrorCode),
-    OpeningFailed(ErrorCode),
-    HandshakeRefused(ErrorCode),
-    Unhealthy,
-    Recovered,
-    TransportEnded(TransportEnd),
+    SessionActivation { core: Version, protocol: Version },
+    SessionEnd(ErrorCode),
+    ChannelClosure(ErrorCode),
+    HandshakeFailure(ErrorCode),
+    HandshakeRefusal(ErrorCode),
+    HealthDegradation,
+    HealthRecovery,
+    TransportEnd(TransportEnd),
 }

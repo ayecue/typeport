@@ -1,3 +1,4 @@
+import { SampleState } from '@typeport/duplex-transport/observation';
 import type { MetricsReader, TransportMetrics } from '@typeport/duplex-metrics-transport';
 import type { LogReader } from '@typeport/duplex-event-log';
 import type { Transport } from '@typeport/duplex-transport';
@@ -85,8 +86,8 @@ export class TransportEntry implements SampledEntry<DetachedTransportSample> {
   #isFinished(metrics: TransportMetrics | undefined): boolean {
     const isCollected = this.#transport !== undefined && this.#transport.deref() === undefined;
 
-    if (isCollected || this.#log?.isDetached || metrics?.state === 'detached') return true;
-    if (metrics !== undefined && metrics.state !== 'ended') return false;
+    if (isCollected || this.#log?.isDetached || metrics?.state === SampleState.Detached) return true;
+    if (metrics !== undefined && metrics.state !== SampleState.End) return false;
 
     return this.#log?.isEnded ?? true;
   }

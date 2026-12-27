@@ -19,7 +19,7 @@ describe('PayloadCodec', () => {
   beforeEach(zeroRandomValues);
   afterEach(restoreMocksAndTimers);
 
-  it('should_respond_over_channels_with_nonbinary_codecs', async () => {
+  it('should respond over channels with nonbinary codecs', async () => {
     const { user, calculator, ports } = createMarkerPair();
 
     calculator.use(new Adder());
@@ -30,7 +30,7 @@ describe('PayloadCodec', () => {
     ports.port1.close();
   });
 
-  it('should_deliver_notifications_with_nonbinary_codecs', async () => {
+  it('should deliver notifications with nonbinary codecs', async () => {
     const { user, calculator, ports } = createMarkerPair();
     const logger = new Logger();
 
@@ -46,7 +46,7 @@ describe('PayloadCodec', () => {
     ports.port1.close();
   });
 
-  it('should_encode_payloads_with_the_channel_codec', async () => {
+  it('should encode payloads with the channel codec', async () => {
     const { driver, user } = await createConnectedClient(MARKER_OPTIONS);
 
     void user.send(new client.Log({ text: 'a' }));
@@ -60,7 +60,7 @@ describe('PayloadCodec', () => {
     expect(bodies).toEqual([MARKER.toString(16) + '0161']);
   });
 
-  it('should_reject_messages_encoded_with_a_different_codec', async () => {
+  it('should reject messages encoded with a different codec', async () => {
     const { user, calculator, ports } = createMarkerPair(NO_CHECKS);
 
     calculator.use(new Adder());
