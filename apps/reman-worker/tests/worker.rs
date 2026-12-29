@@ -1,6 +1,6 @@
 use reman_worker_manager::WorkerKind;
 
-use crate::repository::DefinitionRepository;
+use crate::support::repository::DefinitionRepository;
 
 #[test]
 fn should_serve_the_ecosystems_schema_and_duplex() {

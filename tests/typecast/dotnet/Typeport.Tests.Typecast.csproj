@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.2" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-binary/src/Typeport.Typecast.Binary.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-json/src/Typeport.Typecast.Json.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-stream/src/Typeport.Typecast.Stream.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-termbase/src/Typeport.Typecast.Termbase.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-test-support/src/Typeport.Typecast.TestSupport.csproj" />
+  </ItemGroup>
+</Project>

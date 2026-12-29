@@ -1,6 +1,6 @@
 use super::{
-    ConversionMode, Direction, MANUAL, MigrationQuestion, MigrationSurvey, ResponseSection, Rule,
-    RuleSet, SurveyError, TypeMigration, UNAVAILABLE,
+    ConversionMode, Direction, MANUAL, MANUAL_FIELD, MigrationQuestion, MigrationSurvey,
+    ResponseSection, Rule, RuleSet, SurveyError, TypeMigration, UNAVAILABLE,
 };
 use crate::model::{Field, Payload, TypeKind};
 use crate::versions::VersionedDefinition;
@@ -145,6 +145,7 @@ impl<D: VersionedDefinition> MigrationSurvey<'_, D> {
                     "constant <value>".to_owned(),
                     format!("copy <field of {from_path}>"),
                     format!("map <field of {from_path}> <value>=<value>,..."),
+                    MANUAL_FIELD.to_owned(),
                     MANUAL.to_owned(),
                     UNAVAILABLE.to_owned(),
                 ],
@@ -155,6 +156,7 @@ impl<D: VersionedDefinition> MigrationSurvey<'_, D> {
             };
 
             match response.as_str() {
+                MANUAL_FIELD => rules.push(Rule::Manual { path }),
                 MANUAL => rules.push(Rule::Manual {
                     path: type_path.to_owned(),
                 }),

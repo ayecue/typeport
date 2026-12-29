@@ -1,0 +1,29 @@
+[package]
+name = "duplex-transport-http"
+description = "Shared Duplex HTTP headers, sequences, records, and event streams"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+http = "1"
+getrandom.workspace = true
+typecast-binary.workspace = true
+typecast-stream.workspace = true
+typecast-core.workspace = true
+base64.workspace = true
+thiserror.workspace = true

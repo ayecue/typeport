@@ -58,8 +58,11 @@ function readTarball(tarball) {
 }
 
 export function checkTarballs(tarballs) {
+  const archives = new Map();
   const diagnostics = tarballs.flatMap((tarball) => {
     const { manifest, packageFilePaths } = readTarball(tarball);
+    if (archives.has(manifest.name)) throw new Error(`duplicate archive for ${manifest.name}`);
+    archives.set(manifest.name, tarball);
 
     return listAbsentFileTargets(manifest, packageFilePaths).map(
       ({ fieldPath, target }) =>
@@ -70,4 +73,5 @@ export function checkTarballs(tarballs) {
   if (diagnostics.length > 0) {
     throw new Error(`package.json names files its package lacks:\n${diagnostics.join('\n')}`);
   }
+  return archives;
 }

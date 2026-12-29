@@ -1,5 +1,11 @@
 # typecast-termbase
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- The reader parses short integer tokens directly. The writer copies runs of unescaped text together.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

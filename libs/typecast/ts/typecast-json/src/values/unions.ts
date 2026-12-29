@@ -1,6 +1,6 @@
 import { JsonEncodeError, JsonEncodeFailure } from '../errors.js';
 import type { JsonReader } from '../read/reader.js';
-import type { JsonWriter } from '../write/writer.js';
+import { JsonWriter } from '../write/writer.js';
 import type { JsonValueCodec } from './codec.js';
 import type { JsonStruct } from './structs.js';
 
@@ -11,6 +11,7 @@ export class JsonUnion<T> {
   readonly name: string;
   readonly #getVariants: () => JsonVariantTable<T>;
   #variants: JsonVariantTable<T> | undefined;
+  readonly #rawKeys = new Map<string, string>();
 
   constructor(name: string, getVariants: () => JsonVariantTable<T>) {
     this.name = name;
@@ -37,30 +38,24 @@ export class JsonUnion<T> {
   }
 
   read(reader: JsonReader): T {
-    const object = reader.readObject();
-    const entries = object.getEntries();
+    return reader.readSingleEntry(
+      (variant, payload) => {
+        const variants = this.#getVariantTable();
+        const read = Object.hasOwn(variants, variant) ? variants[variant] : undefined;
 
-    if (entries.length !== 1)
-      throw object.fail('a union value is an object with exactly one entry, named after its variant');
+        if (read === undefined) throw payload.fail(`\`${variant}\` isn't a variant of \`${this.name}\``);
 
-    const [key, payload] = entries[0]!;
-    const variant = key.readString();
-    const variants = this.#getVariantTable();
-    const read = Object.hasOwn(variants, variant) ? variants[variant] : undefined;
-
-    if (read === undefined) throw payload.fail(`\`${variant}\` isn't a variant of \`${this.name}\``);
-
-    return read(payload);
+        return read(payload);
+      },
+      () => reader.fail('a union value is an object with exactly one entry, named after its variant')
+    );
   }
 
   readUnit(payload: JsonReader, variant: string): void {
-    const [entry] = payload.readObject().getEntries();
-
-    if (entry === undefined || !payload.rejectsUnknownFields) return;
-
-    const [key] = entry;
-
-    throw key.fail(`\`${key.readString()}\` isn't a field of \`${this.name}.${variant}\``);
+    payload.visitObject((key, valueReader) => {
+      if (valueReader.rejectsUnknownFields)
+        throw valueReader.failKey(`\`${key}\` isn't a field of \`${this.name}.${variant}\``);
+    });
   }
 
   #getVariantTable(): JsonVariantTable<T> {
@@ -72,7 +67,14 @@ export class JsonUnion<T> {
   #beginVariant(writer: JsonWriter, variant: string, addedMinor: number): void {
     if (writer.minor < addedMinor) throw new JsonEncodeError(JsonEncodeFailure.Unavailable);
 
+    let rawKey = this.#rawKeys.get(variant);
+
+    if (rawKey === undefined) {
+      rawKey = `${JsonWriter.quote(variant)}:`;
+      this.#rawKeys.set(variant, rawKey);
+    }
+
     writer.beginObject();
-    writer.writeKey(variant);
+    writer.writeRawKey(rawKey);
   }
 }

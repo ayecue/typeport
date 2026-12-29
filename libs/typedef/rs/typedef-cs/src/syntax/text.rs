@@ -213,6 +213,10 @@ impl CsNumber for NumberKind {
 
     fn format_integer(self, value: i128) -> String {
         match self {
+            // A bare int literal widens the other operand of a C# conditional to int.
+            NumberKind::U8 | NumberKind::I8 | NumberKind::U16 | NumberKind::I16 => {
+                format!("({})({value})", self.to_cs_type())
+            }
             NumberKind::U32 | NumberKind::Fixed32 => format!("{value}u"),
             NumberKind::U64 | NumberKind::Fixed64 => format!("{value}ul"),
             NumberKind::I64 if value == i128::from(i64::MIN) => "long.MinValue".to_owned(),
@@ -220,7 +224,7 @@ impl CsNumber for NumberKind {
             NumberKind::I32 if value == i128::from(i32::MIN) => "int.MinValue".to_owned(),
             NumberKind::F32 => format!("{value}f"),
             NumberKind::F64 => format!("{value}d"),
-            _ => value.to_string(),
+            NumberKind::I32 => value.to_string(),
         }
     }
 }

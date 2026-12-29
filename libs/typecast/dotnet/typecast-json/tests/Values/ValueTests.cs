@@ -3,16 +3,16 @@ using Typeport.Typecast.Core.Envelope;
 using Typeport.Typecast.Json.Envelope;
 using Typeport.Typecast.Json.Errors;
 using Typeport.Typecast.Json.Read;
-using Typeport.Typecast.Json.Tests.Support;
 using Typeport.Typecast.Json.Values;
 using Typeport.Typecast.Json.Write;
+using Typeport.Typecast.TestSupport.Support;
 
 namespace Typeport.Typecast.Json.Tests.Values;
 
 public class ValueTests
 {
     [Fact]
-    public void ShouldWrite64BitIntegersAsStrings()
+    public void should_write64_bit_integers_as_strings()
     {
         Assert.Equal("\"18446744073709551615\"", JsonText.Write(JsonValue.U64, ulong.MaxValue));
         Assert.Equal(
@@ -26,7 +26,7 @@ public class ValueTests
     [InlineData("1.5", "line 1, column 1: expected an integer, not a fraction")]
     [InlineData("256", "line 1, column 1: the number is out of range")]
     [InlineData("01", "line 1, column 2: the document continues after its value")]
-    public void ShouldRejectNumbersThatAreNotIntegersInRange(string text, string message)
+    public void should_reject_numbers_that_are_not_integers_in_range(string text, string message)
     {
         Assert.Equal(
             message,
@@ -39,7 +39,7 @@ public class ValueTests
     }
 
     [Fact]
-    public void ShouldWriteBytesAsBase64()
+    public void should_write_bytes_as_base64()
     {
         byte[] bytes = [0, 1, 254, 255];
 
@@ -55,13 +55,13 @@ public class ValueTests
     [InlineData("end\\", "end\\\\")]
     [InlineData("a\n\r\t\b\fb\u0001c", "a\\n\\r\\t\\b\\fb\\u0001c")]
     [InlineData("a😀b😀\"😀", "a😀b😀\\\"😀")]
-    public void ShouldEscapeOnlyTheCharactersThatNeedIt(string value, string content)
+    public void should_escape_only_the_characters_that_need_it(string value, string content)
     {
         Assert.Equal($"\"{content}\"", JsonWriter.FormatStringLiteral(value));
     }
 
     [Fact]
-    public void ShouldWriteTextThatGrowsWhenEscaped()
+    public void should_write_text_that_grows_when_escaped()
     {
         var controls = new string('\u0001', 1000);
         var quotes = new string('"', 1000);
@@ -75,14 +75,14 @@ public class ValueTests
     }
 
     [Fact]
-    public void ShouldEscapeUnpairedSurrogates()
+    public void should_escape_unpaired_surrogates()
     {
         Assert.Equal("\"a\\ud83d\"", JsonWriter.FormatStringLiteral("a\ud83d"));
         Assert.Equal("\"\\ude00\\ud83db\"", JsonWriter.FormatStringLiteral("\ude00\ud83db"));
     }
 
     [Fact]
-    public void ShouldReadEscapesAndSurrogatePairs()
+    public void should_read_escapes_and_surrogate_pairs()
     {
         Assert.Equal(
             "a\"\\/\b\f\n\r\té😀",
@@ -96,7 +96,7 @@ public class ValueTests
     }
 
     [Fact]
-    public void ShouldReadACharOfOneCodePoint()
+    public void should_read_a_char_of_one_code_point()
     {
         Assert.Equal(0x1F600, JsonValue.Char.Read(JsonReader.Parse("\"😀\"")));
         Assert.Equal("\"😀\"", JsonText.Write(JsonValue.Char, 0x1F600));
@@ -109,7 +109,7 @@ public class ValueTests
     [InlineData("[1] 2", 1, 5, "the document continues after its value")]
     [InlineData("\"é\u0001\"", 1, 3, "a string contains an unescaped control character")]
     [InlineData("[\"😀\" 1]", 1, 6, "expected `,` or `]`")]
-    public void ShouldReportTheLineAndColumnOfASyntaxError(
+    public void should_report_the_line_and_column_of_a_syntax_error(
         string text,
         int line,
         int column,
@@ -127,7 +127,7 @@ public class ValueTests
     }
 
     [Fact]
-    public void ShouldRejectDocumentsBeyondTheNestingDepthLimit()
+    public void should_reject_documents_beyond_the_nesting_depth_limit()
     {
         var document = new string('[', 300) + new string(']', 300);
         var exception = Assert.Throws<JsonDecodeException>(() =>
@@ -138,7 +138,7 @@ public class ValueTests
     }
 
     [Fact]
-    public void ShouldRefuseInputThatIsNotUtf8()
+    public void should_refuse_input_that_is_not_utf8()
     {
         var exception = Assert.Throws<JsonDecodeException>(() =>
             JsonValue.String.Read(JsonReader.Parse(new byte[] { 0x22, 0xff, 0x22 }))
@@ -151,7 +151,7 @@ public class ValueTests
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
     [InlineData(double.NegativeInfinity)]
-    public void ShouldRefuseNumbersJsonCannotRepresent(double value)
+    public void should_refuse_numbers_json_cannot_represent(double value)
     {
         var exception = Assert.Throws<JsonEncodeException>(() =>
             JsonText.Write(JsonValue.F64, value)
@@ -161,7 +161,7 @@ public class ValueTests
     }
 
     [Fact]
-    public void ShouldWriteFloatsAsTheirShortestText()
+    public void should_write_floats_as_their_shortest_text()
     {
         Assert.Equal("0.1", JsonText.Write(JsonValue.F32, 0.1f));
         Assert.Equal("-2.5", JsonText.Write(JsonValue.F64, -2.5));
@@ -169,7 +169,7 @@ public class ValueTests
     }
 
     [Fact]
-    public void ShouldWriteStringsWithoutBareNewlines()
+    public void should_write_strings_without_bare_newlines()
     {
         Assert.Equal(
             "\"line\\nnext\\u0001\\ud800\"",
@@ -178,7 +178,7 @@ public class ValueTests
     }
 
     [Fact]
-    public void ShouldSeparateTheValuesOfAReusedWriter()
+    public void should_separate_the_values_of_a_reused_writer()
     {
         var writer = new JsonWriter();
 
@@ -198,7 +198,7 @@ public class ValueTests
     }
 
     [Fact]
-    public void ShouldFindANewlineAtANonzeroOffsetWithTheMaximumLimit()
+    public void should_find_a_newline_at_a_nonzero_offset_with_the_maximum_limit()
     {
         var bytes = Encoding.UTF8.GetBytes("1\n2\n");
         Assert.Equal(
@@ -208,7 +208,7 @@ public class ValueTests
     }
 
     [Fact]
-    public void ShouldFindTheRecordBeforeANewline()
+    public void should_find_the_record_before_a_newline()
     {
         var bytes = Encoding.UTF8.GetBytes("{\"a\":1}\n{");
 
@@ -225,7 +225,7 @@ public class ValueTests
     }
 
     [Fact]
-    public void ShouldRejectAnUnpairedSurrogateInAString()
+    public void should_reject_an_unpaired_surrogate_in_a_string()
     {
         var error = Assert.Throws<JsonDecodeException>(() =>
             JsonValue.String.Read(JsonReader.Parse("\"a\ud800\""))

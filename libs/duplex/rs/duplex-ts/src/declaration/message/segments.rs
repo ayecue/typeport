@@ -5,11 +5,9 @@ use typedef_schema::TypeShape;
 use typedef_ts::{ClassMemberModifiers, Parameter, Ts, TsTypeMapper};
 
 use super::MessageClass;
+use crate::module::imports::{STREAM_EXCHANGE, STREAM_RESPONSE, VALUE_RESPONSE};
 
 const VALUE: &str = "value";
-const VALUE_RESPONSE: &str = "ValueResponse";
-const STREAM_RESPONSE: &str = "StreamResponse";
-const STREAM_EXCHANGE: &str = "StreamExchange";
 
 impl<'p, 't, 'a> MessageClass<'p, 't, 'a> {
     pub(crate) fn create_segment_type(
@@ -43,14 +41,14 @@ impl<'p, 't, 'a> MessageClass<'p, 't, 'a> {
             ResponseBodyPlan::Value(_) => VALUE_RESPONSE,
             ResponseBodyPlan::Stream(_) => STREAM_RESPONSE,
         };
-        let exchange = ts.create_type(base, arguments);
+        let exchange = ts.create_type(ts.import_runtime(base), arguments);
 
         if plan.stream.is_none() {
             return Some(exchange);
         }
 
         Some(ts.create_type(
-            STREAM_EXCHANGE,
+            ts.import_runtime(STREAM_EXCHANGE),
             vec![
                 map_segment_type(MessageSegment::MessageEnd),
                 map_segment_type(MessageSegment::MessageItem),
@@ -69,11 +67,11 @@ impl<'p, 't, 'a> MessageClass<'p, 't, 'a> {
 
         self.codec.reset_locals();
 
-        let write = self.codec.write_value(shape, VALUE);
+        let write = self.codec.write_unspecialized_value(shape, VALUE);
 
         self.codec.reset_locals();
 
-        let mut read = self.codec.read_value(shape, VALUE);
+        let mut read = self.codec.read_unspecialized_value(shape, VALUE);
 
         read.push(ts.create_return(Some(ts.create_id(VALUE))));
 

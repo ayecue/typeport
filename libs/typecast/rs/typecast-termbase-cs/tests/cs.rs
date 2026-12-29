@@ -8,11 +8,12 @@ use typeport_generator_cs::{CsGenerator, CsOptions};
 #[test]
 fn should_generate_the_termbase_codec_of_the_fixtures() {
     let options =
-        CsOptions::default().with_namespace("Typeport.Typecast.Termbase.Tests.{Name}Schema");
+        CsOptions::default().with_namespace("Typeport.Typecast.TestSupport.Termbase.{Name}Schema");
 
     for fixture in ["scene", "minors"] {
-        let folder = Path::new(env!("TYPECAST"))
-            .join(format!("rs/typecast-termbase/tests/fixtures/{fixture}"));
+        let folder = Path::new(env!("TYPEPORT_TESTS"))
+            .join("typecast/fixtures")
+            .join(fixture);
         let history = SchemaLibrary::new([folder.clone()])
             .load::<Schema>(&folder)
             .expect("the fixture loads");
@@ -32,7 +33,7 @@ fn should_generate_the_termbase_codec_of_the_fixtures() {
         GeneratedFixture::with_path(
             fixture,
             Path::new(env!("TYPECAST"))
-                .join("dotnet/typecast-termbase/tests/Generated")
+                .join("dotnet/typecast-test-support/src/Generated/Termbase")
                 .join(&file.path),
             "UPDATE_CS",
             "typecast-termbase-cs",

@@ -1,5 +1,13 @@
 # @typeport/cli-linux-arm64-musl
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- This package supplies the Typeport 1.0 CLI. Generate Duplex bindings with `--role client` or `--role provider` and install the matching role package. Both roles can issue requests. Only provider bindings include migration adapters.
+
+- Declare `snapshot by entity_id` on a notification to replace pending updates by a required `u32` key. Changing the snapshot declaration of an existing message requires a new protocol major. Ordinary sends stay ordered.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

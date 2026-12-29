@@ -1,5 +1,15 @@
 # duplex-rs
 
+## 1.0.0 · 2026-12-29
+
+### Major changes
+
+- Generate Duplex bindings with `--role client` or `--role provider` and install the matching role package. Both roles can issue requests. Only provider bindings include migration adapters.
+
+- Rust bindings check `GENERATED_CODE_1_0` on `duplex-core`, `duplex-transport`, `duplex-channel` and the selected role. Set `core`, `transport`, `channel`, `client` or `provider` to use a renamed or re-exported crate.
+
+- Declare `snapshot by entity_id` on a notification to replace pending updates by a required `u32` key. Changing the snapshot declaration of an existing message requires a new protocol major. Ordinary sends stay ordered.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes
@@ -100,9 +110,7 @@
 
 ## 0.1.3 · 2026-12-13
 
-A generated Rust protocol module contains only its local peer's send trait: the provider's module no longer has the
-client's `<Client>Channel` trait or its impl for `Channel<Client, D, C>`, and the client's module no longer has the
-provider's. Both peers' `Peer` impls stay, since a channel accesses the remote peer through `Peer::Remote`.
+A generated Rust protocol module contains only its local peer's send trait: the provider's module no longer has the client's `<Client>Channel` trait or its impl for `Channel<Client, D, C>`, and the client's module no longer has the provider's. Both peers' `Peer` impls stay, since a channel accesses the remote peer through `Peer::Remote`.
 
 ## 0.1.0 · 2026-12-12
 

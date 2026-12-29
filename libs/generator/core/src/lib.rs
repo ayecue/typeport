@@ -22,5 +22,5 @@ pub use folder::{FolderGenerator, LanguageFolderGenerator};
 pub use folder_name::FolderName;
 pub use registry::GeneratorRegistry;
 pub use support::Support;
-pub use target::Target;
+pub use target::{MigrationMode, Target};
 pub use typedef_schema::{AdditionTable, MinorVersionTable, Schema, TypeMigration};

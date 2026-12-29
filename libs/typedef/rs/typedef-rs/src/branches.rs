@@ -18,8 +18,10 @@ impl MatchBranchTable {
 
         let index = self.by_expression.entry(key).or_insert_with(|| {
             self.branches.push((Vec::new(), expression));
+
             self.branches.len() - 1
         });
+
         self.branches[*index].0.push(pattern);
     }
 

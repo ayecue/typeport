@@ -1,5 +1,13 @@
 # Typeport.Typecast.Stream.Sources
 
+## 1.0.0 · 2026-12-29
+
+### Minor changes
+
+- `ChunkAssembler.Add` accepts `ReadOnlySpan<byte>` and grows its buffer as chunks arrive. Use `RecordStream.UnreadBytes` to detect partial input at EOF and `IRecordQuota` to limit processing. The reader releases excess buffers above 256 KiB when the unread data fits the initial buffer.
+
+- `RecordStream` processes unread records before input supplied by a callback. If the callback throws, the caller receives its exception before any later framing error.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes
@@ -101,6 +109,4 @@ The package has a README, which nuget.org shows on its page.
 
 ## 0.1.1 · 2026-12-12
 
-First release: the C# sources of the library as content files that compile into the project referencing the package,
-with no assembly, for projects that ship one assembly, such as Unity plugins. Each package depends on the source
-packages of the libraries its library references.
+First release: the C# sources of the library as content files that compile into the project referencing the package, with no assembly, for projects that ship one assembly, such as Unity plugins. Each package depends on the source packages of the libraries its library references.

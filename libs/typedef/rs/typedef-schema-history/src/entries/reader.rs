@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use serde_json::Value as Json;
 use typedef_schema_definition::{
     Constant, DocumentationRef, Field, Import, ImportRequirement, ImportResolver, Literal, Member,
@@ -28,15 +30,25 @@ impl SchemaEntryExtension for NoSchemaEntryExtension {}
 pub struct SchemaEntryReader<'e> {
     entries: &'e [Entry],
     footer: &'e MajorFooter,
+    footer_items: HashMap<&'e str, (usize, &'e ItemMetadata)>,
     builder: SchemaBuilder,
 }
 
 impl<'e> SchemaEntryReader<'e> {
     #[must_use]
     pub fn new(entries: &'e [Entry], footer: &'e MajorFooter) -> Self {
+        let mut footer_items = HashMap::with_capacity(footer.items.len());
+
+        for (index, item) in footer.items.iter().enumerate() {
+            footer_items
+                .entry(item.path.as_str())
+                .or_insert((index, item));
+        }
+
         Self {
             entries,
             footer,
+            footer_items,
             builder: SchemaBuilder::default(),
         }
     }
@@ -90,14 +102,24 @@ impl<'e> SchemaEntryReader<'e> {
             }
         }
 
+        let footer_items = &self.footer_items;
+
         self.builder
             .schema_mut()
             .types_mut()
-            .sort_by_key(|declaration| self.footer.find_item_order(&declaration.name));
+            .sort_by_key(|declaration| {
+                footer_items
+                    .get(declaration.name.as_str())
+                    .map_or(usize::MAX, |&(index, _)| index)
+            });
         self.builder
             .schema_mut()
             .constants_mut()
-            .sort_by_key(|constant| self.footer.find_item_order(&constant.name));
+            .sort_by_key(|constant| {
+                footer_items
+                    .get(constant.name.as_str())
+                    .map_or(usize::MAX, |&(index, _)| index)
+            });
 
         self.builder
             .link_imports(resolver)
@@ -116,10 +138,12 @@ impl<'e> SchemaEntryReader<'e> {
         let default = Self::read_optional_literal(entry, 2)?;
         let order = Self::read_position(entry, 3, fallback_order)?;
 
+        let (docs, tags) = self.docs_and_tags(&entry.path);
+
         Ok(Field {
             id: self.builder.allocate_field_id(),
-            docs: self.docs(&entry.path),
-            tags: self.ordinary_tags(&entry.path),
+            docs,
+            tags,
             name: entry.name().to_owned(),
             order,
             previous_name: None,
@@ -135,7 +159,7 @@ impl<'e> SchemaEntryReader<'e> {
 
     #[must_use]
     pub fn item(&self, path: &str) -> Option<&'e ItemMetadata> {
-        self.footer.items.iter().find(|item| item.path == path)
+        self.footer_items.get(path).map(|&(_, item)| item)
     }
 
     fn read_ordinary_tag_declarations<E: SchemaEntryExtension>(
@@ -245,7 +269,11 @@ impl<'e> SchemaEntryReader<'e> {
 
     fn read_constant(&mut self, entry: &Entry) -> Result<(), HistoryError> {
         self.builder.push_constant(Constant {
-            docs: self.docs(&entry.path),
+            docs: DocumentationRef::from_lines(
+                self.item(&entry.path)
+                    .map(|item| item.docs.clone())
+                    .unwrap_or_default(),
+            ),
             name: entry.path.clone(),
             ty: Self::read_type_code(entry, 0)?,
             value: Self::read_optional_literal(entry, 1)?.ok_or_else(|| {
@@ -273,9 +301,11 @@ impl<'e> SchemaEntryReader<'e> {
             _ => unreachable!(),
         };
 
+        let (docs, tags) = self.docs_and_tags(&entry.path);
+
         self.builder.push_type(TypeDeclaration {
-            docs: self.docs(&entry.path),
-            tags: self.ordinary_tags(&entry.path),
+            docs,
+            tags,
             name: entry.path.clone(),
             previous_name: None,
             kind,
@@ -309,10 +339,11 @@ impl<'e> SchemaEntryReader<'e> {
             })
             .ok_or_else(|| HistoryError::reject_entry(&entry.path, "a missing union"))?;
         let index = Self::read_position(entry, 1, index)?;
+        let (docs, tags) = self.docs_and_tags(&entry.path);
         let variant = Variant {
             id: self.builder.allocate_variant_id(),
-            docs: self.docs(&entry.path),
-            tags: self.ordinary_tags(&entry.path),
+            docs,
+            tags,
             name: entry.name().to_owned(),
             index,
             previous_name: None,
@@ -349,10 +380,11 @@ impl<'e> SchemaEntryReader<'e> {
             })
             .ok_or_else(|| HistoryError::reject_entry(&entry.path, "a missing enumeration"))?;
         let value = Self::read_position(entry, 0, position)?;
+        let (docs, tags) = self.docs_and_tags(&entry.path);
         let member = Member {
             id: self.builder.allocate_member_id(),
-            docs: self.docs(&entry.path),
-            tags: self.ordinary_tags(&entry.path),
+            docs,
+            tags,
             name: entry.name().to_owned(),
             previous_name: None,
             value: Some(value),
@@ -378,8 +410,12 @@ impl<'e> SchemaEntryReader<'e> {
         if let Some(declaration) = self.builder.schema_mut().find_declaration_mut(parent)
             && let TypeKind::Struct { fields, .. } = &mut declaration.kind
         {
+            let needs_sort = fields.last().is_some_and(|last| last.order > field.order);
+
             fields.push(field);
-            fields.sort_by_key(|field| field.order);
+            if needs_sort {
+                fields.sort_by_key(|field| field.order);
+            }
 
             return Ok(());
         }
@@ -408,9 +444,12 @@ impl<'e> SchemaEntryReader<'e> {
                 "a variant without field payload",
             ));
         };
+        let needs_sort = fields.last().is_some_and(|last| last.order > field.order);
 
         fields.push(field);
-        fields.sort_by_key(|field| field.order);
+        if needs_sort {
+            fields.sort_by_key(|field| field.order);
+        }
 
         Ok(())
     }
@@ -442,61 +481,48 @@ impl<'e> SchemaEntryReader<'e> {
     }
 
     fn find_tags_mut(&mut self, path: &str) -> Option<&mut TagList> {
-        for declaration in self.builder.schema_mut().types_mut() {
-            if declaration.name == path {
-                return Some(&mut declaration.tags);
-            }
+        let mut parts = path.split('.');
+        let type_name = parts.next()?;
+        let declaration = self.builder.schema_mut().find_declaration_mut(type_name)?;
+        let Some(child_name) = parts.next() else {
+            return Some(&mut declaration.tags);
+        };
 
-            match &mut declaration.kind {
-                TypeKind::Struct { fields, .. } => {
-                    for field in fields {
-                        if format!("{}.{}", declaration.name, field.name) == path {
-                            return Some(&mut field.tags);
-                        }
-                    }
-                }
-                TypeKind::Union(variants) => {
-                    for variant in variants {
-                        let variant_path = format!("{}.{}", declaration.name, variant.name);
+        match &mut declaration.kind {
+            TypeKind::Struct { fields, .. } if parts.next().is_none() => fields
+                .iter_mut()
+                .find(|field| field.name == child_name)
+                .map(|field| &mut field.tags),
+            TypeKind::Union(variants) => {
+                let variant = variants
+                    .iter_mut()
+                    .find(|variant| variant.name == child_name)?;
 
-                        if variant_path == path {
-                            return Some(&mut variant.tags);
-                        }
-
-                        if let Payload::Fields(fields) = &mut variant.payload {
-                            for field in fields {
-                                if format!("{variant_path}.{}", field.name) == path {
-                                    return Some(&mut field.tags);
-                                }
-                            }
-                        }
-                    }
-                }
-                TypeKind::Enumeration(members) => {
-                    for member in members {
-                        if format!("{}.{}", declaration.name, member.name) == path {
-                            return Some(&mut member.tags);
-                        }
-                    }
+                match parts.next() {
+                    None => Some(&mut variant.tags),
+                    Some(field_name) if parts.next().is_none() => match &mut variant.payload {
+                        Payload::Fields(fields) => fields
+                            .iter_mut()
+                            .find(|field| field.name == field_name)
+                            .map(|field| &mut field.tags),
+                        _ => None,
+                    },
+                    Some(_) => None,
                 }
             }
+            TypeKind::Enumeration(members) if parts.next().is_none() => members
+                .iter_mut()
+                .find(|member| member.name == child_name)
+                .map(|member| &mut member.tags),
+            _ => None,
         }
-
-        None
     }
 
-    fn docs(&self, path: &str) -> DocumentationRef {
-        DocumentationRef::from_lines(
-            self.item(path)
-                .map(|item| item.docs.clone())
-                .unwrap_or_default(),
-        )
-    }
-
-    fn ordinary_tags(&self, path: &str) -> TagList {
-        TagList::from_tags(
-            self.item(path)
-                .map(|item| {
+    fn docs_and_tags(&self, path: &str) -> (DocumentationRef, TagList) {
+        match self.item(path) {
+            Some(item) => (
+                DocumentationRef::from_lines(item.docs.clone()),
+                TagList::from_tags(
                     item.ordinary_tags
                         .iter()
                         .map(|tag| Tag {
@@ -504,10 +530,14 @@ impl<'e> SchemaEntryReader<'e> {
                             value: tag.value.clone(),
                             span: Span::default(),
                         })
-                        .collect()
-                })
-                .unwrap_or_default(),
-        )
+                        .collect(),
+                ),
+            ),
+            None => (
+                DocumentationRef::from_lines(Vec::new()),
+                TagList::from_tags(Vec::new()),
+            ),
+        }
     }
 
     fn read_type_code(entry: &Entry, index: usize) -> Result<TypeRef, HistoryError> {

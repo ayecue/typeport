@@ -6,7 +6,7 @@ import { JsonListCodec, JsonMapCodec, JsonNullableCodec, JsonRecordCodec } from 
 import { JsonDeclarationCodec } from './declaration-codec.js';
 import { JsonEnumerationCodec } from './enumeration-codec.js';
 import { JsonImportCodec } from './import-codec.js';
-import { JsonFloatCodec, JsonIntegerCodec, JsonWideIntegerCodec } from './number-codecs.js';
+import { FloatWidth, JsonFloatCodec, JsonIntegerCodec, JsonWideIntegerCodec } from './number-codecs.js';
 import { JsonLengthCheck, JsonRangeCheck, type MeasurableValue } from './requirement-codecs.js';
 import { JsonBoolCodec, JsonBytesCodec, JsonCharCodec, JsonStringCodec } from './scalar-codecs.js';
 
@@ -27,8 +27,8 @@ export class JsonValue {
     0x7fff_ffff_ffff_ffffn
   );
 
-  static readonly f32: JsonValueCodec<number> = new JsonFloatCodec(32);
-  static readonly f64: JsonValueCodec<number> = new JsonFloatCodec(64);
+  static readonly f32: JsonValueCodec<number> = new JsonFloatCodec(FloatWidth.F32);
+  static readonly f64: JsonValueCodec<number> = new JsonFloatCodec(FloatWidth.F64);
 
   static createNullable<T>(inner: JsonValueCodec<T>): JsonValueCodec<T | null> {
     return new JsonNullableCodec(inner);

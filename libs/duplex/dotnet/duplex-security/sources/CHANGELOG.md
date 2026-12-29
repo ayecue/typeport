@@ -1,5 +1,11 @@
 # Typeport.Duplex.Security.Sources
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- Use `NoiseSecurity` with a prepared transport. Duplex checks the required security level and signing policy before routing messages. `CreatePinnedKeyVerifier` restricts the peer to a known public key.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

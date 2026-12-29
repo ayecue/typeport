@@ -1,5 +1,23 @@
 # duplex-core
 
+## 1.0.0 · 2026-12-29
+
+### Major changes
+
+- Typeport 1.0 uses Duplex core 2.0. Upgrade both peers and regenerate their bindings. `MessageItems` and `ResponseItems` can carry several stream items for one exchange. Each item consumes one credit.
+
+- Regenerate Duplex bindings. `@typeport/duplex-core` contains protocol descriptors and wire values. Import `Transport` and `Driver` from `@typeport/duplex-transport` and shared stream and router types from `@typeport/duplex-channel`. Install `@typeport/duplex-client` or `@typeport/duplex-provider` for the selected role.
+
+- Regenerate bindings to use numeric `SecurityLevel` and field metadata. Generated modules check `GENERATED_CODE_1_0` on the core, transport, channel and selected role packages.
+
+- Choose the matching `@typeport/duplex-client-driver-*` or `@typeport/duplex-provider-driver-*` package. Use `@typeport/duplex-relay` for forwarding and `@typeport/duplex-local-messaging` for port codecs. Upgrade both ends of a worker connection together for write receipts.
+
+- Noise encryption, Ed25519 identities and batch signing moved to `@typeport/duplex-security`. Plain connections can omit that package and its `@noble` dependencies.
+
+- Declare `snapshot by entity_id` on a notification to replace pending updates by a required `u32` key. Changing the snapshot declaration of an existing message requires a new protocol major. Ordinary sends stay ordered.
+
+- Transport metrics, channel metrics, bounded event logs and OpenTelemetry are separate, optional packages. Monitoring is off by default.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes
@@ -104,9 +122,7 @@ Bundlers can now remove modules with unused exports (`"sideEffects": false`).
 
 ## 0.1.2 · 2026-12-12
 
-The published `exports` name only the files of the package: the `source` condition, which pointed at `src/index.ts`,
-a file the package doesn't include, was removed. Bundlers and test runners that resolve `source`, such as Vite and
-Vitest with that condition, failed with `Failed to resolve entry for package`.
+The published `exports` name only the files of the package: the `source` condition, which pointed at `src/index.ts`, a file the package doesn't include, was removed. Bundlers and test runners that resolve `source`, such as Vite and Vitest with that condition, failed with `Failed to resolve entry for package`.
 
 ## 0.1.0 · 2026-12-12
 

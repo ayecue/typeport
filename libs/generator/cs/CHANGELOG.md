@@ -1,5 +1,19 @@
 # typeport-generator-cs
 
+## 1.0.0 · 2026-12-29
+
+### Major changes
+
+- Generate C# bindings in the `.Client` and `.Provider` namespaces. Generated code checks `GeneratedCode_1_0Attribute` and the matching role attribute. Providers use `HandleHandshake` for asynchronous decisions and `HealthCheck.ApplyOverrides` for protocol settings.
+
+- Reject unsupported binary encoding revisions during schema generation when `binary` is selected.
+
+- Validate direct imports and reject conflicting C# names before writing bindings.
+
+- Set `migrations` to `"automatic"` for conversions based on schema history, `"manual"` for conversion hooks or `"types"` for older bindings alone. Use `migration_pairs` to select the majors to convert between.
+
+- Generated C# preserves the declared types of `u8`, `i8`, `u16` and `i16` literals. JSON readers now compile when these fields have defaults. Tag values box as `byte`, `sbyte`, `ushort` and `short`, respectively.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

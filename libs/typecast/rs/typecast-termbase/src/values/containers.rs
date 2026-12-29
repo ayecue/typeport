@@ -21,9 +21,17 @@ impl<T: Decode<Termbase>> Decode<Termbase> for Vec<T> {
         let count = reader.read_length()?;
         let mut items = Vec::with_capacity(count.min(reader.unread_values()));
 
-        for index in 0..count {
-            reader.enter_item(index);
-            items.push(<T as Decode<Termbase>>::decode(reader)?);
+        if count > 0 {
+            reader.enter_item(0);
+
+            for index in 0..count {
+                if index > 0 {
+                    reader.advance_item(index);
+                }
+
+                items.push(<T as Decode<Termbase>>::decode(reader)?);
+            }
+
             reader.exit();
         }
 

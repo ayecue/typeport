@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { JsonEncodeError, JsonEncodeFailure, JsonValue, JsonWriter } from '../../src/index.js';
-import { writeValue } from '../support/values.js';
+import { writeValue } from '@typeport/typecast-test-support';
 
 describe('JsonWriter', () => {
   it('checks the rounded f32 and preserves its sign', () => {

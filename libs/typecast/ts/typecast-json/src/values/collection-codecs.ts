@@ -1,9 +1,20 @@
+import {
+  CURSOR_SAFE,
+  isCursorSafe,
+  KEY_SNAPSHOT_READER,
+  READ_OBJECT_CURSOR,
+  SNAPSHOT_READER
+} from '../read/internal.js';
 import type { JsonReader } from '../read/reader.js';
 import type { JsonWriter } from '../write/writer.js';
 import type { JsonValueCodec } from './codec.js';
 import type { JsonEnumerationCodec } from './enumeration-codec.js';
 
 export class JsonNullableCodec<T> implements JsonValueCodec<T | null> {
+  get [CURSOR_SAFE](): boolean {
+    return isCursorSafe(this.inner);
+  }
+
   constructor(readonly inner: JsonValueCodec<T>) {}
 
   write(writer: JsonWriter, value: T | null): void {
@@ -17,22 +28,71 @@ export class JsonNullableCodec<T> implements JsonValueCodec<T | null> {
 }
 
 export class JsonListCodec<T> implements JsonValueCodec<T[]> {
+  get [CURSOR_SAFE](): boolean {
+    return isCursorSafe(this.item);
+  }
+
   constructor(readonly item: JsonValueCodec<T>) {}
 
   write(writer: JsonWriter, value: readonly T[]): void {
     writer.beginArray();
 
-    for (const item of value) this.item.write(writer, item);
+    for (let index = 0; index < value.length; index++) this.item.write(writer, value[index]!);
 
     writer.endArray();
   }
 
   read(reader: JsonReader): T[] {
-    return reader.readArray().map((item) => this.item.read(item));
+    return reader.mapArrayCodec(this.item);
   }
 }
 
+interface RecordReadState<V> {
+  readonly codec: JsonRecordCodec<V>;
+  readonly entries: Record<string, V>;
+}
+
+function readRecordEntry<V>(state: RecordReadState<V>, rawKey: string, valueReader: JsonReader): void {
+  const { key: keyCodec, value: valueCodec } = state.codec;
+  const decodedKey = isCursorSafe(keyCodec)
+    ? valueReader.readKeyCodec(rawKey, keyCodec)
+    : keyCodec.read(valueReader[KEY_SNAPSHOT_READER](rawKey));
+  const decodedValue = valueCodec.read(isCursorSafe(valueCodec) ? valueReader : valueReader[SNAPSHOT_READER]());
+
+  if (decodedKey === '__proto__') {
+    Object.defineProperty(state.entries, decodedKey, {
+      value: decodedValue,
+      enumerable: true,
+      writable: true,
+      configurable: true
+    });
+  } else {
+    state.entries[decodedKey] = decodedValue;
+  }
+}
+
+interface MapReadState<K extends number, V> {
+  readonly codec: JsonMapCodec<K, V>;
+  readonly entries: Map<K, V>;
+}
+
+function readMapEntry<K extends number, V>(state: MapReadState<K, V>, rawKey: string, valueReader: JsonReader): void {
+  const { key: keyCodec, value: valueCodec } = state.codec;
+  const decodedKey = isCursorSafe(keyCodec)
+    ? valueReader.readKeyCodec(rawKey, keyCodec)
+    : keyCodec.read(valueReader[KEY_SNAPSHOT_READER](rawKey));
+
+  state.entries.set(
+    decodedKey,
+    valueCodec.read(isCursorSafe(valueCodec) ? valueReader : valueReader[SNAPSHOT_READER]())
+  );
+}
+
 export class JsonRecordCodec<V> implements JsonValueCodec<Record<string, V>> {
+  get [CURSOR_SAFE](): boolean {
+    return isCursorSafe(this.key) && isCursorSafe(this.value);
+  }
+
   constructor(
     readonly key: JsonValueCodec<string>,
     readonly value: JsonValueCodec<V>
@@ -41,9 +101,10 @@ export class JsonRecordCodec<V> implements JsonValueCodec<Record<string, V>> {
   write(writer: JsonWriter, entries: Readonly<Record<string, V>>): void {
     writer.beginObject();
 
-    for (const [key, value] of Object.entries(entries)) {
+    for (const key in entries) {
+      if (!Object.hasOwn(entries, key)) continue;
       writer.writeKey(key);
-      this.value.write(writer, value);
+      this.value.write(writer, entries[key]!);
     }
 
     writer.endObject();
@@ -52,20 +113,17 @@ export class JsonRecordCodec<V> implements JsonValueCodec<Record<string, V>> {
   read(reader: JsonReader): Record<string, V> {
     const entries: Record<string, V> = {};
 
-    for (const [key, value] of reader.readObject().getEntries()) {
-      Object.defineProperty(entries, this.key.read(key), {
-        value: this.value.read(value),
-        enumerable: true,
-        writable: true,
-        configurable: true
-      });
-    }
+    reader[READ_OBJECT_CURSOR]({ codec: this, entries }, readRecordEntry);
 
     return entries;
   }
 }
 
 export class JsonMapCodec<K extends number, V> implements JsonValueCodec<ReadonlyMap<K, V>> {
+  get [CURSOR_SAFE](): boolean {
+    return isCursorSafe(this.key) && isCursorSafe(this.value);
+  }
+
   constructor(
     readonly key: JsonEnumerationCodec<K>,
     readonly value: JsonValueCodec<V>
@@ -75,7 +133,7 @@ export class JsonMapCodec<K extends number, V> implements JsonValueCodec<Readonl
     writer.beginObject();
 
     for (const [key, value] of entries) {
-      writer.writeKey(this.key.getText(key, writer.minor));
+      writer.writeRawKey(this.key.getRawKey(key, writer.minor));
       this.value.write(writer, value);
     }
 
@@ -85,8 +143,7 @@ export class JsonMapCodec<K extends number, V> implements JsonValueCodec<Readonl
   read(reader: JsonReader): ReadonlyMap<K, V> {
     const entries = new Map<K, V>();
 
-    for (const [key, value] of reader.readObject().getEntries())
-      entries.set(this.key.read(key), this.value.read(value));
+    reader[READ_OBJECT_CURSOR]({ codec: this, entries }, readMapEntry);
 
     return entries;
   }

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
+    <RootNamespace>Typeport.Duplex.Client.Driver.Worker</RootNamespace>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Description>Typeport Duplex client over managed worker ports or child process pipes.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-transport/src/Typeport.Duplex.Transport.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-transport-worker/src/Typeport.Duplex.Transport.Worker.csproj" />
+    <None Include="../README.md" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+</Project>

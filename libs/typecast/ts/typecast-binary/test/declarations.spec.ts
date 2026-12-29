@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import { BinaryReader, BinaryWriter } from '../src/index.js';
-import { Level, LineLimits, Output, ScheduledProgram, Settings, Signal } from './declarations.generated.js';
-import { decode, encode } from './support/codec.js';
+import {
+  Level,
+  LineLimits,
+  Output,
+  ScheduledProgram,
+  Settings,
+  Signal
+} from '@typeport/typecast-test-support/binary/declarations';
+import { decode, encode } from '@typeport/typecast-test-support';
 
 describe('generated binary codec', () => {
   it('should read a struct back as it was written', () => {
@@ -38,7 +45,7 @@ describe('generated binary codec', () => {
       5,
       ...new TextEncoder().encode('guest'),
       0xac,
-      0x02
+      0x04
     ]);
     expect(decode((reader) => ScheduledProgram.read(reader), data)).toEqual(program);
   });

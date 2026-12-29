@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../pack/Sources.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-transport/sources/Typeport.Duplex.Transport.Sources.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-binary/sources/Typeport.Typecast.Binary.Sources.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-core/sources/Typeport.Typecast.Core.Sources.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-stream/sources/Typeport.Typecast.Stream.Sources.csproj" />
+  </ItemGroup>
+</Project>

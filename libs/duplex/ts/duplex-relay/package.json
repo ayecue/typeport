@@ -1,0 +1,54 @@
+{
+  "name": "@typeport/duplex-relay",
+  "version": "1.0.0",
+  "description": "Forward one Duplex route over a MessagePort with tracked batch receipts",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "libs/duplex/ts/duplex-relay"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@typeport/duplex-core": "workspace:^",
+    "@typeport/duplex-transport": "workspace:^"
+  },
+  "devDependencies": {
+    "@typeport/duplex-core": "workspace:*",
+    "@typeport/duplex-metrics-transport": "workspace:*",
+    "@typeport/duplex-transport": "workspace:*"
+  },
+  "dependencies": {
+    "@typeport/duplex-local-messaging": "workspace:*",
+    "@typeport/duplex-strategy": "workspace:*",
+    "@typeport/handle-error": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

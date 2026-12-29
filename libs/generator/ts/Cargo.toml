@@ -7,6 +7,7 @@ license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 include.workspace = true
+autotests = false
 
 [lib]
 doctest = false
@@ -25,5 +26,12 @@ typedef-schema.workspace = true
 typedef-ts.workspace = true
 typeport-generator-core.workspace = true
 
+[dev-dependencies]
+typedef-test-support.workspace = true
+
 [lints]
 workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

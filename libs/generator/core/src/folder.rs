@@ -1,12 +1,14 @@
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use duplex_protocol::Definition;
 use typedef_schema::{
-    MODEL_NAME, Schema, SchemaLibrary, TypeMigration, VersionHistory, VersionedDefinition,
+    ConversionMode, MODEL_NAME, RuleSet, Schema, SchemaLibrary, TypeMigration, VersionHistory,
+    VersionMigration, VersionedDefinition,
 };
 
 use crate::{
-    DefinitionGenerator, FolderName, GenerationError, ModuleName, OutputFile,
+    DefinitionGenerator, FolderName, GenerationError, MigrationMode, ModuleName, OutputFile,
     ProtocolMigrationModule, ProtocolModule, SchemaMigrationModule, SchemaModule, Support, Target,
 };
 
@@ -142,13 +144,14 @@ impl<G: DefinitionGenerator> LanguageFolderGenerator<G> {
         Ok(major)
     }
 
-    /// `ruler 1.2 and 2.0`: the newest versions of `older_major` and the major after it.
+    /// `ruler 1.2 and 2.0`: the newest versions of `older_major` and `newer_major`.
     fn describe_migration<D: VersionedDefinition>(
         history: &VersionHistory<D>,
         name: &FolderName,
         older_major: u16,
+        newer_major: u16,
     ) -> String {
-        let [older, newer] = [older_major, older_major + 1].map(|major| {
+        let [older, newer] = [older_major, newer_major].map(|major| {
             history
                 .find_major(major)
                 .map(|versions| versions.latest().version.to_string())
@@ -156,6 +159,33 @@ impl<G: DefinitionGenerator> LanguageFolderGenerator<G> {
         });
 
         format!("{} {older} and {newer}", name.as_str())
+    }
+
+    fn resolve_migration_pairs(target: &Target, major: u16) -> Vec<(u16, u16)> {
+        if target.migration_pairs.is_empty() {
+            (1..major).map(|older| (older, older + 1)).collect()
+        } else {
+            target
+                .migration_pairs
+                .iter()
+                .copied()
+                .filter(|&(older, newer)| older < newer && newer <= major)
+                .collect()
+        }
+    }
+
+    fn manual_version_migration() -> VersionMigration {
+        VersionMigration {
+            renames: Vec::new(),
+            up: RuleSet {
+                mode: ConversionMode::Manual,
+                rules: Vec::new(),
+            },
+            down: RuleSet {
+                mode: ConversionMode::Manual,
+                rules: Vec::new(),
+            },
+        }
     }
 
     fn create_module_name(name: &FolderName, major: u16, target_major: u16) -> ModuleName {
@@ -198,21 +228,47 @@ impl<G: DefinitionGenerator> LanguageFolderGenerator<G> {
             return Ok(files);
         }
 
-        for older_major in 1..major {
+        let pairs = Self::resolve_migration_pairs(target, major);
+
+        if target.migration_mode == MigrationMode::TypesOnly {
+            let older_majors: BTreeSet<u16> = pairs
+                .iter()
+                .flat_map(|&(o, n)| [o, n])
+                .filter(|&m| m != major)
+                .collect();
+
+            for older_major in older_majors {
+                if let Some(older) = create_module(older_major) {
+                    files.extend(self.generator.generate_schema(&older, options)?);
+                }
+            }
+
+            return Ok(files);
+        }
+
+        let manual_rules = Self::manual_version_migration();
+
+        for (older_major, newer_major) in pairs {
             let (Some(older), Some(newer)) =
-                (create_module(older_major), create_module(older_major + 1))
+                (create_module(older_major), create_module(newer_major))
             else {
                 continue;
             };
-            let rules = history.find_migration(older_major + 1).ok_or_else(|| {
-                GenerationError::reject_folder(
-                    folder,
-                    format!("no migration to {}.x", older_major + 1),
-                )
-            })?;
+            let rules = if target.migration_mode == MigrationMode::Manual {
+                &manual_rules
+            } else if older_major + 1 == newer_major {
+                history.find_migration(newer_major).ok_or_else(|| {
+                    GenerationError::reject_folder(
+                        folder,
+                        format!("no migration to {newer_major}.x"),
+                    )
+                })?
+            } else {
+                &VersionMigration::EMPTY
+            };
             let migration = TypeMigration::new(older.schema, newer.schema, rules)
                 .map_err(|error| GenerationError::reject_folder(folder, error))?;
-            let source = Self::describe_migration(&history, &name, older_major);
+            let source = Self::describe_migration(&history, &name, older_major, newer_major);
 
             files.extend(self.generator.generate_schema_migration(
                 &SchemaMigrationModule {
@@ -260,19 +316,40 @@ impl<G: DefinitionGenerator> LanguageFolderGenerator<G> {
             return Ok(files);
         }
 
-        for older_major in 1..major {
+        let pairs = Self::resolve_migration_pairs(target, major);
+
+        if target.migration_mode == MigrationMode::TypesOnly {
+            let older_majors: BTreeSet<u16> = pairs
+                .iter()
+                .flat_map(|&(o, n)| [o, n])
+                .filter(|&m| m != major)
+                .collect();
+
+            for older_major in older_majors {
+                if let Some(older) = create_module(older_major) {
+                    files.extend(self.generator.generate_protocol(&older, options)?);
+                }
+            }
+
+            return Ok(files);
+        }
+
+        let manual = target.migration_mode == MigrationMode::Manual;
+
+        for (older_major, newer_major) in pairs {
             let (Some(older), Some(newer)) =
-                (create_module(older_major), create_module(older_major + 1))
+                (create_module(older_major), create_module(newer_major))
             else {
                 continue;
             };
-            let source = Self::describe_migration(&history, &name, older_major);
+            let source = Self::describe_migration(&history, &name, older_major, newer_major);
 
             files.extend(self.generator.generate_protocol_migration(
                 &ProtocolMigrationModule {
                     older,
                     newer,
                     source,
+                    manual,
                 },
                 options,
             )?);

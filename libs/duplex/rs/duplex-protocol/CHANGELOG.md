@@ -1,5 +1,11 @@
 # duplex-protocol
 
+## 1.0.0 · 2026-12-29
+
+### Minor changes
+
+- Declare `snapshot by entity_id` on a notification to replace pending updates by a required `u32` key. Changing the snapshot declaration of an existing message requires a new protocol major. Ordinary sends stay ordered.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

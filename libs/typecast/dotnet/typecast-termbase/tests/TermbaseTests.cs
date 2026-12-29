@@ -3,14 +3,14 @@ using System.IO;
 using Typeport.Typecast.Binary.Errors;
 using Typeport.Typecast.Termbase.Read;
 using Typeport.Typecast.Termbase.Write;
-using static Typeport.Typecast.Termbase.Tests.Support.TermbaseCodecFixture;
+using static Typeport.Typecast.TestSupport.Support.TermbaseCodecFixture;
 
 namespace Typeport.Typecast.Termbase.Tests;
 
 public class TermbaseTest
 {
     [Fact]
-    public void ShouldWriteIntegersAsDecimalNumbers()
+    public void should_write_integers_as_decimal_numbers()
     {
         var text = Encode(writer =>
         {
@@ -31,7 +31,7 @@ public class TermbaseTest
     }
 
     [Fact]
-    public void ShouldRetainTheTextOfAStringAfterItsUtf16Length()
+    public void should_retain_the_text_of_a_string_after_its_utf16_length()
     {
         const string value = "a;b,|\U0001F600";
         var text = Encode(writer => writer.WriteString(value));
@@ -41,7 +41,7 @@ public class TermbaseTest
     }
 
     [Fact]
-    public void ShouldWriteUnitListsAsTheirUnitCountAndUnits()
+    public void should_write_unit_lists_as_their_unit_count_and_units()
     {
         var text = Encode(writer => writer.WriteUnits(new ushort[] { 3, 255, 16_383, 16_384 }));
 
@@ -53,7 +53,7 @@ public class TermbaseTest
     }
 
     [Fact]
-    public void ShouldReadBytesPacked15BitsPerUnitLowBitsFirst()
+    public void should_read_bytes_packed15_bits_per_unit_low_bits_first()
     {
         var reader = new TermbaseReader("", CreateText(0x1ff, 0));
 
@@ -73,7 +73,7 @@ public class TermbaseTest
     [InlineData("1,,|", "[0] is \"\", not a number")]
     [InlineData("2,1|", "[1] is missing")]
     [InlineData("1,1,1|", "the numbers continue after the last value")]
-    public void ShouldRejectValuesOutsideTheGrammarOrTheType(string text, string message)
+    public void should_reject_values_outside_the_grammar_or_the_type(string text, string message)
     {
         var error = Assert.Throws<FieldException>(() =>
             Decode(
@@ -96,7 +96,7 @@ public class TermbaseTest
     }
 
     [Fact]
-    public void ShouldRejectAStringPastTheStringsOrSplittingACharacter()
+    public void should_reject_a_string_past_the_strings_or_splitting_a_character()
     {
         Assert.Equal(
             "the next value is 3 characters long, past the end of the strings",
@@ -113,7 +113,7 @@ public class TermbaseTest
     }
 
     [Fact]
-    public void ShouldWriteTheShortestTextThatReadsBackAsTheSameDouble()
+    public void should_write_the_shortest_text_that_reads_back_as_the_same_double()
     {
         var values = new[]
         {
@@ -153,7 +153,7 @@ public class TermbaseTest
     }
 
     [Fact]
-    public void ShouldWriteEveryDoubleOfARangeAsTheRustTextReadsItBack()
+    public void should_write_every_double_of_a_range_as_the_rust_text_reads_it_back()
     {
         var random = new Random(7);
 
@@ -171,7 +171,7 @@ public class TermbaseTest
     }
 
     [Fact]
-    public void ShouldRefuseToWriteANumberThatIsntFinite()
+    public void should_refuse_to_write_a_number_that_isnt_finite()
     {
         foreach (
             var value in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity }
@@ -182,7 +182,7 @@ public class TermbaseTest
     }
 
     [Fact]
-    public void ShouldNameTheTextOfAFailingFloat()
+    public void should_name_the_text_of_a_failing_float()
     {
         var reader = new TermbaseReader("12.5,1e5,1E+400", "");
 
@@ -198,7 +198,7 @@ public class TermbaseTest
     }
 
     [Fact]
-    public void ShouldReadTheSharedFloatCases()
+    public void should_read_the_shared_float_cases()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Floats.tsv");
         var count = 0;
@@ -231,7 +231,7 @@ public class TermbaseTest
     }
 
     [Fact]
-    public void ShouldWriteEachLineEndingCharacterAsAnEscapeAndReadItBack()
+    public void should_write_each_line_ending_character_as_an_escape_and_read_it_back()
     {
         var cases = new[]
         {
@@ -253,7 +253,7 @@ public class TermbaseTest
     }
 
     [Fact]
-    public void ShouldWriteUnitsWithoutEscapes()
+    public void should_write_units_without_escapes()
     {
         var text = Encode(writer =>
         {
@@ -269,7 +269,7 @@ public class TermbaseTest
     }
 
     [Fact]
-    public void ShouldWriteAndReadTheSharedStringCases()
+    public void should_write_and_read_the_shared_string_cases()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Strings.tsv");
         var count = 0;

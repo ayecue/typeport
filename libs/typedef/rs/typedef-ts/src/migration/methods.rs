@@ -1,19 +1,139 @@
 use oxc_ast::ast::{BinaryOperator, ClassElement, Statement};
 use oxc_span::SPAN;
-use typedef_schema::{ConversionKind, Member, Payload, TypeConversion, TypeKind, Variant};
+use typedef_schema::{
+    ConversionKind, Field, FillSource, Member, Payload, PayloadConversion, TypeConversion,
+    TypeKind, Variant,
+};
 
 use super::{
-    DESCRIPTION, NEVER, RANGE_ERROR, REJECT_VALUE, STRING, TsMigrationBuilder, UNUSED_VALUE, VALUE,
+    BIGINT, DESCRIPTION, MAX, MIN, NARROW_BIGINT, NARROW_BIGINT_TO_NUMBER, NARROW_NUMBER,
+    NARROW_NUMBER_TO_BIGINT, NEVER, NUMBER, RANGE_ERROR, REJECT_VALUE, STRING, TsMigrationBuilder,
+    UNUSED_VALUE, VALUE,
 };
 use crate::ast::{ClassMemberModifiers, Parameter};
+use crate::type_mapper::names::TsName;
 
 impl<'a> TsMigrationBuilder<'_, 'a> {
     #[must_use]
     pub fn generate_methods(&self, conversions: &[TypeConversion<'_>]) -> Vec<ClassElement<'a>> {
         conversions
             .iter()
-            .map(|conversion| self.generate_method(conversion))
+            .flat_map(|conversion| self.generate_methods_for_conversion(conversion))
             .collect()
+    }
+
+    fn generate_methods_for_conversion(
+        &self,
+        conversion: &TypeConversion<'_>,
+    ) -> Vec<ClassElement<'a>> {
+        let mut methods = vec![self.generate_method(conversion)];
+
+        if conversion.kind == ConversionKind::Automatic {
+            methods.extend(self.generate_field_hook_methods(conversion));
+        }
+
+        methods
+    }
+
+    fn generate_field_hook_methods(
+        &self,
+        conversion: &TypeConversion<'_>,
+    ) -> Vec<ClassElement<'a>> {
+        let ts = self.ts;
+        let direction = conversion.direction;
+        let target = self.migration.resolve_target(direction);
+        let source_types = self.resolve_source_types(direction);
+        let target_types = self.resolve_target_types(direction);
+        let from_class_name = source_types.map_declared_name(&conversion.from.name);
+        let mut hooks = Vec::new();
+
+        match (&conversion.from.kind, &conversion.to.kind) {
+            (TypeKind::Struct { .. }, TypeKind::Struct { .. }) => {
+                let target_properties = target.resolve_struct_properties(conversion.to);
+
+                for field in
+                    self.collect_manual_fields(direction, &conversion.to.name, &target_properties)
+                {
+                    let hook = Self::to_field_method_name(
+                        direction,
+                        &conversion.newer().name,
+                        &field.name,
+                    );
+                    let shape = target.resolve_shape(&field.ty);
+                    let return_type = target_types.map_field_type(field, &shape);
+
+                    hooks.push(ts.create_abstract_method(
+                        &hook,
+                        vec![Parameter::new(
+                            VALUE,
+                            ts.create_type(&from_class_name, Vec::new()),
+                        )],
+                        return_type,
+                    ));
+                }
+            }
+            (TypeKind::Union(from_variants), TypeKind::Union(to_variants)) => {
+                for variant in from_variants {
+                    let pair = self
+                        .migration
+                        .find_item_pair(direction, &conversion.from.name, variant, to_variants)
+                        .expect("an automatic conversion pairs every variant");
+                    let Payload::Fields(to_fields) = &pair.payload else {
+                        continue;
+                    };
+                    let target_properties = target.flatten_fields(to_fields);
+                    let to_path = format!("{}.{}", conversion.to.name, pair.name);
+                    let hook_path = format!("{}.{}", conversion.newer().name, pair.name);
+                    let from_variant_class = format!("{from_class_name}.{}", variant.name);
+
+                    for field in self.collect_manual_fields(direction, &to_path, &target_properties)
+                    {
+                        let hook = Self::to_field_method_name(direction, &hook_path, &field.name);
+                        let shape = target.resolve_shape(&field.ty);
+                        let return_type = target_types.map_field_type(field, &shape);
+
+                        hooks.push(ts.create_abstract_method(
+                            &hook,
+                            vec![Parameter::new(
+                                VALUE,
+                                ts.create_type(&from_variant_class, Vec::new()),
+                            )],
+                            return_type,
+                        ));
+                    }
+                }
+            }
+            _ => {}
+        }
+
+        hooks
+    }
+
+    #[must_use]
+    pub fn generate_helper_methods(&self) -> Vec<ClassElement<'a>> {
+        let mut helpers = Vec::new();
+
+        if self.is_reject_used.get() {
+            helpers.push(self.generate_reject_method());
+        }
+
+        if self.is_narrow_number_used.get() {
+            helpers.push(self.generate_narrow_number_method());
+        }
+
+        if self.is_narrow_number_to_bigint_used.get() {
+            helpers.push(self.generate_narrow_number_to_bigint_method());
+        }
+
+        if self.is_narrow_bigint_used.get() {
+            helpers.push(self.generate_narrow_bigint_method());
+        }
+
+        if self.is_narrow_bigint_to_number_used.get() {
+            helpers.push(self.generate_narrow_bigint_to_number_method());
+        }
+
+        helpers
     }
 
     #[must_use]
@@ -29,9 +149,7 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
         })
         .collect();
 
-        if self.is_reject_used.get() {
-            members.push(self.generate_reject_method());
-        }
+        members.extend(self.generate_helper_methods());
 
         ts.create_class(SPAN, name, true, None, members)
     }
@@ -50,6 +168,157 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
             vec![ts.create_throw(
                 ts.create_new(ts.create_id(RANGE_ERROR), vec![ts.create_id(DESCRIPTION)]),
             )],
+            ClassMemberModifiers::NONE,
+        )
+    }
+
+    fn generate_narrow_number_method(&self) -> ClassElement<'a> {
+        let ts = self.ts;
+        let check = ts.create_or(
+            ts.create_binary(
+                ts.create_id(VALUE),
+                BinaryOperator::LessThan,
+                ts.create_id(MIN),
+            ),
+            ts.create_binary(
+                ts.create_id(VALUE),
+                BinaryOperator::GreaterThan,
+                ts.create_id(MAX),
+            ),
+        );
+
+        ts.create_method(
+            SPAN,
+            NARROW_NUMBER,
+            vec![
+                Parameter::new(VALUE, ts.create_number_type()),
+                Parameter::new(MIN, ts.create_number_type()),
+                Parameter::new(MAX, ts.create_number_type()),
+            ],
+            ts.create_number_type(),
+            vec![
+                ts.create_if(
+                    check,
+                    vec![ts.create_throw(ts.create_new(
+                        ts.create_id(RANGE_ERROR),
+                        vec![ts.create_string_literal("numeric value out of range")],
+                    ))],
+                    None,
+                ),
+                ts.create_return(Some(ts.create_id(VALUE))),
+            ],
+            ClassMemberModifiers::NONE,
+        )
+    }
+
+    fn generate_narrow_number_to_bigint_method(&self) -> ClassElement<'a> {
+        let ts = self.ts;
+
+        ts.create_method(
+            SPAN,
+            NARROW_NUMBER_TO_BIGINT,
+            vec![
+                Parameter::new(VALUE, ts.create_number_type()),
+                Parameter::new(MIN, ts.create_number_type()),
+            ],
+            ts.create_bigint_type(),
+            vec![
+                ts.create_if(
+                    ts.create_binary(
+                        ts.create_id(VALUE),
+                        BinaryOperator::LessThan,
+                        ts.create_id(MIN),
+                    ),
+                    vec![ts.create_throw(ts.create_new(
+                        ts.create_id(RANGE_ERROR),
+                        vec![ts.create_string_literal("numeric value out of range")],
+                    ))],
+                    None,
+                ),
+                ts.create_return(Some(
+                    ts.create_call(ts.create_id(BIGINT), vec![ts.create_id(VALUE)]),
+                )),
+            ],
+            ClassMemberModifiers::NONE,
+        )
+    }
+
+    fn generate_narrow_bigint_method(&self) -> ClassElement<'a> {
+        let ts = self.ts;
+        let check = ts.create_or(
+            ts.create_binary(
+                ts.create_id(VALUE),
+                BinaryOperator::LessThan,
+                ts.create_id(MIN),
+            ),
+            ts.create_binary(
+                ts.create_id(VALUE),
+                BinaryOperator::GreaterThan,
+                ts.create_id(MAX),
+            ),
+        );
+
+        ts.create_method(
+            SPAN,
+            NARROW_BIGINT,
+            vec![
+                Parameter::new(VALUE, ts.create_bigint_type()),
+                Parameter::new(MIN, ts.create_bigint_type()),
+                Parameter::new(MAX, ts.create_bigint_type()),
+            ],
+            ts.create_bigint_type(),
+            vec![
+                ts.create_if(
+                    check,
+                    vec![ts.create_throw(ts.create_new(
+                        ts.create_id(RANGE_ERROR),
+                        vec![ts.create_string_literal("numeric value out of range")],
+                    ))],
+                    None,
+                ),
+                ts.create_return(Some(ts.create_id(VALUE))),
+            ],
+            ClassMemberModifiers::NONE,
+        )
+    }
+
+    fn generate_narrow_bigint_to_number_method(&self) -> ClassElement<'a> {
+        let ts = self.ts;
+        let check = ts.create_or(
+            ts.create_binary(
+                ts.create_id(VALUE),
+                BinaryOperator::LessThan,
+                ts.create_id(MIN),
+            ),
+            ts.create_binary(
+                ts.create_id(VALUE),
+                BinaryOperator::GreaterThan,
+                ts.create_id(MAX),
+            ),
+        );
+
+        ts.create_method(
+            SPAN,
+            NARROW_BIGINT_TO_NUMBER,
+            vec![
+                Parameter::new(VALUE, ts.create_bigint_type()),
+                Parameter::new(MIN, ts.create_bigint_type()),
+                Parameter::new(MAX, ts.create_bigint_type()),
+            ],
+            ts.create_number_type(),
+            vec![
+                ts.create_if(
+                    check,
+                    vec![ts.create_throw(ts.create_new(
+                        ts.create_id(RANGE_ERROR),
+                        vec![ts.create_string_literal("numeric value out of range")],
+                    ))],
+                    None,
+                ),
+                ts.create_return(Some(
+                    ts.create_call(ts.create_id(NUMBER), vec![ts.create_id(VALUE)]),
+                )),
+            ],
             ClassMemberModifiers::NONE,
         )
     }
@@ -104,10 +373,14 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
         let body = match (&conversion.from.kind, &conversion.to.kind) {
             (TypeKind::Struct { .. }, TypeKind::Struct { .. }) => {
                 let target_properties = target.resolve_struct_properties(conversion.to);
-                let properties = self.convert_properties(
+                let properties = self.convert_properties_with_hook_path(
                     direction,
                     &source.resolve_struct_properties(conversion.from),
-                    (&conversion.to.name, &target_properties),
+                    (
+                        &conversion.to.name,
+                        &conversion.newer().name,
+                        &target_properties,
+                    ),
                     VALUE,
                 );
 
@@ -183,8 +456,27 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
         );
         let from_variant = format!("{from_class_name}.{}", from.name);
         let to_variant = format!("{to_class_name}.{}", to.name);
-        let value = match (&from.payload, &to.payload) {
-            (Payload::Value(from_value), Payload::Value(to_value)) => {
+        let to_path = format!("{}.{}", conversion.to.name, to.name);
+        let hook_path = format!("{}.{}", conversion.newer().name, to.name);
+        let payload_conversion = self
+            .migration
+            .resolve_payload_conversion(
+                direction,
+                (&conversion.from.name, from),
+                (&conversion.to.name, to),
+            )
+            .expect("an automatic union conversion has a valid payload conversion");
+
+        let value = match payload_conversion {
+            PayloadConversion::UnitToUnit | PayloadConversion::FieldsToUnit => {
+                self.construct(&to_variant, false, Vec::new())
+            }
+            PayloadConversion::ValueToValue => {
+                let (Payload::Value(from_value), Payload::Value(to_value)) =
+                    (&from.payload, &to.payload)
+                else {
+                    unreachable!();
+                };
                 let path = format!("{VALUE}.{VALUE}");
                 let value = self.convert(
                     direction,
@@ -195,21 +487,142 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
 
                 self.construct(&to_variant, true, vec![(VALUE.to_owned(), value)])
             }
-            (Payload::Fields(from_fields), Payload::Fields(to_fields)) => {
+            PayloadConversion::FieldsToFields => {
+                let (Payload::Fields(from_fields), Payload::Fields(to_fields)) =
+                    (&from.payload, &to.payload)
+                else {
+                    unreachable!();
+                };
                 let target_properties = target.flatten_fields(to_fields);
-                let properties = self.convert_properties(
+                let properties = self.convert_properties_with_hook_path(
                     direction,
                     &source.flatten_fields(from_fields),
-                    (
-                        &format!("{}.{}", conversion.to.name, to.name),
-                        &target_properties,
-                    ),
+                    (&to_path, &hook_path, &target_properties),
                     VALUE,
                 );
 
                 self.construct(&to_variant, !target_properties.is_empty(), properties)
             }
-            _ => self.construct(&to_variant, false, Vec::new()),
+            PayloadConversion::UnitToFields => {
+                let Payload::Fields(to_fields) = &to.payload else {
+                    unreachable!();
+                };
+                let target_properties = target.flatten_fields(to_fields);
+                let properties = self.convert_properties_with_hook_path(
+                    direction,
+                    &[],
+                    (&to_path, &hook_path, &target_properties),
+                    VALUE,
+                );
+
+                self.construct(&to_variant, !target_properties.is_empty(), properties)
+            }
+            PayloadConversion::ValueToFields { field_name } => {
+                let (Payload::Value(from_value), Payload::Fields(to_fields)) =
+                    (&from.payload, &to.payload)
+                else {
+                    unreachable!();
+                };
+                let target_properties = target.flatten_fields(to_fields);
+                let rules = self.migration.rules().find_rule_set(direction);
+                let from_shape = source.resolve_shape(from_value);
+                let path = format!("{VALUE}.{VALUE}");
+                let properties: Vec<(String, _)> = target_properties
+                    .iter()
+                    .filter_map(|field| {
+                        let prop_name = field.name.to_property_name();
+
+                        if field.name == field_name {
+                            let to_inner = target.resolve_shape(field.ty.non_null());
+
+                            return Some((
+                                prop_name,
+                                self.convert(direction, &from_shape, &to_inner, &|| {
+                                    ts.create_path(&path)
+                                }),
+                            ));
+                        }
+
+                        let field_path = format!("{to_path}.{}", field.name);
+
+                        if rules.is_field_manual(&field_path) {
+                            let hook =
+                                Self::to_field_method_name(direction, &hook_path, &field.name);
+
+                            return Some((
+                                prop_name,
+                                ts.create_method_call(
+                                    ts.create_this(),
+                                    &hook,
+                                    vec![ts.create_id(VALUE)],
+                                ),
+                            ));
+                        }
+
+                        if let Some(FillSource::Constant(literal)) = rules.find_fill(&field_path) {
+                            let resolved = target
+                                .resolve_value(literal, &field.ty)
+                                .expect("fill literal is valid");
+                            let shape = target.resolve_shape(&field.ty);
+
+                            return Some((
+                                prop_name,
+                                self.resolve_target_types(direction)
+                                    .map_value(&resolved, &shape),
+                            ));
+                        }
+
+                        None
+                    })
+                    .collect();
+
+                self.construct(&to_variant, !target_properties.is_empty(), properties)
+            }
+            PayloadConversion::FieldsToValue { field_name } => {
+                let (Payload::Fields(from_fields), Payload::Value(to_value)) =
+                    (&from.payload, &to.payload)
+                else {
+                    unreachable!();
+                };
+                let chosen: &Field = from_fields
+                    .iter()
+                    .find(|f| f.name == field_name)
+                    .expect("chosen field exists");
+                let path = format!("{VALUE}.{}", chosen.name.to_property_name());
+                let access = || ts.create_path(&path);
+                let to_shape = target.resolve_shape(to_value);
+                let converted = if chosen.optional {
+                    self.is_reject_used.set(true);
+
+                    let from_inner = source.resolve_shape(chosen.ty.non_null());
+
+                    ts.create_conditional(
+                        ts.create_binary(
+                            access(),
+                            BinaryOperator::StrictEquality,
+                            ts.create_undefined_literal(),
+                        ),
+                        ts.create_method_call(
+                            ts.create_this(),
+                            REJECT_VALUE,
+                            vec![ts.create_string_literal(&format!(
+                                "missing required field `{}`",
+                                chosen.name
+                            ))],
+                        ),
+                        self.convert(direction, &from_inner, &to_shape, &access),
+                    )
+                } else {
+                    self.convert(
+                        direction,
+                        &source.resolve_shape(&chosen.ty),
+                        &to_shape,
+                        &access,
+                    )
+                };
+
+                self.construct(&to_variant, true, vec![(VALUE.to_owned(), converted)])
+            }
         };
 
         ts.create_if(

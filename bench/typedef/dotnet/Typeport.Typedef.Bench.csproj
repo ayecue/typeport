@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../Benchmarks.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/typedef/dotnet/typedef-core/src/Typeport.Typedef.Core.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typedef/dotnet/typedef-test-support/src/Typeport.Typedef.TestSupport.csproj" />
+  </ItemGroup>
+</Project>

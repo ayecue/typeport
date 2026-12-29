@@ -5,7 +5,7 @@ use duplex_rs::Generator;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{File, Item, UseTree};
-use typecast_module_rs::{CodecSet as RustCodecSet, RustSchemaModule};
+use typecast_module_rs::{CodecSet as RustCodecSet, RustBinaryCodecModule, RustSchemaModule};
 use typedef_rs::{RuntimeImportTable, RustMigrationBuilder};
 use typedef_schema::{AdditionTable, Direction, Schema};
 use typeport_generator_core::{
@@ -57,7 +57,9 @@ impl RsGenerator {
             && let Some((_, items)) = module.content.take()
         {
             module.semi = Some(syn::token::Semi::default());
+
             let header = Self::unparse_item(item);
+
             text.push_str(header.trim_end().trim_end_matches(';'));
             text.push_str(" {\n");
             for line in Self::format_items(items).lines() {
@@ -65,8 +67,10 @@ impl RsGenerator {
                     text.push_str("    ");
                     text.push_str(line);
                 }
+
                 text.push('\n');
             }
+
             text.push_str("}\n");
         } else {
             text.push_str(&Self::unparse_item(item));
@@ -118,9 +122,14 @@ impl RsGenerator {
     fn create_generator<'a>(
         module: &ProtocolModule<'a>,
         imports: &'a typedef_rs::ImportModuleTable,
-        core: Option<&syn::Path>,
-    ) -> Generator<'a> {
-        Generator::new(module.versions, imports).with_core(core)
+        options: &RsOptions,
+    ) -> Result<Generator<'a>, GenerationError> {
+        Ok(Generator::new(module.versions, imports)
+            .with_core(RsOptions::parse_runtime(options.core.as_deref())?.as_ref())
+            .with_transport(RsOptions::parse_runtime(options.transport.as_deref())?.as_ref())
+            .with_channel(RsOptions::parse_runtime(options.channel.as_deref())?.as_ref())
+            .with_client(RsOptions::parse_runtime(options.client.as_deref())?.as_ref())
+            .with_provider(RsOptions::parse_runtime(options.provider.as_deref())?.as_ref()))
     }
 
     fn generate_bindings(
@@ -128,12 +137,37 @@ impl RsGenerator {
         options: &RsOptions,
     ) -> Result<TokenStream, GenerationError> {
         let imports = options.create_imports(&module.imports)?;
-        let core = options.parse_core()?;
-        let generator = Self::create_generator(module, &imports, core.as_ref());
+        let generator = Self::create_generator(module, &imports, options)?;
 
         generator
             .generate_protocol(module.role)
             .map_err(GenerationError::from_generator_error)
+    }
+
+    pub fn generate_binary_codec(
+        &self,
+        module: &SchemaModule<'_>,
+        type_module: &str,
+        options: &RsOptions,
+    ) -> Result<OutputFile, GenerationError> {
+        let type_module = RsOptions::parse_path(type_module)?;
+        let imports = options.create_imports(&module.imports)?;
+        let mut codec_module =
+            RustBinaryCodecModule::new(module.schema, module.additions, &type_module)
+                .with_imports(&imports);
+
+        if let Some(encoding_revision) = module.encoding_revision {
+            codec_module = codec_module.with_encoding_revision(encoding_revision);
+        }
+
+        let tokens = codec_module
+            .generate()
+            .map_err(GenerationError::from_generator_error)?;
+
+        Ok(OutputFile::new(
+            self.name_file(&module.module, options),
+            Self::format(&module.source, tokens)?,
+        ))
     }
 }
 
@@ -250,13 +284,22 @@ impl DefinitionGenerator for RsGenerator {
         let (older, newer) = (&migration.older, &migration.newer);
 
         let mut files = self.generate_protocol(older, options)?;
+
+        if older.role != Role::Provider {
+            return Ok(files);
+        }
+
         let [older_path, newer_path] = [older, newer].map(|module| {
             RsOptions::parse_path(&format!("super::{}", RsOptions::create_role_stem(module)))
         });
         let imports = options.create_imports(&newer.imports)?;
-        let core = options.parse_core()?;
-        let tokens = Self::create_generator(newer, &imports, core.as_ref())
-            .generate_migration(older.versions, &older_path?, &newer_path?)
+        let tokens = Self::create_generator(newer, &imports, options)?
+            .generate_migration_with_mode(
+                older.versions,
+                &older_path?,
+                &newer_path?,
+                migration.manual,
+            )
             .map_err(GenerationError::from_generator_error)?;
 
         files.push(OutputFile::new(

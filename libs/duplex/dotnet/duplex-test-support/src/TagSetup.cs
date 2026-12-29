@@ -1,4 +1,4 @@
-using Typeport.Duplex.TestSupport.Sensor;
+using Typeport.Duplex.TestSupport.Sensor.Provider;
 using Typeport.Typedef.Core.Tags;
 
 namespace Typeport.Duplex.TestSupport;

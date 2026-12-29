@@ -46,6 +46,9 @@ impl ProtocolState {
 
         for message in &mut self.messages {
             message.fields.sort_by_key(|field| field.order);
+            message
+                .verify_snapshot()
+                .map_err(|reason| HistoryFileError::reject_entry(&message.name, reason))?;
         }
 
         Ok(Protocol {
@@ -310,6 +313,7 @@ impl ProtocolEntryReader<'_> {
             fields: Vec::new(),
             stream: None,
             response: Response::read(entry)?,
+            snapshot_key: EntryAttributeReader::read_optional_u32(entry, 2)?,
             timeout: None,
             limit: None,
             span: Span {

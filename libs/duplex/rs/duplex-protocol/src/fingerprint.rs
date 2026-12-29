@@ -1,9 +1,13 @@
 use std::fmt::{self, Write};
 
-use typedef_schema::TypeFingerprint;
+use typedef_schema::{CURRENT_ENCODING_REVISION, TypeFingerprint};
 
 use crate::model::{Definition, ResponseBody, Role, Stream};
 use crate::versions::ProtocolAdditionTable;
+
+#[cfg(test)]
+#[path = "tests/fingerprint.rs"]
+mod tests;
 
 pub(crate) struct Fingerprint<'d> {
     definition: &'d Definition,
@@ -16,14 +20,30 @@ impl<'d> Fingerprint<'d> {
         definition: &'d Definition,
         additions: &'d ProtocolAdditionTable,
     ) -> u32 {
+        Self::hash_definition_at_revision(definition, additions, CURRENT_ENCODING_REVISION)
+    }
+
+    pub(crate) fn hash_definition_at_revision(
+        definition: &'d Definition,
+        additions: &'d ProtocolAdditionTable,
+        encoding_revision: u32,
+    ) -> u32 {
         if definition.protocol.is_none() {
-            return TypeFingerprint::hash_schema(&definition.schema, additions.types());
+            return TypeFingerprint::hash_schema_at_revision(
+                &definition.schema,
+                additions.types(),
+                encoding_revision,
+            );
         }
 
         let mut fingerprint = Self {
             definition,
             additions,
-            types: TypeFingerprint::new(&definition.schema, additions.types()),
+            types: TypeFingerprint::at_revision(
+                &definition.schema,
+                additions.types(),
+                encoding_revision,
+            ),
         };
         let _ = fingerprint.write_definition();
 
@@ -62,6 +82,10 @@ impl<'d> Fingerprint<'d> {
                     self.additions.resolve_message_minor(message)
                 )?;
                 self.types.write_fields(&message.fields)?;
+                if let Some(key) = message.snapshot_key {
+                    write!(self.types, " snapshot@{key}")?;
+                }
+
                 if let Some(field) = &message.stream {
                     write!(self.types, " ~")?;
                     self.write_stream(&field.stream)?;

@@ -1,5 +1,11 @@
 # typecast-json
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- The reader parses numbers from spans and reads unescaped string slices without creating intermediate strings.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

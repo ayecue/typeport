@@ -1,4 +1,4 @@
-use duplex_protocol::Symbol;
+use duplex_protocol::{Role, Symbol};
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use typecast_rs::runtime::TYPECAST_CODEC;
@@ -8,8 +8,8 @@ use typedef_rs::runtime::STD_RESULT;
 use super::ProtocolBuilder;
 use crate::names::SymbolIdent;
 use crate::runtime::{
-    DUPLEX_CHANNEL, DUPLEX_DRIVER, DUPLEX_ERROR, DUPLEX_EXCHANGE, DUPLEX_MESSAGE,
-    DUPLEX_OUTBOUND_MESSAGE,
+    CLIENT_CHANNEL, DUPLEX_DRIVER, DUPLEX_ERROR, DUPLEX_EXCHANGE, DUPLEX_MESSAGE,
+    DUPLEX_OUTBOUND_MESSAGE, PROVIDER_CHANNEL,
 };
 
 impl<'a> ProtocolBuilder<'a> {
@@ -31,7 +31,10 @@ impl<'a> ProtocolBuilder<'a> {
             DUPLEX_OUTBOUND_MESSAGE,
             DUPLEX_DRIVER,
             TYPECAST_CODEC,
-            DUPLEX_CHANNEL,
+            match self.plan.role {
+                Role::Client => CLIENT_CHANNEL,
+                Role::Provider => PROVIDER_CHANNEL,
+            },
         ]);
         let local_peer = self.plan.local_peer();
         let peer = local_peer.name.to_pascal_ident();

@@ -7,6 +7,7 @@ license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 publish = false
+autotests = false
 
 [lib]
 doctest = false
@@ -14,6 +15,10 @@ doctest = false
 [[bin]]
 name = "typeport-summary"
 path = "src/main.rs"
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
 
 [dependencies]
 serde.workspace = true

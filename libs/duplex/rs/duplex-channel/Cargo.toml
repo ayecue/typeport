@@ -1,0 +1,72 @@
+[package]
+name = "duplex-channel"
+description = "Duplex sessions, dispatch, requests and streaming responses"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[dependencies]
+typecast-stream.workspace = true
+duplex-core.workspace = true
+duplex-transport.workspace = true
+duplex-scheduler.workspace = true
+duplex-strategy.workspace = true
+thiserror.workspace = true
+typecast-binary.workspace = true
+typecast-core.workspace = true
+typedef-core.workspace = true
+futures-core.workspace = true
+rustc-hash.workspace = true
+slotmap.workspace = true
+futures-channel = { workspace = true, features = ["std"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+duplex-tokio = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true, features = ["rt", "sync", "macros"] }
+
+[features]
+handler = ["dep:duplex-tokio", "dep:tokio"]
+
+[dev-dependencies]
+duplex-event-log = { path = "../duplex-event-log" }
+duplex-metrics-channel = { path = "../duplex-metrics-channel" }
+duplex-metrics-transport = { path = "../duplex-metrics-transport" }
+duplex-client = { path = "../duplex-client" }
+duplex-client-strategy = { path = "../duplex-client-strategy" }
+duplex-client-strategy-snapshot = { path = "../duplex-client-strategy-snapshot" }
+duplex-provider = { path = "../duplex-provider" }
+duplex-provider-strategy = { path = "../duplex-provider-strategy" }
+duplex-provider-strategy-snapshot = { path = "../duplex-provider-strategy-snapshot" }
+duplex-strategy-snapshot.workspace = true
+duplex-transport = { workspace = true, features = ["security"] }
+duplex-relay = { path = "../duplex-relay" }
+duplex-local-messaging = { path = "../duplex-local-messaging" }
+duplex-strategy-batch.workspace = true
+
+duplex-client-driver-worker = { path = "../duplex-client-driver-worker", features = ["local"] }
+duplex-provider-driver-worker = { path = "../duplex-provider-driver-worker", features = ["local"] }
+duplex-transport-worker = { path = "../duplex-transport-worker", features = ["local"] }
+duplex-protocol.workspace = true
+duplex-rs.workspace = true
+duplex-scheduler = { workspace = true, features = ["tokio"] }
+duplex-test-support = { workspace = true, features = ["security", "tokio"] }
+serde_json.workspace = true
+snow.workspace = true
+tokio = { workspace = true, features = ["rt", "time"] }
+typedef-schema.workspace = true
+typedef-test-support.workspace = true
+typeport-generator-core = { path = "../../../generator/core" }
+typeport-generator-cs = { path = "../../../generator/cs" }
+typeport-generator-rs = { path = "../../../generator/rs" }
+typeport-generator-ts = { path = "../../../generator/ts" }
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

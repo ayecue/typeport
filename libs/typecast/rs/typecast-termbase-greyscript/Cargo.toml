@@ -18,8 +18,8 @@ typecast-termbase-layout.workspace = true
 typedef-schema.workspace = true
 
 [dev-dependencies]
-duplex-test-support.workspace = true
 typedef-schema.workspace = true
+typedef-test-support.workspace = true
 
 [lints]
 workspace = true

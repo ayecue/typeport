@@ -1,5 +1,11 @@
 # typedef-core
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- Generated migrations report conversion failures through `MigrationException`. Use `Tag.Find` to look up a tag by name.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

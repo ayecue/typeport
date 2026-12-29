@@ -1,0 +1,78 @@
+{
+  "name": "@typeport/duplex-provider-driver-worker",
+  "version": "1.0.0",
+  "description": "Attach Duplex providers to message ports, workers and child processes",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "libs/duplex/ts/duplex-provider-driver-worker"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./process": {
+      "node": {
+        "source": "./src/process.ts",
+        "types": "./dist/process.d.ts",
+        "import": "./dist/process.js"
+      }
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@typeport/duplex-core": "workspace:^",
+    "@typeport/duplex-transport": "workspace:^",
+    "@typeport/duplex-transport-stream": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "@typeport/duplex-transport-stream": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@typeport/duplex-client": "workspace:*",
+    "@typeport/duplex-client-driver-worker": "workspace:*",
+    "@typeport/duplex-core": "workspace:*",
+    "@typeport/duplex-provider": "workspace:*",
+    "@typeport/duplex-transport": "workspace:*",
+    "@typeport/duplex-transport-stream": "workspace:*",
+    "@typeport/typecast-binary": "workspace:*",
+    "@typeport/typedef-core": "workspace:*",
+    "esbuild": "0.21.0",
+    "playwright": "1.64.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./process": {
+        "node": {
+          "types": "./dist/process.d.ts",
+          "import": "./dist/process.js"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "@typeport/duplex-transport-worker": "workspace:*"
+  }
+}

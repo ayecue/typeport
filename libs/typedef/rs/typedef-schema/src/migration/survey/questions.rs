@@ -87,6 +87,7 @@ impl Display for SurveyError {
 
 pub(crate) const NONE: &str = "none";
 pub(crate) const MANUAL: &str = "manual";
+pub(crate) const MANUAL_FIELD: &str = "manual field";
 pub(crate) const UNAVAILABLE: &str = "unavailable";
 pub(crate) const ALLOW: &str = "allow";
 pub(crate) const CONVERSION_KEY: &str = "conversion";

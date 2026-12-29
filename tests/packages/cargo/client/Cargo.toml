@@ -1,0 +1,13 @@
+[package]
+name = "sample-client"
+edition = "2024"
+publish = false
+
+[dependencies]
+duplex-channel.workspace = true
+duplex-client.workspace = true
+duplex-core.workspace = true
+duplex-transport.workspace = true
+typecast-binary.workspace = true
+typecast-core.workspace = true
+typedef-core.workspace = true

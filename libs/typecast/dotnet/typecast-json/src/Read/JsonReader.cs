@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Text;
 using Typeport.Typecast.Json.Errors;
@@ -159,6 +160,23 @@ public sealed class JsonReader
         return ReadStringToken();
     }
 
+    internal ReadOnlySpan<char> ReadStringSpan()
+    {
+        BeginValue();
+        RequireStart('"', "a string");
+
+        var start = cursor.Index;
+        var hasEscape = cursor.SkipString();
+        var text = cursor.Text;
+
+        if (!hasEscape)
+        {
+            return text.AsSpan(start + 1, cursor.Index - start - 2);
+        }
+
+        return DecodeEscapedString(start, text).AsSpan();
+    }
+
     /// <summary>Returns the number's unconverted JSON text.</summary>
     public string ReadNumber()
     {
@@ -174,6 +192,22 @@ public sealed class JsonReader
         cursor.SkipNumber();
 
         return cursor.Text.Substring(start, cursor.Index - start);
+    }
+
+    internal ReadOnlySpan<char> ReadNumberSpan()
+    {
+        BeginValue();
+
+        if (cursor.Current is not ('-' or (>= '0' and <= '9')))
+        {
+            throw FailType("a number");
+        }
+
+        var start = cursor.Index;
+
+        cursor.SkipNumber();
+
+        return cursor.Text.AsSpan(start, cursor.Index - start);
     }
 
     public JsonArrayScope BeginArray()
@@ -365,69 +399,112 @@ public sealed class JsonReader
             return text.Substring(start + 1, cursor.Index - start - 2);
         }
 
-        var value = new StringBuilder(cursor.Index - start);
-        var end = cursor.Index - 1;
-        var index = start + 1;
+        return DecodeEscapedString(start, text);
+    }
 
-        while (index < end)
+    private string DecodeEscapedString(int start, string text)
+    {
+        var maxLength = cursor.Index - start - 2;
+        char[]? rented = null;
+        Span<char> destination =
+            maxLength <= 256
+                ? stackalloc char[256]
+                : (rented = ArrayPool<char>.Shared.Rent(maxLength));
+
+        try
         {
-            var escape = text.IndexOf('\\', index, end - index);
-            var runEnd = escape < 0 ? end : escape;
+            var written = 0;
+            var end = cursor.Index - 1;
+            var index = start + 1;
 
-            value.Append(text, index, runEnd - index);
-            index = runEnd;
-
-            if (escape >= 0)
+            while (index < end)
             {
-                index += AppendEscape(value, text, escape);
+                var escape = text.IndexOf('\\', index, end - index);
+                var runEnd = escape < 0 ? end : escape;
+                var runLength = runEnd - index;
+
+                if (runLength > 0)
+                {
+                    text.AsSpan(index, runLength).CopyTo(destination.Slice(written));
+                    written += runLength;
+                }
+
+                index = runEnd;
+
+                if (escape >= 0)
+                {
+                    index += AppendEscape(destination, ref written, text, escape);
+                }
+            }
+
+            return new string(destination.Slice(0, written));
+        }
+        finally
+        {
+            if (rented != null)
+            {
+                ArrayPool<char>.Shared.Return(rented);
             }
         }
-
-        return value.ToString();
     }
 
     /// <summary>Requires an escape already validated by the cursor.</summary>
-    private static int AppendEscape(StringBuilder value, string text, int index)
+    private static int AppendEscape(Span<char> destination, ref int written, string text, int index)
     {
         switch (text[index + 1])
         {
             case 'b':
-                value.Append('\b');
+                destination[written++] = '\b';
 
                 return 2;
             case 'f':
-                value.Append('\f');
+                destination[written++] = '\f';
 
                 return 2;
             case 'n':
-                value.Append('\n');
+                destination[written++] = '\n';
 
                 return 2;
             case 'r':
-                value.Append('\r');
+                destination[written++] = '\r';
 
                 return 2;
             case 't':
-                value.Append('\t');
+                destination[written++] = '\t';
 
                 return 2;
             case 'u':
-                var high = (char)Convert.ToInt32(text.Substring(index + 2, 4), 16);
+                var high = ParseHex4(text, index + 2);
 
-                value.Append(high);
+                destination[written++] = high;
 
                 if (!char.IsHighSurrogate(high))
                 {
                     return 6;
                 }
 
-                value.Append((char)Convert.ToInt32(text.Substring(index + 8, 4), 16));
+                destination[written++] = ParseHex4(text, index + 8);
 
                 return 12;
             default:
-                value.Append(text[index + 1]);
+                destination[written++] = text[index + 1];
 
                 return 2;
         }
+    }
+
+    private static char ParseHex4(string text, int start)
+    {
+        var value = 0;
+        for (var position = start; position < start + 4; position++)
+        {
+            var ch = text[position];
+            var digit =
+                ch <= '9' ? ch - '0'
+                : ch <= 'F' ? ch - 'A' + 10
+                : ch - 'a' + 10;
+            value = (value << 4) | digit;
+        }
+        return (char)value;
     }
 }

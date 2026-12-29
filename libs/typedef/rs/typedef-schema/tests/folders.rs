@@ -8,7 +8,10 @@ use crate::support::folders::find_schema_folders;
 fn should_record_the_model_of_every_schema_folder() {
     let mut folders = Vec::new();
 
-    find_schema_folders(&Path::new(env!("TYPEDEF")).join("fixtures"), &mut folders);
+    find_schema_folders(
+        &Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures"),
+        &mut folders,
+    );
     folders.sort();
 
     let failures: Vec<String> = folders
@@ -62,7 +65,7 @@ fn should_record_the_model_of_every_schema_folder() {
 
     assert!(
         folders.iter().any(|folder| folder.ends_with("catalog")),
-        "no folder libs/typedef/fixtures/catalog"
+        "no folder tests/typedef/fixtures/catalog"
     );
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }

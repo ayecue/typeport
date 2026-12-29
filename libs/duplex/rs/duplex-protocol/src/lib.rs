@@ -14,7 +14,8 @@ pub use model::{
 };
 pub use names::{MessageSegment, Symbol};
 pub use plan::{
-    ImportMinorError, MessageMigration, MessagePlan, MigrationPlan, MigrationPlanError, Plan,
-    ProtocolPlan, ResponseBodyPlan, ResponsePlan, RolePlan, StreamPlan, VersionPlan,
+    HandshakeMigration, HandshakePayloadMigration, ImportMinorError, MessageMigration, MessagePlan,
+    MigrationPlan, MigrationPlanError, Plan, ProtocolPlan, ResponseBodyPlan, ResponsePlan,
+    RolePlan, StreamPlan, VersionPlan,
 };
 pub use versions::ProtocolAdditionTable;

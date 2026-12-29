@@ -45,4 +45,12 @@ impl ResponseFile {
     pub fn into_responses(self) -> MigrationResponseTable {
         self.responses
     }
+
+    /// Marks both `up` and `down` conversions as `manual`, skipping interactive field questions.
+    pub fn set_manual(&mut self) {
+        self.responses
+            .insert(ResponseSection::Up, "conversion", "manual");
+        self.responses
+            .insert(ResponseSection::Down, "conversion", "manual");
+    }
 }

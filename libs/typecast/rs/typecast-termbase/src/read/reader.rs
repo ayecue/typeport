@@ -66,6 +66,12 @@ impl<'a> TermbaseReader<'a> {
         self.path.push(PathSegment::Item(index));
     }
 
+    pub fn advance_item(&mut self, index: usize) {
+        if let Some(PathSegment::Item(current)) = self.path.last_mut() {
+            *current = index;
+        }
+    }
+
     pub fn exit(&mut self) {
         self.path.pop();
     }
@@ -99,6 +105,52 @@ impl<'a> TermbaseReader<'a> {
 
     pub fn read_integer(&mut self, min: i128, max: i128) -> Result<i128, Error> {
         let token = self.take_number()?;
+        let bytes = token.as_bytes();
+
+        if !bytes.is_empty() {
+            let (negative, digit_bytes) = if bytes[0] == b'-' {
+                (true, &bytes[1..])
+            } else {
+                (false, bytes)
+            };
+
+            if !digit_bytes.is_empty() && digit_bytes.len() <= 18 {
+                let mut acc = 0_u64;
+                let mut all_digits = true;
+
+                for &byte in digit_bytes {
+                    let digit = byte.wrapping_sub(b'0');
+
+                    if digit > 9 {
+                        all_digits = false;
+                        break;
+                    }
+
+                    acc = acc * 10 + u64::from(digit);
+                }
+
+                if all_digits {
+                    let value = if negative {
+                        -i128::from(acc)
+                    } else {
+                        i128::from(acc)
+                    };
+
+                    return if (min..=max).contains(&value) {
+                        Ok(value)
+                    } else {
+                        Err(self.create_error(format_args!("is {token}, outside {min} to {max}")))
+                    };
+                }
+            }
+        }
+
+        self.read_integer_slow(token, min, max)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn read_integer_slow(&self, token: &str, min: i128, max: i128) -> Result<i128, Error> {
         let digits = token.strip_prefix('-').unwrap_or(token);
 
         if Self::is_digits(digits) {
@@ -262,6 +314,15 @@ impl<'a> TermbaseReader<'a> {
 
     fn take_text(&mut self, length: usize) -> Result<&'a str, Error> {
         let start = self.buffer_position;
+
+        if self.buffer.len() - start >= length
+            && self.buffer.as_bytes()[start..start + length].is_ascii()
+        {
+            self.buffer_position = start + length;
+
+            return Ok(&self.buffer[start..self.buffer_position]);
+        }
+
         let mut units = 0;
 
         for character in self.buffer[start..].chars() {

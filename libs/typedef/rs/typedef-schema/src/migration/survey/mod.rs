@@ -5,7 +5,7 @@ mod responses;
 mod rules;
 
 pub use fills::FillResolution;
-pub(crate) use questions::{ALLOW, CONVERSION_KEY, MAJOR, MANUAL, NONE, UNAVAILABLE};
+pub(crate) use questions::{ALLOW, CONVERSION_KEY, MAJOR, MANUAL, MANUAL_FIELD, NONE, UNAVAILABLE};
 pub use questions::{MigrationQuestion, ResponseSection, SurveyError};
 pub use responses::MigrationResponseTable;
 
@@ -36,6 +36,27 @@ impl<'a, D: VersionedDefinition> MigrationSurvey<'a, D> {
 
     /// Questions whose responses decide later questions come first, so an interactive caller resolves again after responding.
     pub fn resolve(mut self) -> Result<VersionMigration, SurveyError> {
+        let up_mode = self.resolve_explicit_mode(ResponseSection::Up)?;
+        let down_mode = self.resolve_explicit_mode(ResponseSection::Down)?;
+
+        // When both directions are explicitly manual or unavailable, skip rename and field questions.
+        if let (Some(up), Some(down)) = (up_mode, down_mode)
+            && up != ConversionMode::Automatic
+            && down != ConversionMode::Automatic
+        {
+            return Ok(VersionMigration {
+                renames: Vec::new(),
+                up: RuleSet {
+                    mode: up,
+                    rules: Vec::new(),
+                },
+                down: RuleSet {
+                    mode: down,
+                    rules: Vec::new(),
+                },
+            });
+        }
+
         let renames = self.resolve_renames()?;
 
         if !self.questions.is_empty() {
@@ -57,25 +78,21 @@ impl<'a, D: VersionedDefinition> MigrationSurvey<'a, D> {
         let migration = TypeMigration::new(older_schema, newer_schema, &rename_rules)
             .map_err(|error| Self::create_rename_error(error.message))?;
 
-        rules.up = self.resolve_rule_set(&migration, Direction::Up)?;
-        rules.down = match self.find_response(&Self::create_conversion_question()) {
-            Some(response) if response == ALLOW => {
+        rules.up = match up_mode {
+            Some(mode) if mode != ConversionMode::Automatic => RuleSet {
+                mode,
+                rules: Vec::new(),
+            },
+            _ => self.resolve_rule_set(&migration, Direction::Up)?,
+        };
+        rules.down = match down_mode {
+            Some(ConversionMode::Automatic) => {
                 self.resolve_rule_set(&migration, Direction::Down)?
             }
-            Some(response) if response == MANUAL => RuleSet {
-                mode: ConversionMode::Manual,
+            Some(mode) => RuleSet {
+                mode,
                 rules: Vec::new(),
             },
-            Some(response) if response == UNAVAILABLE => RuleSet {
-                mode: ConversionMode::Unavailable,
-                rules: Vec::new(),
-            },
-            Some(response) => {
-                return Err(SurveyError::Response {
-                    question: Self::create_conversion_question(),
-                    reason: format!("`{response}` is none of the options"),
-                });
-            }
             None => {
                 self.questions.push(Self::create_conversion_question());
 
@@ -87,6 +104,42 @@ impl<'a, D: VersionedDefinition> MigrationSurvey<'a, D> {
             Ok(rules)
         } else {
             Err(SurveyError::OpenQuestions(self.questions))
+        }
+    }
+
+    fn resolve_explicit_mode(
+        &self,
+        section: ResponseSection,
+    ) -> Result<Option<ConversionMode>, SurveyError> {
+        let question = MigrationQuestion {
+            section,
+            key: CONVERSION_KEY.to_owned(),
+            text: format!(
+                "how should values convert {}?",
+                if section == ResponseSection::Up {
+                    "up to the new major"
+                } else {
+                    "down to the previous major"
+                }
+            ),
+            options: vec![ALLOW.to_owned(), MANUAL.to_owned(), UNAVAILABLE.to_owned()],
+        };
+        let Some(response) = self.find_response(&question) else {
+            return Ok(None);
+        };
+
+        match response.as_str() {
+            ALLOW => Ok(Some(ConversionMode::Automatic)),
+            MANUAL => Ok(Some(ConversionMode::Manual)),
+            UNAVAILABLE => Ok(Some(ConversionMode::Unavailable)),
+            _ => Err(SurveyError::Response {
+                question: if section == ResponseSection::Down {
+                    Self::create_conversion_question()
+                } else {
+                    question
+                },
+                reason: format!("`{response}` is none of the options"),
+            }),
         }
     }
 

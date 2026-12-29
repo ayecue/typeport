@@ -71,9 +71,9 @@ describe('RecordStream', () => {
     const stream = new RecordStream(LengthEnvelope.instance, 128);
 
     expect(collectRecords(stream, [2, 1])).toEqual([]);
-    expect(() => collectRecords(stream, [2, 0x81, 1])).toThrow(StreamError);
+    expect(() => collectRecords(stream, [2, 0x81, 0x02])).toThrow(StreamError);
     expect(collectRecords(stream, [0x80])).toEqual([]);
-    expect(() => collectRecords(stream, [0x80, 0x80, 0x80])).toThrow(StreamError);
+    expect(() => collectRecords(stream, [0x00])).toThrow(StreamError);
     expect(collectRecords(stream, [1, 9])).toEqual([[9]]);
   });
 
@@ -116,7 +116,7 @@ describe('RecordStream', () => {
   it('should write a long record after its length as a varuint', () => {
     const data = RecordStream.enclose(LengthEnvelope.instance, new Uint8Array(300));
 
-    expect([...data.subarray(0, 2)]).toEqual([0xac, 0x02]);
+    expect([...data.subarray(0, 2)]).toEqual([0xac, 0x04]);
     expect(data.byteLength).toBe(302);
   });
 
@@ -138,13 +138,13 @@ describe('RecordStream', () => {
   });
 
   it('should reject a length past the longest record', () => {
-    const process = () => collectRecords(new RecordStream(LengthEnvelope.instance), [0xff, 0xff, 0xff, 0x7f]);
+    const process = () => collectRecords(new RecordStream(LengthEnvelope.instance), [0xef, 0xff, 0xff, 0xff]);
 
     expect(process).toThrow(StreamError);
   });
 
   it('should reject a length of more than four bytes', () => {
-    const process = () => collectRecords(new RecordStream(LengthEnvelope.instance), [0x80, 0x80, 0x80, 0x80, 0x01]);
+    const process = () => collectRecords(new RecordStream(LengthEnvelope.instance), [0xf0, 0x00, 0x00, 0x00, 0x01]);
 
     expect(process).toThrow('a record header exceeds 4 bytes');
   });

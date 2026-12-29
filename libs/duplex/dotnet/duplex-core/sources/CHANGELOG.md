@@ -1,5 +1,19 @@
 # Typeport.Duplex.Core.Sources
 
+## 1.0.0 · 2026-12-29
+
+### Major changes
+
+- Typeport 1.0 uses Duplex core 2.0. Upgrade both peers and regenerate their bindings. `MessageItems` and `ResponseItems` can carry several stream items for one exchange. Each item consumes one credit.
+
+- Regenerate Duplex bindings. Core supplies protocol descriptors and wire values. Install `Typeport.Duplex.Client` or `Typeport.Duplex.Provider` for channels, `Typeport.Duplex.Channel` for the shared exchange API and `Typeport.Duplex.Transport` for drivers, scheduling and framing.
+
+- Use the same version and package variant throughout. MSBuild reports `TPD001` for a version mismatch and `TPD002` for mixing source and assembly variants of the same library.
+
+- Declare `snapshot by entity_id` on a notification to replace pending updates by a required `u32` key. Changing the snapshot declaration of an existing message requires a new protocol major. Ordinary sends stay ordered.
+
+- Transport metrics, channel metrics, bounded event logs and OpenTelemetry are separate, optional packages. Monitoring is off by default.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes
@@ -101,6 +115,4 @@ The package has a README, which nuget.org shows on its page.
 
 ## 0.1.1 · 2026-12-12
 
-First release: the C# sources of the library as content files that compile into the project referencing the package,
-with no assembly, for projects that ship one assembly, such as Unity plugins. Each package depends on the source
-packages of the libraries its library references.
+First release: the C# sources of the library as content files that compile into the project referencing the package, with no assembly, for projects that ship one assembly, such as Unity plugins. Each package depends on the source packages of the libraries its library references.

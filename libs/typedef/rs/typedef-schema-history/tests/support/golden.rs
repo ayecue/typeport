@@ -27,9 +27,10 @@ pub fn model_data() -> MajorData {
         None,
     );
 
+    model.encoding_revision = 0;
     model.lock(None);
 
-    let patch = VersionRecord::new(
+    let mut patch = VersionRecord::new(
         Version::new(1, 1),
         vec![Entry::new(
             EntryKind::FIELD,
@@ -52,6 +53,8 @@ pub fn model_data() -> MajorData {
             ..VersionMigration::default()
         }),
     );
+
+    patch.encoding_revision = 0;
 
     MajorData {
         major: 1,
@@ -120,6 +123,7 @@ pub fn major_data() -> MajorData {
         }),
     );
 
+    record.encoding_revision = 0;
     record.lock(None);
 
     MajorData {
@@ -156,6 +160,7 @@ pub fn literal_data() -> MajorData {
         .collect();
     let mut record = VersionRecord::new(Version::new(1, 0), entries, None);
 
+    record.encoding_revision = 0;
     record.lock(None);
 
     MajorData {
@@ -173,4 +178,32 @@ pub fn status_bytes() -> Vec<u8> {
     bytes.extend_from_slice(&[2, 0, 1]);
 
     bytes
+}
+
+pub struct FixtureFile;
+
+impl FixtureFile {
+    pub fn write_golden(name: &str, data: &MajorData, golden: &[u8]) {
+        let bytes = data.to_bytes();
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(name);
+
+        if std::env::var_os("UPDATE_GOLDEN").is_some() {
+            std::fs::write(path, &bytes).expect("the golden update");
+        } else {
+            assert_eq!(
+                bytes, golden,
+                "history format changed; add format 5 with a converter: {name}"
+            );
+        }
+    }
+
+    pub fn read_golden(name: &str, bytes: &[u8]) -> MajorData {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(name);
+
+        MajorData::parse(&file, bytes).expect("the format 4 golden")
+    }
 }

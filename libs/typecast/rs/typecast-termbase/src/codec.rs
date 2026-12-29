@@ -22,11 +22,19 @@ impl Codec for Termbase {
     }
 
     fn into_bytes(writer: TermbaseWriter) -> Vec<u8> {
-        format!("{}{}{}", writer.values(), Self::SEPARATOR, writer.buffer()).into_bytes()
+        let values = writer.values().as_bytes();
+        let buffer = writer.buffer().as_bytes();
+        let mut bytes = Vec::with_capacity(values.len() + 1 + buffer.len());
+
+        bytes.extend_from_slice(values);
+        bytes.push(Self::SEPARATOR as u8);
+        bytes.extend_from_slice(buffer);
+
+        bytes
     }
 
     fn create_reader(bytes: &[u8], minor: u16, _: bool) -> TermbaseReader<'_> {
-        let reader = match str::from_utf8(bytes) {
+        let reader = match simdutf8::compat::from_utf8(bytes) {
             Ok(text) => match text.split_once(Self::SEPARATOR) {
                 Some((values, buffer)) => TermbaseReader::new(values, buffer),
                 None => TermbaseReader::from_failure(DecodeFailure::InputEnd),

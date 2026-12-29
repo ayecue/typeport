@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../pack/Sources.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-core/sources/Typeport.Duplex.Core.Sources.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-transport/sources/Typeport.Duplex.Transport.Sources.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-channel/sources/Typeport.Duplex.Channel.Sources.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-provider-strategy/sources/Typeport.Duplex.Provider.Strategy.Sources.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-provider-strategy-batch/sources/Typeport.Duplex.Provider.Strategy.Batch.Sources.csproj" />
+  </ItemGroup>
+
+  <Import Project="../../pack/Role.targets" />
+</Project>

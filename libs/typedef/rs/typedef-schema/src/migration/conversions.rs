@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, VecDeque};
 
-use super::{ConversionKind, Direction, TypeConversion, TypeMigration};
+use super::{ConversionKind, Direction, PayloadConversion, TypeConversion, TypeMigration};
 use crate::model::{Field, Payload, TypeDeclaration, TypeKind, TypeShape};
 
 impl<'s> TypeMigration<'s> {
@@ -96,6 +96,8 @@ impl<'s> TypeMigration<'s> {
             | (TypeShape::Nullable(from), TypeShape::Nullable(to)) => {
                 Self::collect_type_pairs(from, to, queue);
             }
+            (TypeShape::Nullable(from), to) => Self::collect_type_pairs(from, to, queue),
+            (from, TypeShape::Nullable(to)) => Self::collect_type_pairs(from, to, queue),
             (
                 TypeShape::Record {
                     key: from_key,
@@ -134,7 +136,9 @@ impl<'s> TypeMigration<'s> {
         match (&from.kind, &to.kind) {
             (TypeKind::Struct { .. }, TypeKind::Struct { .. }) => self.collect_field_pairs(
                 direction,
+                &from.name,
                 &source.resolve_struct_fields(from),
+                &to.name,
                 &target.resolve_struct_fields(to),
                 queue,
             ),
@@ -146,18 +150,60 @@ impl<'s> TypeMigration<'s> {
                         continue;
                     };
 
-                    match (&variant.payload, &pair.payload) {
-                        (Payload::Value(from), Payload::Value(to)) => Self::collect_type_pairs(
-                            &source.resolve_shape(from),
-                            &target.resolve_shape(to),
-                            queue,
-                        ),
-                        (Payload::Fields(from), Payload::Fields(to)) => self.collect_field_pairs(
-                            direction,
-                            &from.iter().collect::<Vec<_>>(),
-                            &to.iter().collect::<Vec<_>>(),
-                            queue,
-                        ),
+                    match self.resolve_payload_conversion(
+                        direction,
+                        (&from.name, variant),
+                        (&to.name, pair),
+                    ) {
+                        Some(PayloadConversion::ValueToValue) => {
+                            if let (Payload::Value(f), Payload::Value(t)) =
+                                (&variant.payload, &pair.payload)
+                            {
+                                Self::collect_type_pairs(
+                                    &source.resolve_shape(f),
+                                    &target.resolve_shape(t),
+                                    queue,
+                                );
+                            }
+                        }
+                        Some(PayloadConversion::FieldsToFields) => {
+                            if let (Payload::Fields(f), Payload::Fields(t)) =
+                                (&variant.payload, &pair.payload)
+                            {
+                                self.collect_field_pairs(
+                                    direction,
+                                    &format!("{}.{}", from.name, variant.name),
+                                    &f.iter().collect::<Vec<_>>(),
+                                    &format!("{}.{}", to.name, pair.name),
+                                    &t.iter().collect::<Vec<_>>(),
+                                    queue,
+                                );
+                            }
+                        }
+                        Some(PayloadConversion::ValueToFields { field_name }) => {
+                            if let (Payload::Value(f), Payload::Fields(t)) =
+                                (&variant.payload, &pair.payload)
+                                && let Some(tf) = t.iter().find(|field| field.name == field_name)
+                            {
+                                Self::collect_type_pairs(
+                                    &source.resolve_shape(f),
+                                    &target.resolve_shape(&tf.ty),
+                                    queue,
+                                );
+                            }
+                        }
+                        Some(PayloadConversion::FieldsToValue { field_name }) => {
+                            if let (Payload::Fields(f), Payload::Value(t)) =
+                                (&variant.payload, &pair.payload)
+                                && let Some(sf) = f.iter().find(|field| field.name == field_name)
+                            {
+                                Self::collect_type_pairs(
+                                    &source.resolve_shape(&sf.ty),
+                                    &target.resolve_shape(t),
+                                    queue,
+                                );
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -169,7 +215,9 @@ impl<'s> TypeMigration<'s> {
     fn collect_field_pairs(
         &self,
         direction: Direction,
+        _from_path: &str,
         from: &[&Field],
+        to_path: &str,
         to: &[&Field],
         queue: &mut VecDeque<(String, String)>,
     ) {
@@ -177,11 +225,17 @@ impl<'s> TypeMigration<'s> {
             self.resolve_source(direction),
             self.resolve_target(direction),
         );
+        let rules = self.rules.find_rule_set(direction);
+        let alignment = self.align_schema_fields(direction, from, to);
 
-        for (from, to) in Self::pair_fields(direction, from, to).pairs {
+        for (from_eff, to_eff) in alignment.pairs {
+            if rules.is_field_manual(&format!("{to_path}.{}", to_eff.field.name)) {
+                continue;
+            }
+
             Self::collect_type_pairs(
-                &source.resolve_shape(&from.ty),
-                &target.resolve_shape(&to.ty),
+                &source.resolve_shape(&from_eff.field.ty),
+                &target.resolve_shape(&to_eff.field.ty),
                 queue,
             );
         }

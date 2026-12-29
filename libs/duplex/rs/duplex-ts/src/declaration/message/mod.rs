@@ -4,9 +4,10 @@ use duplex_protocol::{MessagePlan, MessageSegment, Protocol, ProtocolPlan, Symbo
 use oxc_ast::ast::{ClassElement, Statement};
 use oxc_span::SPAN;
 use typecast_binary_layout_ts::{BinaryMemberBuilder, BinaryStatementBuilder};
-use typedef_ts::{ClassMemberModifiers, Parameter, Ts, TsFieldMemberBuilder, TsMetadata};
+use typedef_ts::{ClassMemberModifiers, Parameter, Ts, TsFieldMemberBuilder, TsMetadata, TsName};
 
-const MESSAGE: &str = "Message";
+use crate::module::imports::MESSAGE;
+
 const OBJECT: &str = "object";
 
 pub(crate) struct MessageClass<'p, 't, 'a> {
@@ -128,6 +129,19 @@ impl<'p, 't, 'a> MessageClass<'p, 't, 'a> {
             constructor,
         ];
 
+        if let Some(key) = message.snapshot_key() {
+            let value = ts.create_member(ts.create_id("message"), &key.name.to_property_name());
+
+            elements.push(ts.create_method(
+                SPAN,
+                "getSnapshotKey",
+                vec![Parameter::new("message", ts.create_type(name, Vec::new()))],
+                ts.create_number_type(),
+                vec![ts.create_return(Some(value))],
+                ClassMemberModifiers::STATIC,
+            ));
+        }
+
         if let Some(timeout) = message.timeout {
             elements.push(ts.create_property(
                 SPAN,
@@ -158,7 +172,7 @@ impl<'p, 't, 'a> MessageClass<'p, 't, 'a> {
                 continue;
             };
             let max = stream.items.max.map_or_else(
-                || ts.create_id("Infinity"),
+                || ts.create_global("Infinity"),
                 |max| ts.create_number_literal(max),
             );
 
@@ -212,7 +226,7 @@ impl<'p, 't, 'a> MessageClass<'p, 't, 'a> {
             ts.attach_docs(&message.docs),
             name,
             false,
-            Some((ts.create_id(MESSAGE), arguments)),
+            Some((ts.create_id(ts.import_runtime(MESSAGE)), arguments)),
             elements,
         )];
         let interfaces = members.generate_interfaces();

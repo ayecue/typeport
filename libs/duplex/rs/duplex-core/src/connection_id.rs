@@ -23,7 +23,7 @@ impl ConnectionId {
     }
 
     #[must_use]
-    pub(crate) fn to_u32(id: Option<Self>) -> u32 {
+    pub fn to_u32(id: Option<Self>) -> u32 {
         id.map_or(0, Self::value)
     }
 }
@@ -33,3 +33,7 @@ impl Display for ConnectionId {
         self.0.fmt(formatter)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/connection_id.rs"]
+mod tests;

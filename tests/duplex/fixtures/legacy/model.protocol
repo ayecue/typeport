@@ -1,0 +1,12 @@
+use core 2.0;
+unsupported 1.0;
+
+protocol Legacy = "legacy" {
+    provider Server {
+        message Note {
+            text: string,
+        }
+    }
+
+    client Caller {}
+}

@@ -40,7 +40,7 @@ impl<'t, 'a> TsTypeMapper<'t, 'a> {
     pub fn map_declared_name(&self, name: &str) -> String {
         match self.namespace {
             Some(namespace) => format!("{namespace}.{name}"),
-            None => name.to_owned(),
+            None => self.ts.resolve_declared_name(name),
         }
     }
 
@@ -53,13 +53,13 @@ impl<'t, 'a> TsTypeMapper<'t, 'a> {
             TypeShape::Char | TypeShape::String(..) => ts.create_string_type(),
             TypeShape::Number(kind, _) if kind.is_64_bit_integer() => ts.create_bigint_type(),
             TypeShape::Number(..) => ts.create_number_type(),
-            TypeShape::Bytes(_) => ts.create_type(BYTES, Vec::new()),
+            TypeShape::Bytes(_) => ts.create_global_type(BYTES, Vec::new()),
             TypeShape::List(item, _) => ts.create_array_type(self.map_type(item)),
             TypeShape::Record { key, value, .. } if matches!(**key, TypeShape::String(..)) => {
-                ts.create_type(RECORD, vec![ts.create_string_type(), self.map_type(value)])
+                ts.create_global_type(RECORD, vec![ts.create_string_type(), self.map_type(value)])
             }
             TypeShape::Record { key, value, .. } => {
-                ts.create_type(READONLY_MAP, vec![self.map_type(key), self.map_type(value)])
+                ts.create_global_type(READONLY_MAP, vec![self.map_type(key), self.map_type(value)])
             }
             TypeShape::Nullable(inner) => {
                 ts.create_union_type(vec![self.map_type(inner), ts.create_null_type()])
@@ -127,7 +127,7 @@ impl<'t, 'a> TsTypeMapper<'t, 'a> {
                 )
             }
             (Value::Record(entries), TypeShape::Record { key, value, .. }) => ts.create_new(
-                ts.create_id(MAP),
+                ts.create_global(MAP),
                 vec![
                     ts.create_array_literal(
                         entries

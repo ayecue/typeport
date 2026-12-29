@@ -13,6 +13,7 @@ impl<'s> ImportMinorTable<'s> {
     #[must_use]
     pub fn new(schema: &'s Schema, additions: &AdditionTable) -> Self {
         let mut minors = BTreeMap::new();
+
         for declaration in schema.types() {
             if let Some(origin) = &declaration.origin {
                 minors
@@ -20,11 +21,12 @@ impl<'s> ImportMinorTable<'s> {
                     .or_insert_with(|| additions.resolve_import_minors(origin));
             }
         }
+
         minors.retain(|_, mapping| {
             mapping
                 .iter()
                 .enumerate()
-                .any(|(minor, imported)| usize::from(*imported) != minor)
+                .any(|(minor, imported_minor)| usize::from(*imported_minor) != minor)
         });
 
         Self { schema, minors }
@@ -36,6 +38,7 @@ impl<'s> ImportMinorTable<'s> {
         if self.minors.is_empty() {
             return None;
         }
+
         let origins = self.schema.find_type_origins(ty);
         let mut minors = origins
             .keys()

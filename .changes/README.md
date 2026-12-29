@@ -1,23 +1,9 @@
 # Change files
 
-Add a change file to `pending/` with `reman change` for each package change that belongs in the release notes:
-
 ```sh
-reman change rs/typedef-schema:minor ts/@typeport/typedef-core:patch -m "What changed, for the users of the packages."
+reman change rs/typedef-schema:minor ts/@typeport/typedef-core:patch -m "Describe the user-visible change."
 ```
 
-```md
----
-rs/typedef-schema: minor
-ts/@typeport/typedef-core: patch
----
+In `pending/*.md`, list affected projects in YAML front matter. Use `rs/<crate>`, `ts/<package>`, `dotnet/<package>` or `duplex/<definition folder>`. Set each level to `major`, `minor`, `patch` or `none`. Use `none` when the entry needs no version bump.
 
-What changed, for the users of the packages.
-```
-
-The front matter names each package the change affects, by language and name (`rs/<crate>`, `ts/<package>`,
-`dotnet/<package>`, `duplex/<definition folder>`), with the level of the change: `major`, `minor`, `patch`, or `none` for
-a change that needs no release.
-
-`reman release prepare` adds the changes to each package's change log and moves the change files into a folder named
-for the release date. `release.toml` records every package's version at the last release.
+Write the change and any migration step below the front matter. [Release preparation](../docs/releasing.md) copies that text into the package changelogs and archives the entry by date.

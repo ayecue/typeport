@@ -1,5 +1,11 @@
 # typedef-schema-definition
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- Schema parsing tracks source positions incrementally. Validation and Rust code generation reuse analysis of shared and recursive types.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

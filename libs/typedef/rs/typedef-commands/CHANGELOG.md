@@ -1,5 +1,11 @@
 # typedef-commands
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- Use `typeport commit --manual <folder>` to record manual conversions in both directions and skip the migration questions.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

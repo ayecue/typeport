@@ -1,12 +1,6 @@
 # Schema definitions
 
-A schema folder contains a hand-written `model.schema` and the `.history` folder that records its versions (see
-[history.md](history.md)). A schema declares types, constants and tags; a [protocol](protocols.md) uses the same
-language for its types and adds messages and peers. Generators read the committed `.history/*.data`, never the model
-itself, and use the newest minor of the selected major.
-
-The parser, model and checks are in [`typedef-schema-definition`](../libs/typedef/rs/typedef-schema-definition);
-versions, migrations and the commit workflow are in [`typedef-schema`](../libs/typedef/rs/typedef-schema).
+A schema folder contains a `model.schema`, which you edit, and a `.history` folder with its recorded versions ([history.md](history.md)). A schema declares types, constants and tags. [Protocols](protocols.md) use the same language and add peers and messages.
 
 ```text
 use typedef 1.0;
@@ -32,11 +26,7 @@ struct Settings {
 }
 
 @lower_case
-enum Level {
-    Info,
-    Warning,
-    Error,
-}
+enum Level { Info, Warning, Error }
 
 enum Signal { Hang = 1, Kill = 9 }
 
@@ -51,82 +41,65 @@ struct Scale { units: u32, per: u32 = 1 }
 
 ## Lexical structure
 
-- **Comments:** `//` starts a comment to the end of the line. `///` starts a documentation line of the item that
-  follows it (a type, field, variant, member, constant or tag); generators copy documentation into the generated code.
-  `////` starts a plain comment again.
-- **Names:** `[A-Za-z_][A-Za-z0-9_]*`. Types, variants and members are PascalCase, fields, tags and import aliases
-  snake_case, constants CAPITALIZED_SNAKE_CASE. Generators reserve some names in each language and report them.
-- **Text:** `"..."` on one line; `\"` and `\\` are the only escapes.
-- **Numbers:** decimal digits, optionally negative and with a fraction (`-1.5`). Sizes take a unit: `B`, `KiB`,
-  `MiB` or `GiB` (`64KiB`).
-- **Literals:** `true`, `false`, `null`, numbers, texts, names of constants or enumeration members (qualified with an
-  import alias, `r.MAX`), lists `[a, b]` and records `{ "key": value }` or `{ Member: value }`.
+- **Comments:** `//` starts a comment. `///` documents the next item and is copied into generated code. `////` starts a plain comment.
+- **Names:** types, variants and members are PascalCase; fields, tags and import aliases snake_case; constants CAPITALIZED_SNAKE_CASE.
+- **Strings:** `"..."` on one line, with the escapes `\"` and `\\`.
+- **Numbers:** decimal, with an optional sign and fraction (`-1.5`). Sizes accept `B`, `KiB`, `MiB` and `GiB`.
+- **Literals:** `true`, `false`, `null`, numbers, strings, constants, enumeration members, lists `[a, b]` and maps `{ "key": value }` or `{ Member: value }`. Prefix imported constants with their alias: `r.MAX`.
 
 ## Items
 
-A file is a sequence of `use` lines and items in any order. Each item may have documentation lines and tags before it.
+Items may appear in any order. Commas separate fields, variants and members; a trailing comma is allowed.
 
-| Item | Syntax |
-|---|---|
-| Import | `use name;`, `use name 2;`, `use name 2.1;`, `use name as alias;` |
-| Constant | `const NAME: Type = value;` |
-| Tag | `tag name: Type on place, place repeated;` or, for a flag, `tag name on place;` |
-| Versioned tag | `const tag name: Type on place;` |
-| Struct | `struct Name { field: Type, ... }` or `struct Name extends Parent { ... }` |
-| Union | `union Name { Variant, Variant(Type), Variant { field: Type, ... } }` |
-| Enumeration | `enum Name { Member, Member = 3, ... }` |
-
-Commas separate fields, variants and members; a trailing comma is allowed.
+| Item          | Syntax                                                                         |
+| ------------- | ------------------------------------------------------------------------------ |
+| Import        | `use name;`, `use name 2;`, `use name 2.1;`, `use name as alias;`              |
+| Constant      | `const NAME: Type = value;`                                                    |
+| Tag           | `tag name: Type on place, place repeated;`, or `tag name on place;` for a flag |
+| Versioned tag | `const tag name: Type on place;`                                               |
+| Struct        | `struct Name { field: Type }`, `struct Name extends Parent { field: Type }`    |
+| Union         | `union Name { Variant, Variant(Type), Variant { field: Type } }`               |
+| Enumeration   | `enum Name { Member, Member }`, `enum Name { Member = 1, Member = 3 }`         |
 
 ### Types
 
-| Type | Values |
-|---|---|
-| `bool`, `char` | A boolean; a Unicode scalar value |
-| `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`, `i64` | Integers |
-| `f32`, `f64` | Floats |
-| `fixed32`, `fixed64` | Unsigned integers written at a fixed width |
-| `string`, `string<utf8>`, `string<utf16le>` | Unicode text with a [binary encoding](#string-encodings) |
-| `bytes` | A byte string |
-| `list<T>` | Items of `T` |
-| `record<K, V>`, `record<V>` | Entries keyed by `string` (with its requirements) or an enumeration; `record<V>` is `record<string, V>` |
-| `Name`, `alias.Name` | A declared type, or one of an import |
+| Type                                                 | Values                                                              |
+| ---------------------------------------------------- | ------------------------------------------------------------------- |
+| `bool`, `char`                                       | Boolean; Unicode scalar value                                       |
+| `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`, `i64` | Integers                                                            |
+| `f32`, `f64`                                         | Floats                                                              |
+| `fixed32`, `fixed64`                                 | Unsigned integers with a fixed encoded width                        |
+| `string`, `string<utf8>`, `string<utf16le>`          | Text; see [String encodings](#string-encodings)                     |
+| `bytes`                                              | Byte string                                                         |
+| `list<T>`                                            | Items of `T`                                                        |
+| `record<K, V>`, `record<V>`                          | Entries with `string` or enumeration keys; `K` defaults to `string` |
+| `Name`, `alias.Name`                                 | Declared or imported type                                           |
 
-- `T?` is nullable. A field `name?: T` is optional: absent is distinct from null.
-- `flatten name: Struct` writes the struct's fields into its holder; a flattened field is a struct, neither optional
-  nor nullable.
-- `struct B extends A` declares the fields of `A` first, then its own, in one layout. A struct extends one struct, which
-  can't change in a minor version. Rust structs have every field; TypeScript and C# classes extend the class of `A`.
-- A type can't contain itself except through a `list` or `record`.
-- A union has at least one variant: a unit variant, one value in parentheses, or fields in braces. An enumeration has at
-  least one member; its members have explicit values below 2³², all of them or none, else sequential values from 0.
+- `T?` is nullable. `name?: T` is optional. An absent field is distinct from `null`.
+- `flatten name: Struct` adds the struct's fields to the containing struct. The field can't be optional, nullable or defaulted.
+- `struct B extends A` places the fields of `A` before those of `B`. Rust structs contain all fields; TypeScript and C# classes extend the class of `A`.
+- A type can contain itself only through a `list` or `record`.
+- Unions need 1 to 256 variants; enumerations need at least one member.
+- Enumeration values are unique and below 2³². Assign a value to every member, or to none for sequential values from 0.
+- TypeScript represents 64-bit integers as `bigint` and `bytes` as `Uint8Array`.
 
 ### String encodings
 
-`string` and `string<utf8>` are identical. Use `string<utf16le>` to select little-endian UTF-16 for a particular
-value in the [binary codec](codecs.md#binary). The choice also applies to Duplex payloads. For example:
+The type selects the encoding used by the [binary codec](codecs.md#binary), including in Duplex payloads. `string` is the same as `string<utf8>`; `string<utf16le>` is little-endian UTF-16.
 
 ```text
 struct Document {
     title: string,
     body: string<utf16le>(..=4MiB),
-    paragraphs: list<string<utf16le>>,
-    translations: record<string<utf8>, string<utf16le>>,
+    translations: record<string, string<utf16le>>,
 }
 ```
 
-The encoding precedes any requirements. Lengths count UTF-8 bytes for both encodings and `match` sees the same text.
-For example, `東` counts as three bytes toward a length limit and takes two payload bytes in UTF-16LE. The generated
-application type, JSON and Termbase representations stay the same. Changing an existing value between UTF-8 and
-UTF-16LE requires a [new major](history.md#minors-and-majors).
+Generated application types, JSON and Termbase are the same for both encodings. Length requirements always count UTF-8 bytes: `東` counts as three bytes and takes two in UTF-16LE.
 
-UTF-16LE takes twice as much space for ASCII and less for many Chinese and Japanese characters. Rust transcodes
-it to UTF-8 on read. A borrowed Rust view uses `Cow<'a, str>` for such a field and owns the transcoded text.
-Choose an encoding based on the content and the peer runtimes.
+UTF-16LE doubles the size of ASCII text and reduces the size of most Chinese and Japanese text. Rust transcodes it to UTF-8 when reading, so borrowed views use `Cow<'a, str>`. Changing the encoding requires a [new major](history.md#minors-and-majors).
 
 ### Requirements
-
-Types may declare requirements in parentheses after them:
 
 ```text
 string(1..=32, match "[a-z0-9_]+")
@@ -134,93 +107,81 @@ bytes(..=256KiB)
 u8(13..=120)
 f64(0.0..=1.0)
 list<string(..=16)>(..=8)
-record<T>(1..)
+record<u32>(1..)
 ```
 
-Ranges are `min..=max`, `..=max` or `min..`. Lengths count UTF-8 bytes, items or entries. A string has at most one
-length and one `match`. Patterns match the entire string, run in linear time, and their compiled tables are limited to
-256 KiB. Requirements apply to present, non-null values and may nest. Codecs that read untrusted input validate them;
-requirements don't change a layout.
+- Ranges are `min..=max`, `..=max` or `min..`.
+- Lengths count UTF-8 bytes, bytes, items or entries.
+- A string accepts one length and one `match`. The pattern must match the entire string. Matching takes linear time; compiled patterns are limited to 256 KiB, and assertions such as `\b` are rejected.
+- Requirements apply to present, non-null values. Inside declared types, integer ranges and length bounds also specialize the [binary encoding](codecs.md#binary) and participate in protocol fingerprints. Changing any requirement requires a new major.
 
 ### Defaults
 
-`name: Type = value` gives a field the value older data and generated constructors use. Defaults are literals,
-enumeration members, constants, `null`, lists and records of them, and `{}` for a struct whose fields are all optional
-or defaulted. Bytes and unions only take `null`. A defaulted field is neither optional nor flattened.
+`name: Type = value` sets the value used by generated constructors and for data that lacks the field.
 
-Constants are booleans, characters, strings, numbers or enumeration members, and can't refer to other constants.
+- Scalars, strings and enumeration members accept literals and constants.
+- Lists and records accept literals of these values.
+- Structs accept `{}` if every field is optional or defaulted.
+- `bytes` and unions accept only `null`, on a nullable field.
+- Optional and flattened fields can't have defaults.
+
+Constants are booleans, characters, strings, numbers or enumeration members. A constant can't refer to another constant.
 
 ### Imports
 
-`use name;` declares the types, constants and tags of the newest version of the schema folder `name` as if the file
-declared them; `use name M;` takes the newest minor of major `M`, and `use name M.m;` the version `M.m`. A snake_case
-name reads its kebab-case folder: `use source_map;` reads `source-map/`. `use name as alias;` declares them as
-`alias.Name` instead; the alias is snake_case. A file imports one version of a schema, and a name declared twice is an
-error unless both declarations come from the same schema version.
+| Import          | Version                 |
+| --------------- | ----------------------- |
+| `use name;`     | Newest                  |
+| `use name 2;`   | Newest minor of major 2 |
+| `use name 2.1;` | 2.1                     |
 
-Folders are found in the roots of the schema library the definition is loaded with: by default the parent folder of the
-importing folder, or the `--root` folders of `typeport`. Committing a version records the version of each import, and an
-imported type has the layout of its schema: it is written at the minor of its schema that the importing minor records.
-A minor may import a newer minor of the same major of a schema; another major or an older minor requires a new major.
+An import declares the schema's types, constants and tags in the file, or as `alias.Name` with `as alias`. A file can import one version of each schema. Duplicate names are errors unless both come from the same schema version. Circular imports are errors.
 
-The generated code of an importing schema refers to the imported types and constants where their own schema's code
-declares them: the Rust generators a module path per imported schema (`super::limits` by default, see the `modules`
-option in [generation.md](generation.md)), the TypeScript generators a `TsImportTable` of modules and the C# generators
-a `CsNamespaceTable` of namespaces.
+`use source_map;` reads the folder `source-map`. Folders are searched next to the importing folder, or in the `--root` folders. The first match that contains a `model.schema` is used.
+
+A commit records the version of each import. Imported types are encoded at the recorded minor of their own schema. A minor can move an import to a newer minor of the same major; other import changes require a new major.
+
+Generated code refers to the imported schema's generated module or namespace, so generate the imported schemas too. See the `modules`, `file` and `namespace` options in [generation.md](generation.md#languages).
 
 ### Tags
 
-A tag is metadata on a type, field, variant or member. Declare each tag with its value type, or without one for a flag,
-and the places it may appear: `field`, `struct`, `union`, `variant`, `enum` and `member` (a protocol adds its own
-places, see [protocols.md](protocols.md#tags)).
+Tags attach metadata to `field`, `struct`, `union`, `variant`, `enum` and `member` items. [Protocols](protocols.md#tags) add two places.
 
 ```text
-tag alias: string on field, variant repeated;   // more than once on one item
-tag hidden on field;                            // a flag
-tag range: Range on field;                      // a struct, given field by field
+tag alias: string on field, variant repeated;
+tag hidden on field;
+tag range: Range on field;
 
 struct Range { min: i32, max: i32 = 100 }
-struct Volume { @range(min = -20, max = 20) balance: i32, @range({ min: 0 }) level: i32 }
+struct Volume {
+    @range(min = -20, max = 20) balance: i32,
+    @range({ min: 0 }) @hidden level: i32,
+}
 ```
 
-- A value is a literal or constant of the tag's type: a boolean, character, text, number or enumeration member, or a
-  struct of such fields, given by name; fields it doesn't name take their defaults.
-- An item takes any number of tags in the order written; a tag occurs once per item unless declared `repeated`.
-- Ordinary tags aren't part of the layout, the fingerprint or migrations, and may change in any version.
-- `const tag` declares a versioned tag, whose values affect generated code; changing its value on a locked version
-  requires a new major.
+- Tag values are booleans, characters, strings, numbers, enumeration members, or structs of these types.
+- Struct values name their fields. Omitted fields use their defaults.
+- A tag can occur once per item unless declared `repeated`.
+- Ordinary tags can change in any version, including locked ones.
+- `const tag` values are versioned. Adding, changing or removing one on an existing item requires a new major.
 
-Generated code contains tags as data: Rust through `typedef_core`'s `Metadata::TAGS` and `Metadata::FIELDS`, TypeScript
-through each class's static `tags` and `fields` with `Tag.find` and `FieldMetadata.findByTag` from
-`@typeport/typedef-core`, and C# through the `Typeport.Typedef.Core.Tags` types.
+Generated code exposes tags as data:
+
+| Language   | API                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------ |
+| Rust       | `Metadata::TAGS` and `Metadata::FIELDS` of `typedef_core`                                        |
+| TypeScript | Static `tags` and `fields`; `Tag.find` and `FieldMetadata.findByTag` of `@typeport/typedef-core` |
+| C#         | Types in `Typeport.Typedef.Core.Tags`                                                            |
 
 ### The `typedef` schema
 
-`use typedef 1.0;` declares the tags of the generators:
+`use typedef 1.0;` declares these versioned tags:
 
-| Tag | Places | Effect |
-|---|---|---|
-| `@json_name("key")` | field, variant, member | The key or name the JSON codec writes instead of the camelCase or declared one |
-| `@lower_case` | enum, union | The JSON codec writes the members or variants in lower case (`MiniScript` as `miniscript`) |
-| `@kebab_case` | enum, union | The JSON codec writes them in kebab case (`SetName` as `set-name`) |
-| `@overlay` | struct, field | Generates an overlay type (`SettingsOverlay`) whose fields are all optional, to apply partial values onto a value or onto the defaults |
+| Tag                 | Places                 | Effect                                                                              |
+| ------------------- | ---------------------- | ----------------------------------------------------------------------------------- |
+| `@json_name("key")` | field, variant, member | Sets the JSON name                                                                  |
+| `@lower_case`       | enum, union            | Writes JSON names in lower case: `MiniScript` as `miniscript`                       |
+| `@kebab_case`       | enum, union            | Writes JSON names in kebab case: `SetName` as `set-name`                            |
+| `@overlay`          | struct, field          | Generates `<Struct>Overlay`, a partial value to apply to the struct or its defaults |
 
-An overlay replaces scalar fields, merges the entries of records, and applies nested overlays to struct fields. A field
-tagged `@overlay` has a struct type, nullable or not, and its struct's fields are optional or defaulted.
-
-## Checks
-
-Parsing and checking a model reports the line and column of the first error, such as a name in the wrong case, an
-undeclared type or tag, a tag on a place it isn't declared for, a default of the wrong type, a record key that is
-neither a string nor an enumeration, a struct that extends or flattens itself, two fields with the same JSON key, or an
-enumeration with values on only some members.
-
-## Versions and generation
-
-Each commit of the model records a version; minors only append, everything else is a new major with a migration from the
-previous one. [history.md](history.md) describes the rules, the `typeport` commands and the history format;
-[codecs.md](codecs.md) the encodings.
-
-[generation.md](generation.md) describes how code is generated: `typeport generate` writes TypeScript, C# and Rust
-files, which projects check in. A target without codecs declares the types alone; `codecs = ["binary", "json",
-"termbase"]` adds the codecs.
+All fields of an overlay are optional, except flattened ones. Applying an overlay replaces fields, merges the entries of non-optional records and applies nested overlays to struct fields. `@overlay` on a field requires a struct type. An optional or nullable struct field inside an overlaid struct requires a struct whose fields are all optional or defaulted.

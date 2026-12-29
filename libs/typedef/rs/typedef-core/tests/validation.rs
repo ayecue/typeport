@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
 
 use typedef_core::{Bytes, Fixed32, Requirement, Validatable, Validation, ValidationError};
-
-use crate::support::{LOWERCASE, NAME, SCORE, SCORED_NAMES, SCORES};
+use typedef_test_support::fixtures::{LOWERCASE, NAME, SCORE, SCORED_NAMES, SCORES};
 
 #[test]
 fn should_match_only_texts_of_its_pattern() {

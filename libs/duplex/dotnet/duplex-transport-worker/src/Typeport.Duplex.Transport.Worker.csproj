@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
+    <RootNamespace>Typeport.Duplex.IO.Worker</RootNamespace>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Description>Managed ports for exchanging Typeport Duplex records between hubs. On .NET 10, also supports child process pipes.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-transport/src/Typeport.Duplex.Transport.csproj" />
+    <None Include="../README.md" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-transport-stream/src/Typeport.Duplex.Transport.Stream.csproj" />
+  </ItemGroup>
+</Project>

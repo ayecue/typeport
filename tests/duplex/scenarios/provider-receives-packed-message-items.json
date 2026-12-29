@@ -1,0 +1,74 @@
+{
+  "$schema": "../schema/scenario.schema.json",
+  "description": "A provider sums packed MessageItems frames from a client stream.",
+  "peer": "provider",
+  "requires": ["responses", "streams"],
+  "connected": true,
+  "steps": [
+    {
+      "receive": {
+        "connection": 1,
+        "frames": [
+          {
+            "Message": {
+              "id": 0,
+              "Sum": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "expect": {
+        "sent": [
+          {
+            "connection": 1,
+            "frames": [
+              {
+                "MessageCredit": {
+                  "id": 0,
+                  "count": 4095
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "receive": {
+        "connection": 1,
+        "frames": [
+          {
+            "MessageItems": {
+              "id": 0,
+              "Sum": [10, 20, 12]
+            }
+          },
+          {
+            "MessageEnd": {
+              "id": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "expect": {
+        "sent": [
+          {
+            "connection": 1,
+            "frames": [
+              {
+                "ResponseEnd": {
+                  "id": 0,
+                  "Sum": 42
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

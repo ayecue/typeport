@@ -20,6 +20,21 @@ impl RustIdent for str {
             "self" | "Self" | "crate" | "super" => {
                 Ident::new(&format!("{self}_"), Span::call_site())
             }
+            "as" | "async" | "await" | "break" | "const" | "continue" | "dyn" | "else" | "enum"
+            | "extern" | "false" | "fn" | "for" | "if" | "impl" | "in" | "let" | "loop"
+            | "match" | "mod" | "move" | "mut" | "pub" | "ref" | "return" | "static" | "struct"
+            | "trait" | "true" | "type" | "unsafe" | "use" | "where" | "while" | "abstract"
+            | "become" | "box" | "do" | "final" | "gen" | "macro" | "override" | "priv" | "try"
+            | "typeof" | "unsized" | "virtual" | "yield" => Ident::new_raw(self, Span::call_site()),
+            _ if !self.is_empty()
+                && self.bytes().enumerate().all(|(index, byte)| {
+                    byte == b'_'
+                        || byte.is_ascii_alphabetic()
+                        || (index > 0 && byte.is_ascii_digit())
+                }) =>
+            {
+                Ident::new(self, Span::call_site())
+            }
             _ => syn::parse_str::<Ident>(self)
                 .unwrap_or_else(|_| Ident::new_raw(self, Span::call_site())),
         }

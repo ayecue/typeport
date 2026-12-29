@@ -11,7 +11,7 @@ pub(crate) struct JsonCursor<'de> {
 
 impl<'de> JsonCursor<'de> {
     pub(crate) fn new(bytes: &'de [u8]) -> Result<Self, Error> {
-        let text = std::str::from_utf8(bytes).map_err(|_| Error::Decode {
+        let text = simdutf8::compat::from_utf8(bytes).map_err(|_| Error::Decode {
             failure: DecodeFailure::InvalidUtf8,
             location: Location {
                 path: String::new(),

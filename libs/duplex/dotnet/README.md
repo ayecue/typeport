@@ -1,153 +1,168 @@
-# Duplex .NET
+# Duplex for .NET
 
-The C# implementation of [`libs/duplex/SPEC.md`](../SPEC.md), split like the Rust crates and npm packages:
+[Generated code](#generated-code) · [Packages](#packages) · [Limits](../README.md#connections-and-limits) · [Specification](../SPEC.md)
 
-| Folder | Project | Contents |
+## Packages
+
+Reference `Typeport.Duplex.Client`, `Typeport.Duplex.Provider` or both. They share `Typeport.Duplex.Channel`, `Typeport.Duplex.Transport` and `Typeport.Duplex.Core`. Add the driver for each local role. Package names below use the `Typeport.Duplex.` prefix.
+
+| Transport | Client | Provider |
 |---|---|---|
-| [`duplex-core`](duplex-core/) | `Typeport.Duplex.Core` (namespace `Typeport.Duplex`) | Channels, frames, protocols, transports and the hub |
-| [`duplex-driver-stream`](duplex-driver-stream/) | `Typeport.Duplex.Driver.Stream` | `StreamDriver` for batches with length headers over a `System.IO.Stream`, and `TcpProvider` |
-| [`duplex-security`](duplex-security/) | `Typeport.Duplex.Security` | `NoiseSecurity`, which encrypts transports; depends on `BouncyCastle.Cryptography` |
-| [`duplex-test-support`](duplex-test-support/) | `Typeport.Duplex.TestSupport`, not packed | The generated test protocols, scenarios, fixtures and frame helpers the test projects share |
+| TCP, standard I/O, other streams | [Client.Driver.Stream](duplex-client-driver-stream/README.md) | [Provider.Driver.Stream](duplex-provider-driver-stream/README.md) |
+| HTTP, binary streaming, SSE | [Client.Driver.Http](duplex-client-driver-http/README.md) | [Provider.Driver.Http](duplex-provider-driver-http/README.md) |
+| WebSockets | [Client.Driver.WebSocket](duplex-client-driver-websocket/README.md) | [Provider.Driver.WebSocket](duplex-provider-driver-websocket/README.md) |
+| Ports and child processes | [Client.Driver.Worker](duplex-client-driver-worker/README.md) | [Provider.Driver.Worker](duplex-provider-driver-worker/README.md) |
+| [Keyed snapshots](../README.md#delivery) | [Client.Strategy.Snapshot](duplex-client-strategy-snapshot/README.md) | [Provider.Strategy.Snapshot](duplex-provider-strategy-snapshot/README.md) |
 
-The libraries target `netstandard2.1` so Unity's Mono can load them. The `sources` folder of each packs a
-`Typeport.Duplex.*.Sources` package, its project's `.cs` files for projects that compile them into their own assembly
-([docs/releasing.md](../../../docs/releasing.md#source-packages)).
+Libraries target `netstandard2.1`. The HTTP and WebSocket provider drivers, worker drivers and worker transport also target `net10.0` for ASP.NET Core or process support. Keep both roles and Core at the same version (`TPD001`). Choose one of assembly or source references per library (`TPD002`).
 
-## Provider-only scope
+## Roles and scope
 
-The current implementation serves protocols as their **provider**. It handles notifications in both directions, but does not implement exchanges that wait for a response.
+A `Hub` runs channel transitions, router entry, timers and transport writes. Run `hub.Start()` before preparing transports for a dedicated thread, or drive a manual hub on its constructing thread with `hub.RunReadyWork()`. `RunReadyWork(maxTasks, budget)` bounds a turn; a running task can exceed the budget.
 
-Implemented behavior includes:
+On the hub owner, prepare the driver, attach channels and event handlers, then call `Start()`. `TcpServer` invokes its callback on that thread before starting each accepted transport:
 
-- Binary layouts, batches, slices, and aliases.
-- Fragmenting outgoing frames and reassembling fragmented incoming frames.
-- `Listen`, `Open`/`Ack`/`Refuse`, version and fingerprint negotiation, `Ping`/`Pong`, `Close`, and health checks.
-- Validation of client values against declared requirements and limits.
-- Rejection of messages that wait for a response as `UnhandledMessage`, or as `MalformedMessage`, `Invalid`, or `UnsupportedVersion` when they cannot be read, violate a requirement, or exceed the connection's minor.
-- A TCP provider through duplex-driver-stream's `TcpProvider` and `StreamDriver`, with a varuint length before each batch, matching Rust's `StreamDriver::from_tcp`.
-- A bounded send queue per `StreamDriver`. The hub's thread writes a small batch when the TCP socket polls as writable, and a writer thread per connection writes other batches, so a client that stops reading doesn't block the hub's other connections.
+```csharp
+using var server = new TcpServer(hub, endpoint, transport =>
+{
+    var calculator = new CalculatorChannel(transport, calculatorRouter);
+    transport.OnShutdown += transport.Disconnect;
+});
+server.Start();
+```
 
-Responses, streams, credit, cancellation, timeouts, migrations, handshake payloads, and the client role are not implemented. A protocol with a handshake does not generate.
+Disposing the server stops accepts. Connections already started continue until disconnect or hub shutdown. A client can finish connecting on another thread, so post setup to the hub:
+
+```csharp
+var driver = await ClientStreamDriver.ConnectAsync("localhost", 4000, cancellation);
+var posted = hub.Post(() =>
+{
+    var owner = driver.Prepare(hub);
+    try
+    {
+        var user = new UserChannel(owner.Transport, userRouter);
+        owner.Transport.OnShutdown += owner.Dispose;
+        owner.Start();
+    }
+    catch
+    {
+        owner.Dispose();
+        throw;
+    }
+});
+if (!posted) driver.Dispose();
+```
+
+`Transport.Prepare(hub, driver, options, security)` takes ownership of the driver. Dispose the returned `PreparedTransport` on the owner thread. For HTTP, match `HttpMode.LongPoll`, `Events` or `Stream` on both ends. See the [receive cursor rule](../../../docs/duplex-flow-control.md#http-receive-cursor).
+
+### Both roles on one transport
+
+Role drivers allow their own channels. An unsupported role throws `InvalidOperationException`. For mixed connections use the shared transport factories:
+
+| Transport | Configuration |
+|---|---|
+| Stream | `StreamDriver.CreateFromTcpClient`, `CreateFromStream` or `CreateFromStdio` with `DriverRoles.Client \| DriverRoles.Provider` |
+| WebSocket | `connection.Prepare(hub, new[] { WebSocketConnector.Attachment, WebSocketProvider.Attachment })` |
+| Worker port | `port.Prepare(hub, ClientWorkerDriver.Attachment, ProviderWorkerDriver.Attachment)` |
+
+HTTP accepts one local role. Either peer can initiate requests. Relays and public `drain` are unavailable in .NET.
+
+### Typed exchanges, streams, cancellation, and reasons
+
+Start calls on the hub owner. For example, with the [calculator major 1 client](duplex-test-support/src/Generated/Calculator.Client.g.cs), the stream operations can continue on any thread after `await`:
+
+```csharp
+var addition = user.AddAsync(new Add(20, 22), cancellation);
+using var count = user.Count(new Count(3), cancellation);
+using var sum = user.Sum(new Sum(), cancellation);
+
+var phase = await count.Start;
+while (true)
+{
+    var item = await count.ReadAsync();
+    if (!item.HasValue) break;
+    await sum.Writer.WriteAsync(item.Value);
+}
+await sum.Writer.FinishAsync();
+var sumTotal = await sum.Result;
+var countTotal = await count.Result;
+var additionResult = await addition;
+```
+
+| Operation | Contract |
+|---|---|
+| `Send`, `SendPrompt` | Synchronous notifications. A full destination throws `ChannelException` with `Overload`. Refused sends leave no retry queue. |
+| `*Async` | `Task<TResult>` faults on admission or protocol errors. A declared failure returns `CallResult<T, TFailure>`; inspect `IsFailure` before `Value` or `Failure`. |
+| `IDownload` | Await `Start`, read until `HasValue` is false, then await `Result`. A declared failure before start faults `Start` with `InvalidOperationException` and settles `Result`. |
+| `IUpload` | Await `Writer.WriteAsync` for each item and `Writer.FinishAsync(end)` once. `Result` may arrive before finishing. |
+| `IDuplexCall` | Combines download and upload. `Unit` represents an omitted start or end value. |
+
+For a sequence of items, await `WriteAllAsync(items)` on the request or response writer. Each reader or writer allows one pending operation. Start and finish share the corresponding write slot. Overlap or writing after finish faults with `InvalidOperationException`.
+
+Handlers return `ValueTask<TResult>`. Call `IResponseWriter.StartAsync` once for a declared start, await writes and return the terminal value. For a large response, return `context.RespondWith(() => build())` once. The hub runs the builder when capacity becomes available. See the [provider router](../../../tests/packages/nuget/Plugin/Arithmetic.cs) and [bidirectional example](../../../tests/packages/nuget/Plugin/CalculatorProbe.cs).
+
+Cancel a token or dispose the call handle to cancel outstanding operations locally (`OperationCanceledException`). Handlers observe `IRequestContext.Cancellation`. Peer rejection, unavailable operations and channel termination use `ChannelException.Kind` (`Rejection`, `Unavailable`, `ChannelEnd`). Inspect `Code` and, for `Invalid`, `Violation`. Expiry faults with `Timeout`. See [cancellation and deadlines](../SPEC.md#messages-and-streams).
+
+## Thread ownership and shutdown
+
+- **Hub owner:** create channels, start calls, send, close, run health checks, bind or submit snapshots, register strategies, start and dispose transports. Use `Hub.Post` from other threads.
+- **Any thread:** read or write stream items, cancel, dispose exchange handles, call `RespondWith`, `Transport.PostDisconnect` or `StreamDriver.Abort`. Public task continuations can change threads.
+- **Graceful shutdown:** close channels, disconnect on `Transport.OnShutdown`, then stop the hub. `OnEnd` reports session end; providers may listen again. `OnClose` is terminal. `OnShutdown` follows the last channel and tracked writes, or transport failure. For untracked drivers it confirms handoff only. Clean EOF preserves earlier deliveries for channels with a matching `Close`.
+- **Forced shutdown:** `StreamDriver.Dispose()` lets an already submitted write finish for up to five seconds. `Abort()` closes immediately. Either can discard transport output. `Hub.Stop()` runs accepted tasks; `StopAsync(final)` can discard ordinary posts still queued after `final`. Both refuse new channels and transports and settle remaining calls with `ClosedChannel`.
+
+### Custom drivers
+
+Implement [IDriver](duplex-transport/src/Driver/IDriver.cs). Preparation reads `Name` (protocol flavour), `Roles`, `Capabilities` and `WriteCompletion`. Provide 16 random bytes on request, including before `Start`. Install the receiver and enable replies before delivering input.
+
+- `Receive` transfers a record array to the hub owner. Copy borrowed buffers first. Report clean EOF with `PostEndOfStream` and I/O failure with `PostDisconnect`.
+- `Submit` takes ownership of one array. Return `Submission.Complete`, `Pending`, `Untracked` or `Fail` per the [completion contract](../SPEC.md#driver-completion). After `Pending`, `CompleteWrite(sequence)` can run on any thread. Invoke callbacks outside driver locks.
+- Implement `IQueuedBytes` for unwritten bytes, `IRecordCapacity` for available and maximum record sizes, `IWriteNotification` for `ResumeWrites`, `IReadControl` for read pauses, `IStreamWindow` for a driver window and `IFailureReports` for complete write failure reporting.
+
+If `Submit` itself throws `IOException`, `SocketException`, `TimeoutException` or `InvalidOperationException`, the transport disconnects with `ConnectionLoss`. It cannot retry a possibly partial write. Exceptions from nested application callbacks propagate. Shutdown runs the remaining cleanup callbacks and reports multiple failures in an `AggregateException`.
+
+The [stream driver](duplex-transport-stream/README.md) pauses input at 8 records or 256 KiB awaiting the hub. A larger record can enter an empty window alone. See [dispatch limits](../../../docs/duplex-flow-control.md#input-and-dispatch).
 
 ## Security
 
-`Typeport.Duplex.Security` encrypts transports with the Noise handshake of [`SPEC.md`](../SPEC.md#security), so Rust and TypeScript clients connect with their own `Security`:
+Pass `NoiseSecurity` from `Typeport.Duplex.Security` to `Prepare` or to a listener:
 
 ```csharp
 var security = new NoiseSecurity(
-    SecurityRole.Responder,
-    identity,
-    NoiseSecurity.CreatePinnedKeyVerifier(clientPublicKey)
-);
-var provider = new TcpProvider(hub, endpoint, accept, security);
+    SecurityRole.Responder, identity, NoiseSecurity.CreatePinnedKeyVerifier(clientPublicKey));
+using var server = new TcpServer(hub, endpoint, accept, security);
 ```
 
-- `identity` is a 32-byte Ed25519 secret; `NoiseSecurity.DerivePublicKey` returns the public key that clients check.
-- Without `verify`, any client can connect: the transport is encrypted but not authenticated.
-- `signsBatches: true` signs each batch. The client must enable it too.
-- One `NoiseSecurity` serves any number of connections. `StreamDriver` and `Transport` take one as well.
+Use `Initiator` on the other side. `identity` is a 32-byte Ed25519 secret; `NoiseSecurity.DerivePublicKey` derives its public key. Omit verification only for unauthenticated encryption. Enable `signsBatches` on both ends for signed batches.
 
-A channel whose protocol requires more security than its transport has closes as `Insecure` when it starts. Code generated before 0.6 doesn't specify whether a protocol requires signed batches, so regenerate the providers of protocols that declare `security`.
-
-The hub's thread encrypts and decrypts, so large messages delay its other connections. `Typeport.Duplex.Core` doesn't depend on a cryptography library; another `ITransportSecurity` can replace `NoiseSecurity`.
-
-### TLS
-
-To encrypt a connection, authenticate a `System.Net.Security.SslStream` and pass it to `StreamDriver`'s constructor. The client then needs TLS too. The channel can't detect the encryption of the stream, so protocols that require security still close as `Insecure`.
-
-## Runtime API
-
-A `Hub` runs a thread's transports and channels. Their work runs as hub tasks, and each task's writes form one batch per transport. Other threads submit work with `Hub.Post`.
-
-- `Hub.Start` runs the hub on its own thread.
-- `Hub.RunReadyWork` runs due work on the calling thread; tests use it with a manual clock.
-
-`Transport.Receive` applies a batch's control frames and handles its messages for up to 1 ms or 1024 messages. The hub handles the remaining messages in later tasks, alternating between its transports, and drops them if their transport disconnects first. Due timers run between tasks, so sustained traffic can't delay health checks indefinitely.
-
-A channel's `Send` throws a `ChannelException` with `ErrorCode.Overload` once 16 MiB await transmission. Within a router's method, the hub ignores that exception and drops the message; a task passed to `Hub.Post` must catch it. A driver that queues batches implements `IQueuingDriver`, so its unwritten bytes count toward the limit.
-
-`StreamDriver.Dispose` disconnects the transport, then closes the stream after writing the batches already sent, or after 5 seconds.
-
-The cross-language scheduling and batching contract is defined in [`SPEC.md`](../SPEC.md#runtime).
+TLS can protect a stream (`SslStream`), HTTP or WebSockets. A protocol declaring [Duplex security](../SPEC.md#security) also requires matching transport security or closes with `Insecure`. Custom `ITransportSecurity` implementations must supply `IBatchOverhead` for drivers using `IRecordCapacity`.
 
 ## Generated code
 
-`typeport generate cs`, or the `TypeportProtocol` items of `Typeport.Tools` ([generation.md](../../../docs/generation.md)), generates the provider's module of a [protocol definition](../../../docs/protocols.md), `Calculator.Provider.g.cs`, with the `libs/duplex/rs/duplex-cs` crate, using the same resolved plan as the TypeScript generator. A protocol target sets `role = "provider"`; C# has no client role. Output includes:
+[Generate](../../../docs/generation.md) with `typeport generate cs` or `TypeportProtocol` items in `Typeport.Tools`. Each role has a namespace (`.Client` or `.Provider`), message types, codecs, `ProtocolDefinition`, `ProtocolBinding`, channel and any inbound router.
 
-- Types and their binary codecs.
-- Messages and the protocol's `ProtocolDefinition`.
-- A provider router with one method per received notification.
-- A provider channel with a `Send` method per notification its client handles.
-- Tag and field metadata for routing and conversion without reflection.
+Client constructors take the transport, any declared handshake payload, a router when required and optional `ClientOptions`. Providers take the transport, router and optional `ProviderOptions`. Both accept `ChannelOptions` by implicit conversion. Set `Codec` for a custom `IPayloadCodec`.
 
-Generated code qualifies core types with `global::Typeport.Duplex.`, preventing project types from shadowing them.
+For declared handshakes override `HandleHandshake` to return `ValueTask<HandshakeDecision<TAck, TDenial>>`. Unhandled handshakes and requests receive `UnhandledMessage`. Clients expose typed `Ack` and `Denial` when declared, plus `VersionRefusal` for version diagnostics.
+
+### Migrations
+
+Set [`migrations`](../../../docs/generation.md#typeporttoml) to `true`, `"automatic"` or `"manual"` to generate older major bindings in `.V{n}` namespaces and provider migration base classes. Use `"types"` for the bindings alone. In MSBuild, set `Migrations` on each `TypeportProtocol` item.
+
+Subclass the generated migration and implement its abstract conversion hooks, or use `Typeport.Duplex.MigrationBuilder` from the `Typeport.Duplex.Provider` package. For per-connection state, use `Migration.CreatePerConnection(older, newer, context => new StatefulUpgrade(context))`. Register steps on `ProviderOptions.Migrations` in any order, including direct jumps such as `1 → 3`. Every path must reach the provider's major without cycles. Migrations support handshake payload conversion (`MigrateOpen`, `MigrateAck`, `MigrateRefusal`) and legacy message interception (`IsIntercepted`, `Intercept`).
 
 ### Tags
 
-Generated C# exposes [definition tags](../../../docs/protocols.md#tags) as data:
-
-| Definition item | C# metadata |
-|---|---|
-| Protocol | `ProtocolDefinition.Tags` |
-| Message | `MessageType.Tags`, `MessageType.Fields`, and `MessageType.Create` |
-| Struct | `StructType.Tags`, `StructType.Fields`, and `StructType.Create` |
-| Union | `UnionType.Tags` and its `VariantType` values |
-| Enum | `{Enum}Codec.EnumType.Tags` and its `MemberType` values |
-| Message, struct, or variant field | `FieldType`, with its name, property type, tags, and `Get` method |
-| Union variant | `VariantType.Tags` and `VariantType.Fields` |
-| Enum member | `MemberType.Tags` and `MemberType.Value` |
-
-`MessageType.Create` and `StructType.Create` construct values from field values. `FieldType.Get` reads a field from an existing value.
-
-### Regenerating checked-in code
-
-The crate that owns a protocol writes its C# from a generator test. Run the listed command from the repository root:
-
-| Generated files | Command |
-|---|---|
-| `duplex-core/src/Definition.g.cs` from `libs/duplex/core` | `UPDATE_CS=1 cargo test -p duplex-core --test main cs::` |
-| `duplex-test-support/src/Generated/*.g.cs` for the conformance calculator, measure, vault and sensor tags providers, and the layouts and units schemas | `UPDATE_CS=1 cargo test -p duplex-core --test main cs::` |
-
-`DUPLEX_DOTNET` in the root [`.cargo/config.toml`](../../../.cargo/config.toml) selects the output folder.
+Read `Tags` on `ProtocolDefinition`, `MessageType`, `StructType`, `UnionType`, `VariantType`, `EnumType` and `MemberType`. Enum descriptors live on the generated codec. `Fields` exposes `FieldType` entries with tags and `Get`. Use `MessageType.Create` or `StructType.Create` to build values from fields. See [tag declarations](../../../docs/protocols.md#tags).
 
 ## Including the core in a Unity plugin
 
-Unity loads one assembly per plugin, so a plugin compiles the core sources into its own assembly, together with those of typecast-core, typecast-binary, typecast-stream and typedef-core, which the core and the generated types use, and those of duplex-driver-stream for its drivers. A plugin that encrypts also adds `duplex-security` and ships `BouncyCastle.Cryptography.dll`. From NuGet, the plugin references `Typeport.Duplex.Driver.Stream.Sources`, which brings the source packages of the others:
+To compile Duplex into the plugin assembly, use [source packages](../../../docs/releasing.md#source-packages) at one version. For a TCP client:
 
 ```xml
-<PackageReference Include="Typeport.Duplex.Driver.Stream.Sources" Version="0.2.0" />
+<PackageReference Include="Typeport.Duplex.Client.Sources" Version="$(TypeportVersion)" />
+<PackageReference Include="Typeport.Duplex.Client.Driver.Stream.Sources" Version="$(TypeportVersion)" />
 ```
 
-From a checkout of this repository, it compiles the folders themselves. `$(Typeport)`, the repository root, is defined by the root `Directory.Build.props`:
+For encryption add `Typeport.Duplex.Security.Sources` and ship `BouncyCastle.Cryptography.dll`. When compiling directly from a checkout exclude `Desktop`, `bin` and `obj` from the source trees.
 
-```xml
-<Compile Include="$(Typeport)libs/duplex/dotnet/duplex-core/src/**/*.cs" Exclude="$(Typeport)libs/duplex/dotnet/duplex-core/src/obj/**;$(Typeport)libs/duplex/dotnet/duplex-core/src/bin/**" LinkBase="duplex" />
-<Compile Include="$(Typeport)libs/duplex/dotnet/duplex-driver-stream/src/**/*.cs" Exclude="$(Typeport)libs/duplex/dotnet/duplex-driver-stream/src/obj/**;$(Typeport)libs/duplex/dotnet/duplex-driver-stream/src/bin/**" LinkBase="duplex" />
-<Compile Include="$(Typeport)libs/typecast/dotnet/typecast-core/src/**/*.cs" Exclude="$(Typeport)libs/typecast/dotnet/typecast-core/src/obj/**;$(Typeport)libs/typecast/dotnet/typecast-core/src/bin/**" LinkBase="typecast" />
-<Compile Include="$(Typeport)libs/typecast/dotnet/typecast-binary/src/**/*.cs" Exclude="$(Typeport)libs/typecast/dotnet/typecast-binary/src/obj/**;$(Typeport)libs/typecast/dotnet/typecast-binary/src/bin/**" LinkBase="typecast" />
-<Compile Include="$(Typeport)libs/typecast/dotnet/typecast-stream/src/**/*.cs" Exclude="$(Typeport)libs/typecast/dotnet/typecast-stream/src/obj/**;$(Typeport)libs/typecast/dotnet/typecast-stream/src/bin/**" LinkBase="typecast" />
-<Compile Include="$(Typeport)libs/typedef/dotnet/typedef-core/src/**/*.cs" Exclude="$(Typeport)libs/typedef/dotnet/typedef-core/src/obj/**;$(Typeport)libs/typedef/dotnet/typedef-core/src/bin/**" LinkBase="typedef" />
-```
-
-## Tests
-
-From the repository root, run:
-
-```sh
-dotnet test --project libs/duplex/dotnet/duplex-core/tests/Typeport.Duplex.Core.Tests.csproj
-dotnet test --project libs/duplex/dotnet/duplex-driver-stream/tests/Typeport.Duplex.Driver.Stream.Tests.csproj
-dotnet test --project libs/duplex/dotnet/duplex-security/tests/Typeport.Duplex.Security.Tests.csproj
-```
-
-| Suite | Coverage |
-|---|---|
-| `ScenarioTests` | Runs calculator major 1 provider scenarios from `libs/duplex/scenarios` whose `requires` entries are supported by `Scenario.SupportedRequirements`: `health-check` and `fragments`. The suite requires at least 18 applicable scenarios and uses the same expectations as the Rust and TypeScript runners. |
-| `FixtureTests` | Reads and writes `libs/duplex/fixtures/binary.json`, lists fixtures for omitted features such as declared failures, handshakes, and security, and checks that every fixture is accounted for. |
-| `TagTests` | Checks tags, fields, and construction using `libs/duplex/fixtures/tags` and test support's `Generated/Sensor.Provider.g.cs`. |
-| `FragmentTests` | Handles a notification of another channel that arrives between fragments of an earlier notification. |
-| `SchedulingTests` | Yields to other transports after 1 ms or 1024 messages, and preserves arrival order across the yield. |
-| `QueuedBytesTests` | Counts a driver's queued bytes toward the 16 MiB limit, and delays the connection and its queued notifications at the limit. |
-| `TcpTests` (duplex-driver-stream) | Serves a raw TCP client. |
-| `RustClientTests` (duplex-driver-stream) | Builds and serves duplex-driver-stream's `tcp-user` example, a Rust core client, over TCP, without encryption and with signed Noise batches. |
-| `SecureSessionTests` (duplex-security) | Writes the secure fixtures of `binary.json`, and refuses changed, truncated and repeated messages and untrusted identities. |
-| `TransportTests` (duplex-security) | Queues batches until the handshake completes, and closes channels as `Insecure`. |
+See [monitoring](../../../docs/monitoring.md) for the optional `Typeport.Duplex.OpenTelemetry` adapter and [benchmarks](../../../bench/README.md) for performance tests.

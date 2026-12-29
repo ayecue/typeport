@@ -19,7 +19,7 @@ impl<'a> JsonCodec<'_, 'a> {
         ts.create_property(
             SPAN,
             JSON_FIELDS,
-            Some(ts.create_type(
+            Some(ts.create_global_type(
                 "ReadonlyArray",
                 vec![ts.create_type(ts.import_runtime(JSON_FIELD_ENTRY), Vec::new())],
             )),
@@ -51,7 +51,10 @@ impl<'a> JsonCodec<'_, 'a> {
                     Some(TypeKind::Struct { .. })
                 ) =>
             {
-                entries.push(("flatten", ts.create_thunk(ts.create_path(name))));
+                entries.push((
+                    "flatten",
+                    ts.create_thunk(ts.create_path(&ts.resolve_declared_name(name))),
+                ));
             }
             _ => {
                 entries.push(("codec", self.map_field_codec(&field.ty)));

@@ -30,6 +30,7 @@ impl<'l> HistoryRecorder<'l> {
         self
     }
 
+    /// Replaces the response table for this version only.
     #[must_use]
     pub fn with_responses(mut self, version: &str, responses: MigrationResponseTable) -> Self {
         self.responses
@@ -38,6 +39,7 @@ impl<'l> HistoryRecorder<'l> {
         self
     }
 
+    /// Creates the folder and commits each model. An empty slice creates no history.
     pub fn record<D: VersionedDefinition>(&mut self, folder: &Path, models: &[(&str, &str)]) {
         std::fs::create_dir_all(folder).expect("the definition folder to be created");
 

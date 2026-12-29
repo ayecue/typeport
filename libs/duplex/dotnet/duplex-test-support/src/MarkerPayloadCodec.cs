@@ -8,18 +8,45 @@ internal sealed class MarkerPayloadCodec : IPayloadCodec
 {
     public const byte Marker = 0xa5;
 
-    public void EncodeMessage(Message message, BinaryWriter frames)
+    public string? UnsupportedName { get; init; }
+
+    public Action? OnDecode { get; set; }
+
+    public bool Supports(MessageType type) => type.Name != UnsupportedName;
+
+    public void EncodeMessage(MessageOperations operations, Message message, BinaryWriter frames)
     {
         frames.WriteByte(Marker);
-        BinaryPayloadCodec.Instance.EncodeMessage(message, frames);
+        operations.Write(message, frames);
     }
 
-    public Message DecodeMessage(MessageType type, BinaryReader body)
+    public Message DecodeMessage(MessageOperations operations, BinaryReader body)
     {
-        if (body.ReadByte() != Marker)
+        ReadMarker(body);
+        return operations.Read(body);
+    }
+
+    public bool Supports(PayloadType type) => type.Name != UnsupportedName;
+
+    public void EncodePayload(PayloadOperations operations, object? value, BinaryWriter writer)
+    {
+        writer.WriteByte(Marker);
+        operations.Write(value, writer);
+    }
+
+    public object? DecodePayload(PayloadOperations operations, BinaryReader reader)
+    {
+        ReadMarker(reader);
+        var value = operations.Read(reader);
+        OnDecode?.Invoke();
+        return value;
+    }
+
+    private static void ReadMarker(BinaryReader reader)
+    {
+        if (reader.ReadByte() != Marker)
         {
             throw new DecodeException("the payload has no marker");
         }
-        return BinaryPayloadCodec.Instance.DecodeMessage(type, body);
     }
 }

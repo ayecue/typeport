@@ -1,10 +1,13 @@
-use duplex_protocol::{Flavour, HealthCheckSetting, ProtocolPlan, Role, Status, Symbol};
+use duplex_protocol::{
+    Flavour, HealthCheckSetting, ProtocolPlan, Role, SecurityLevel, Status, Symbol,
+};
 use oxc_ast::ast::{Expression, Statement};
 use oxc_span::SPAN;
 use typecast_binary_layout_ts::BinaryStatementBuilder;
 use typedef_ts::{EnumMember, Ts, TsMetadata};
 
 use super::Module;
+use super::imports::{CAPABILITIES, SECURITY_LEVEL};
 use crate::declaration::{HandshakeClass, MessageClass};
 
 impl Module<'_> {
@@ -12,6 +15,7 @@ impl Module<'_> {
         ts: &'t Ts<'t>,
         codec: &'t BinaryStatementBuilder<'t, 't>,
         plan: &ProtocolPlan<'_>,
+        role: Role,
     ) -> Vec<Statement<'t>> {
         let protocol = plan.protocol;
         let peers = Symbol::Peers(protocol).to_pascal();
@@ -31,7 +35,7 @@ impl Module<'_> {
         }
 
         let handshake = protocol.handshake.is_declared().then(|| {
-            statements.push(HandshakeClass::new(ts, codec, plan).generate_declaration());
+            statements.push(HandshakeClass::new(ts, codec, plan).generate_declaration(role));
 
             ts.create_id(&Symbol::Handshake(protocol).to_pascal())
         });
@@ -104,14 +108,20 @@ impl Module<'_> {
         if plan.collect_inbound_messages(Role::Client).next().is_some() {
             properties.push((
                 "requiredCapabilities",
-                ts.create_path("Capabilities.PERSISTENT"),
+                ts.create_member(ts.create_id(ts.import_runtime(CAPABILITIES)), "PERSISTENT"),
             ));
         }
 
         if let Some(security) = protocol.security {
             properties.push((
                 "security",
-                ts.create_string_literal(security.level.keyword()),
+                ts.create_member(
+                    ts.create_id(ts.import_runtime(SECURITY_LEVEL)),
+                    match security.level {
+                        SecurityLevel::Encryption => "Encrypted",
+                        SecurityLevel::Authentication => "Authenticated",
+                    },
+                ),
             ));
             if security.is_signed {
                 properties.push(("signed", ts.create_boolean_literal(true)));

@@ -4,8 +4,8 @@ DOTNET ?= dotnet
 OP_LINT_ROOT ?= ../op-lint
 REMAN_WORKER = --manifest-path apps/reman-worker/Cargo.toml
 
-HISTORIES = libs/duplex/core libs/duplex/fixtures/*/ libs/duplex/ts/duplex-driver-worker/test/support/*/ \
-	libs/typedef/fixtures/*/ libs/typecast/rs/typecast-termbase/tests/fixtures/*/
+HISTORIES = libs/duplex/core tests/duplex/fixtures/*/ \
+	tests/typedef/fixtures/*/ tests/typecast/fixtures/*/
 
 .PHONY: all
 all: lint test
@@ -13,7 +13,7 @@ all: lint test
 .PHONY: install
 install:
 	$(PNPM) install
-	$(PNPM) --filter @typeport/duplex-driver-http exec playwright install chromium
+	$(PNPM) --dir libs/duplex/ts/duplex-client-driver-http exec playwright install chromium
 	$(DOTNET) tool restore
 	$(DOTNET) restore Typeport.slnx
 
@@ -60,7 +60,7 @@ format:
 	$(DOTNET) csharpier format .
 
 .PHONY: test
-test: test-rust test-reman-worker test-ts test-cs test-scripts
+test: test-rust test-reman-worker test-ts test-cs test-scripts test-integration
 
 .PHONY: test-rust
 test-rust:
@@ -73,7 +73,7 @@ test-reman-worker:
 
 .PHONY: test-ts
 test-ts:
-	$(PNPM) -r typecheck
+	$(PNPM) typecheck
 	$(PNPM) -r test
 
 .PHONY: test-cs
@@ -82,25 +82,30 @@ test-cs:
 
 .PHONY: test-npm
 test-npm:
-	node apps/cli/npm/scripts/test-local.mjs
+	node --test tests/packages/npm.test.mjs
 
 .PHONY: test-nuget
 test-nuget:
-	node apps/cli/nuget/scripts/test-local.mjs
+	node --test tests/packages/nuget.test.mjs
 
 .PHONY: test-cargo
 test-cargo:
-	node apps/cli/rust/scripts/test-local.mjs
+	node --test tests/packages/cargo.test.mjs
 
 .PHONY: test-scripts
 test-scripts:
-	node --test scripts/*.test.mjs
+	node --test scripts/*.test.mjs apps/vscode/test/*.test.mjs
 
 .PHONY: test-packages
 test-packages:
-	node scripts/test-packages.mjs
+	node tests/packages/run.mjs
+
+.PHONY: test-integration
+test-integration:
+	$(PNPM) exec tsc --noEmit -p tests
+	node --test tests/compatibility.test.mjs
 
 .PHONY: generate
 generate:
-	UPDATE_RS=1 UPDATE_TS=1 UPDATE_CS=1 UPDATE_GREYSCRIPT=1 $(CARGO) nextest run --workspace --no-tests=pass --test '*' \
+	UPDATE_RS=1 UPDATE_TS=1 UPDATE_CS=1 UPDATE_GREYSCRIPT=1 $(CARGO) nextest run --workspace --exclude typeport-cli --test '*' \
 		-E 'test(/^(rs|ts|cs|greyscript)::/)'

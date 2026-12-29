@@ -6,8 +6,8 @@ mod language;
 mod notes;
 
 pub use entries::{
-    Entry, HistoryForm, LiteralData, SchemaEntryExtension, SchemaEntryReader, SchemaEntryWriter,
-    TypeCode, VersionLock, VersionRecord,
+    CURRENT_ENCODING_REVISION, Entry, HistoryForm, LiteralData, SchemaEntryExtension,
+    SchemaEntryReader, SchemaEntryWriter, TypeCode, VersionLock, VersionRecord,
 };
 pub use error::HistoryError;
 pub use folder::{HISTORY_FOLDER, HistoryFolder, MODEL_NAME, VersionReplay};

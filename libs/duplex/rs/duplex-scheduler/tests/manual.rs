@@ -1,16 +1,10 @@
 use std::cell::Cell;
-use std::future::Future;
 use std::rc::Rc;
-use std::task::{Context, Waker};
 use std::time::Duration;
 
 use duplex_scheduler::{Clock, ManualClock};
 
-fn is_ready(future: &mut (impl Future<Output = ()> + Unpin)) -> bool {
-    std::pin::Pin::new(future)
-        .poll(&mut Context::from_waker(Waker::noop()))
-        .is_ready()
-}
+use crate::support::manual::SleepProbe;
 
 #[test]
 fn should_run_the_timers_due_in_the_order_of_their_times_when_advanced() {
@@ -41,15 +35,15 @@ fn should_run_the_timers_due_in_the_order_of_their_times_when_advanced() {
 }
 
 #[test]
-fn should_wait_for_the_clock_to_pass_the_end_of_a_sleep() {
+fn should_await_the_clock_to_pass_the_end_of_a_sleep() {
     let clock = ManualClock::new();
     let mut sleep = clock.sleep(Duration::from_secs(5));
 
-    assert!(!is_ready(&mut sleep));
+    assert!(!SleepProbe::is_ready(&mut sleep));
     clock.advance(Duration::from_secs(4));
-    assert!(!is_ready(&mut sleep));
+    assert!(!SleepProbe::is_ready(&mut sleep));
     clock.advance(Duration::from_secs(1));
-    assert!(is_ready(&mut sleep));
+    assert!(SleepProbe::is_ready(&mut sleep));
 }
 
 #[test]
@@ -57,9 +51,13 @@ fn should_end_sleeps_at_once_on_a_constant_clock_or_one_sleeps_advance() {
     let constant_clock = ManualClock::new_constant();
     let advancing_clock = ManualClock::advance_on_sleep();
 
-    assert!(is_ready(&mut constant_clock.sleep(Duration::from_secs(5))));
+    assert!(SleepProbe::is_ready(
+        &mut constant_clock.sleep(Duration::from_secs(5))
+    ));
     assert_eq!(constant_clock.now(), Duration::ZERO);
-    assert!(is_ready(&mut advancing_clock.sleep(Duration::from_secs(5))));
+    assert!(SleepProbe::is_ready(
+        &mut advancing_clock.sleep(Duration::from_secs(5))
+    ));
     assert_eq!(advancing_clock.now(), Duration::from_secs(5));
 }
 

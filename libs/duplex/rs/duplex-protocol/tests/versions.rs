@@ -1,8 +1,8 @@
 use duplex_protocol::Role;
 use typedef_schema::TypeKind;
 
-use crate::support::versions::{PROTOCOL, collect_field_minors};
-use crate::support::{build_version_history, expect_error_message, expect_protocol};
+use crate::support::definition::ProtocolFixture;
+use crate::support::versions::{PROTOCOL, VersionFixture};
 
 #[test]
 fn should_give_fields_added_by_a_minor_its_minor() {
@@ -12,14 +12,17 @@ fn should_give_fields_added_by_a_minor_its_minor() {
         format!("{PROTOCOL}struct Point {{ x: f64, y?: f64, z?: f64 }}"),
     ];
 
-    let versions = build_version_history(&[
+    let versions = VersionFixture::build_history(&[
         (1, 0, &sources[0]),
         (1, 1, &sources[1]),
         (1, 2, &sources[2]),
     ])
     .expect("the comparison accepts fields appended by minors");
 
-    assert_eq!(collect_field_minors(&versions, 1, "Point"), [0, 1, 2]);
+    assert_eq!(
+        VersionFixture::collect_field_minors(&versions, 1, "Point"),
+        [0, 1, 2]
+    );
 }
 
 #[test]
@@ -28,7 +31,10 @@ fn should_reject_a_minor_renaming_a_type_a_message_reaches() {
     let newer = "use core 1.0;\nprotocol P = \"p\" { client C { message Note { point: Spot } } provider D {} }\nstruct Spot { x: f64, up?: f64 }";
 
     assert_eq!(
-        expect_error_message(build_version_history(&[(1, 0, &older), (1, 1, newer)])),
+        ProtocolFixture::expect_error_message(VersionFixture::build_history(&[
+            (1, 0, &older),
+            (1, 1, newer)
+        ])),
         "test/1.1.protocol:3:1: renames the type `Point` to `Spot`; only a new major version (2.0) may do that"
     );
 }
@@ -42,7 +48,7 @@ fn should_reject_a_minor_renaming_a_field_variant_or_member() {
     ];
 
     let messages = changes.map(|change| {
-        expect_error_message(build_version_history(&[
+        ProtocolFixture::expect_error_message(VersionFixture::build_history(&[
             (1, 0, "struct S { a: u8 }\nunion U { X }\nenum E { M }"),
             (1, 1, change),
         ]))
@@ -74,7 +80,7 @@ fn should_give_messages_variants_and_members_added_by_a_minor_its_minor() {
         ),
     ];
 
-    let versions = build_version_history(&sources)
+    let versions = VersionFixture::build_history(&sources)
         .expect("the comparison accepts appended messages, variants, and members");
 
     let latest = versions
@@ -82,7 +88,7 @@ fn should_give_messages_variants_and_members_added_by_a_minor_its_minor() {
         .expect("the versions have major 1")
         .latest();
     let (definition, additions) = (&latest.definition, &latest.additions);
-    let messages: Vec<(&str, u16)> = expect_protocol(definition)
+    let messages: Vec<(&str, u16)> = ProtocolFixture::expect_protocol(definition)
         .messages()
         .iter()
         .map(|message| {
@@ -145,13 +151,13 @@ fn should_let_a_minor_add_messages_to_either_peer() {
         ),
     ];
 
-    let versions = build_version_history(&sources)
+    let versions = VersionFixture::build_history(&sources)
         .expect("the comparison accepts messages appended for either peer");
 
     let latest = versions
         .latest()
         .expect("the versions have a latest version");
-    let ids: Vec<(&str, u32, Role)> = expect_protocol(&latest.definition)
+    let ids: Vec<(&str, u32, Role)> = ProtocolFixture::expect_protocol(&latest.definition)
         .messages()
         .iter()
         .map(|message| (message.name.as_str(), message.id, message.receiver))
@@ -175,7 +181,7 @@ fn should_reject_a_minor_adding_a_required_field() {
         (1, 1, "struct S { a: u8, b: u8 }"),
     ];
 
-    let message = expect_error_message(build_version_history(&sources));
+    let message = ProtocolFixture::expect_error_message(VersionFixture::build_history(&sources));
 
     assert_eq!(
         message,
@@ -190,10 +196,13 @@ fn should_let_a_minor_add_a_field_with_a_default() {
         (1, 1, "struct S { a: u8, b: u8 = 3 }"),
     ];
 
-    let versions = build_version_history(&sources)
+    let versions = VersionFixture::build_history(&sources)
         .expect("the comparison accepts an appended field with a default");
 
-    assert_eq!(collect_field_minors(&versions, 1, "S"), [0, 1]);
+    assert_eq!(
+        VersionFixture::collect_field_minors(&versions, 1, "S"),
+        [0, 1]
+    );
 }
 
 #[test]
@@ -205,7 +214,7 @@ fn should_reject_a_minor_changing_a_default() {
     ];
 
     let messages = newer.map(|newer| {
-        expect_error_message(build_version_history(&[
+        ProtocolFixture::expect_error_message(VersionFixture::build_history(&[
             (1, 0, "const A: u8 = 3;\nstruct S { a: u8 = A }"),
             (1, 1, newer),
         ]))
@@ -225,7 +234,7 @@ fn should_let_a_minor_change_a_constant_no_default_names() {
         (1, 1, "const A: u8 = 4;\nstruct S { a: u8 }"),
     ];
 
-    let result = build_version_history(&sources);
+    let result = VersionFixture::build_history(&sources);
 
     assert!(result.is_ok(), "{:?}", result.err());
 }
@@ -241,7 +250,7 @@ fn should_reject_a_minor_breaking_the_layout() {
     ];
 
     let messages = changes.map(|change| {
-        expect_error_message(build_version_history(&[
+        ProtocolFixture::expect_error_message(VersionFixture::build_history(&[
             (1, 0, "struct S { a: u8 }"),
             (1, 1, change),
         ]))
@@ -277,7 +286,7 @@ fn should_reject_a_minor_changing_how_a_message_streams() {
     ];
 
     let messages = changes.map(|change| {
-        expect_error_message(build_version_history(&[
+        ProtocolFixture::expect_error_message(VersionFixture::build_history(&[
             (1, 0, &old),
             (1, 1, &format_protocol(change)),
         ]))
@@ -308,7 +317,7 @@ fn should_let_a_minor_add_variants_to_the_items_of_a_stream() {
         format_protocol("Text(string), Done"),
     );
 
-    let result = build_version_history(&[(1, 0, &older), (1, 1, &newer)]);
+    let result = VersionFixture::build_history(&[(1, 0, &older), (1, 1, &newer)]);
 
     assert!(result.is_ok(), "{result:?}");
 }
@@ -318,7 +327,7 @@ fn should_reject_a_minor_changing_or_removing_members() {
     let changes = ["enum E { A = 2, B = 1 }", "enum E { A = 1 }"];
 
     let messages = changes.map(|change| {
-        expect_error_message(build_version_history(&[
+        ProtocolFixture::expect_error_message(VersionFixture::build_history(&[
             (1, 0, "enum E { A = 1, B = 2 }"),
             (1, 1, change),
         ]))
@@ -349,7 +358,7 @@ fn should_reject_a_minor_adding_to_what_a_handshake_carries() {
         ),
     ];
 
-    let message = expect_error_message(build_version_history(&sources));
+    let message = ProtocolFixture::expect_error_message(VersionFixture::build_history(&sources));
 
     assert!(
         message.contains("adds `token` to a handshake payload"),
@@ -372,7 +381,7 @@ fn should_reject_a_minor_moving_to_another_core_major() {
         ),
     ];
 
-    let message = expect_error_message(build_version_history(&sources));
+    let message = ProtocolFixture::expect_error_message(VersionFixture::build_history(&sources));
 
     assert!(
         message.contains("uses core 2.0, a different major than the previous version's core 1.0"),
@@ -388,11 +397,14 @@ fn should_let_a_new_major_change_anything() {
         (2, 0, "struct S { b: u16 }"),
     ];
 
-    let versions =
-        build_version_history(&sources).expect("the comparison accepts changes in a new major");
+    let versions = VersionFixture::build_history(&sources)
+        .expect("the comparison accepts changes in a new major");
 
-    assert_eq!(collect_field_minors(&versions, 1, "S"), [0, 1]);
-    assert_eq!(collect_field_minors(&versions, 2, "S"), [0]);
+    assert_eq!(
+        VersionFixture::collect_field_minors(&versions, 1, "S"),
+        [0, 1]
+    );
+    assert_eq!(VersionFixture::collect_field_minors(&versions, 2, "S"), [0]);
 }
 
 #[test]
@@ -403,7 +415,9 @@ fn should_count_each_major_s_minors_up_from_0() {
         &[(1, 0, "struct S {}"), (2, 1, "struct S {}")],
     ];
 
-    let messages = histories.map(|sources| expect_error_message(build_version_history(sources)));
+    let messages = histories.map(|sources| {
+        ProtocolFixture::expect_error_message(VersionFixture::build_history(sources))
+    });
 
     assert_eq!(
         messages,
@@ -417,10 +431,10 @@ fn should_count_each_major_s_minors_up_from_0() {
 
 #[test]
 fn should_change_the_fingerprint_with_the_minor_that_added_a_field() {
-    let initial_history = build_version_history(&[(1, 0, "struct S { a: u8, b?: u8 }")])
+    let initial_history = VersionFixture::build_history(&[(1, 0, "struct S { a: u8, b?: u8 }")])
         .expect("the single version is accepted");
 
-    let grown_history = build_version_history(&[
+    let grown_history = VersionFixture::build_history(&[
         (1, 0, "struct S { a: u8 }"),
         (1, 1, "struct S { a: u8, b?: u8 }"),
     ])
@@ -446,7 +460,7 @@ fn should_reject_a_minor_changing_the_struct_a_struct_extends() {
     ];
 
     let messages = changes.map(|change| {
-        expect_error_message(build_version_history(&[
+        ProtocolFixture::expect_error_message(VersionFixture::build_history(&[
             (
                 1,
                 0,

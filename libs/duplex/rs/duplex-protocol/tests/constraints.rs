@@ -1,6 +1,6 @@
 use duplex_protocol::Definition;
 
-use crate::support::{SHOP, build_protocol_source, expect_error_message};
+use crate::support::definition::{ProtocolFixture, SHOP};
 
 #[test]
 fn should_accept_a_consistent_definition() {
@@ -16,7 +16,7 @@ fn should_reject_a_failure_that_is_no_enumeration_or_union() {
     let failures = ["string", "S", "list<E>", "E?"];
 
     let messages = failures.map(|failure| {
-        expect_error_message(Definition::parse(&build_protocol_source(
+        ProtocolFixture::expect_error_message(Definition::parse(&ProtocolFixture::build_source(
             &format!("client C {{ message R {{}} -> Result<bool, {failure}> }} provider D {{}}"),
             "struct S {}\nenum E { A }",
         )))
@@ -42,7 +42,7 @@ fn should_accept_a_failure_of_a_union() {
 fn should_reject_an_undeclared_type() {
     let source = "struct S { a: list<Missing> }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(message, "1:12: no type `Missing` is declared");
 }
@@ -51,7 +51,7 @@ fn should_reject_an_undeclared_type() {
 fn should_reject_a_name_declared_twice() {
     let source = "struct S {}\nenum S { A }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(message, "2:1: `S` is declared twice");
 }
@@ -61,7 +61,7 @@ fn should_reject_a_type_named_like_a_generated_router() {
     let source =
         "use core 1.0; protocol P = \"p\" { client C {} provider D {} }\nstruct CRouter {}";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(message, "1:34: `CRouter` is declared twice");
 }
@@ -70,7 +70,7 @@ fn should_reject_a_type_named_like_a_generated_router() {
 fn should_reject_a_field_declared_twice_through_a_flattened_struct() {
     let source = "struct Inner { a: bool }\nstruct Outer { a: u8, flatten inner: Inner }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(message, "1:16: the field `a` is declared twice");
 }
@@ -79,7 +79,7 @@ fn should_reject_a_field_declared_twice_through_a_flattened_struct() {
 fn should_reject_flattening_what_is_no_struct() {
     let source = "enum E { A }\nstruct S { flatten e: E }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -91,7 +91,7 @@ fn should_reject_flattening_what_is_no_struct() {
 fn should_reject_a_type_containing_itself() {
     let source = "union Tree { Leaf, Node(Tree?) }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -112,7 +112,8 @@ fn should_accept_a_type_containing_itself_in_a_list() {
 fn should_reject_names_in_the_wrong_case() {
     let sources = ["struct S { newLine: bool }", "union U { lower }"];
 
-    let messages = sources.map(|source| expect_error_message(Definition::parse(source)));
+    let messages =
+        sources.map(|source| ProtocolFixture::expect_error_message(Definition::parse(source)));
 
     assert_eq!(
         messages,
@@ -127,7 +128,7 @@ fn should_reject_names_in_the_wrong_case() {
 fn should_reject_a_union_without_variants() {
     let source = "union U {}";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(message, "1:1: the union `U` requires at least one variant");
 }
@@ -136,7 +137,7 @@ fn should_reject_a_union_without_variants() {
 fn should_reject_values_given_to_some_members_only() {
     let source = "enum E { A = 1, B }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -148,7 +149,7 @@ fn should_reject_values_given_to_some_members_only() {
 fn should_reject_a_value_given_twice() {
     let source = "enum E { A = 1, B = 1 }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -180,7 +181,8 @@ fn should_reject_a_default_of_another_type() {
         "const A: u16 = 1;\nstruct S { a: u8 = A }",
     ];
 
-    let messages = sources.map(|source| expect_error_message(Definition::parse(source)));
+    let messages =
+        sources.map(|source| ProtocolFixture::expect_error_message(Definition::parse(source)));
 
     assert_eq!(
         messages,
@@ -208,7 +210,8 @@ fn should_reject_constants_that_break_their_rules() {
         "const A: u8 = 1;\nconst B: u8 = A;",
     ];
 
-    let messages = sources.map(|source| expect_error_message(Definition::parse(source)));
+    let messages =
+        sources.map(|source| ProtocolFixture::expect_error_message(Definition::parse(source)));
 
     assert_eq!(
         messages,
@@ -225,7 +228,7 @@ fn should_reject_constants_that_break_their_rules() {
 fn should_reject_a_flavour_declared_twice() {
     let source = "use core 1.0; protocol P = \"p\" { flavour stdio { health_check = off; } flavour stdio {} client C {} provider D {} }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(message, "1:72: the flavour of `stdio` is declared twice");
 }

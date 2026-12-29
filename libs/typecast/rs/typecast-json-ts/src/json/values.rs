@@ -101,13 +101,13 @@ impl<'a> JsonCodec<'_, 'a> {
             TypeShape::Nullable(inner) => call("createNullable", vec![self.map_codec(inner)]),
             TypeShape::Struct(name) | TypeShape::Union(name) => call(
                 "createDeclaredCodec",
-                vec![ts.create_thunk(ts.create_path(name))],
+                vec![ts.create_thunk(ts.create_path(&ts.resolve_declared_name(name)))],
             ),
             TypeShape::Enumeration(name) => call(
                 "createEnumeration",
                 vec![
                     ts.create_string_literal(Import::strip_alias(name)),
-                    ts.create_thunk(ts.create_path(name)),
+                    ts.create_thunk(ts.create_path(&ts.resolve_declared_name(name))),
                 ],
             ),
         }

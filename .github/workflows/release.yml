@@ -97,7 +97,7 @@ jobs:
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
       - uses: actions/setup-dotnet@v6
         with:
@@ -118,7 +118,11 @@ jobs:
           node scripts/pack.mjs --prebuilt --out target/release-packages "${arguments[@]}"
       # Build every crate from its package before publishing to any registry.
       - name: Crates
-        run: cargo package --workspace --locked --exclude typedef-test-support --exclude typeport-example-custom-language
+        run: |
+          private=$(cargo metadata --locked --format-version 1 --no-deps | jq -r '.packages[] | select(.publish == []) | .name')
+          exclusions=()
+          for crate in $private; do exclusions+=(--exclude "$crate"); done
+          cargo package --workspace --locked "${exclusions[@]}"
         env:
           CARGO_TARGET_DIR: target/package-check
       - uses: actions/upload-artifact@v7
@@ -150,7 +154,7 @@ jobs:
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
           registry-url: https://registry.npmjs.org
       - name: npm with trusted publishing

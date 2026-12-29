@@ -1,0 +1,66 @@
+{
+  "name": "@typeport/duplex-provider-driver-http",
+  "version": "1.0.0",
+  "description": "Duplex HTTP provider for Node with long polling, server-sent events and streamed binary responses",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "libs/duplex/ts/duplex-provider-driver-http"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "node": {
+        "source": "./src/index.ts",
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@typeport/duplex-core": "workspace:^",
+    "@typeport/duplex-transport": "workspace:^"
+  },
+  "dependencies": {
+    "@typeport/duplex-transport-http": "workspace:*",
+    "@typeport/handle-error": "workspace:*"
+  },
+  "devDependencies": {
+    "@typeport/duplex-channel": "workspace:*",
+    "@typeport/duplex-client": "workspace:*",
+    "@typeport/duplex-client-driver-http": "workspace:*",
+    "@typeport/duplex-core": "workspace:*",
+    "@typeport/duplex-provider": "workspace:*",
+    "@typeport/duplex-security": "workspace:*",
+    "@typeport/duplex-transport": "workspace:*",
+    "@typeport/typecast-binary": "workspace:*",
+    "@typeport/typedef-core": "workspace:*",
+    "esbuild": "0.21.0",
+    "playwright": "1.64.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "exports": {
+      ".": {
+        "node": {
+          "types": "./dist/index.d.ts",
+          "import": "./dist/index.js"
+        }
+      }
+    }
+  }
+}

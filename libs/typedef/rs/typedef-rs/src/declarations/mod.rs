@@ -48,6 +48,7 @@ impl<'r, 's> RustDeclarationBuilder<'r, 's> {
     #[must_use]
     pub fn with_additions(mut self, additions: &'r AdditionTable) -> Self {
         self.additions = additions;
+
         self
     }
 
@@ -101,6 +102,7 @@ impl<'r, 's> RustDeclarationBuilder<'r, 's> {
                 .iter()
                 .find_map(|codec| codec.runtime_marker(krate))
                 .unwrap_or(GENERATED_CODE_MARKER);
+
             self.types
                 .runtime()
                 .item(RuntimeItem::path(krate, "", marker))

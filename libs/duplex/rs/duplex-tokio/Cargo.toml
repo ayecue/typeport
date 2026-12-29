@@ -1,6 +1,6 @@
 [package]
 name = "duplex-tokio"
-description = "Shared Tokio utilities for duplex-core drivers, including worker-thread hubs, accept retries, read backpressure, and random IDs"
+description = "Shared Tokio utilities for Duplex drivers, including local executors, read backpressure and random IDs"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,12 +13,9 @@ autotests = false
 doctest = false
 
 [dependencies]
-tokio = { workspace = true, features = ["rt", "sync", "time", "net", "macros"] }
+tokio = { workspace = true, features = ["rt", "sync", "time", "macros"] }
 fastrand.workspace = true
 thiserror.workspace = true
-
-[dev-dependencies]
-tokio = { workspace = true, features = ["rt", "sync", "time", "net", "macros"] }
 
 [[test]]
 name = "main"

@@ -1,5 +1,11 @@
 # typecast-json-cs
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- Generated JSON readers preserve the field type when using a default for a missing `u8`, `i8`, `u16` or `i16` field.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

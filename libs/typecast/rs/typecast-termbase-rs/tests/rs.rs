@@ -10,11 +10,15 @@ use typeport_generator_rs::{RsGenerator, RsOptions};
 
 #[test]
 fn should_generate_the_termbase_codec_of_the_fixtures() {
-    let support = Path::new(env!("TYPECAST")).join("rs/typecast-termbase/tests");
+    let support = Path::new(env!("TYPECAST")).join("rs/typecast-test-support/src/termbase");
 
     for name in ["minors", "scene"] {
-        let history = VersionHistory::<Schema>::load(&support.join("fixtures").join(name))
-            .expect("the fixture loads");
+        let history = VersionHistory::<Schema>::load(
+            &Path::new(env!("TYPEPORT_TESTS"))
+                .join("typecast/fixtures")
+                .join(name),
+        )
+        .expect("the fixture loads");
         let version = history.latest().expect("the fixture has a version");
         let module = SchemaModule::new(
             ModuleName::new(name),
@@ -31,7 +35,7 @@ fn should_generate_the_termbase_codec_of_the_fixtures() {
 
         GeneratedFixture::with_path(
             name,
-            support.join(format!("support/{name}.generated.rs")),
+            support.join(format!("{name}.generated.rs")),
             "UPDATE_RS",
             "typecast-termbase-rs",
         )

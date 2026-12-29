@@ -13,6 +13,10 @@ impl BinaryLayoutCodec for Binary {
         TYPECAST_BINARY
     }
 
+    fn supports_append(&self) -> bool {
+        true
+    }
+
     fn items(&self) -> CodecItemTable {
         CodecItemTable {
             codec: RuntimeItem::import(TYPECAST_BINARY, "", "Binary"),

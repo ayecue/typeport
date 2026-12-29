@@ -1,0 +1,60 @@
+{
+  "name": "@typeport/duplex-opentelemetry",
+  "version": "1.0.0",
+  "description": "Optional OpenTelemetry metrics, request spans and span events for Duplex",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "libs/duplex/ts/duplex-opentelemetry"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@opentelemetry/api": "^1.9.0",
+    "@typeport/duplex-core": "workspace:^",
+    "@typeport/duplex-event-log": "workspace:^",
+    "@typeport/duplex-metrics-channel": "workspace:^",
+    "@typeport/duplex-metrics-transport": "workspace:^",
+    "@typeport/duplex-transport": "workspace:^"
+  },
+  "devDependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/context-async-hooks": "^3.2.0",
+    "@opentelemetry/sdk-metrics": "^3.2.0",
+    "@opentelemetry/sdk-trace": "^3.2.0",
+    "@typeport/duplex-channel": "workspace:*",
+    "@typeport/duplex-core": "workspace:*",
+    "@typeport/duplex-event-log": "workspace:*",
+    "@typeport/duplex-metrics-channel": "workspace:*",
+    "@typeport/duplex-metrics-transport": "workspace:*",
+    "@typeport/duplex-transport": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

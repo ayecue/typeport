@@ -1,5 +1,11 @@
 # typecast-core
 
+## 1.0.0 · 2026-12-29
+
+### Minor changes
+
+- `Append` and `Encode::encode_append` allow a codec to write into an existing output buffer. The runtime exposes `GENERATED_CODE_1_0` and retains the 0.1 and 0.6 markers.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

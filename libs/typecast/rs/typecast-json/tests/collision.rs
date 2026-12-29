@@ -1,11 +1,10 @@
-use std::collections::BTreeMap;
-
 use typecast_binary::Binary;
 use typecast_core::{Codec, ValidatedDecode};
 use typecast_json::{Json, JsonReader};
 use typedef_core::Validation;
 
 use crate::support::collision;
+use crate::support::collision_fixture::CollisionFixture;
 
 #[test]
 fn should_keep_codec_bindings_distinct() {
@@ -20,6 +19,7 @@ fn should_keep_codec_bindings_distinct() {
         flags: 5,
     };
     let bytes = Binary::to_bytes(&value).expect("encodes");
+
     assert_eq!(
         Binary::from_bytes::<collision::Bindings>(&bytes).expect("decodes"),
         value
@@ -27,31 +27,9 @@ fn should_keep_codec_bindings_distinct() {
     assert_eq!("Err".parse(), Ok(collision::Binary::Err));
 }
 
-fn create_collision_result() -> collision::Result {
-    collision::Result {
-        value: collision::Value {
-            amount: 3,
-            label: "three".to_owned(),
-            tags: vec!["a".to_owned(), "b".to_owned()],
-        },
-        error: Some(collision::Error::Invalid {
-            reason: "late".to_owned(),
-        }),
-        text: collision::String {
-            text: "short".to_owned(),
-            mode: collision::Binary::Off,
-        },
-        option: collision::Option {
-            choice: Some(collision::Binary::On),
-            value: Some(collision::Value::default()),
-        },
-        counts: BTreeMap::from([("one".to_owned(), 1)]),
-    }
-}
-
 #[test]
 fn should_round_trip_prelude_and_runtime_name_collisions_through_both_codecs() {
-    let collision_result = create_collision_result();
+    let collision_result = CollisionFixture::create_collision_result();
     let json = Json::to_bytes(&collision_result).expect("encodes");
     let binary = Binary::to_bytes(&collision_result).expect("encodes");
 

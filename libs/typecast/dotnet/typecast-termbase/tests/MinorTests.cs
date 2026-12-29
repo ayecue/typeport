@@ -1,14 +1,14 @@
-using System.IO;
 using Typeport.Typecast.Binary.Errors;
-using Typeport.Typecast.Termbase.Tests.MinorsSchema;
-using static Typeport.Typecast.Termbase.Tests.Support.TermbaseCodecFixture;
+using Typeport.Typecast.TestSupport.Termbase.MinorsSchema;
+using static Typeport.Typecast.TestSupport.Support.MinorFixture;
+using static Typeport.Typecast.TestSupport.Support.TermbaseCodecFixture;
 
 namespace Typeport.Typecast.Termbase.Tests;
 
 public class MinorTest
 {
     [Fact]
-    public void ShouldReadTheRustFixtureOfMinor0WithTheDefaultsAndFillsOfMinor1()
+    public void should_read_the_rust_fixture_of_minor0_with_the_defaults_and_fills_of_minor1()
     {
         var text = ReadFixture(0);
 
@@ -34,7 +34,7 @@ public class MinorTest
     }
 
     [Fact]
-    public void ShouldReadAndWriteTheRustFixtureOfMinor1()
+    public void should_read_and_write_the_rust_fixture_of_minor1()
     {
         var text = ReadFixture(1);
 
@@ -61,7 +61,7 @@ public class MinorTest
     }
 
     [Fact]
-    public void ShouldOmitTheFieldsOfALaterMinor()
+    public void should_omit_the_fields_of_a_later_minor()
     {
         var dot = new Shape.Dot(new Point(1, -2, -9), 5);
 
@@ -69,7 +69,7 @@ public class MinorTest
     }
 
     [Fact]
-    public void ShouldNameTheItemAndBothMinorsOfAValueAnOlderMinorLacks()
+    public void should_name_the_item_and_both_minors_of_a_value_an_older_minor_lacks()
     {
         var cases = new (Action<Write.TermbaseWriter> Write, string Item)[]
         {
@@ -91,9 +91,4 @@ public class MinorTest
             );
         }
     }
-
-    private static string ReadFixture(int minor) =>
-        File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "Fixtures", $"Minors.{minor}.termbase")
-        );
 }

@@ -397,12 +397,12 @@ impl<'a> TsCodec<'a> for JsonCodec<'_, 'a> {
             functions.push(ts.create_exported_typed_const(
                 SPAN,
                 JSON_ADDITIONS,
-                Some(ts.create_type(
+                Some(ts.create_global_type(
                     "ReadonlyMap",
                     vec![ts.create_number_type(), ts.create_number_type()],
                 )),
                 ts.create_new(
-                    ts.create_id("Map"),
+                    ts.create_global("Map"),
                     vec![ts.create_array_literal(additions)],
                 ),
             ));
@@ -421,11 +421,14 @@ impl<'a> TsCodec<'a> for JsonCodec<'_, 'a> {
             functions.push(ts.create_exported_typed_const(
                 SPAN,
                 JSON_TEXTS,
-                Some(ts.create_type(
+                Some(ts.create_global_type(
                     "ReadonlyMap",
                     vec![ts.create_number_type(), ts.create_string_type()],
                 )),
-                ts.create_new(ts.create_id("Map"), vec![ts.create_array_literal(texts)]),
+                ts.create_new(
+                    ts.create_global("Map"),
+                    vec![ts.create_array_literal(texts)],
+                ),
             ));
         }
 

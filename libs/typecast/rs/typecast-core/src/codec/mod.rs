@@ -1,5 +1,7 @@
+mod append;
 pub(crate) mod error;
 
+pub use append::Append;
 use typedef_core::{Validatable, Validation};
 
 use crate::CodecError;
@@ -41,7 +43,7 @@ pub trait Codec: Sized + 'static {
 
     fn verify_end(reader: &Self::Reader<'_>) -> Result<(), Self::Error>;
 
-    /// Text codecs keep their native representation.
+    /// Text codecs retain their native representation.
     fn write_with_layout<T>(
         writer: &mut Self::Writer,
         _: &'static StringLayout,
@@ -77,6 +79,26 @@ pub trait Codec: Sized + 'static {
 }
 
 pub trait Encode<C: Codec> {
+    /// Encode directly when supported. An encoder requiring an owned writer
+    /// receives an empty buffer even when nested in a generated value.
+    fn encode_append(&self, mut output: Append<'_>) -> Result<(), C::Error> {
+        let mut writer = C::create_writer(Vec::new(), output.minor());
+
+        C::write_with_layout(&mut writer, output.layout(), |writer| self.encode(writer))?;
+        output.write_raw(&C::into_bytes(writer));
+
+        Ok(())
+    }
+
+    fn encode_append_items(items: &[Self], mut output: Append<'_>) -> Result<(), C::Error>
+    where
+        Self: Sized,
+    {
+        items.iter().try_for_each(|item| {
+            item.encode_append(output.reborrow(output.minor(), output.layout()))
+        })
+    }
+
     /// Fails for a value the writer's minor doesn't declare, such as a newer variant.
     fn encode(&self, writer: &mut C::Writer) -> Result<(), C::Error>;
 
@@ -87,6 +109,28 @@ pub trait Encode<C: Codec> {
         Self: Sized,
     {
         items.iter().try_for_each(|item| item.encode(writer))
+    }
+
+    /// Optional specialized encoding for `list<Self?>` (returns `Ok(true)` if handled).
+    fn encode_option_items(
+        _items: &[Option<Self>],
+        _writer: &mut C::Writer,
+    ) -> Result<bool, C::Error>
+    where
+        Self: Sized,
+    {
+        Ok(false)
+    }
+
+    /// Optional specialized append encoding for `list<Self?>` (returns `Ok(true)` if handled).
+    fn encode_append_option_items(
+        _items: &[Option<Self>],
+        _output: Append<'_>,
+    ) -> Result<bool, C::Error>
+    where
+        Self: Sized,
+    {
+        Ok(false)
     }
 }
 
@@ -103,6 +147,15 @@ pub trait Decode<C: Codec>: Sized {
     ) -> Result<Vec<Self>, C::Error> {
         collect_items(length, capacity, || Self::decode(reader))
     }
+
+    /// Optional specialized decoding for `list<Self?>` (returns `Ok(Some(...))` if handled).
+    fn decode_option_items(
+        _reader: &mut C::Reader<'_>,
+        _length: usize,
+        _capacity: usize,
+    ) -> Result<Option<Vec<Option<Self>>>, C::Error> {
+        Ok(None)
+    }
 }
 
 pub trait BorrowDecode<'de, C: Codec>: Sized {
@@ -116,11 +169,30 @@ pub trait BorrowDecode<'de, C: Codec>: Sized {
         collect_items(length, capacity, || Self::decode_ref(reader))
     }
 
+    /// Optional specialized borrowed decoding for `list<Self?>`.
+    fn decode_ref_option_items(
+        _reader: &mut C::Reader<'de>,
+        _length: usize,
+        _capacity: usize,
+    ) -> Result<Option<Vec<Option<Self>>>, C::Error> {
+        Ok(None)
+    }
+
     /// Checks `validation` only when the reader validates.
     fn decode_ref_with_validation(
         reader: &mut C::Reader<'de>,
         validation: &Validation,
     ) -> Result<Self, C::Error>;
+
+    /// Optional specialized validated borrowed decoding for `list<Self>`.
+    fn decode_ref_items_with_validation(
+        _reader: &mut C::Reader<'de>,
+        _length: usize,
+        _capacity: usize,
+        _validation: &Validation,
+    ) -> Result<Option<Vec<Self>>, C::Error> {
+        Ok(None)
+    }
 }
 
 fn collect_items<T, E>(
@@ -129,9 +201,11 @@ fn collect_items<T, E>(
     mut decode: impl FnMut() -> Result<T, E>,
 ) -> Result<Vec<T>, E> {
     let mut items = Vec::with_capacity(capacity.min(length));
+
     for _ in 0..length {
         items.push(decode()?);
     }
+
     Ok(items)
 }
 
@@ -145,15 +219,33 @@ pub trait ValidatedDecode<C: Codec>: Decode<C> {
         reader: &mut C::Reader<'_>,
         validation: &Validation,
     ) -> Result<Self, C::Error>;
+
+    /// Optional specialized validated decoding for `list<Self>`.
+    fn decode_items_with_validation(
+        _reader: &mut C::Reader<'_>,
+        _length: usize,
+        _capacity: usize,
+        _validation: &Validation,
+    ) -> Result<Option<Vec<Self>>, C::Error> {
+        Ok(None)
+    }
 }
 
 impl<C: Codec, T: Encode<C> + ?Sized> Encode<C> for &T {
+    fn encode_append(&self, output: Append<'_>) -> Result<(), C::Error> {
+        (**self).encode_append(output)
+    }
+
     fn encode(&self, writer: &mut C::Writer) -> Result<(), C::Error> {
         (**self).encode(writer)
     }
 }
 
 impl<C: Codec, T: Encode<C> + ?Sized> Encode<C> for Box<T> {
+    fn encode_append(&self, output: Append<'_>) -> Result<(), C::Error> {
+        (**self).encode_append(output)
+    }
+
     fn encode(&self, writer: &mut C::Writer) -> Result<(), C::Error> {
         (**self).encode(writer)
     }

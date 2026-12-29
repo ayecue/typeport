@@ -73,9 +73,11 @@ impl<'s> RustDeclarationBuilder<'_, 's> {
                     .zip(&idents)
                     .map(|(member, ident)| {
                         let minor = self.additions.resolve_member_minor(member).to_literal();
+
                         (quote!(Self::#ident), quote!(#minor))
                     })
                     .collect();
+
                 quote! {
                     fn key_minor(&self) -> u16 {
                         match self { #branches }

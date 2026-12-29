@@ -1,0 +1,23 @@
+[package]
+name = "typecast-test-support"
+description = "Internal test support and generated codec fixtures for typecast"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+typecast-binary.workspace = true
+typecast-core.workspace = true
+typecast-json.workspace = true
+typecast-termbase.workspace = true
+typedef-core.workspace = true
+
+[lints]
+workspace = true

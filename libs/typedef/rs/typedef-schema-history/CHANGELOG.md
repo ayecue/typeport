@@ -1,5 +1,11 @@
 # typedef-schema-history
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- New major versions record binary encoding revision 1. The history reader indexes declaration metadata by path.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

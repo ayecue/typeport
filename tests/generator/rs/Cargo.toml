@@ -1,0 +1,20 @@
+[package]
+name = "typeport-tests-generator"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dev-dependencies]
+typecast-binary.workspace = true
+typecast-core.workspace = true
+typecast-json.workspace = true
+typecast-test-support.workspace = true
+typedef-core.workspace = true
+typedef-schema.workspace = true
+typeport-generator-core.workspace = true
+typeport-generator-cs.workspace = true
+typeport-generator-rs.workspace = true
+typeport-generator-ts.workspace = true
+
+[lints]
+workspace = true

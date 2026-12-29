@@ -1,0 +1,143 @@
+[package]
+name = "duplex-transport-worker"
+description = "Worker transports shared by the Duplex client and provider drivers: same-thread pairs, native ports and postMessage ports with worker startup"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[features]
+host = [
+    "dep:duplex-tokio",
+    "dep:duplex-transport-stream",
+    "dep:tokio",
+    "tokio/process",
+    "dep:rustix",
+    "dep:windows-sys",
+]
+child = ["dep:duplex-transport-stream", "dep:tokio"]
+
+# Pairs of transports on one thread, without Tokio or ports.
+local = ["dep:fastrand", "duplex-transport/scheduler"]
+# Native ports between Tokio tasks or threads.
+port = [
+    "dep:duplex-local-messaging",
+    "dep:duplex-tokio",
+    "dep:tokio",
+    "dep:duplex-scheduler",
+]
+# Browser and Node message ports.
+web = [
+    "dep:fastrand",
+    "dep:js-sys",
+    "dep:wasm-bindgen",
+    "dep:web-sys",
+    "dep:duplex-scheduler",
+]
+# Startup of a WebAssembly worker on both sides of the transfer.
+worker = [
+    "web",
+    "dep:futures-channel",
+    "dep:futures-core",
+    "dep:thiserror",
+    "web-sys/MessageChannel",
+    "web-sys/console",
+]
+security = ["duplex-transport/security"]
+
+[dependencies]
+duplex-transport.workspace = true
+duplex-core.workspace = true
+fastrand = { workspace = true, optional = true }
+typecast-stream.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+duplex-scheduler = { workspace = true, optional = true, features = ["web"] }
+futures-channel = { workspace = true, optional = true, features = ["std"] }
+futures-core = { workspace = true, optional = true }
+js-sys = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+web-sys = { workspace = true, optional = true, features = ["Event", "EventTarget", "MessageEvent", "MessagePort"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+duplex-local-messaging = { workspace = true, optional = true }
+duplex-scheduler = { workspace = true, optional = true, features = ["tokio"] }
+duplex-tokio = { workspace = true, optional = true }
+duplex-transport-stream = { workspace = true, optional = true, features = ["stdio"] }
+tokio = { workspace = true, optional = true, features = ["rt", "io-util", "sync", "time", "macros"] }
+
+[target.'cfg(all(unix, not(target_arch = "wasm32")))'.dependencies]
+rustix = { workspace = true, optional = true, features = ["process"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, optional = true, features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+
+[dev-dependencies]
+duplex-local-messaging.workspace = true
+duplex-channel.workspace = true
+duplex-relay.workspace = true
+duplex-client.workspace = true
+duplex-provider.workspace = true
+duplex-test-support.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+duplex-client-driver-worker = { path = "../duplex-client-driver-worker", features = ["port"] }
+duplex-provider-driver-worker = { path = "../duplex-provider-driver-worker", features = ["port"] }
+duplex-client-driver-stream.workspace = true
+# The stream driver's own tests use the worker drivers. Keep this edge local when packaging.
+duplex-provider-driver-stream = { path = "../duplex-provider-driver-stream" }
+serde_json.workspace = true
+typecast-binary.workspace = true
+typecast-core.workspace = true
+typedef-core.workspace = true
+typeport-generator-core = { path = "../../../generator/core" }
+typeport-generator-rs = { path = "../../../generator/rs" }
+
+duplex-tokio.workspace = true
+duplex-channel = { workspace = true, features = ["handler"] }
+duplex-scheduler = { workspace = true, features = ["tokio"] }
+duplex-test-support = { workspace = true, features = ["tokio"] }
+tokio = { workspace = true, features = ["rt", "time"] }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+duplex-client-driver-worker = { path = "../duplex-client-driver-worker" }
+duplex-provider-driver-worker = { path = "../duplex-provider-driver-worker", features = ["web"] }
+duplex-scheduler.workspace = true
+futures-core.workspace = true
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["MessageChannel", "MessagePort"] }
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_Console"] }
+
+[[example]]
+name = "process-worker"
+path = "tests/support/process/program/main.rs"
+required-features = ["child"]
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+single_match_else = "allow"
+too_many_lines = "allow"
+elidable_lifetime_names = "allow"
+similar_names = "allow"

@@ -74,7 +74,15 @@ impl TermbaseWriter {
             self.values.push(',');
         }
 
-        let _ = write!(self.values, "{value}");
+        let mut buffer = ryu::Buffer::new();
+        let text = buffer.format_finite(value);
+
+        if text.contains('e') {
+            let _ = write!(self.values, "{value}");
+        } else {
+            self.values
+                .push_str(text.strip_suffix(".0").unwrap_or(text));
+        }
 
         Ok(())
     }

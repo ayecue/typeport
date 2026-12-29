@@ -7,6 +7,9 @@ pub enum EncodeFailure {
     /// The value's variant or member is newer than the writer's minor.
     #[error("the minor written does not declare the value")]
     Unavailable,
+    /// A value is outside the wire-encoded bounds of its type requirement.
+    #[error("a value is outside its wire-encoded range")]
+    OutOfRange,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

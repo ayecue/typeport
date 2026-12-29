@@ -1,6 +1,6 @@
 use std::convert::Infallible;
 
-use typecast_core::{Decode, Encode};
+use typecast_core::{Append, Decode, Encode};
 
 use crate::error::{DecodeFailure, Error};
 use crate::{Binary, BinaryReader, BinaryWriter};
@@ -9,6 +9,11 @@ macro_rules! impl_scalar_codec {
     ($($ty:ty => $write:ident, $read:ident $(, $write_items:ident, $read_items:ident $(($convert:path))?)?);* $(;)?) => {
         $(
             impl Encode<Binary> for $ty {
+                fn encode_append(&self, output: Append<'_>) -> Result<(), Error> {
+                    BinaryWriter::start_append(output).$write(*self);
+                    Ok(())
+                }
+
                 fn encode(&self, writer: &mut BinaryWriter) -> Result<(), Error> {
                     writer.$write(*self);
                     Ok(())
@@ -16,7 +21,12 @@ macro_rules! impl_scalar_codec {
 
                 $(
                     fn encode_items(items: &[Self], writer: &mut BinaryWriter) -> Result<(), Error> {
-                        writer.$write_items(items);
+                        writer.output().$write_items(items);
+                        Ok(())
+                    }
+
+                    fn encode_append_items(items: &[Self], output: Append<'_>) -> Result<(), Error> {
+                        BinaryWriter::start_append(output).$write_items(items);
                         Ok(())
                     }
                 )?
@@ -37,8 +47,73 @@ macro_rules! impl_scalar_codec {
     };
 }
 
+impl Encode<Binary> for bool {
+    fn encode_append(&self, output: Append<'_>) -> Result<(), Error> {
+        BinaryWriter::start_append(output).write_bool(*self);
+
+        Ok(())
+    }
+
+    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), Error> {
+        writer.write_bool(*self);
+
+        Ok(())
+    }
+
+    fn encode_items(items: &[Self], writer: &mut BinaryWriter) -> Result<(), Error> {
+        writer.output().write_bool_bits(items);
+
+        Ok(())
+    }
+
+    fn encode_append_items(items: &[Self], output: Append<'_>) -> Result<(), Error> {
+        BinaryWriter::start_append(output).write_bool_bits(items);
+
+        Ok(())
+    }
+
+    fn encode_option_items(
+        items: &[Option<Self>],
+        writer: &mut BinaryWriter,
+    ) -> Result<bool, Error> {
+        writer.output().write_nullable_bool_bits(items);
+
+        Ok(true)
+    }
+
+    fn encode_append_option_items(
+        items: &[Option<Self>],
+        output: Append<'_>,
+    ) -> Result<bool, Error> {
+        BinaryWriter::start_append(output).write_nullable_bool_bits(items);
+
+        Ok(true)
+    }
+}
+
+impl Decode<Binary> for bool {
+    fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, Error> {
+        reader.read_bool()
+    }
+
+    fn decode_items(
+        reader: &mut BinaryReader<'_>,
+        length: usize,
+        _: usize,
+    ) -> Result<Vec<Self>, Error> {
+        reader.read_bool_bits(length)
+    }
+
+    fn decode_option_items(
+        reader: &mut BinaryReader<'_>,
+        length: usize,
+        _: usize,
+    ) -> Result<Option<Vec<Option<Self>>>, Error> {
+        reader.read_nullable_bool_bits(length).map(Some)
+    }
+}
+
 impl_scalar_codec! {
-    bool => write_bool, read_bool, write_bool_slice, read_bool_items;
     char => write_char, read_char;
     u8 => write_u8, read_u8, write_raw, read_fixed_items(u8::from_le_bytes);
     u16 => write_u16, read_u16;
@@ -53,12 +128,20 @@ impl_scalar_codec! {
 }
 
 impl Encode<Binary> for str {
+    fn encode_append(&self, output: Append<'_>) -> Result<(), Error> {
+        BinaryWriter::start_append(output).write_string(self)
+    }
+
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), Error> {
         writer.write_string(self)
     }
 }
 
 impl Encode<Binary> for String {
+    fn encode_append(&self, output: Append<'_>) -> Result<(), Error> {
+        self.as_str().encode_append(output)
+    }
+
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), Error> {
         writer.write_string(self)
     }
@@ -83,6 +166,10 @@ impl Decode<Binary> for Infallible {
 }
 
 impl Encode<Binary> for () {
+    fn encode_append(&self, _: Append<'_>) -> Result<(), Error> {
+        Ok(())
+    }
+
     fn encode(&self, _writer: &mut BinaryWriter) -> Result<(), Error> {
         Ok(())
     }

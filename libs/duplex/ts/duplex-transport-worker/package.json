@@ -1,0 +1,80 @@
+{
+  "name": "@typeport/duplex-transport-worker",
+  "version": "1.0.0",
+  "description": "Message ports, worker startup and child processes that the Duplex client and provider worker drivers share",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "libs/duplex/ts/duplex-transport-worker"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./process": {
+      "node": {
+        "source": "./src/process/index.ts",
+        "types": "./dist/process/index.d.ts",
+        "import": "./dist/process/index.js"
+      }
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@typeport/duplex-local-messaging": "workspace:*"
+  },
+  "peerDependencies": {
+    "@typeport/duplex-core": "workspace:^",
+    "@typeport/duplex-transport": "workspace:^",
+    "@typeport/duplex-transport-stream": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "@typeport/duplex-transport-stream": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@typeport/duplex-channel": "workspace:*",
+    "@typeport/duplex-client": "workspace:*",
+    "@typeport/duplex-core": "workspace:*",
+    "@typeport/duplex-event-log": "workspace:*",
+    "@typeport/duplex-metrics-channel": "workspace:*",
+    "@typeport/duplex-metrics-transport": "workspace:*",
+    "@typeport/duplex-provider": "workspace:*",
+    "@typeport/duplex-relay": "workspace:*",
+    "@typeport/duplex-transport": "workspace:*",
+    "@typeport/duplex-transport-stream": "workspace:*",
+    "@typeport/typecast-binary": "workspace:*",
+    "@typeport/typedef-core": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./process": {
+        "node": {
+          "types": "./dist/process/index.d.ts",
+          "import": "./dist/process/index.js"
+        }
+      }
+    }
+  }
+}

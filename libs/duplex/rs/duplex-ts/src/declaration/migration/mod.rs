@@ -1,16 +1,16 @@
-use duplex_protocol::{MessageMigration, MessagePlan, MessageSegment, MigrationPlan, Symbol};
+use duplex_protocol::{
+    HandshakePayloadMigration, MessageMigration, MessagePlan, MessageSegment, MigrationPlan, Symbol,
+};
 use oxc_ast::ast::{BinaryOperator, ClassElement, Statement};
 use oxc_span::SPAN;
 use typedef_schema::Direction;
 use typedef_ts::{ClassMemberModifiers, Parameter, Ts, TsMigrationBuilder, TsTypeMapper};
 
-use crate::declaration::{CHANNEL_ERROR, UNAVAILABLE_METHOD};
+use crate::declaration::UNAVAILABLE_METHOD;
+use crate::module::imports::{CHANNEL_ERROR, IMESSAGE, MESSAGE_SEGMENT, MIGRATION};
 
 pub(crate) const OLDER: &str = "older";
 pub(crate) const NEWER: &str = "newer";
-const MIGRATION: &str = "Migration";
-const IMESSAGE: &str = "IMessage";
-const MESSAGE_SEGMENT: &str = "MessageSegment";
 const SEGMENT: &str = "segment";
 const MESSAGE: &str = "message";
 const UNUSED_MESSAGE: &str = "_message";
@@ -36,41 +36,44 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
 
     pub(crate) fn generate_declaration(&self) -> Statement<'a> {
         let ts = self.ts;
-        let protocol = &self.plan.newer_protocol.protocol.name;
+        let older_protocol = &self.plan.older_protocol.protocol.name;
+        let newer_protocol = &self.plan.newer_protocol.protocol.name;
         let mut elements = vec![ts.create_constructor(
             Vec::new(),
             vec![ts.create_expression_statement(ts.create_call(
                 ts.create_super(),
                 vec![
-                    ts.create_path(&format!("{OLDER}.{protocol}")),
-                    ts.create_path(&format!("{NEWER}.{protocol}")),
+                    ts.create_path(&format!("{OLDER}.{older_protocol}")),
+                    ts.create_path(&format!("{NEWER}.{newer_protocol}")),
                 ],
             ))],
         )];
 
+        let conversions = self.create_conversions();
+
         for migration in &self.plan.messages {
-            elements.extend(self.generate_methods(migration));
+            elements.extend(self.generate_methods(migration, &conversions));
         }
+
+        elements.extend(self.generate_handshake_methods(&conversions));
 
         elements.extend([
             self.create_type_reference(true),
             self.create_type_reference(false),
             self.rewrite(),
         ]);
-        elements.extend(
-            self.create_conversions()
-                .generate_methods(&self.plan.resolve_conversions()),
-        );
+        elements.extend(conversions.generate_methods(&self.plan.resolve_conversions()));
+        elements.extend(conversions.generate_helper_methods());
 
         ts.create_class(
             SPAN,
             &self.name,
             true,
             Some((
-                ts.create_id(MIGRATION),
+                ts.create_id(ts.import_runtime(MIGRATION)),
                 vec![
-                    ts.create_typeof(&format!("{OLDER}.{protocol}")),
-                    ts.create_typeof(&format!("{NEWER}.{protocol}")),
+                    ts.create_typeof(&format!("{OLDER}.{older_protocol}")),
+                    ts.create_typeof(&format!("{NEWER}.{newer_protocol}")),
                 ],
             )),
             elements,
@@ -93,7 +96,11 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
         )
     }
 
-    fn generate_methods(&self, migration: &MessageMigration<'_, '_>) -> Vec<ClassElement<'a>> {
+    fn generate_methods(
+        &self,
+        migration: &MessageMigration<'_, '_>,
+        conversions: &TsMigrationBuilder<'_, 'a>,
+    ) -> Vec<ClassElement<'a>> {
         let ts = self.ts;
         let message = migration.message;
         let is_from_newer = message.direction.is_from_newer();
@@ -105,16 +112,41 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
             Vec::new(),
         );
         let to_path = Self::create_message_path(!is_from_newer, message.to);
-        let conversions = self.create_conversions();
+        let mut extra_hooks: Vec<ClassElement<'a>> = Vec::new();
         let mut methods = vec![if message.automatic {
             let target_fields = MigrationPlan::collect_fields(message.to);
-            let properties = conversions.convert_properties(
+            let to_rule_path = MigrationPlan::to_path(message.to);
+            let hook_path = migration.newer_message.message.name.as_str();
+            let target_schema = self.plan.types.resolve_target(message.direction);
+            let target_types = self.generate_types(!is_from_newer);
+            for field in
+                conversions.collect_manual_fields(message.direction, &to_rule_path, &target_fields)
+            {
+                let hook = TsMigrationBuilder::to_field_method_name(
+                    message.direction,
+                    hook_path,
+                    &field.name,
+                );
+                let shape = target_schema.resolve_shape(&field.ty);
+                extra_hooks.push(ts.create_abstract_method(
+                    &hook,
+                    vec![Parameter::new(
+                        MESSAGE,
+                        ts.create_type(
+                            &Self::create_message_path(is_from_newer, message.from),
+                            Vec::new(),
+                        ),
+                    )],
+                    target_types.map_field_type(field, &shape),
+                ));
+            }
+            let properties = conversions.convert_properties_with_hook_path(
                 message.direction,
                 &MigrationPlan::collect_fields(message.from),
-                (&MigrationPlan::to_path(message.to), &target_fields),
+                (&to_rule_path, hook_path, &target_fields),
                 MESSAGE,
             );
-            let parameter = if message.from.message.fields.is_empty() {
+            let parameter = if message.from.message.fields.is_empty() && extra_hooks.is_empty() {
                 UNUSED_MESSAGE
             } else {
                 MESSAGE
@@ -138,6 +170,8 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
                 ts.create_type(&to_path, Vec::new()),
             )
         }];
+
+        methods.extend(extra_hooks);
 
         for (segment, rewrite) in &migration.segments {
             let rewrite = *rewrite;
@@ -171,6 +205,129 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
         }
 
         methods
+    }
+
+    fn generate_handshake_methods(
+        &self,
+        conversions: &TsMigrationBuilder<'_, 'a>,
+    ) -> Vec<ClassElement<'a>> {
+        let mut elements = Vec::new();
+
+        for (base_method, convert_method, payload) in [
+            ("migrateOpen", "convertOpen", &self.plan.handshake.open),
+            ("migrateAck", "convertAck", &self.plan.handshake.ack),
+            (
+                "migrateRefusal",
+                "convertRefusal",
+                &self.plan.handshake.refusal,
+            ),
+        ] {
+            if !payload.requires_migration() {
+                continue;
+            }
+
+            elements.extend(self.generate_handshake_payload_methods(
+                base_method,
+                convert_method,
+                payload,
+                conversions,
+            ));
+        }
+
+        elements
+    }
+
+    fn generate_handshake_payload_methods(
+        &self,
+        base_method: &str,
+        convert_method: &str,
+        payload: &HandshakePayloadMigration<'_, '_>,
+        conversions: &TsMigrationBuilder<'_, 'a>,
+    ) -> Vec<ClassElement<'a>> {
+        let ts = self.ts;
+        let is_from_newer = payload.direction.is_from_newer();
+        let (from_shape, to_shape) = if is_from_newer {
+            (payload.newer, payload.older)
+        } else {
+            (payload.older, payload.newer)
+        };
+        let from_types = self.generate_types(is_from_newer);
+        let to_types = self.generate_types(!is_from_newer);
+
+        let typed_method = match (from_shape, to_shape) {
+            (Some(from_s), Some(to_s)) => {
+                let from_ty = from_types.map_type(from_s);
+                let to_ty = to_types.map_type(to_s);
+
+                if payload.automatic {
+                    ts.create_method(
+                        SPAN,
+                        convert_method,
+                        vec![Parameter::new(VALUE, from_ty)],
+                        to_ty,
+                        vec![ts.create_return(Some(conversions.convert(
+                            payload.direction,
+                            from_s,
+                            to_s,
+                            &|| ts.create_id(VALUE),
+                        )))],
+                        ClassMemberModifiers::NONE,
+                    )
+                } else {
+                    ts.create_abstract_method(
+                        convert_method,
+                        vec![Parameter::new(VALUE, from_ty)],
+                        to_ty,
+                    )
+                }
+            }
+            (Some(from_s), None) => ts.create_abstract_method(
+                convert_method,
+                vec![Parameter::new(VALUE, from_types.map_type(from_s))],
+                ts.create_void_type(),
+            ),
+            (None, Some(to_s)) => {
+                ts.create_abstract_method(convert_method, Vec::new(), to_types.map_type(to_s))
+            }
+            (None, None) => unreachable!("requires_migration excludes (None, None)"),
+        };
+
+        let override_body = match (from_shape, to_shape) {
+            (Some(from_s), Some(_)) => vec![ts.create_return(Some(ts.create_method_call(
+                ts.create_this(),
+                convert_method,
+                vec![ts.create_as(ts.create_id(VALUE), from_types.map_type(from_s))],
+            )))],
+            (Some(from_s), None) => vec![
+                ts.create_expression_statement(ts.create_method_call(
+                    ts.create_this(),
+                    convert_method,
+                    vec![ts.create_as(ts.create_id(VALUE), from_types.map_type(from_s))],
+                )),
+                ts.create_return(Some(ts.create_undefined_literal())),
+            ],
+            (None, Some(_)) => vec![ts.create_return(Some(ts.create_method_call(
+                ts.create_this(),
+                convert_method,
+                Vec::new(),
+            )))],
+            (None, None) => unreachable!(),
+        };
+        let override_param = if from_shape.is_some() {
+            VALUE
+        } else {
+            "_value"
+        };
+        let override_method = ts.create_method(
+            SPAN,
+            base_method,
+            vec![Parameter::new(override_param, ts.create_unknown_type())],
+            ts.create_unknown_type(),
+            override_body,
+            ClassMemberModifiers::OVERRIDE,
+        );
+
+        vec![typed_method, override_method]
     }
 
     fn create_type_reference(&self, is_older: bool) -> ClassElement<'a> {
@@ -213,9 +370,12 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
             } else {
                 "getNewerType"
             },
-            vec![Parameter::new(TYPE, ts.create_type(IMESSAGE, Vec::new()))],
+            vec![Parameter::new(
+                TYPE,
+                ts.create_type(ts.import_runtime(IMESSAGE), Vec::new()),
+            )],
             ts.create_union_type(vec![
-                ts.create_type(IMESSAGE, Vec::new()),
+                ts.create_type(ts.import_runtime(IMESSAGE), Vec::new()),
                 ts.create_undefined_type(),
             ]),
             body,
@@ -225,6 +385,7 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
 
     fn rewrite(&self) -> ClassElement<'a> {
         let ts = self.ts;
+        let segment_type = ts.import_runtime(MESSAGE_SEGMENT);
         let mut body: Vec<Statement<'a>> = Vec::new();
 
         for migration in &self.plan.messages {
@@ -259,7 +420,7 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
                     ts.create_binary(
                         ts.create_id(SEGMENT),
                         BinaryOperator::StrictEquality,
-                        ts.create_path(&format!("{MESSAGE_SEGMENT}.{}", segment.to_pascal())),
+                        ts.create_member(ts.create_id(segment_type), segment.to_pascal()),
                     ),
                 );
 
@@ -301,7 +462,7 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
                     ts.create_binary(
                         ts.create_id(SEGMENT),
                         BinaryOperator::StrictEquality,
-                        ts.create_path(&format!("{MESSAGE_SEGMENT}.{}", segment.to_pascal())),
+                        ts.create_member(ts.create_id(segment_type), segment.to_pascal()),
                     ),
                 );
 
@@ -314,7 +475,7 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
         }
 
         body.push(ts.create_throw(ts.create_method_call(
-            ts.create_id(CHANNEL_ERROR),
+            ts.create_id(ts.import_runtime(CHANNEL_ERROR)),
             UNAVAILABLE_METHOD,
             Vec::new(),
         )));
@@ -323,22 +484,16 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
             SPAN,
             "rewrite",
             vec![
-                Parameter::new(SEGMENT, ts.create_type(MESSAGE_SEGMENT, Vec::new())),
-                Parameter::new(TYPE, ts.create_type(IMESSAGE, Vec::new())),
+                Parameter::new(SEGMENT, ts.create_type(segment_type, Vec::new())),
+                Parameter::new(
+                    TYPE,
+                    ts.create_type(ts.import_runtime(IMESSAGE), Vec::new()),
+                ),
                 Parameter::new(VALUE, ts.create_unknown_type()),
             ],
             ts.create_unknown_type(),
             body,
             ClassMemberModifiers::OVERRIDE,
         )
-    }
-
-    pub(crate) fn generate_imports() -> [(&'static str, bool); 4] {
-        [
-            (CHANNEL_ERROR, false),
-            (MESSAGE_SEGMENT, false),
-            (MIGRATION, false),
-            (IMESSAGE, true),
-        ]
     }
 }

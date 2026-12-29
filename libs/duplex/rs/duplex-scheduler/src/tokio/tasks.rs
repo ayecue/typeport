@@ -32,6 +32,8 @@ impl TaskQueue {
     }
 
     async fn run(queue: Rc<Queue>) {
+        const MAX_CONSECUTIVE_TURNS: usize = 32;
+
         let mut ready_tasks = VecDeque::new();
 
         loop {
@@ -45,9 +47,16 @@ impl TaskQueue {
                 }
             })
             .await;
-            std::mem::swap(&mut ready_tasks, &mut *queue.tasks.borrow_mut());
-            for task in ready_tasks.drain(..) {
-                let _ = panic::catch_unwind(AssertUnwindSafe(task));
+
+            for _ in 0..MAX_CONSECUTIVE_TURNS {
+                std::mem::swap(&mut ready_tasks, &mut *queue.tasks.borrow_mut());
+                if ready_tasks.is_empty() {
+                    break;
+                }
+
+                for task in ready_tasks.drain(..) {
+                    let _ = panic::catch_unwind(AssertUnwindSafe(task));
+                }
             }
 
             if !queue.tasks.borrow().is_empty() {

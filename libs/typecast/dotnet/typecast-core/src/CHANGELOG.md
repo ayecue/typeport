@@ -1,5 +1,11 @@
 # typecast-core
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- `default(ImportMinorMapping)` and `new ImportMinorMapping()` now preserve the requested minor version.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

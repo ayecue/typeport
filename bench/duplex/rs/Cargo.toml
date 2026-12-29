@@ -1,0 +1,55 @@
+[package]
+name = "typeport-bench-duplex"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dev-dependencies]
+criterion.workspace = true
+duplex-channel.workspace = true
+duplex-core.workspace = true
+duplex-scheduler = { workspace = true, features = ["tokio"] }
+duplex-test-support = { workspace = true, features = ["tokio"] }
+duplex-transport = { workspace = true, features = ["security"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+duplex-client.workspace = true
+duplex-client-driver-http.workspace = true
+duplex-client-driver-stream.workspace = true
+duplex-client-driver-websocket.workspace = true
+duplex-client-driver-worker = { workspace = true, features = ["local"] }
+duplex-provider.workspace = true
+duplex-provider-driver-http.workspace = true
+duplex-provider-driver-stream = { workspace = true, features = ["security"] }
+duplex-provider-driver-websocket.workspace = true
+duplex-provider-driver-worker = { workspace = true, features = ["local"] }
+duplex-test-support = { workspace = true, features = ["drivers"] }
+duplex-transport-stream.workspace = true
+duplex-transport-worker = { workspace = true, features = ["local", "security"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tokio-rustls.workspace = true
+
+[[bench]]
+name = "channel"
+path = "main.rs"
+harness = false
+
+[[bench]]
+name = "drivers"
+path = "drivers.rs"
+harness = false
+
+[[bench]]
+name = "security"
+path = "security.rs"
+harness = false
+
+[[example]]
+name = "clients"
+path = "clients/main.rs"
+test = true
+
+[lints]
+workspace = true

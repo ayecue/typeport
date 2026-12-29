@@ -2,7 +2,7 @@ use typedef_schema::{
     AdditionTable, Member, Payload, Schema, TypeDeclaration, TypeKind, TypeShape, Variant,
 };
 
-use super::{FieldsPlan, FlagWidth};
+use super::{FieldsPlan, FlagWidth, TagPlan};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TypePlan<'d> {
@@ -13,8 +13,30 @@ pub struct TypePlan<'d> {
 #[derive(Debug, Clone, PartialEq)]
 pub enum TypeContent<'d> {
     Struct(FieldsPlan<'d>),
-    Union(Vec<VariantPlan<'d>>),
-    Enumeration(Vec<MemberPlan<'d>>),
+    Union(UnionPlan<'d>),
+    Enumeration(EnumerationPlan<'d>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct UnionPlan<'d> {
+    pub tag: TagPlan,
+    pub variants: Vec<VariantPlan<'d>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EnumerationPlan<'d> {
+    pub tag: TagPlan,
+    pub members: Vec<MemberPlan<'d>>,
+}
+
+impl EnumerationPlan<'_> {
+    /// Whether every member's schema value equals its dense 0-based wire ordinal.
+    #[must_use]
+    pub fn is_positional(&self) -> bool {
+        self.members
+            .iter()
+            .all(|member| member.value == member.ordinal)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -35,6 +57,9 @@ pub enum PayloadPlan<'d> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct MemberPlan<'d> {
     pub member: &'d Member,
+    /// Dense 0-based wire ordinal (`0, 1, 2, ...`).
+    pub ordinal: u32,
+    /// Explicit or positional schema value.
     pub value: u32,
     pub since: u16,
 }
@@ -53,8 +78,8 @@ impl<'d> TypePlan<'d> {
                 flag_width,
                 &schema.resolve_struct_fields(declaration),
             )),
-            TypeKind::Union(variants) => TypeContent::Union(
-                variants
+            TypeKind::Union(variants) => {
+                let plans: Vec<VariantPlan<'d>> = variants
                     .iter()
                     .map(|variant| VariantPlan {
                         variant,
@@ -74,17 +99,32 @@ impl<'d> TypePlan<'d> {
                             }
                         },
                     })
-                    .collect(),
-            ),
-            TypeKind::Enumeration(members) => TypeContent::Enumeration(
-                Member::resolve_values(members)
-                    .map(|(value, member)| MemberPlan {
+                    .collect();
+                let tag = TagPlan::from_minors(plans.iter().map(|variant| variant.since));
+
+                TypeContent::Union(UnionPlan {
+                    tag,
+                    variants: plans,
+                })
+            }
+            TypeKind::Enumeration(members) => {
+                let plans: Vec<MemberPlan<'d>> = Member::resolve_values(members)
+                    .enumerate()
+                    .map(|(ordinal, (value, member))| MemberPlan {
                         member,
+                        ordinal: u32::try_from(ordinal)
+                            .expect("an enumeration has fewer than 2^32 members"),
                         value,
                         since: additions.resolve_member_minor(member),
                     })
-                    .collect(),
-            ),
+                    .collect();
+                let tag = TagPlan::from_minors(plans.iter().map(|member| member.since));
+
+                TypeContent::Enumeration(EnumerationPlan {
+                    tag,
+                    members: plans,
+                })
+            }
         };
 
         Self {

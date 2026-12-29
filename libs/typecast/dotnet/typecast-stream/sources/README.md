@@ -1,8 +1,5 @@
 # Typeport.Typecast.Stream.Sources
 
-The C# sources of [Typeport.Typecast.Stream](https://www.nuget.org/packages/Typeport.Typecast.Stream) as content files
-with the build action `Compile`, and no assembly: they compile into the project that references the package, for
-projects that ship one assembly, such as Unity plugins. The package depends on the source packages of the libraries
-Typeport.Typecast.Stream references. The referencing project sets `LangVersion` to `latest`.
+Compile [record framing and chunk assembly](https://www.nuget.org/packages/Typeport.Typecast.Stream) into your assembly. Set `LangVersion` to `latest`. Use the `.Sources` variant of each codec you add.
 
-[Source packages](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages) describes their use.
+[Source package setup](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages)

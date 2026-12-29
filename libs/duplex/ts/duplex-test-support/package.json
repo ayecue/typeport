@@ -1,0 +1,58 @@
+{
+  "name": "@typeport/duplex-test-support",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Internal test support, generated protocol fixtures, and pre-configured drivers for duplex",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./collector": {
+      "source": "./src/collector.ts",
+      "default": "./src/collector.ts"
+    },
+    "./drivers": {
+      "source": "./src/drivers/index.ts",
+      "default": "./src/drivers/index.ts"
+    },
+    "./fixtures/*": {
+      "source": "./src/fixtures/*.generated.ts",
+      "default": "./src/fixtures/*.generated.ts"
+    },
+    "./harness/*": {
+      "source": "./src/harness/*.ts",
+      "default": "./src/harness/*.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@typeport/duplex-channel": "workspace:*",
+    "@typeport/duplex-client": "workspace:*",
+    "@typeport/duplex-client-driver-http": "workspace:*",
+    "@typeport/duplex-client-driver-stream": "workspace:*",
+    "@typeport/duplex-client-driver-websocket": "workspace:*",
+    "@typeport/duplex-client-driver-worker": "workspace:*",
+    "@typeport/duplex-core": "workspace:*",
+    "@typeport/duplex-provider": "workspace:*",
+    "@typeport/duplex-provider-driver-http": "workspace:*",
+    "@typeport/duplex-provider-driver-stream": "workspace:*",
+    "@typeport/duplex-provider-driver-websocket": "workspace:*",
+    "@typeport/duplex-provider-driver-worker": "workspace:*",
+    "@typeport/duplex-relay": "workspace:*",
+    "@typeport/duplex-security": "workspace:*",
+    "@typeport/duplex-strategy": "workspace:*",
+    "@typeport/duplex-transport": "workspace:*",
+    "@typeport/duplex-transport-http": "workspace:*",
+    "@typeport/typecast-binary": "workspace:*",
+    "@typeport/typecast-core": "workspace:*",
+    "@typeport/typedef-core": "workspace:*",
+    "ajv": "^8.20.0",
+    "esbuild": "0.21.0",
+    "playwright": "1.64.1"
+  }
+}

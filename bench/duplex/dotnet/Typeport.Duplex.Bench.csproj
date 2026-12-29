@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../Benchmarks.props" />
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-client-driver-http/src/Typeport.Duplex.Client.Driver.Http.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-client-driver-stream/src/Typeport.Duplex.Client.Driver.Stream.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-client-driver-websocket/src/Typeport.Duplex.Client.Driver.WebSocket.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-client-driver-worker/src/Typeport.Duplex.Client.Driver.Worker.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-provider-driver-http/src/Typeport.Duplex.Provider.Driver.Http.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-provider-driver-stream/src/Typeport.Duplex.Provider.Driver.Stream.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-provider-driver-websocket/src/Typeport.Duplex.Provider.Driver.WebSocket.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-provider-driver-worker/src/Typeport.Duplex.Provider.Driver.Worker.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-provider/src/Typeport.Duplex.Provider.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-security/src/Typeport.Duplex.Security.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-test-support/src/Typeport.Duplex.TestSupport.csproj" />
+  </ItemGroup>
+</Project>

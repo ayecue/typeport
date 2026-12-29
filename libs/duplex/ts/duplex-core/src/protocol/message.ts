@@ -1,6 +1,8 @@
-import { ANY_ITEMS, DEFAULT_MESSAGE_LIMIT } from '../const.js';
 import type { Exchange, NoResponse, ReplyOf } from './exchange.js';
 import { BODY, type FieldMetadata, type Tag } from '@typeport/typedef-core';
+
+const DEFAULT_MESSAGE_LIMIT = 64 * 1024;
+const ANY_ITEMS: readonly [number, number] = [0, Number.POSITIVE_INFINITY];
 
 declare const SENDER: unique symbol;
 declare const EXCHANGE: unique symbol;
@@ -48,6 +50,7 @@ export type AnyMessage = Message<number, object, Exchange>;
 
 export interface IMessage<M extends AnyMessage = AnyMessage> {
   new (body: never): M;
+  getSnapshotKey?(message: M): number;
   readonly id: number;
   readonly since: number;
   readonly sender: number;

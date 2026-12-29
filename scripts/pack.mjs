@@ -3,6 +3,7 @@ import {
   chmodSync,
   copyFileSync,
   existsSync,
+  globSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -44,12 +45,17 @@ class PackageFolder {
     this.packTools();
   }
 
-  packAll() {
-    this.packCrates();
-    this.packNpmRuntimes();
-    this.run('pnpm', ['pack', '--pack-destination', this.path], join(repository, 'apps/cli/npm/cli'));
-    this.packNugetRuntimes();
-    this.packPrebuilt();
+  packPackages(target) {
+    if (!target) this.packCrates();
+    if (!target || target === 'npm') {
+      this.packNpmRuntimes();
+      this.run('pnpm', ['pack', '--pack-destination', this.path], join(repository, 'apps/cli/npm/cli'));
+      this.packPlatforms();
+    }
+    if (!target || target === 'nuget') {
+      this.packNugetRuntimes();
+      this.packTools();
+    }
   }
 
   /** `cargo package` verifies the crates in a target folder of its own, against freshly unpacked sources. */
@@ -88,8 +94,22 @@ class PackageFolder {
   }
 
   packNpmRuntimes() {
-    this.run('pnpm', ['--filter', './libs/**', 'build']);
-    this.run('pnpm', ['--filter', './libs/**', 'exec', 'pnpm', 'pack', '--pack-destination', this.path]);
+    const publicPackages = globSync('libs/*/ts/*/package.json', { cwd: repository })
+      .map((file) => ({
+        folder: dirname(file),
+        manifest: JSON.parse(readFileSync(join(repository, file), 'utf8'))
+      }))
+      .filter(({ manifest }) => manifest.private !== true);
+
+    // tsc leaves output for moved and deleted modules in the directory pnpm packs.
+    for (const { folder } of publicPackages) {
+      rmSync(join(repository, folder, 'dist'), { recursive: true, force: true });
+    }
+
+    const filters = publicPackages.flatMap(({ manifest }) => ['--filter', manifest.name]);
+
+    this.run('pnpm', [...filters, 'build']);
+    this.run('pnpm', [...filters, 'exec', 'pnpm', 'pack', '--pack-destination', this.path]);
   }
 
   packNugetRuntimes() {
@@ -168,14 +188,19 @@ class PackageFolder {
 const { values: options } = parseArgs({
   options: {
     out: { type: 'string' },
+    only: { type: 'string' },
     binary: { type: 'string', multiple: true, default: [] },
     prebuilt: { type: 'boolean', default: false }
   }
 });
 
-if (!options.out) {
+if (
+  !options.out ||
+  !options.binary.length ||
+  (options.only && (options.prebuilt || !['npm', 'nuget'].includes(options.only)))
+) {
   throw new Error(
-    'usage: node scripts/pack.mjs --out <folder> [--binary <platform>=<path>]... [--prebuilt: only the packages with the binaries]'
+    'usage: node scripts/pack.mjs --out <folder> --binary <platform>=<path>... [--prebuilt | --only npm|nuget]'
   );
 }
 
@@ -185,7 +210,7 @@ try {
   if (options.prebuilt) {
     packageFolder.packPrebuilt();
   } else {
-    packageFolder.packAll();
+    packageFolder.packPackages(options.only);
   }
 } finally {
   packageFolder.removeScratch();

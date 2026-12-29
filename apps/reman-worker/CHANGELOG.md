@@ -1,5 +1,11 @@
 # reman-typeport
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- Align the Typeport release worker and its ecosystem package with the 1.0 workspace.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

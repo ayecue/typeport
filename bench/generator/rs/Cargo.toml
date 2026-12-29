@@ -1,0 +1,23 @@
+[package]
+name = "typeport-bench-generator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dev-dependencies]
+criterion.workspace = true
+typeport-generator-core.workspace = true
+typeport-generator-cs.workspace = true
+typeport-generator-greyscript.workspace = true
+typeport-generator-rs.workspace = true
+typeport-generator-ts.workspace = true
+
+[[bench]]
+name = "generation"
+path = "main.rs"
+harness = false
+
+[lints]
+workspace = true

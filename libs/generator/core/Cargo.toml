@@ -7,9 +7,14 @@ license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 include.workspace = true
+autotests = false
 
 [lib]
 doctest = false
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
 
 [dependencies]
 duplex-protocol.workspace = true
@@ -17,7 +22,6 @@ serde.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 typedef-schema.workspace = true
-
 
 [dev-dependencies]
 serde.workspace = true

@@ -20,12 +20,11 @@ impl TypeMigration<'_> {
         match fill {
             FillSource::Constant(literal) => target.resolve_value(literal, &field.ty).is_ok(),
             FillSource::Copy(name) => find_source(name).is_some_and(|source_field| {
-                source_field.optional == field.optional
-                    && self.is_convertible(
-                        direction,
-                        &source.resolve_shape(&source_field.ty),
-                        &target.resolve_shape(&field.ty),
-                    )
+                self.is_convertible(
+                    direction,
+                    &source.resolve_shape(source_field.ty.non_null()),
+                    &target.resolve_shape(field.ty.non_null()),
+                )
             }),
             FillSource::Map {
                 field: name,

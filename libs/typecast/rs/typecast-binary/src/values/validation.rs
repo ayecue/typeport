@@ -39,7 +39,25 @@ macro_rules! impl_decode_without_validation {
     };
 }
 
-impl_decode_without_validation!(bool, char, (), std::convert::Infallible);
+impl ValidatedDecode<Binary> for bool {
+    fn decode_with_validation(
+        reader: &mut BinaryReader<'_>,
+        _: &Validation,
+    ) -> Result<Self, Error> {
+        Self::decode(reader)
+    }
+
+    fn decode_items_with_validation(
+        reader: &mut BinaryReader<'_>,
+        length: usize,
+        _: usize,
+        _: &Validation,
+    ) -> Result<Option<Vec<Self>>, Error> {
+        reader.read_bool_bits(length).map(Some)
+    }
+}
+
+impl_decode_without_validation!(char, (), std::convert::Infallible);
 
 impl ValidatedDecode<Binary> for String {
     fn decode_with_validation(
@@ -52,7 +70,9 @@ impl ValidatedDecode<Binary> for String {
 
         if matches!(reader.string_layout, typecast_core::StringLayout::Utf16Le) {
             let value = reader.read_utf16_le()?;
+
             value.validate(validation)?;
+
             return Ok(value);
         }
 
@@ -96,6 +116,33 @@ impl<T: ValidatedDecode<Binary>> ValidatedDecode<Binary> for Option<T> {
             Ok(None)
         }
     }
+
+    fn decode_items_with_validation(
+        reader: &mut BinaryReader<'_>,
+        length: usize,
+        capacity: usize,
+        validation: &Validation,
+    ) -> Result<Option<Vec<Self>>, Error> {
+        if let Some(items) = T::decode_option_items(reader, length, capacity)? {
+            return Ok(Some(items));
+        }
+
+        let bits = reader.read_presence_bits(length)?;
+        let mut items = Vec::with_capacity(length);
+
+        for index in 0..length {
+            if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                items.push(Some(
+                    T::decode_with_validation(reader, validation)
+                        .map_err(|error| error.prepend_field_position(index))?,
+                ));
+            } else {
+                items.push(None);
+            }
+        }
+
+        Ok(Some(items))
+    }
 }
 
 impl<T: ValidatedDecode<Binary>> ValidatedDecode<Binary> for Vec<T> {
@@ -112,6 +159,11 @@ impl<T: ValidatedDecode<Binary>> ValidatedDecode<Binary> for Vec<T> {
         validation.verify_length(length)?;
 
         let item = validation.item();
+
+        if let Some(items) = T::decode_items_with_validation(reader, length, capacity, item)? {
+            return Ok(items);
+        }
+
         let mut items = Vec::with_capacity(capacity);
 
         for index in 0..length {

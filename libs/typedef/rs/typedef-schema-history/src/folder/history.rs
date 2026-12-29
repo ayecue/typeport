@@ -245,28 +245,36 @@ impl HistoryFolder {
     /// Regenerates every `M.notes` from the data files.
     pub fn write_notes<D: HistoryDefinition>(&self) -> Result<(), HistoryError> {
         let history = self.folder.join(HISTORY_FOLDER);
+
         for notes in self.generate_notes::<D>() {
             Self::write_notes_file(&history, notes)?;
         }
+
         Ok(())
     }
 
     pub fn check_notes<D: HistoryDefinition>(&self) -> Result<(), HistoryError> {
         let history = self.folder.join(HISTORY_FOLDER);
+
         if !history.is_dir() {
             return Ok(());
         }
+
         let read_error = |source| HistoryError::Read {
             file: history.clone(),
             source,
         };
         let mut expected = BTreeMap::new();
+
         for notes in self.generate_notes::<D>() {
             let path = history.join(MajorChangelog::file_name(notes.major));
+
             expected.insert(path, notes.into_text());
         }
+
         for item in std::fs::read_dir(&history).map_err(read_error)? {
             let path = item.map_err(read_error)?.path();
+
             if path
                 .extension()
                 .is_some_and(|ext| ext == MajorChangelog::EXTENSION)
@@ -278,6 +286,7 @@ impl HistoryFolder {
                 });
             }
         }
+
         for (path, text) in expected {
             if !path.is_file()
                 || std::fs::read_to_string(&path)
@@ -297,6 +306,7 @@ impl HistoryFolder {
                 });
             }
         }
+
         Ok(())
     }
 
@@ -321,6 +331,7 @@ impl HistoryFolder {
         }
 
         changelogs.extend(notes);
+
         changelogs
     }
 

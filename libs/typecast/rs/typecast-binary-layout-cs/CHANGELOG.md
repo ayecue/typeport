@@ -1,5 +1,11 @@
 # typecast-binary-layout-cs
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- Generated C# codecs use revision 1 layouts. Tag widths for unions and enumerations follow the selected minor version.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

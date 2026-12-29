@@ -1,5 +1,11 @@
 # typecast-json-ts
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- Generated TypeScript codecs use private import names and qualify shadowed globals to avoid collisions with schema declarations.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

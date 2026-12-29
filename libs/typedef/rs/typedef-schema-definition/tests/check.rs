@@ -51,6 +51,21 @@ fn should_reject_a_struct_that_contains_itself() {
 }
 
 #[test]
+fn should_report_the_first_cycle_after_shared_fields() {
+    let message = expect_error(Schema::parse(
+        "union Root { Pair { left: Leaf, right: Leaf }, First(A), Second(B) }\n\
+         struct Leaf { value: u8 }\n\
+         struct A { children: list<A>, next: A? }\n\
+         struct B { next: B }",
+    ));
+
+    assert_eq!(
+        message,
+        "3:1: the type `A` contains itself; wrap the reference in a `list` or `record`"
+    );
+}
+
+#[test]
 fn should_reject_a_default_out_of_its_bounds() {
     let message = expect_error(Schema::parse("struct A { b: u8(1..=9) = 10 }"));
 

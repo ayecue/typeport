@@ -1,14 +1,16 @@
 #nullable enable
 using System;
-using Typeport.Typecast.Binary.Write;
 using Typeport.Typecast.Core.Envelope;
+using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 
 namespace Typeport.Typecast.Binary.Envelope;
 
-/// <summary>Frames each binary record with a header of its length as a varuint, and no footer.</summary>
-public sealed class LengthEnvelope : IEnvelope
+/// <summary>Frames each binary record with a header of its length as a prefix varuint, and no footer.</summary>
+public sealed class LengthEnvelope : IResolvableEnvelope
 {
     private const int MaxBytes = 4;
+
+    private static readonly long[] MinCanonical = { 0, 128, 16_384, 2_097_152 };
 
     public static readonly LengthEnvelope Instance = new();
 
@@ -42,30 +44,80 @@ public sealed class LengthEnvelope : IEnvelope
         writer.WriteLength(length);
     }
 
-    public RecordSpan? FindRecord(byte[] bytes, int start, int end, int maxLength)
+    private static bool TryReadHeader(
+        byte[] bytes,
+        int start,
+        int end,
+        int maxLength,
+        out int headerLen,
+        out int length
+    )
     {
-        long length = 0;
-        var index = start;
-        while (index < end && index - start < MaxBytes)
+        headerLen = 0;
+        length = 0;
+        if (start >= end)
         {
-            var current = bytes[index];
-            length |= (long)(current & 0x7f) << (7 * (index - start));
-            index++;
-            if ((current & 0x80) != 0)
-            {
-                continue;
-            }
-            if (length > maxLength)
-            {
-                throw StreamException.CreateRecordSize(length, maxLength);
-            }
-            var recordEnd = index + (int)length;
-            return recordEnd > end ? null : new RecordSpan(index, recordEnd, recordEnd);
+            return false;
         }
-        if (index - start >= MaxBytes)
+
+        var first = bytes[start];
+        var tail =
+            first < 0x80 ? 0
+            : first < 0xc0 ? 1
+            : first < 0xe0 ? 2
+            : first < 0xf0 ? 3
+            : 4;
+        if (tail >= MaxBytes)
         {
             throw StreamException.CreateHeaderSize(MaxBytes);
         }
-        return null;
+
+        headerLen = 1 + tail;
+        if (start + headerLen > end)
+        {
+            return false;
+        }
+
+        long decoded = tail switch
+        {
+            0 => first,
+            1 => (first & 0x3f) | (bytes[start + 1] << 6),
+            2 => (first & 0x1f) | ((bytes[start + 1] | (bytes[start + 2] << 8)) << 5),
+            _ => (first & 0x0f)
+                | ((bytes[start + 1] | (bytes[start + 2] << 8) | (bytes[start + 3] << 16)) << 4),
+        };
+
+        if (decoded < MinCanonical[tail])
+        {
+            throw StreamException.CreateHeaderSize(MaxBytes);
+        }
+
+        if (decoded > maxLength)
+        {
+            throw StreamException.CreateRecordSize(decoded, maxLength);
+        }
+
+        length = (int)decoded;
+        return true;
+    }
+
+    public int? ResolveRecordSize(byte[] bytes, int start, int end, int maxLength)
+    {
+        if (!TryReadHeader(bytes, start, end, maxLength, out var headerLen, out var length))
+        {
+            return null;
+        }
+        return headerLen + length;
+    }
+
+    public RecordSpan? FindRecord(byte[] bytes, int start, int end, int maxLength)
+    {
+        if (!TryReadHeader(bytes, start, end, maxLength, out var headerLen, out var length))
+        {
+            return null;
+        }
+        var payloadStart = start + headerLen;
+        var recordEnd = payloadStart + length;
+        return recordEnd > end ? null : new RecordSpan(payloadStart, recordEnd, recordEnd);
     }
 }

@@ -13,3 +13,5 @@ export function handleError(error: unknown, context: unknown = globalThis): void
 
 handleError.add = add;
 handleError.remove = remove;
+/** Calls only the context handler. The caller decides how to report an unhandled error. */
+handleError.invoke = invoke;

@@ -4,6 +4,25 @@ import { ChunkAssembler, ChunkOutcomeKind } from '../../src/index.js';
 import { addAll } from '../support/chunks.js';
 
 describe('ChunkAssembler', () => {
+  it('should bound storage by received bytes and accept a short final chunk', () => {
+    const assembler = new ChunkAssembler();
+    const chunk = new Uint8Array(4096);
+    const limit = (): number => 8 * 1024 * 1024;
+
+    expect(assembler.add(chunk, false, limit).kind).toBe(ChunkOutcomeKind.Incomplete);
+    chunk.fill(7);
+    for (let index = 0; index < 3; index++) assembler.add(chunk, false, limit);
+
+    const record = assembler.add(Uint8Array.of(9), true, limit);
+
+    if (record.kind !== ChunkOutcomeKind.Complete) throw new Error('incomplete record');
+    expect(record.bytes.byteLength).toBe(chunk.length * 4 + 1);
+    expect(record.bytes.buffer.byteLength).toBeLessThanOrEqual(2 * record.bytes.byteLength);
+    expect(record.bytes.subarray(0, chunk.length)).toEqual(new Uint8Array(chunk.length));
+    expect(record.bytes.subarray(chunk.length, -1)).toEqual(new Uint8Array(3 * chunk.length).fill(7));
+    expect(record.bytes.at(-1)).toBe(9);
+  });
+
   it('should join the chunks of a record', () => {
     const outcomes = addAll(
       new ChunkAssembler(),

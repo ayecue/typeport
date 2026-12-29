@@ -11,6 +11,7 @@ impl<'s> CsDeclarationBuilder<'_, 's> {
         code: &mut CsCode,
         declaration: &'s TypeDeclaration,
         variants: &'s [Variant],
+        codecs: Option<&mut CsCode>,
     ) {
         let name = declaration.name.to_pascal_name();
 
@@ -62,6 +63,8 @@ impl<'s> CsDeclarationBuilder<'_, 's> {
             return;
         }
 
+        let code = codecs.unwrap_or(code);
+
         code.write_line("");
         code.write_block(
             format!(
@@ -93,22 +96,6 @@ impl<'s> CsDeclarationBuilder<'_, 's> {
 
     fn write_variant(&self, code: &mut CsCode, union_name: &str, variant: &'s Variant) {
         let name = variant.name.to_pascal_name();
-        let payload_types: Vec<String> = match &variant.payload {
-            Payload::Unit => Vec::new(),
-            Payload::Value(ty) => vec![self.schema.resolve_shape(ty).to_cs_type()],
-            Payload::Fields(fields) => fields
-                .iter()
-                .map(|field| self.schema.resolve_shape(&field.ty).to_cs_type())
-                .collect(),
-        };
-
-        assert!(
-            !payload_types.iter().any(|ty| ty
-                .split(|character: char| !character.is_alphanumeric() && character != '_')
-                .any(|part| part == name)),
-            "the variant `{name}` of `{union_name}` has the name of a type its payload names, which C# can't refer to \
-             inside the variant's class; give one of them another name",
-        );
 
         code.write_docs(variant.docs.lines());
         code.write_block(

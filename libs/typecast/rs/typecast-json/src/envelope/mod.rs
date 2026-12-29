@@ -1,1 +1,1 @@
-pub(crate) mod newline_envelope;
+pub(crate) mod newline;

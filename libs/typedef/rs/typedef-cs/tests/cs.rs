@@ -7,7 +7,7 @@ use typeport_generator_cs::{CsGenerator, CsOptions};
 fn should_generate_the_declarations_of_the_fixture() {
     let fixture = GeneratedFixture::new(
         "declarations",
-        "dotnet/typedef-core/tests/Generated/Declarations.g.cs",
+        "dotnet/typedef-test-support/src/Generated/Declarations.g.cs",
         "UPDATE_CS",
         "typedef-cs",
     );
@@ -15,9 +15,9 @@ fn should_generate_the_declarations_of_the_fixture() {
     let module = SchemaModule::from_schema(
         ModuleName::new("declarations"),
         &schema,
-        "libs/typedef/fixtures/declarations.schema",
+        "tests/typedef/fixtures/declarations.schema",
     );
-    let options = CsOptions::default().with_namespace("Typeport.Typedef.Core.Tests.{Name}");
+    let options = CsOptions::default().with_namespace("Typeport.Typedef.TestSupport.{Name}");
     let files = CsGenerator.generate_schema(&module, &options).unwrap();
 
     fixture.assert_up_to_date(&files[0].text);

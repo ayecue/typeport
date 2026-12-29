@@ -1,14 +1,14 @@
-use duplex_protocol::{ProtocolPlan, Symbol};
+use duplex_protocol::{ProtocolPlan, Role, Symbol};
 use oxc_ast::ast::{ClassElement, Statement, TSType};
 use oxc_span::SPAN;
-use typecast_binary_ts::{READER_TYPE, WRITER_TYPE};
+use typecast_binary_layout_ts::BinaryStatementBuilder;
 use typedef_schema::TypeShape;
+use typedef_ts::{ClassMemberModifiers, Parameter, Ts};
+
+use crate::module::imports::HANDSHAKE_PAYLOAD_DESCRIPTOR;
 
 const UNUSED_WRITER: &str = "_writer";
 const UNUSED_READER: &str = "_reader";
-
-use typecast_binary_layout_ts::BinaryStatementBuilder;
-use typedef_ts::{ClassMemberModifiers, Parameter, Ts, TsTypeMapper};
 
 pub(crate) struct HandshakeClass<'p, 't, 'a> {
     ts: &'t Ts<'a>,
@@ -25,24 +25,66 @@ impl<'p, 't, 'a> HandshakeClass<'p, 't, 'a> {
         Self { ts, codec, plan }
     }
 
-    pub(crate) fn generate_payload(ts: &Ts<'a>, payload: Option<&TypeShape<'_>>) -> TSType<'a> {
+    fn create_payload_type(&self, payload: Option<&TypeShape<'_>>) -> TSType<'a> {
         payload.map_or_else(
-            || ts.create_undefined_type(),
-            |payload| TsTypeMapper::new(ts).map_type(payload),
+            || self.ts.create_undefined_type(),
+            |payload| self.codec.types().map_type(payload),
         )
     }
 
-    pub(crate) fn generate_declaration(&self) -> Statement<'a> {
+    fn create_payload_descriptor(&self) -> ClassElement<'a> {
+        let ts = self.ts;
+        let types = [&self.plan.open, &self.plan.ack, &self.plan.refusal]
+            .into_iter()
+            .map(|payload| self.create_payload_type(payload.as_ref()))
+            .collect();
+        let ClassElement::PropertyDefinition(mut property) = ts.create_property(
+            SPAN,
+            "payloads",
+            Some(ts.create_type(ts.import_runtime(HANDSHAKE_PAYLOAD_DESCRIPTOR), types)),
+            None,
+            ClassMemberModifiers::STATIC_READONLY,
+        ) else {
+            unreachable!()
+        };
+
+        property.declare = true;
+        property.optional = true;
+
+        ClassElement::PropertyDefinition(property)
+    }
+
+    pub(crate) fn generate_declaration(&self, role: Role) -> Statement<'a> {
         let ts = self.ts;
         let protocol = self.plan.protocol;
-        let mut elements = Vec::new();
+        let mut elements = vec![
+            ts.create_property(
+                SPAN,
+                "hasOpen",
+                None,
+                Some(ts.create_boolean_literal(self.plan.open.is_some())),
+                ClassMemberModifiers::STATIC_READONLY,
+            ),
+            self.create_payload_descriptor(),
+        ];
 
-        for (name, value, placeholder, payload) in [
-            ("Open", "open", "_open", &self.plan.open),
-            ("Ack", "ack", "_ack", &self.plan.ack),
-            ("Refusal", "refusal", "_refusal", &self.plan.refusal),
+        for (sender, name, value, placeholder, payload) in [
+            (Role::Client, "Open", "open", "_open", &self.plan.open),
+            (Role::Provider, "Ack", "ack", "_ack", &self.plan.ack),
+            (
+                Role::Provider,
+                "Refusal",
+                "refusal",
+                "_refusal",
+                &self.plan.refusal,
+            ),
         ] {
-            elements.extend(self.generate_methods(name, [value, placeholder], payload.as_ref()));
+            self.codec.reset_locals();
+            elements.push(if role == sender {
+                self.generate_writer(name, value, placeholder, payload.as_ref())
+            } else {
+                self.generate_reader(name, value, payload.as_ref())
+            });
         }
 
         ts.create_class(
@@ -54,60 +96,70 @@ impl<'p, 't, 'a> HandshakeClass<'p, 't, 'a> {
         )
     }
 
-    fn generate_methods(
+    fn generate_writer(
         &self,
         name: &str,
-        [value, placeholder]: [&'static str; 2],
+        value: &'static str,
+        placeholder: &'static str,
         payload: Option<&TypeShape<'_>>,
-    ) -> [ClassElement<'a>; 2] {
+    ) -> ClassElement<'a> {
         let ts = self.ts;
-        let create_payload_type = || Self::generate_payload(ts, payload);
-        let (write_statements, read_statements, writer, reader, parameter) = match payload {
-            Some(payload) => {
-                self.codec.reset_locals();
-
-                let write_statements = self.codec.write_value(payload, value);
-
-                self.codec.reset_locals();
-
-                let mut read_statements = self.codec.read_value(payload, value);
-
-                read_statements.push(ts.create_return(Some(ts.create_id(value))));
-
-                (
-                    write_statements,
-                    read_statements,
-                    self.codec.create_writer_parameter(),
-                    self.codec.create_reader_parameter(),
-                    value,
-                )
-            }
+        let writer = self.codec.create_writer_parameter();
+        let (writer, parameter, statements) = match payload {
+            Some(payload) => (
+                writer,
+                value,
+                self.codec.write_unspecialized_value(payload, value),
+            ),
             None => (
-                Vec::new(),
-                vec![ts.create_return(Some(ts.create_undefined_literal()))],
-                Parameter::new(UNUSED_WRITER, ts.create_type(WRITER_TYPE, Vec::new())),
-                Parameter::new(UNUSED_READER, ts.create_type(READER_TYPE, Vec::new())),
+                Parameter::new(UNUSED_WRITER, writer.ty),
                 placeholder,
+                Vec::new(),
             ),
         };
 
-        [
-            ts.create_method(
-                SPAN,
-                &format!("write{name}"),
-                vec![writer, Parameter::new(parameter, create_payload_type())],
-                ts.create_void_type(),
-                write_statements,
-                ClassMemberModifiers::STATIC,
+        ts.create_method(
+            SPAN,
+            &format!("write{name}"),
+            vec![
+                writer,
+                Parameter::new(parameter, self.create_payload_type(payload)),
+            ],
+            ts.create_void_type(),
+            statements,
+            ClassMemberModifiers::STATIC,
+        )
+    }
+
+    fn generate_reader(
+        &self,
+        name: &str,
+        value: &'static str,
+        payload: Option<&TypeShape<'_>>,
+    ) -> ClassElement<'a> {
+        let ts = self.ts;
+        let reader = self.codec.create_reader_parameter();
+        let (reader, statements) = match payload {
+            Some(payload) => {
+                let mut statements = self.codec.read_unspecialized_value(payload, value);
+
+                statements.push(ts.create_return(Some(ts.create_id(value))));
+
+                (reader, statements)
+            }
+            None => (
+                Parameter::new(UNUSED_READER, reader.ty),
+                vec![ts.create_return(Some(ts.create_undefined_literal()))],
             ),
-            ts.create_method(
-                SPAN,
-                &format!("read{name}"),
-                vec![reader],
-                create_payload_type(),
-                read_statements,
-                ClassMemberModifiers::STATIC,
-            ),
-        ]
+        };
+
+        ts.create_method(
+            SPAN,
+            &format!("read{name}"),
+            vec![reader],
+            self.create_payload_type(payload),
+            statements,
+            ClassMemberModifiers::STATIC,
+        )
     }
 }

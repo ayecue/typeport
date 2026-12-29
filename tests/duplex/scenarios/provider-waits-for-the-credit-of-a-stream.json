@@ -1,0 +1,93 @@
+{
+  "$schema": "../schema/scenario.schema.json",
+  "description": "A provider sends as many items of a streamed response as the window holds, then waits until the message's sender takes more.",
+  "peer": "provider",
+  "requires": ["responses", "streams"],
+  "connected": true,
+  "streamWindow": 32,
+  "steps": [
+    {
+      "receive": {
+        "connection": 1,
+        "frames": [
+          {
+            "Message": {
+              "id": 0,
+              "Count": {
+                "to": 40
+              }
+            }
+          },
+          {
+            "ResponseCredit": {
+              "id": 0,
+              "count": 31
+            }
+          }
+        ]
+      }
+    },
+    {
+      "expect": {
+        "sent": [
+          {
+            "connection": 1,
+            "frames": [
+              {
+                "ResponseStart": {
+                  "id": 0,
+                  "Count": "Active"
+                }
+              },
+              {
+                "ResponseItems": {
+                  "id": 0,
+                  "Count": [
+                    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+                    23, 24, 25, 26, 27, 28, 29, 30, 31, 32
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "receive": {
+        "connection": 1,
+        "frames": [
+          {
+            "ResponseCredit": {
+              "id": 0,
+              "count": 16
+            }
+          }
+        ]
+      }
+    },
+    {
+      "expect": {
+        "sent": [
+          {
+            "connection": 1,
+            "frames": [
+              {
+                "ResponseItems": {
+                  "id": 0,
+                  "Count": [33, 34, 35, 36, 37, 38, 39, 40]
+                }
+              },
+              {
+                "ResponseEnd": {
+                  "id": 0,
+                  "Count": 820
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

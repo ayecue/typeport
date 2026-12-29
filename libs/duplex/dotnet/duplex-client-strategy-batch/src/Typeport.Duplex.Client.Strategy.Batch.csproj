@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unity's Mono requires netstandard2.1; Unity projects compile these sources directly. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <RootNamespace>Typeport.Duplex.Client.Strategy.Batch</RootNamespace>
+    <Description>Ordered and prompt sends of a Typeport Duplex client</Description>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-core/src/Typeport.Duplex.Core.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-client-strategy/src/Typeport.Duplex.Client.Strategy.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-strategy/src/Typeport.Duplex.Strategy.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+</Project>

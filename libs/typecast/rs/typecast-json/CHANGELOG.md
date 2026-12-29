@@ -1,5 +1,11 @@
 # typecast-json
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- The reader parses small integers in one pass. The writer encodes byte strings directly into the output buffer. Some `f32` values have a different decimal spelling that rounds back to the same value.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

@@ -21,6 +21,7 @@ impl LockPlan<'_> {
         for write in self.writes {
             write()?;
         }
+
         Ok(())
     }
 }
@@ -151,7 +152,9 @@ impl<'l, D: VersionedDefinition> HistoryRunner<'l, D> {
     /// Without `with_imports`, fails when the open version imports an open schema version.
     pub fn lock(&mut self, folder: &Path, with_imports: bool) -> Result<(), CommandError> {
         let mut plan = LockPlan::default();
+
         self.plan_lock(folder, with_imports, &mut plan)?;
+
         plan.apply()
     }
 
@@ -165,6 +168,7 @@ impl<'l, D: VersionedDefinition> HistoryRunner<'l, D> {
         D: 'a,
     {
         let history = DefinitionHistory::<D>::load(folder, self.library)?;
+
         self.plan_history(history, with_imports, plan)
     }
 
@@ -182,9 +186,11 @@ impl<'l, D: VersionedDefinition> HistoryRunner<'l, D> {
         let path = folder
             .canonicalize()
             .map_err(|error| CommandError::new(format!("{}: {error}", folder.display())))?;
+
         if !plan.folders.insert(path) {
             return Ok(());
         }
+
         let pins = Self::find_pins(history.history(), open);
 
         for (name, version) in pins {
@@ -218,7 +224,9 @@ impl<'l, D: VersionedDefinition> HistoryRunner<'l, D> {
 
         plan.writes.push(Box::new(move || {
             let version = history.lock()?;
+
             println!("{}: locked {version}", history.history().folder().display());
+
             Ok(())
         }));
 

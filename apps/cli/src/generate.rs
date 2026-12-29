@@ -4,7 +4,8 @@ use std::process::ExitCode;
 
 use clap::Args;
 use typeport_generator_core::{
-    CodecSet, FileState, GenerationConfig, GenerationError, GeneratorRegistry, OutputFile, Target,
+    CodecSet, FileState, GenerationConfig, GenerationError, GeneratorRegistry, MigrationMode,
+    OutputFile, Target,
 };
 
 /// Generates code from schema and protocol folders.
@@ -35,6 +36,9 @@ pub struct GenerateCommand {
     /// Also the older majors and the migrations between them.
     #[arg(long)]
     migrations: bool,
+    /// Migration generation mode: `none`, `automatic`, `manual`, or `types`.
+    #[arg(long = "migration-mode")]
+    migration_mode: Option<String>,
     /// A language option as NAME=VALUE, such as `namespace=App.{Name}`; VALUE is a TOML value or a string.
     #[arg(long = "option", short = 'o')]
     options: Vec<String>,
@@ -126,6 +130,17 @@ impl GenerateCommand {
 
         target.migrations |= self.migrations;
 
+        if let Some(mode) = &self.migration_mode {
+            if mode == "none" {
+                target.migrations = false;
+                target.migration_mode = MigrationMode::Automatic;
+            } else {
+                target.migrations = true;
+                target.migration_mode =
+                    MigrationMode::parse(mode).map_err(GenerationError::Definition)?;
+            }
+        }
+
         for option in &self.options {
             target.insert_option(option)?;
         }
@@ -148,6 +163,7 @@ impl GenerateCommand {
         for (index, target) in targets.iter().enumerate() {
             for file in registry.generate(target)? {
                 let path = Self::resolve_destination(&current.join(&file.path));
+
                 if let Some(&(previous, producer)) = destinations.get(&path) {
                     if files[previous].text != file.text {
                         return Err(GenerationError::Definition(format!(
@@ -159,8 +175,10 @@ impl GenerateCommand {
                             target.language
                         )));
                     }
+
                     continue;
                 }
+
                 destinations.insert(path, (files.len(), index));
                 files.push(file);
             }
@@ -201,6 +219,7 @@ impl GenerateCommand {
     /// Resolve existing symlinks before normalizing `..` in output folders that do not exist yet.
     fn resolve_destination(path: &Path) -> PathBuf {
         let mut destination = PathBuf::new();
+
         for part in path.components() {
             match part {
                 Component::ParentDir => {
@@ -209,12 +228,13 @@ impl GenerateCommand {
                 Component::CurDir => {}
                 _ => {
                     destination.push(part);
-                    if let Ok(resolved) = destination.canonicalize() {
-                        destination = resolved;
+                    if let Ok(canonical_path) = destination.canonicalize() {
+                        destination = canonical_path;
                     }
                 }
             }
         }
+
         destination
     }
 

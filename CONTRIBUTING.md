@@ -1,42 +1,28 @@
 # Contributing
 
-## The repository
+Use Rust stable, nightly rustfmt, cargo-nextest, Node 26, pnpm, .NET SDK 10 and [reman](https://github.com/ayecue/reman) 1.3. Run these commands from the repository root:
 
-The Rust, TypeScript and C# packages share a Cargo workspace (`Cargo.toml`), a pnpm workspace (`package.json`,
-`pnpm-workspace.yaml`) and a .NET solution (`Typeport.slnx`). `.cargo/config.toml` gives the crates the `TYPEDEF`,
-`TYPECAST`, `DUPLEX`, `DUPLEX_TS` and `DUPLEX_DOTNET` folders. `libs/` contains the `typedef`, `typecast`, `duplex` and
-`generator` libraries. `apps/` contains the `typeport` command, its npm and NuGet packages, the reman worker and the
-VS Code highlighter. `examples/` shows how to add a language. The reman worker (`apps/reman-worker`) is a separate
-Cargo workspace that uses the published reman crates.
+```sh
+cargo install reman-cli --version 1.3.0 --locked
+make install
+scripts/install-workers.sh
+```
 
-Development requires Rust with nightly rustfmt, cargo-nextest, Node 24 with pnpm, the .NET 10 SDK, and
-[reman](https://github.com/ayecue/reman) 1.3 (`cargo install reman-cli --version 1.3.0 --locked`).
+`make install` installs workspace dependencies, Chromium and .NET tools. Reinstall the workers after editing [apps/reman-worker](apps/reman-worker/), which uses its own Cargo workspace.
 
 ## Checks
 
-The [Makefile](Makefile) runs them:
+| Command              | Scope                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| `make generate`      | Regenerate checked-in test bindings after changing schemas, protocols or generators. |
+| `make format`        | Apply rustfmt, ESLint, Prettier and CSharpier.                                       |
+| `make lint`          | Check formatting, Clippy, definition histories and release metadata.                 |
+| `make test`          | Run workspace tests, TypeScript type checks and [integration tests](tests/).         |
+| `make test-packages` | Build and use packed Cargo, npm and NuGet artifacts from a clean checkout.           |
+| `make lint-op`       | Check naming, layout and comments using the adjacent `../op-lint` checkout.          |
 
-```sh
-make install                # pnpm packages, Playwright's Chromium, .NET tools and packages
-scripts/install-workers.sh  # reman's workers, and the reman worker of this checkout; again after changing it
-make lint                   # clippy, nightly rustfmt (both Cargo workspaces), ESLint, Prettier, CSharpier,
-                            # the history checks, and `reman check`
-make test                   # nextest (both Cargo workspaces), TypeScript typecheck and Vitest, dotnet test
-make generate               # rewrites the generated files the generator tests check
-make lint-op                # op-lint, locally, from a checkout next to this repository
-make test-npm               # packs @typeport/cli and builds a TypeScript project with it (also test-nuget, test-cargo)
-make test-packages          # builds TypeScript, C# and Rust projects from the packed packages alone
-```
+Keep unit tests with the package. Cover the normal result and relevant limits, failures and cleanup. Put shared inputs and compatibility tests in [tests](tests/). Put performance measurements in [bench](bench/).
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the same checks on Linux, macOS and Windows.
+Unset `UPDATE_RS`, `UPDATE_TS`, `UPDATE_CS` and `UPDATE_GREYSCRIPT` to check generated files. Any value, including `0`, enables regeneration for that language.
 
-## Change files
-
-A pull request that changes a package must include a change file for CI's "Release check":
-
-```sh
-reman change rs/typedef-core:minor -m "What changed, for the users of the package."
-```
-
-Release preparation updates each package's `CHANGELOG.md` from the change files. See [.changes/](.changes/README.md)
-and [docs/releasing.md](docs/releasing.md).
+Add a [change file](.changes/README.md) for package changes. Review generated diffs and run `make lint test` before submitting. See [CI](.github/workflows/ci.yml) for platform-specific checks.

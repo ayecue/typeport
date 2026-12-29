@@ -45,7 +45,15 @@ public sealed class TermbaseWriter
     public void WriteU64(ulong value)
     {
         WriteSeparator();
-        values.Append(value.ToString(CultureInfo.InvariantCulture));
+        Span<char> chars = stackalloc char[24];
+        if (value.TryFormat(chars, out var written, default, CultureInfo.InvariantCulture))
+        {
+            values.Append(chars.Slice(0, written));
+        }
+        else
+        {
+            values.Append(value.ToString(CultureInfo.InvariantCulture));
+        }
     }
 
     public void WriteI8(sbyte value) => WriteI64(value);
@@ -57,7 +65,15 @@ public sealed class TermbaseWriter
     public void WriteI64(long value)
     {
         WriteSeparator();
-        values.Append(value.ToString(CultureInfo.InvariantCulture));
+        Span<char> chars = stackalloc char[24];
+        if (value.TryFormat(chars, out var written, default, CultureInfo.InvariantCulture))
+        {
+            values.Append(chars.Slice(0, written));
+        }
+        else
+        {
+            values.Append(value.ToString(CultureInfo.InvariantCulture));
+        }
     }
 
     public void WriteF64(double value)
@@ -67,7 +83,7 @@ public sealed class TermbaseWriter
             throw new ArgumentException("a number isn't finite", nameof(value));
         }
         WriteSeparator();
-        values.Append(FloatText.Write(value));
+        FloatText.Write(value, values);
     }
 
     public void WriteLength(int length)

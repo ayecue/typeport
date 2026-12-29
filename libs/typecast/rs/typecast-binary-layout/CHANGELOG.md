@@ -1,5 +1,11 @@
 # typecast-binary-layout
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- `BinaryLayout::at_revision` accepts revision 1. Field plans pack flags and small bounded integers together. The number of variants or members available at the selected minor determines the tag width.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

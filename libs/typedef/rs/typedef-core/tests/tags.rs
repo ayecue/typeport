@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
 
 use typedef_core::{AsValueRef, Bytes, FieldMetadata, Fixed64, Metadata, Tag, TagValue, ValueRef};
-
-use crate::support::declarations::LineLimits;
-use crate::support::{HIDDEN, RANGE};
+use typedef_test_support::fixtures::declarations::LineLimits;
+use typedef_test_support::fixtures::{HIDDEN, RANGE};
 
 #[test]
 fn should_find_a_tag_by_name() {

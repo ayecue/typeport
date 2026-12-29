@@ -1,5 +1,11 @@
 # typecast-termbase
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- The writer formats numbers directly into the output buffer to reduce temporary string allocations.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

@@ -3,9 +3,11 @@
 
 [assembly: global::Typeport.Typedef.Core.GeneratedCode_0_1]
 [assembly: global::Typeport.Typecast.Binary.GeneratedCode_0_1]
-[assembly: global::Typeport.Duplex.GeneratedCode_0_1]
+[assembly: global::Typeport.Duplex.GeneratedCode_1_0]
 
-namespace Typeport.Duplex.TestSupport.Sensor;
+[assembly: global::Typeport.Duplex.GeneratedProviderCode_1_0]
+
+namespace Typeport.Duplex.TestSupport.Sensor.Provider;
 
 
 public sealed class Position
@@ -31,12 +33,14 @@ public static class PositionCodec
 {
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Position value)
     {
+        writer.Reserve(8);
         writer.WriteF32(value.Across);
         writer.WriteF32(value.Down);
     }
 
     public static Position Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
+        reader.EnsureUnread(8);
         float fieldAcross = reader.ReadF32();
         float fieldDown = reader.ReadF32();
         return new Position(fieldAcross, fieldDown);
@@ -96,7 +100,7 @@ public static class ShapeCodec
 
     public static Shape Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var index = reader.ReadU32();
+        var index = (uint)reader.ReadU8();
         switch (index)
         {
             case 0: return PointCodec.Read(reader);
@@ -110,7 +114,7 @@ public static class ShapeCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Shape.Point value)
         {
-            writer.WriteU32(0);
+            writer.WriteU8((byte)(0u));
         }
 
         public static Shape.Point Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
@@ -123,7 +127,7 @@ public static class ShapeCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Shape.Circle value)
         {
-            writer.WriteU32(1);
+            writer.WriteU8((byte)(1u));
             writer.WriteF64(value.Value);
         }
 
@@ -138,7 +142,7 @@ public static class ShapeCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Shape.Box value)
         {
-            writer.WriteU32(2);
+            writer.WriteU8((byte)(2u));
             writer.WriteU32(value.Width);
             writer.WriteU32(value.Height);
         }
@@ -167,16 +171,18 @@ public static class UnitCodec
 
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Unit value)
     {
-        writer.WriteU32((uint)value);
+        uint ordinal = value switch { Unit.Celsius => 0u, Unit.Kelvin => 1u, _ => throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange) };
+        writer.WriteU8((byte)(ordinal));
     }
 
     public static Unit Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (uint)reader.ReadU8();
+        switch (ordinal)
         {
-            case 1: case 7: return (Unit)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `Unit`");
+            case 0u: return Unit.Celsius;
+            case 1u: return Unit.Kelvin;
+            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `Unit`");
         }
     }
 }
@@ -196,17 +202,17 @@ public static class KindCodec
 
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Kind value)
     {
-        writer.WriteU32((uint)value);
+        writer.WriteU8((byte)((uint)value));
     }
 
     public static Kind Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (uint)reader.ReadU8();
+        if (ordinal >= 2u)
         {
-            case 0: case 1: return (Kind)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `Kind`");
+            throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `Kind`");
         }
+        return (Kind)ordinal;
     }
 }
 
@@ -218,13 +224,9 @@ public sealed class Reading : global::Typeport.Duplex.Message
         since: 0,
         sender: global::Typeport.Duplex.Role.Client,
         limit: 65536,
-        hasResponse: false,
-        hasStream: false,
-        write: (message, writer) => ReadingCodec.Write(writer, (Reading)message),
-        read: reader => ReadingCodec.Read(reader),
+        exchange: null,
         tags: new global::Typeport.Typedef.Core.Tags.Tag[] { new global::Typeport.Typedef.Core.Tags.Tag("origin", "probe"), new global::Typeport.Typedef.Core.Tags.Tag("number", 34u) },
-        fields: new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("value", typeof(double), new global::Typeport.Typedef.Core.Tags.Tag[] { new global::Typeport.Typedef.Core.Tags.Tag("alias", "value"), new global::Typeport.Typedef.Core.Tags.Tag("alias", "measurement"), new global::Typeport.Typedef.Core.Tags.Tag("weight", 0.5) }, instance => ((Reading)instance).Value), new global::Typeport.Typedef.Core.Tags.FieldType("station", typeof(uint), new global::Typeport.Typedef.Core.Tags.Tag[] { new global::Typeport.Typedef.Core.Tags.Tag("recipient"), new global::Typeport.Typedef.Core.Tags.Tag("offset", -3L) }, instance => ((Reading)instance).Station), new global::Typeport.Typedef.Core.Tags.FieldType("labels", typeof(global::System.Collections.Generic.IReadOnlyList<string>), new global::Typeport.Typedef.Core.Tags.Tag[] { new global::Typeport.Typedef.Core.Tags.Tag("sorted", true) }, instance => ((Reading)instance).Labels), new global::Typeport.Typedef.Core.Tags.FieldType("position", typeof(Position), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Reading)instance).Position), new global::Typeport.Typedef.Core.Tags.FieldType("shape", typeof(Shape), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Reading)instance).Shape), new global::Typeport.Typedef.Core.Tags.FieldType("unit", typeof(Unit), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Reading)instance).Unit), new global::Typeport.Typedef.Core.Tags.FieldType("note", typeof(string), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Reading)instance).Note) },
-        create: values => new Reading((double)values[0]!, (uint)values[1]!, (global::System.Collections.Generic.IReadOnlyList<string>)values[2]!, (Position)values[3]!, (Shape)values[4]!, (Unit)values[5]!, (string?)values[6]));
+        fields: new global::Typeport.Duplex.MessageField[] { global::Typeport.Duplex.MessageField.Create<double>("value", new global::Typeport.Typedef.Core.Tags.Tag[] { new global::Typeport.Typedef.Core.Tags.Tag("alias", "value"), new global::Typeport.Typedef.Core.Tags.Tag("alias", "measurement"), new global::Typeport.Typedef.Core.Tags.Tag("weight", 0.5) }), global::Typeport.Duplex.MessageField.Create<uint>("station", new global::Typeport.Typedef.Core.Tags.Tag[] { new global::Typeport.Typedef.Core.Tags.Tag("recipient"), new global::Typeport.Typedef.Core.Tags.Tag("offset", -3L) }), global::Typeport.Duplex.MessageField.Create<global::System.Collections.Generic.IReadOnlyList<string>>("labels", new global::Typeport.Typedef.Core.Tags.Tag[] { new global::Typeport.Typedef.Core.Tags.Tag("sorted", true) }), global::Typeport.Duplex.MessageField.Create<Position>("position", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()), global::Typeport.Duplex.MessageField.Create<Shape>("shape", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()), global::Typeport.Duplex.MessageField.Create<Unit>("unit", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()), global::Typeport.Duplex.MessageField.Create<string?>("note", global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>()) });
 
     public Reading(double value, uint station, global::System.Collections.Generic.IReadOnlyList<string> labels, Position position, Shape shape, Unit unit, string? note = default)
     {
@@ -256,10 +258,26 @@ public sealed class Reading : global::Typeport.Duplex.Message
 
 public static class ReadingCodec
 {
+    internal static global::Typeport.Duplex.MessageOperations CreateOperations(global::Typeport.Duplex.MessageType type) => new global::Typeport.Duplex.MessageOperations<Reading>(
+        type,
+        Write,
+        Read,
+        values => new Reading((double)values[0]!, (uint)values[1]!, (global::System.Collections.Generic.IReadOnlyList<string>)values[2]!, (Position)values[3]!, (Shape)values[4]!, (Unit)values[5]!, (string?)values[6]),
+        null,
+        message => message.Value,
+        message => message.Station,
+        message => message.Labels,
+        message => message.Position,
+        message => message.Shape,
+        message => message.Unit,
+        message => message.Note);
+
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Reading value)
     {
         writer.WriteByte((byte)((value.Note != null ? 1 : 0)));
+        writer.Reserve(9);
         writer.WriteF64(value.Value);
+        UnitCodec.Write(writer, value.Unit);
         writer.WriteU32(value.Station);
         var items0 = value.Labels;
         writer.WriteLength(items0.Count);
@@ -269,7 +287,6 @@ public static class ReadingCodec
         }
         PositionCodec.Write(writer, value.Position);
         ShapeCodec.Write(writer, value.Shape);
-        UnitCodec.Write(writer, value.Unit);
         if (value.Note != null)
         {
             writer.WriteString(value.Note!);
@@ -279,10 +296,12 @@ public static class ReadingCodec
     public static Reading Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
         var flags0 = reader.ReadFlags(1);
+        reader.EnsureUnread(9);
         double fieldValue = reader.ReadF64();
+        Unit fieldUnit = UnitCodec.Read(reader);
         uint fieldStation = reader.ReadU32();
-        var value1 = new global::System.Collections.Generic.List<string>();
         var count2 = reader.ReadLength();
+        var value1 = new global::System.Collections.Generic.List<string>(global::System.Math.Min(count2, reader.UnreadLength));
         for (var index3 = 0; index3 < count2; index3++)
         {
             value1.Add(reader.ReadString());
@@ -290,7 +309,6 @@ public static class ReadingCodec
         global::System.Collections.Generic.IReadOnlyList<string> fieldLabels = value1;
         Position fieldPosition = PositionCodec.Read(reader);
         Shape fieldShape = ShapeCodec.Read(reader);
-        Unit fieldUnit = UnitCodec.Read(reader);
         string? fieldNote = null;
         if ((flags0 & 1) != 0)
         {
@@ -309,13 +327,9 @@ public sealed class Silence : global::Typeport.Duplex.Message
         since: 0,
         sender: global::Typeport.Duplex.Role.Client,
         limit: 65536,
-        hasResponse: false,
-        hasStream: false,
-        write: (message, writer) => SilenceCodec.Write(writer, (Silence)message),
-        read: reader => SilenceCodec.Read(reader),
+        exchange: null,
         tags: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(),
-        fields: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.FieldType>(),
-        create: values => new Silence());
+        fields: new global::Typeport.Duplex.MessageField[] {  });
 
     public Silence()
     {
@@ -326,6 +340,13 @@ public sealed class Silence : global::Typeport.Duplex.Message
 
 public static class SilenceCodec
 {
+    internal static global::Typeport.Duplex.MessageOperations CreateOperations(global::Typeport.Duplex.MessageType type) => new global::Typeport.Duplex.MessageOperations<Silence>(
+        type,
+        Write,
+        Read,
+        values => new Silence(),
+        null);
+
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Silence value)
     {
     }
@@ -344,13 +365,9 @@ public sealed class Calibrate : global::Typeport.Duplex.Message
         since: 0,
         sender: global::Typeport.Duplex.Role.Provider,
         limit: 65536,
-        hasResponse: false,
-        hasStream: false,
-        write: (message, writer) => CalibrateCodec.Write(writer, (Calibrate)message),
-        read: reader => CalibrateCodec.Read(reader),
+        exchange: null,
         tags: new global::Typeport.Typedef.Core.Tags.Tag[] { new global::Typeport.Typedef.Core.Tags.Tag("number", 1000u) },
-        fields: new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("probe", typeof(uint), new global::Typeport.Typedef.Core.Tags.Tag[] { new global::Typeport.Typedef.Core.Tags.Tag("recipient") }, instance => ((Calibrate)instance).Probe) },
-        create: values => new Calibrate((uint)values[0]!));
+        fields: new global::Typeport.Duplex.MessageField[] { global::Typeport.Duplex.MessageField.Create<uint>("probe", new global::Typeport.Typedef.Core.Tags.Tag[] { new global::Typeport.Typedef.Core.Tags.Tag("recipient") }) });
 
     public Calibrate(uint probe)
     {
@@ -364,6 +381,14 @@ public sealed class Calibrate : global::Typeport.Duplex.Message
 
 public static class CalibrateCodec
 {
+    internal static global::Typeport.Duplex.MessageOperations CreateOperations(global::Typeport.Duplex.MessageType type) => new global::Typeport.Duplex.MessageOperations<Calibrate>(
+        type,
+        Write,
+        Read,
+        values => new Calibrate((uint)values[0]!),
+        null,
+        message => message.Probe);
+
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Calibrate value)
     {
         writer.WriteU32(value.Probe);
@@ -382,15 +407,21 @@ public static class Sensor
         channel: "sensor",
         channelId: 2209756795u,
         version: new global::Typeport.Duplex.VersionNumber(1, 0),
-        core: new global::Typeport.Duplex.VersionNumber(1, 0),
-        versions: new[] { new global::Typeport.Duplex.VersionInfo(893621639u, null, false) },
+        core: new global::Typeport.Duplex.VersionNumber(2, 0),
+        versions: new[] { new global::Typeport.Duplex.VersionInfo(1970531119u, null, false) },
         messages: new[] { new[] { Calibrate.MessageType }, new[] { Reading.MessageType, Silence.MessageType } },
         security: null,
+        requiredCapabilities: global::Typeport.Duplex.Capabilities.Persistent,
         flavours: global::System.Array.Empty<global::Typeport.Duplex.Flavour>(),
         tags: new global::Typeport.Typedef.Core.Tags.Tag[] { new global::Typeport.Typedef.Core.Tags.Tag("origin", "lab") });
+
+    public static readonly global::Typeport.Duplex.ProtocolBinding Binding = new global::Typeport.Duplex.ProtocolBinding(
+        Definition,
+        new global::Typeport.Duplex.MessageOperations[] { ReadingCodec.CreateOperations(Reading.MessageType), SilenceCodec.CreateOperations(Silence.MessageType), CalibrateCodec.CreateOperations(Calibrate.MessageType) },
+        new global::Typeport.Duplex.PayloadOperations[] {  });
 }
 
-public abstract class StationRouter : global::Typeport.Duplex.Router
+public class StationRouter : global::Typeport.Duplex.Router
 {
     public virtual void HandleReading(Reading message) { }
 
@@ -408,7 +439,7 @@ public abstract class StationRouter : global::Typeport.Duplex.Router
 
 public sealed class StationChannel : global::Typeport.Duplex.ProviderChannel
 {
-    public StationChannel(global::Typeport.Duplex.Transport transport, StationRouter router, global::Typeport.Duplex.ChannelOptions? options = null) : base(transport, Sensor.Definition, router, options) { }
+    public StationChannel(global::Typeport.Duplex.Transport transport, StationRouter router, global::Typeport.Duplex.ProviderOptions? options = null) : base(transport, Sensor.Binding, router, options) { }
 
     public void Send(Calibrate message) => base.Send(message);
 }

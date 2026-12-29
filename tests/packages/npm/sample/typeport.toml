@@ -1,0 +1,5 @@
+[[target]]
+language = "ts"
+folders = ["schemas/gauge", "schemas/ruler"]
+output = "src/generated"
+codecs = ["binary", "json"]

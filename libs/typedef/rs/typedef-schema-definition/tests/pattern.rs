@@ -25,6 +25,28 @@ fn should_match_text_beyond_ascii() {
 }
 
 #[test]
+fn should_distinguish_unicode_character_classes_and_reject_incomplete_utf8() {
+    for (pattern, accepted, rejected) in [
+        (r"\d+", "1２٣", "²"),
+        (r"(?-u)\d+", "123", "1２٣"),
+        (r"\w+", "é_日本9", "a-b"),
+        (r"\s+", "\u{a0}\u{3000}\u{85}", "\u{200b}"),
+        (r"\p{Cc}+", "\0\u{85}\u{9f}", "\u{a0}"),
+        (r"\x00\t\n\r\x1b", "\0\t\n\r\x1b", "\0\t\n\r"),
+        ("é{2,3}", "éé", "e\u{301}e\u{301}"),
+        ("🦀|[α-ω]", "🦀", "Α"),
+    ] {
+        let table = PatternTable::compile(pattern).unwrap();
+
+        assert!(table.matches(accepted.as_bytes()), "{pattern}");
+        assert!(!table.matches(rejected.as_bytes()), "{pattern}");
+        for invalid in [&[0x85][..], &[0xc3], &[0xf0, 0x9f], &[0xff]] {
+            assert!(!table.matches(invalid), "{pattern} matched {invalid:?}");
+        }
+    }
+}
+
+#[test]
 fn should_match_alternatives_where_one_is_a_prefix_of_another() {
     let table = PatternTable::compile("ab|abcd").unwrap();
 

@@ -10,6 +10,14 @@ pub struct RsOptions {
     pub modules: String,
     /// The path of `duplex_core` in protocol bindings, when the crate renames or re-exports it.
     pub core: Option<String>,
+    /// The crate or re-export used for drivers and runtime errors.
+    pub transport: Option<String>,
+    /// The crate or re-export used for exchanges and handlers.
+    pub channel: Option<String>,
+    /// The crate or re-export used for generated client routers and version checks.
+    pub client: Option<String>,
+    /// The crate or re-export used for provider routers, migrations and version checks.
+    pub provider: Option<String>,
 }
 
 impl Default for RsOptions {
@@ -17,6 +25,10 @@ impl Default for RsOptions {
         Self {
             modules: "super::{snake}".to_owned(),
             core: None,
+            transport: None,
+            channel: None,
+            client: None,
+            provider: None,
         }
     }
 }
@@ -51,8 +63,8 @@ impl RsOptions {
         Ok(ImportModuleTable::new(modules))
     }
 
-    pub(crate) fn parse_core(&self) -> Result<Option<Path>, GenerationError> {
-        self.core.as_deref().map(Self::parse_path).transpose()
+    pub(crate) fn parse_runtime(path: Option<&str>) -> Result<Option<Path>, GenerationError> {
+        path.map(Self::parse_path).transpose()
     }
 
     pub(crate) fn parse_path(path: &str) -> Result<Path, GenerationError> {

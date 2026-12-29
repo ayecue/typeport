@@ -1,6 +1,6 @@
 {
   "name": "@typeport/cli",
-  "version": "0.6.1",
+  "version": "1.0.0",
   "description": "The typeport command: records the versions of schema and protocol folders and generates Rust, TypeScript and C# code from them",
   "license": "MIT",
   "repository": {
@@ -16,6 +16,9 @@
   ],
   "engines": {
     "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
   },
   "optionalDependencies": {
     "@typeport/cli-darwin-arm64": "workspace:*",

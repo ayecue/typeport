@@ -1,3 +1,4 @@
+import { ValueKind } from '../src/tags/metadata.js';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -11,7 +12,7 @@ import {
   SettingsOverlay,
   Signal,
   Tool
-} from './declarations.generated.js';
+} from '@typeport/typedef-test-support/declarations';
 
 describe('generated declarations', () => {
   it('should describe types and fields with their doc comments and value types', () => {
@@ -23,12 +24,12 @@ describe('generated declarations', () => {
       'Options a tool reads at startup.',
       'Message severity.',
       'Name shown to users.',
-      { kind: 'string' }
+      { kind: ValueKind.String }
     ]);
-    expect(settingsType?.kind === 'struct' && settingsType.resolve()).toBe(Settings);
-    expect(levelsType?.kind === 'record' && levelsType.key.kind === 'enumeration' && levelsType.key.resolve()).toBe(
-      Level
-    );
+    expect(settingsType?.kind === ValueKind.Struct && settingsType.resolve()).toBe(Settings);
+    expect(
+      levelsType?.kind === ValueKind.Record && levelsType.key.kind === ValueKind.Enumeration && levelsType.key.resolve()
+    ).toBe(Level);
   });
 
   it('should give a struct tag value as an object of its fields', () => {

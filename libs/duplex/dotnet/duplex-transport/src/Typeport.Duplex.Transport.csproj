@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unity's Mono requires netstandard2.1; Unity projects compile these sources directly. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <RootNamespace>Typeport.Duplex</RootNamespace>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Description>Transport scheduling, framing, routing and flow control for Typeport Duplex.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Typeport.Duplex.Bench" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Transport.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Channel.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Client.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Provider.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.Security.Tests" />
+    <InternalsVisibleTo Include="Typeport.Duplex.TestSupport" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-core/src/Typeport.Duplex.Core.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-strategy/src/Typeport.Duplex.Strategy.csproj" />
+    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-strategy-batch/src/Typeport.Duplex.Strategy.Batch.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typecast/dotnet/typecast-binary/src/Typeport.Typecast.Binary.csproj" />
+    <ProjectReference Include="$(Typeport)libs/typedef/dotnet/typedef-core/src/Typeport.Typedef.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+</Project>

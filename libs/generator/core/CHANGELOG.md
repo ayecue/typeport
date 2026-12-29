@@ -1,5 +1,11 @@
 # typeport-generator-core
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- Set `migrations` to `"automatic"` for conversions based on schema history, `"manual"` for conversion hooks or `"types"` for older bindings alone. Use `migration_pairs` to select the majors to convert between.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes
@@ -97,11 +103,9 @@
 
 ## 0.1.1 · 2026-12-12
 
-`SchemaModule::minor` is the minor of the schema's version, which the folder level sets from the history
-(`SchemaModule::with_minor`); it is 0 for a schema without history.
+`SchemaModule::minor` is the minor of the schema's version, which the folder level sets from the history (`SchemaModule::with_minor`); it is 0 for a schema without history.
 
-`DefinitionGenerator::generate_target_files` returns the files a target writes once, beside the modules of its folders;
-its default implementation returns none.
+`DefinitionGenerator::generate_target_files` returns the files a target writes once, beside the modules of its folders; its default implementation returns none.
 
 ## 0.1.0 · 2026-12-12
 

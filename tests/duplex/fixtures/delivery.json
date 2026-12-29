@@ -1,0 +1,45 @@
+[
+  {
+    "submissions": [
+      [1, 1],
+      [2, 2],
+      [1, 3]
+    ],
+    "prompt": 4,
+    "expected": [4]
+  },
+  {
+    "submissions": [[3, 5]],
+    "flush": true,
+    "afterFlush": [
+      [1, 6],
+      [3, 7]
+    ],
+    "expected": [6, 2, 7]
+  },
+  {
+    "submissions": [
+      [4294967295, 8],
+      [0, 9]
+    ],
+    "flush": true,
+    "afterFlush": [
+      [1, 10],
+      [0, 11]
+    ],
+    "expected": [8, 11]
+  },
+  {
+    "submissions": [
+      [2, 12],
+      [1, 13]
+    ],
+    "prompt": 14,
+    "expected": [14]
+  },
+  {
+    "submissions": [],
+    "flush": true,
+    "expected": [13, 12]
+  }
+]

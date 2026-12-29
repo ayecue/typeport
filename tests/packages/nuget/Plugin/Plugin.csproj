@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Typeport.Tools" Version="$(TypeportVersion)" PrivateAssets="all" />
+    <PackageReference Include="Typeport.Duplex.Client.Sources" Version="$(TypeportVersion)" />
+    <PackageReference Include="Typeport.Duplex.Provider.Sources" Version="$(TypeportVersion)" />
+    <PackageReference
+      Include="Typeport.Duplex.Client.Driver.Stream.Sources"
+      Version="$(TypeportVersion)"
+    />
+    <PackageReference
+      Include="Typeport.Duplex.Provider.Driver.Stream.Sources"
+      Version="$(TypeportVersion)"
+    />
+    <PackageReference Include="Typeport.Duplex.Security.Sources" Version="$(TypeportVersion)" />
+    <PackageReference
+      Include="Typeport.Duplex.Metrics.Transport.Sources"
+      Version="$(TypeportVersion)"
+    />
+    <PackageReference
+      Include="Typeport.Duplex.Metrics.Channel.Sources"
+      Version="$(TypeportVersion)"
+    />
+    <PackageReference Include="Typeport.Duplex.EventLog.Sources" Version="$(TypeportVersion)" />
+    <PackageReference
+      Include="Typeport.Duplex.OpenTelemetry.Sources"
+      Version="$(TypeportVersion)"
+    />
+    <PackageReference
+      Include="Typeport.Duplex.Client.Strategy.Snapshot.Sources"
+      Version="$(TypeportVersion)"
+    />
+    <PackageReference
+      Include="Typeport.Duplex.Provider.Strategy.Snapshot.Sources"
+      Version="$(TypeportVersion)"
+    />
+    <PackageReference Include="Typeport.Typecast.Json.Sources" Version="$(TypeportVersion)" />
+    <PackageReference Include="Typeport.Typecast.Termbase.Sources" Version="$(TypeportVersion)" />
+    <Compile Include="../Sample/RoundTrip.cs" />
+    <TypeportSchema
+      Include="schemas/gauge;schemas/ruler"
+      Codecs="binary;json"
+      Namespace="Sample.Generated"
+    />
+    <TypeportSchema Include="schemas/minors" Codecs="termbase" Namespace="Plugin.Minors" />
+    <TypeportProtocol
+      Include="protocols/calculator"
+      Role="client"
+      Major="1"
+      Namespace="Plugin.Calculator"
+    />
+    <TypeportProtocol
+      Include="protocols/calculator"
+      Role="provider"
+      Major="1"
+      Namespace="Plugin.Calculator"
+    />
+    <TypeportProtocol Include="protocols/tracking" Role="client" Namespace="Plugin.Tracking" />
+    <TypeportProtocol Include="protocols/tracking" Role="provider" Namespace="Plugin.Tracking" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,33 @@
+[package]
+name = "duplex-client-driver-stream"
+description = "Connect or adopt a Tokio byte stream for Duplex clients"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[features]
+security = ["duplex-transport-stream/security"]
+stdio = ["duplex-transport-stream/stdio"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+duplex-core.workspace = true
+duplex-transport-stream = { workspace = true, features = ["tcp"] }
+tokio = { workspace = true, features = ["net", "io-util"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+duplex-channel.workspace = true
+duplex-client.workspace = true
+duplex-test-support = { workspace = true, features = ["tokio"] }
+
+[[example]]
+name = "tcp-user"
+required-features = ["security"]
+
+[lints]
+workspace = true
+
+[dependencies]
+duplex-transport.workspace = true

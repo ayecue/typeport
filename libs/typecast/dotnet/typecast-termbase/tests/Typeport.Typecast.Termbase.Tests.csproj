@@ -15,10 +15,15 @@
 
   <ItemGroup>
     <ProjectReference Include="../src/Typeport.Typecast.Termbase.csproj" />
+    <ProjectReference Include="../../typecast-test-support/src/Typeport.Typecast.TestSupport.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+    <Content
+      Include="$(Typeport)tests/typecast/termbase/*"
+      LinkBase="Fixtures"
+      CopyToOutputDirectory="PreserveNewest"
+    />
   </ItemGroup>
 
   <ItemGroup>

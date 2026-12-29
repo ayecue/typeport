@@ -1,29 +1,20 @@
 use std::path::Path;
 
 use typedef_schema::{Schema, SchemaLibrary};
-use typedef_test_support::{DECLARATION_RENAMES, GeneratedFixture};
+use typedef_test_support::DECLARATION_RENAMES;
 use typeport_generator_core::{CodecSet, DefinitionGenerator, ModuleName, SchemaModule};
 use typeport_generator_rs::{RsGenerator, RsOptions};
 
-fn create_fixture(name: &str) -> GeneratedFixture {
-    GeneratedFixture::with_path(
-        name,
-        Path::new(env!("TYPECAST")).join(format!(
-            "rs/typecast-json/tests/support/{name}.generated.rs"
-        )),
-        "UPDATE_RS",
-        "typecast-json-rs",
-    )
-}
+use crate::support::Support;
 
 #[test]
 fn should_generate_the_json_codec_of_the_fixture() {
-    let fixture = create_fixture("declarations");
+    let fixture = Support::create_fixture("declarations");
     let schema = fixture.read_schema(DECLARATION_RENAMES);
     let module = SchemaModule::from_schema(
         ModuleName::new("declarations"),
         &schema,
-        "libs/typedef/fixtures/declarations.schema",
+        "tests/typedef/fixtures/declarations.schema",
     )
     .with_codecs(CodecSet::new(["json"]));
     let files = RsGenerator
@@ -35,12 +26,12 @@ fn should_generate_the_json_codec_of_the_fixture() {
 
 #[test]
 fn should_generate_the_codecs_of_types_named_like_prelude_and_runtime_items() {
-    let fixture = create_fixture("collision");
+    let fixture = Support::create_fixture("collision");
     let schema = Schema::parse(&fixture.read_source()).unwrap();
     let module = SchemaModule::from_schema(
         ModuleName::new("collision"),
         &schema,
-        "libs/typedef/fixtures/collision.schema",
+        "tests/typedef/fixtures/collision.schema",
     )
     .with_codecs(CodecSet::new(["binary", "json"]));
     let files = RsGenerator
@@ -52,7 +43,7 @@ fn should_generate_the_codecs_of_types_named_like_prelude_and_runtime_items() {
 
 #[test]
 fn should_generate_the_json_codec_with_minor_fills() {
-    let folder = Path::new(env!("TYPEDEF")).join("fixtures/fill");
+    let folder = Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures/fill");
     let history = SchemaLibrary::new([folder.parent().expect("a fixture root").to_owned()])
         .load::<Schema>(&folder)
         .expect("the fill fixture loads");
@@ -69,12 +60,12 @@ fn should_generate_the_json_codec_with_minor_fills() {
         .generate_schema(&module, &RsOptions::default())
         .unwrap();
 
-    create_fixture("fill").assert_up_to_date(&files[0].text);
+    Support::create_fixture("fill").assert_up_to_date(&files[0].text);
 }
 
 #[test]
 fn should_generate_the_codecs_of_the_schemas_that_import_another() {
-    let fixtures = Path::new(env!("TYPEDEF")).join("fixtures");
+    let fixtures = Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures");
     let mut library = SchemaLibrary::new([fixtures.clone()]);
     let (both, json): (&[&str], &[&str]) = (&["binary", "json"], &["json"]);
     let targets = [
@@ -107,6 +98,6 @@ fn should_generate_the_codecs_of_the_schemas_that_import_another() {
             .generate_schema(&module, &RsOptions::default())
             .unwrap();
 
-        create_fixture(name).assert_up_to_date(&files[0].text);
+        Support::create_fixture(name).assert_up_to_date(&files[0].text);
     }
 }

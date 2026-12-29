@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
-using Typeport.Duplex.TestSupport.Calculator;
+using Typeport.Duplex.Integration;
+using Typeport.Duplex.Internal.Frames;
+using Typeport.Duplex.TestSupport.Calculator.Provider;
 using Typeport.Duplex.TestSupport.Layouts;
 using Typeport.Typecast.Binary.Read;
 using Typeport.Typecast.Binary.Write;
@@ -12,6 +14,16 @@ namespace Typeport.Duplex.TestSupport;
 
 internal static class FixtureSetup
 {
+    internal static ProtocolBinding CopyBinding(
+        ProtocolDefinition definition,
+        ProtocolBinding source
+    ) =>
+        new(
+            definition,
+            definition.Messages.SelectMany(row => row).Select(source.GetMessage),
+            definition.GetPayloads().Select(source.GetPayload)
+        );
+
     internal const string NotificationBatch = "notificationBatch";
     internal const string AliasedBatch = "aliasedBatch";
     internal const string DefaultsOfMinor0 = "defaultsOfMinor0";
@@ -29,7 +41,7 @@ internal static class FixtureSetup
     ];
 
     internal static readonly Dictionary<string, string> Fixtures = JsonNode
-        .Parse(File.ReadAllText(Path.Combine(Scenario.Duplex, "fixtures", "binary.json")))!
+        .Parse(File.ReadAllText(Path.Combine(Scenario.Fixtures, "binary.json")))!
         .AsObject()
         .ToDictionary(entry => entry.Key, entry => (string)entry.Value!);
 
@@ -175,9 +187,11 @@ internal static class FixtureSetup
             note
         );
 
-    internal static byte[] CreateOpenBatch() =>
+    internal static byte[] CreateOpenBatch() => CreateOpenBatch(Calculation.Definition);
+
+    internal static byte[] CreateOpenBatch(ProtocolDefinition protocol, ushort? minor = null) =>
         TestFrames.Encode(
-            Calculation.Definition.ChannelId,
+            protocol.ChannelId,
             Role.Client,
             0,
             (_, encoder) =>
@@ -185,10 +199,13 @@ internal static class FixtureSetup
                     new Control(FrameKind.Open)
                     {
                         Id = 7,
-                        Core = new VersionNumber(1, 0),
-                        Protocol = Calculation.Definition.Version,
-                        Fingerprint = Calculation
-                            .Definition.GetVersion(Calculation.Definition.Version.Minor)!
+                        Core = protocol.Core,
+                        Protocol = new VersionNumber(
+                            protocol.Version.Major,
+                            minor ?? protocol.Version.Minor
+                        ),
+                        Fingerprint = protocol
+                            .GetVersion(minor ?? protocol.Version.Minor)!
                             .Fingerprint,
                     }
                 )

@@ -1,0 +1,10 @@
+{
+  "extends": "presets/tsconfig.base.json",
+  "compilerOptions": {
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "customConditions": ["source", "node"],
+    "types": ["node"]
+  },
+  "include": ["*/ts/*.spec.ts"]
+}

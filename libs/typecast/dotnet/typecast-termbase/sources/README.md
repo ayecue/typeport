@@ -1,8 +1,5 @@
 # Typeport.Typecast.Termbase.Sources
 
-The C# sources of [Typeport.Typecast.Termbase](https://www.nuget.org/packages/Typeport.Typecast.Termbase) as content
-files with the build action `Compile`, and no assembly: they compile into the project that references the package, for
-projects that ship one assembly, such as Unity plugins. The package depends on the source packages of the libraries
-Typeport.Typecast.Termbase references. The referencing project sets `LangVersion` to `latest`.
+Compile the [Termbase codec](https://www.nuget.org/packages/Typeport.Typecast.Termbase) into your assembly. Set `LangVersion` to `latest`. NuGet also includes the binary codec sources that Termbase uses.
 
-[Source packages](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages) describes their use.
+[Source package setup](https://github.com/ayecue/typeport/blob/main/docs/releasing.md#source-packages)

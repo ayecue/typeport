@@ -39,7 +39,7 @@ impl<'s> SchemaAdditionRecorder<'s> {
 
         // A new type includes its children. Only additions to existing types
         // need individual IDs, so a complete initial model needs no index.
-        let items = LazyCell::new(|| SchemaItems::new(self.schema));
+        let items = LazyCell::new(|| SchemaItemIndex::new(self.schema));
 
         for entry in entries {
             let reason = match entry.kind {
@@ -53,18 +53,21 @@ impl<'s> SchemaAdditionRecorder<'s> {
                 .path
                 .rsplit_once('.')
                 .ok_or_else(create_missing_item_error)?;
+
             if new_types.contains(parent) {
                 continue;
             }
 
             match entry.kind {
                 EntryKind::FIELD => {
-                    let parent = SchemaItems::split_parent(parent);
+                    let parent = SchemaItemIndex::split_parent(parent);
+
                     if let (owner, Some(variant)) = parent
                         && (new_types.contains(owner) || new_variants.contains(&(owner, variant)))
                     {
                         continue;
                     }
+
                     let field = items
                         .fields
                         .get(&(parent, name))
@@ -162,13 +165,13 @@ type FieldParent<'s> = (&'s str, Option<&'s str>);
 
 /// Borrow the path components so lookup never has to format a path.
 #[derive(Default)]
-struct SchemaItems<'s> {
+struct SchemaItemIndex<'s> {
     fields: HashMap<(FieldParent<'s>, &'s str), FieldId>,
     variants: HashMap<(&'s str, &'s str), VariantId>,
     members: HashMap<(&'s str, &'s str), MemberId>,
 }
 
-impl<'s> SchemaItems<'s> {
+impl<'s> SchemaItemIndex<'s> {
     fn split_parent(parent: &str) -> FieldParent<'_> {
         match parent.rsplit_once('.') {
             Some((prefix, name)) => (prefix, Some(name)),
@@ -178,11 +181,14 @@ impl<'s> SchemaItems<'s> {
 
     fn new(schema: &'s Schema) -> Self {
         let mut items = Self::default();
+
         for declaration in schema.types() {
             let owner = declaration.name.as_str();
+
             match &declaration.kind {
                 TypeKind::Struct { fields, .. } => {
                     let parent = Self::split_parent(owner);
+
                     for field in fields {
                         items
                             .fields
@@ -193,6 +199,7 @@ impl<'s> SchemaItems<'s> {
                 TypeKind::Union(variants) => {
                     for variant in variants {
                         let name = variant.name.as_str();
+
                         items.variants.entry((owner, name)).or_insert(variant.id);
                         if let Payload::Fields(fields) = &variant.payload {
                             for field in fields {
@@ -214,6 +221,7 @@ impl<'s> SchemaItems<'s> {
                 }
             }
         }
+
         items
     }
 }

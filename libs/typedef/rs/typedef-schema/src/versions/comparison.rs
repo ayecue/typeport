@@ -148,27 +148,71 @@ impl<'a> TypeComparison<'a> {
         subject: &str,
     ) -> Result<(), DefinitionError> {
         match (old, new) {
-            (TypeRef::Bool, TypeRef::Bool)
-            | (TypeRef::Char, TypeRef::Char)
-            | (TypeRef::Bytes(_), TypeRef::Bytes(_)) => Ok(()),
-            (TypeRef::String(old, _), TypeRef::String(new, _)) if old == new => Ok(()),
-            (TypeRef::Number(old, _), TypeRef::Number(new, _)) if old == new => Ok(()),
-            (TypeRef::List(old, _), TypeRef::List(new, _))
-            | (TypeRef::Nullable(old), TypeRef::Nullable(new)) => {
+            (TypeRef::Bool, TypeRef::Bool) | (TypeRef::Char, TypeRef::Char) => Ok(()),
+            (TypeRef::Bytes(old_len), TypeRef::Bytes(new_len)) => {
+                if old_len != new_len {
+                    return Err(DefinitionError::new(
+                        span,
+                        format!("changes the length requirement of {subject}"),
+                    ));
+                }
+
+                Ok(())
+            }
+            (TypeRef::String(old, old_req), TypeRef::String(new, new_req)) if old == new => {
+                if old_req != new_req {
+                    return Err(DefinitionError::new(
+                        span,
+                        format!("changes the requirements of {subject}"),
+                    ));
+                }
+
+                Ok(())
+            }
+            (TypeRef::Number(old, old_bounds), TypeRef::Number(new, new_bounds)) if old == new => {
+                if crate::Schema::resolve_bounds(*old, old_bounds).ok()
+                    != crate::Schema::resolve_bounds(*new, new_bounds).ok()
+                {
+                    return Err(DefinitionError::new(
+                        span,
+                        format!("changes the range requirement of {subject}"),
+                    ));
+                }
+
+                Ok(())
+            }
+            (TypeRef::List(old, old_len), TypeRef::List(new, new_len)) => {
+                if old_len != new_len {
+                    return Err(DefinitionError::new(
+                        span,
+                        format!("changes the length requirement of {subject}"),
+                    ));
+                }
+
+                self.compare_types(old, new, mode, span, subject)
+            }
+            (TypeRef::Nullable(old), TypeRef::Nullable(new)) => {
                 self.compare_types(old, new, mode, span, subject)
             }
             (
                 TypeRef::Record {
                     key: old_key,
                     value: old,
-                    ..
+                    length: old_len,
                 },
                 TypeRef::Record {
                     key: new_key,
                     value: new,
-                    ..
+                    length: new_len,
                 },
             ) => {
+                if old_len != new_len {
+                    return Err(DefinitionError::new(
+                        span,
+                        format!("changes the length requirement of {subject}"),
+                    ));
+                }
+
                 self.compare_types(old_key, new_key, mode, span, subject)?;
 
                 self.compare_types(old, new, mode, span, subject)
@@ -472,9 +516,11 @@ impl<'a> TypeComparison<'a> {
 
     fn declaration_indices(schema: &Schema) -> HashMap<&str, usize> {
         let mut indices = HashMap::with_capacity(schema.types().len());
+
         for (index, declaration) in schema.types().iter().enumerate() {
             indices.entry(declaration.name.as_str()).or_insert(index);
         }
+
         indices
     }
 }

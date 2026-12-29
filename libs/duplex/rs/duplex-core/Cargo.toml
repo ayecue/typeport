@@ -1,6 +1,6 @@
 [package]
 name = "duplex-core"
-description = "Typed messages between the client and the provider of a protocol over any transport, in batches of binary frames, with an open/close handshake and health checks"
+description = "Duplex protocol descriptors, requirements and wire values"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,52 +13,11 @@ autotests = false
 doctest = false
 
 [dependencies]
-duplex-scheduler.workspace = true
-thiserror.workspace = true
-typecast-binary.workspace = true
 typecast-core.workspace = true
 typedef-core.workspace = true
-futures-channel = { workspace = true, features = ["std"] }
-futures-core.workspace = true
-rustc-hash.workspace = true
-slotmap.workspace = true
-x25519-dalek = { workspace = true, optional = true }
-ed25519-dalek = { workspace = true, optional = true }
-sha2 = { workspace = true, optional = true }
-hmac = { workspace = true, optional = true }
-getrandom = { workspace = true, optional = true }
-typecast-stream.workspace = true
-
-[target.'cfg(not(target_family = "wasm"))'.dependencies]
-ring = { workspace = true, optional = true }
-
-[target.'cfg(target_family = "wasm")'.dependencies]
-chacha20poly1305 = { workspace = true, optional = true }
-
-[features]
-security = ["dep:x25519-dalek", "dep:ed25519-dalek", "dep:chacha20poly1305", "dep:ring", "dep:sha2", "dep:hmac", "dep:getrandom"]
 
 [dev-dependencies]
-criterion.workspace = true
-duplex-core = { path = ".", features = ["security"] }
-duplex-driver-memory = { path = "../duplex-driver-memory" }
-duplex-protocol.workspace = true
-duplex-rs.workspace = true
-duplex-scheduler = { workspace = true, features = ["tokio"] }
-duplex-test-support = { workspace = true, features = ["security", "tokio"] }
-serde_json.workspace = true
-snow.workspace = true
-tokio = { workspace = true, features = ["rt", "time"] }
 typedef-schema.workspace = true
-typedef-test-support.workspace = true
-typeport-generator-core = { path = "../../../generator/core" }
-typeport-generator-cs = { path = "../../../generator/cs" }
-typeport-generator-rs = { path = "../../../generator/rs" }
-typeport-generator-ts = { path = "../../../generator/ts" }
-
-[[bench]]
-name = "channel"
-harness = false
 
 [[test]]
 name = "main"

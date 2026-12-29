@@ -15,7 +15,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../src/Typeport.Duplex.Core.csproj" />
-    <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-test-support/src/Typeport.Duplex.TestSupport.csproj" />
   </ItemGroup>
 
   <ItemGroup>

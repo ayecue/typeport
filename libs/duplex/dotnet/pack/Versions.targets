@@ -1,0 +1,38 @@
+<Project>
+  <!-- A direct package reference can override an exact dependency with only a NuGet warning. Check the inputs that
+       reached the compiler, including source packages that contribute no assembly. -->
+  <Target Name="CheckDuplexVersions" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_DuplexPackage Include="@(ReferencePath->WithMetadataValue('NuGetPackageId', 'Typeport.Duplex.Core'))" />
+      <_DuplexPackage Include="@(ReferencePath->WithMetadataValue('NuGetPackageId', 'Typeport.Duplex.Client'))" />
+      <_DuplexPackage Include="@(ReferencePath->WithMetadataValue('NuGetPackageId', 'Typeport.Duplex.Provider'))" />
+      <_DuplexPackage Include="@(Compile->WithMetadataValue('NuGetPackageId', 'Typeport.Duplex.Core.Sources'))" />
+      <_DuplexPackage Include="@(Compile->WithMetadataValue('NuGetPackageId', 'Typeport.Duplex.Client.Sources'))" />
+      <_DuplexPackage Include="@(Compile->WithMetadataValue('NuGetPackageId', 'Typeport.Duplex.Provider.Sources'))" />
+      <_DuplexIdentity Include="@(_DuplexPackage->'%(NuGetPackageId) %(NuGetPackageVersion)')" />
+    </ItemGroup>
+    <Error
+      Code="TPD001"
+      Condition="@(_DuplexPackage->Metadata('NuGetPackageVersion')->Distinct()->Count()) &gt; 1"
+      Text="Use the same version of Duplex Core, Client and Provider. Resolved: @(_DuplexIdentity->Distinct(), ', ')."
+    />
+
+    <ItemGroup>
+      <_DuplexAssembly
+        Include="@(ReferencePath)"
+        Condition="$([System.String]::Copy('%(ReferencePath.Filename)').StartsWith('Typeport.Duplex.'))"
+      />
+      <_DuplexSources Include="@(Compile->Metadata('NuGetPackageId')->Distinct())" />
+      <_DuplexSourcesOnly
+        Include="@(_DuplexSources)"
+        Exclude="@(_DuplexAssembly->'%(Filename).Sources')"
+      />
+      <_DuplexConflict Include="@(_DuplexSources)" Exclude="@(_DuplexSourcesOnly)" />
+    </ItemGroup>
+    <Error
+      Code="TPD002"
+      Condition="'@(_DuplexConflict)' != ''"
+      Text="These source packages duplicate referenced assemblies: @(_DuplexConflict, ', '). Choose one form of each library."
+    />
+  </Target>
+</Project>

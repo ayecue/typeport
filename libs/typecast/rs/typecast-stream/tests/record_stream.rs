@@ -9,18 +9,24 @@ fn should_grow_geometrically_until_the_newline_limit() {
     const LIMIT: usize = 1024 * 1024;
     let mut stream = RecordStream::<NewlineEnvelope>::default().with_max_record_bytes(LIMIT);
     let mut capacities = Vec::new();
+
     for read in 0..LIMIT / 1024 {
         let capacity = read * 1024 + stream.prepare_read_target().len();
+
         if capacities.last() != Some(&capacity) {
             capacities.push(capacity);
         }
+
         stream
             .process(&[b'x'; 1024], |_| panic!("incomplete"))
             .unwrap();
     }
+
     assert!(capacities.len() <= 9, "{capacities:?}");
     assert_eq!(stream.prepare_read_target().len(), 1);
+
     let mut lengths = Vec::new();
+
     stream
         .process(b"\ny\n", |record| lengths.push(record.as_slice().len()))
         .unwrap();
@@ -42,7 +48,7 @@ fn should_write_a_record_after_its_length() {
 fn should_write_a_long_record_after_its_length_as_a_varuint() {
     let bytes = enclose_all(&[&[0; 300]]);
 
-    assert_eq!(bytes[..2], [0xac, 0x02]);
+    assert_eq!(bytes[..2], [0xac, 0x04]);
     assert_eq!(bytes.len(), 302);
 }
 
@@ -52,6 +58,18 @@ fn should_read_back_the_records_of_one_read() {
     let records = collect_records(&mut BinaryStream::default(), &bytes);
 
     assert_eq!(records, Ok(vec![vec![1], vec![], vec![2, 3], vec![4; 200]]));
+}
+
+#[test]
+fn should_count_only_the_bytes_of_an_incomplete_record_as_unread() {
+    let bytes = enclose_all(&[&[1, 2, 3], &[4, 5]]);
+    let mut stream = BinaryStream::default();
+
+    stream.process(&bytes[..6], |_| {}).unwrap();
+    assert_eq!(stream.unread_bytes(), 2);
+
+    stream.process(&bytes[6..], |_| {}).unwrap();
+    assert_eq!(stream.unread_bytes(), 0);
 }
 
 #[test]
@@ -86,7 +104,7 @@ fn should_wait_for_the_remainder_of_a_length_split_across_reads() {
 
 #[test]
 fn should_reject_a_length_past_the_longest_record() {
-    let records = collect_records(&mut BinaryStream::default(), &[0xff, 0xff, 0xff, 0x7f]);
+    let records = collect_records(&mut BinaryStream::default(), &[0xef, 0xff, 0xff, 0xff]);
 
     assert!(matches!(records, Err(StreamError::RecordSize { .. })));
 }
@@ -95,7 +113,7 @@ fn should_reject_a_length_past_the_longest_record() {
 fn should_limit_records_to_the_longest_length_a_header_frames() {
     let records = collect_records(
         &mut BinaryStream::default().with_max_record_bytes(usize::MAX),
-        &[0xff, 0xff, 0xff],
+        &[0xef, 0xff, 0xff],
     );
 
     assert!(matches!(records, Ok(records) if records.is_empty()));
@@ -105,7 +123,7 @@ fn should_limit_records_to_the_longest_length_a_header_frames() {
 fn should_reject_a_length_of_more_than_four_bytes() {
     let records = collect_records(
         &mut BinaryStream::default(),
-        &[0x80, 0x80, 0x80, 0x80, 0x01],
+        &[0xf0, 0x00, 0x00, 0x00, 0x02],
     );
 
     assert!(matches!(
@@ -252,4 +270,58 @@ fn should_keep_reading_little_while_its_reads_leave_room() {
     }
 
     assert!(sizes.iter().all(|&size| size <= 4096), "{sizes:?}");
+}
+
+#[test]
+fn should_not_preallocate_a_large_buffer_from_a_header_alone() {
+    let mut stream = BinaryStream::default();
+    let target = stream.prepare_read_target();
+
+    assert_eq!(target.len(), 4096);
+    target[..4].copy_from_slice(&[0x80, 0x80, 0x80, 2]);
+    stream
+        .read(4, |_| panic!("incomplete"))
+        .expect("a partial large record is accepted");
+
+    let unread = stream.unread_bytes();
+    let next_target = stream.prepare_read_target().len();
+
+    assert_eq!(unread, 4);
+    assert!(
+        unread + next_target <= 65_536,
+        "expected <= 65536 bytes after 4-byte header, got {}",
+        unread + next_target
+    );
+}
+
+#[test]
+fn should_keep_split_large_header_bounded_and_deliver_full_record() {
+    const PAYLOAD_BYTES: usize = 4 * 1024 * 1024;
+    let mut stream = BinaryStream::default();
+    let framed = enclose_all(&[&vec![0x5a; PAYLOAD_BYTES]]);
+
+    stream
+        .process(&framed[..2], |_| panic!("incomplete"))
+        .expect("first header half");
+    stream
+        .process(&framed[2..4], |_| panic!("incomplete"))
+        .expect("second header half");
+
+    let after_header = stream.unread_bytes() + stream.prepare_read_target().len();
+
+    assert!(
+        after_header <= 65_536,
+        "expected <= 65536 bytes after split header, got {after_header}"
+    );
+
+    let mut received = Vec::new();
+
+    for chunk in framed[4..].chunks(64 * 1024) {
+        stream
+            .process(chunk, |record| received.push(record.as_slice().len()))
+            .expect("chunk delivery");
+    }
+
+    assert_eq!(received, [PAYLOAD_BYTES]);
+    assert_eq!(stream.unread_bytes(), 0);
 }

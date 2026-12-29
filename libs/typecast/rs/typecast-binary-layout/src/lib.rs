@@ -1,9 +1,20 @@
+mod encoding;
 mod fields;
 mod types;
 
-pub use fields::{Bit, BlockPlan, FieldPlan, FieldValue, FieldsPlan, FlagWidth, Presence};
+use std::collections::HashMap;
+
+pub use encoding::{
+    IntEncoding, LengthEncoding, ListEncoding, TagPlan, TagWidth, TagWidthTransition,
+};
+pub use fields::{
+    Bit, BitField, BlockPlan, FieldPlan, FieldValue, FieldsPlan, FixedField, FlagWidth,
+    FlattenSegment, Presence,
+};
 use typedef_schema::{AdditionTable, Field, RequirementTable, Schema, TypeRef};
-pub use types::{MemberPlan, PayloadPlan, TypeContent, TypePlan, VariantPlan};
+pub use types::{
+    EnumerationPlan, MemberPlan, PayloadPlan, TypeContent, TypePlan, UnionPlan, VariantPlan,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EncodingRevisionError {
@@ -14,8 +25,9 @@ impl std::fmt::Display for EncodingRevisionError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             formatter,
-            "binary encoding revision {} is not supported; only revision 0 is available",
-            self.revision
+            "binary encoding revision {} is not supported; only revision {} is available",
+            self.revision,
+            BinaryLayout::REVISION
         )
     }
 }
@@ -28,14 +40,17 @@ pub struct BinaryLayout<'s> {
     additions: &'s AdditionTable,
     flag_width: FlagWidth,
     types: Vec<TypePlan<'s>>,
+    type_index: HashMap<&'s str, usize>,
     requirements: RequirementTable<'s>,
     uses_utf16_le: bool,
 }
 
 impl<'s> BinaryLayout<'s> {
+    pub const REVISION: u32 = 1;
+
     #[must_use]
     pub fn new(schema: &'s Schema, additions: &'s AdditionTable) -> Self {
-        Self::at_revision(schema, additions, 0).expect("revision 0 is supported")
+        Self::at_revision(schema, additions, Self::REVISION).expect("revision 1 is supported")
     }
 
     pub fn at_revision(
@@ -52,19 +67,27 @@ impl<'s> BinaryLayout<'s> {
         revision: u32,
         flag_width: FlagWidth,
     ) -> Result<Self, EncodingRevisionError> {
-        if revision != 0 {
+        if revision != Self::REVISION {
             return Err(EncodingRevisionError { revision });
         }
+
+        let types: Vec<_> = schema
+            .types()
+            .iter()
+            .map(|declaration| TypePlan::new(schema, additions, flag_width, declaration))
+            .collect();
+        let type_index = types
+            .iter()
+            .enumerate()
+            .map(|(index, plan)| (plan.name(), index))
+            .collect();
 
         Ok(Self {
             schema,
             additions,
             flag_width,
-            types: schema
-                .types()
-                .iter()
-                .map(|declaration| TypePlan::new(schema, additions, flag_width, declaration))
-                .collect(),
+            types,
+            type_index,
             requirements: RequirementTable::new(schema),
             uses_utf16_le: schema.uses_utf16_le(),
         })
@@ -92,7 +115,7 @@ impl<'s> BinaryLayout<'s> {
 
     #[must_use]
     pub fn find_type(&self, name: &str) -> Option<&TypePlan<'s>> {
-        self.types.iter().find(|plan| plan.name() == name)
+        self.type_index.get(name).map(|&index| &self.types[index])
     }
 
     #[must_use]
@@ -100,7 +123,7 @@ impl<'s> BinaryLayout<'s> {
         &self.requirements
     }
 
-    /// For fields outside the schema's types, such as duplex message fields.
+    /// Sorts the supplied fields by `Field::order` before planning their encoding.
     #[must_use]
     pub fn plan_fields(&self, fields: &[&'s Field]) -> FieldsPlan<'s> {
         let mut fields = fields.to_vec();

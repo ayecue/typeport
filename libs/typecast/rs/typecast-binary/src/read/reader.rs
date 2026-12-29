@@ -1,7 +1,7 @@
 use typecast_core::StringLayout;
 
 use crate::BinaryWriter;
-use crate::encoding::varint::{CONTINUATION, PAYLOAD, SHIFT, UnZigZag};
+use crate::encoding::varint::{CONTINUATION, UnZigZag, Varuint};
 use crate::error::{DecodeFailure, Error};
 
 const ERR_UNEXPECTED_END: DecodeFailure = DecodeFailure::InputEnd;
@@ -11,7 +11,6 @@ const ERR_INVALID_BOOLEAN: DecodeFailure = DecodeFailure::InvalidBoolean;
 const ERR_INVALID_CHAR: DecodeFailure = DecodeFailure::InvalidCharacter;
 const ERR_INVALID_FLAGS: DecodeFailure = DecodeFailure::InvalidFlags;
 const ERR_INVALID_UTF8: DecodeFailure = DecodeFailure::InvalidUtf8;
-const U64_BITS: u32 = u64::BITS;
 
 #[doc(hidden)]
 #[derive(Debug, Clone)]
@@ -132,12 +131,23 @@ impl<'a> BinaryReader<'a> {
     }
 
     pub fn read_flags(&mut self, mask: u8) -> Result<u8, Error> {
+        self.read_flags_checked(mask, 0)
+    }
+
+    pub fn read_flags_checked(&mut self, mask: u8, canonical_pairs: u8) -> Result<u8, Error> {
         let flags = self.read_byte()?;
 
-        if flags & !mask == 0 {
-            Ok(flags)
-        } else {
+        Self::validate_flags_byte(flags, mask, canonical_pairs)?;
+
+        Ok(flags)
+    }
+
+    #[inline]
+    pub fn validate_flags_byte(flags: u8, mask: u8, canonical_pairs: u8) -> Result<(), Error> {
+        if (flags & !mask) != 0 || ((flags >> 1) & !flags & canonical_pairs) != 0 {
             Err(Self::create_error(ERR_INVALID_FLAGS))
+        } else {
+            Ok(())
         }
     }
 
@@ -149,21 +159,79 @@ impl<'a> BinaryReader<'a> {
         }
     }
 
-    pub(crate) fn read_bool_items(&mut self, length: usize) -> Result<Vec<bool>, Error> {
-        let available = length.min(self.unread_len());
-        let bytes = &self.bytes[self.position..self.position + available];
-        // Check the available prefix first: an invalid byte precedes any
-        // truncation error and read_bool consumes that byte before failing.
-        if let Some(index) = bytes.iter().position(|&byte| byte > 1) {
-            self.position += index + 1;
+    /// Reads `length` bit-packed booleans (`ceil(length / 8)` bytes, LSB-first).
+    pub fn read_bool_bits(&mut self, length: usize) -> Result<Vec<bool>, Error> {
+        let byte_len = length.div_ceil(8);
+        let bytes = self.take(byte_len)?;
+        let rem = length & 7;
+
+        if rem != 0 && (bytes[byte_len - 1] >> rem) != 0 {
             return Err(Self::create_error(ERR_INVALID_BOOLEAN));
         }
-        self.position += available;
-        if available < length {
-            return Err(Self::create_error(ERR_UNEXPECTED_END));
+
+        let mut items = Vec::with_capacity(length);
+        let full = length >> 3;
+
+        for &byte in &bytes[..full] {
+            for bit in 0..8 {
+                items.push((byte & (1 << bit)) != 0);
+            }
         }
 
-        Ok(bytes.iter().map(|&byte| byte != 0).collect())
+        if rem != 0 {
+            let last = bytes[full];
+
+            for bit in 0..rem {
+                items.push((last & (1 << bit)) != 0);
+            }
+        }
+
+        Ok(items)
+    }
+
+    /// Reads `length` 2-bit packed nullable booleans (`00`=null, `10`=false, `11`=true; `01` invalid).
+    pub fn read_nullable_bool_bits(&mut self, length: usize) -> Result<Vec<Option<bool>>, Error> {
+        let byte_len = length.div_ceil(4);
+        let bytes = self.take(byte_len)?;
+        let rem = length & 3;
+
+        if rem != 0 && (bytes[byte_len - 1] >> (rem * 2)) != 0 {
+            return Err(Self::create_error(ERR_INVALID_BOOLEAN));
+        }
+
+        for &byte in bytes {
+            if ((byte & 0x55) & !(byte >> 1)) != 0 {
+                return Err(Self::create_error(ERR_INVALID_BOOLEAN));
+            }
+        }
+
+        let mut items = Vec::with_capacity(length);
+
+        for index in 0..length {
+            let code = (bytes[index >> 2] >> ((index & 3) * 2)) & 0b11;
+
+            items.push(match code {
+                0b00 => None,
+                0b10 => Some(false),
+                0b11 => Some(true),
+                _ => unreachable!("0b01 rejected above"),
+            });
+        }
+
+        Ok(items)
+    }
+
+    /// Reads `ceil(length / 8)` presence bitset bytes for `list<T?>` and validates trailing unused bits are 0.
+    pub fn read_presence_bits(&mut self, length: usize) -> Result<&'a [u8], Error> {
+        let byte_len = length.div_ceil(8);
+        let bytes = self.take(byte_len)?;
+        let rem = length & 7;
+
+        if rem != 0 && (bytes[byte_len - 1] >> rem) != 0 {
+            return Err(Self::create_error(ERR_INVALID_FLAGS));
+        }
+
+        Ok(bytes)
     }
 
     pub(crate) fn read_fixed_items<T, const N: usize>(
@@ -172,8 +240,10 @@ impl<'a> BinaryReader<'a> {
         decode: impl Fn([u8; N]) -> T,
     ) -> Result<Vec<T>, Error> {
         let (chunks, _) = self.bytes[self.position..].as_chunks::<N>();
-        // As with repeated read_array calls, leave any partial item unread.
+
+        // As with repeated read_array calls, skip any partial item.
         self.position += length.min(chunks.len()) * N;
+
         let items = chunks
             .get(..length)
             .ok_or_else(|| Self::create_error(ERR_UNEXPECTED_END))?;
@@ -183,46 +253,51 @@ impl<'a> BinaryReader<'a> {
 
     #[inline]
     pub fn read_varuint(&mut self) -> Result<u64, Error> {
-        if let Some(&byte) = self.bytes.get(self.position)
-            && byte & CONTINUATION == 0
-        {
+        let Some(&first) = self.bytes.get(self.position) else {
+            return Err(Self::create_error(ERR_UNEXPECTED_END));
+        };
+
+        if first & CONTINUATION == 0 {
             self.position += 1;
 
-            return Ok(u64::from(byte));
+            return Ok(u64::from(first));
         }
 
-        if let Some(&[first, second]) = self.bytes.get(self.position..self.position + 2)
-            && second & CONTINUATION == 0
-        {
+        if first < 0xc0 {
+            let Some(&second) = self.bytes.get(self.position + 1) else {
+                return Err(Self::create_error(ERR_UNEXPECTED_END));
+            };
+            let value = u64::from(first & 0x3f) | (u64::from(second) << 6);
+
+            if value < 128 {
+                return Err(Self::create_error(ERR_TOO_LARGE));
+            }
+
             self.position += 2;
 
-            return Ok(u64::from(first & PAYLOAD) | (u64::from(second) << SHIFT));
+            return Ok(value);
         }
 
-        self.read_long_varuint()
+        self.read_long_varuint(first)
     }
 
     #[cold]
     #[inline(never)]
-    fn read_long_varuint(&mut self) -> Result<u64, Error> {
-        let mut value = 0_u64;
-        let mut shift = 0;
+    fn read_long_varuint(&mut self, first: u8) -> Result<u64, Error> {
+        let tail = first.leading_ones() as usize;
+        let end = self.position + 1 + tail;
 
-        loop {
-            let byte = self.read_byte()?;
-            let part = u64::from(byte & PAYLOAD);
-
-            if shift >= U64_BITS || (part << shift) >> shift != part {
-                return Err(Self::create_error(ERR_TOO_LARGE));
-            }
-
-            value |= part << shift;
-            if byte & CONTINUATION == 0 {
-                return Ok(value);
-            }
-
-            shift += SHIFT;
+        if end > self.bytes.len() {
+            return Err(Self::create_error(ERR_UNEXPECTED_END));
         }
+
+        let tail_bytes = &self.bytes[self.position + 1..end];
+        let value = Varuint::decode_tail(first, tail_bytes)
+            .ok_or_else(|| Self::create_error(ERR_TOO_LARGE))?;
+
+        self.position = end;
+
+        Ok(value)
     }
 
     #[inline]
@@ -244,11 +319,16 @@ impl<'a> BinaryReader<'a> {
         Ok((length, length.min(self.unread_len())))
     }
 
-    pub fn read_str(&mut self) -> Result<&'a str, Error> {
-        let length = self.read_length()?;
+    pub fn read_str_with_len(&mut self, length: usize) -> Result<&'a str, Error> {
         let bytes = self.take(length)?;
 
         Self::decode_utf8(bytes)
+    }
+
+    pub fn read_str(&mut self) -> Result<&'a str, Error> {
+        let length = self.read_length()?;
+
+        self.read_str_with_len(length)
     }
 
     pub fn decode_utf8(bytes: &[u8]) -> Result<&str, Error> {
@@ -262,27 +342,72 @@ impl<'a> BinaryReader<'a> {
     ) -> T {
         let previous = std::mem::replace(&mut self.string_layout, layout);
         let result = read(self);
+
         self.string_layout = previous;
+
         result
     }
 
-    pub fn read_utf16_le(&mut self) -> Result<String, Error> {
-        let bytes = self.read_bytes()?;
-        let (units, remainder) = bytes.as_chunks::<2>();
-        if !remainder.is_empty() {
-            return Err(Error::Decode(DecodeFailure::InvalidUtf16Le));
+    pub fn read_utf16_le_with_units(&mut self, unit_count: usize) -> Result<String, Error> {
+        const NON_ASCII_MASK: u64 = 0xFF80_FF80_FF80_FF80;
+
+        let byte_len = unit_count
+            .checked_mul(2)
+            .ok_or_else(|| Self::create_error(ERR_TOO_LARGE))?;
+        let bytes = self.take(byte_len)?;
+        let (units, _) = bytes.as_chunks::<2>();
+
+        let mut ascii = Vec::with_capacity(units.len());
+        let mut consumed = 0;
+
+        for chunk in bytes.as_chunks::<16>().0 {
+            let first = u64::from_le_bytes(chunk[0..8].try_into().expect("8 bytes"));
+            let second = u64::from_le_bytes(chunk[8..16].try_into().expect("8 bytes"));
+
+            if (first | second) & NON_ASCII_MASK != 0 {
+                break;
+            }
+
+            ascii.extend_from_slice(&[
+                chunk[0], chunk[2], chunk[4], chunk[6], chunk[8], chunk[10], chunk[12], chunk[14],
+            ]);
+            consumed += 8;
         }
-        let mut text = String::with_capacity(bytes.len());
-        for scalar in char::decode_utf16(units.iter().copied().map(u16::from_le_bytes)) {
-            text.push(scalar.map_err(|_| Error::Decode(DecodeFailure::InvalidUtf16Le))?);
+
+        while let Some(&[lo, hi]) = units.get(consumed) {
+            if hi != 0 || lo >= 0x80 {
+                break;
+            }
+
+            ascii.push(lo);
+            consumed += 1;
         }
+
+        let mut text = String::from_utf8(ascii).expect("ASCII bytes are valid UTF-8");
+
+        if consumed < units.len() {
+            text.reserve((units.len() - consumed) * 2);
+            for scalar in
+                char::decode_utf16(units[consumed..].iter().copied().map(u16::from_le_bytes))
+            {
+                text.push(scalar.map_err(|_| Error::Decode(DecodeFailure::InvalidUtf16Le))?);
+            }
+        }
+
         Ok(text)
+    }
+
+    pub fn read_utf16_le(&mut self) -> Result<String, Error> {
+        let units = self.read_length()?;
+
+        self.read_utf16_le_with_units(units)
     }
 
     pub fn read_string(&mut self) -> Result<String, Error> {
         if matches!(self.string_layout, StringLayout::Utf16Le) {
             return self.read_utf16_le();
         }
+
         self.read_str().map(str::to_owned)
     }
 
@@ -336,12 +461,20 @@ impl<'a> BinaryReader<'a> {
         Ok(f64::from_le_bytes(self.read_array()?))
     }
 
+    pub fn read_fixed16(&mut self) -> Result<u16, Error> {
+        Ok(u16::from_le_bytes(self.read_array()?))
+    }
+
     pub fn read_fixed32(&mut self) -> Result<u32, Error> {
         Ok(u32::from_le_bytes(self.read_array()?))
     }
 
     pub fn read_fixed64(&mut self) -> Result<u64, Error> {
         Ok(u64::from_le_bytes(self.read_array()?))
+    }
+
+    pub fn read_bytes_with_len(&mut self, length: usize) -> Result<&'a [u8], Error> {
+        self.take(length)
     }
 
     pub fn read_bytes(&mut self) -> Result<&'a [u8], Error> {

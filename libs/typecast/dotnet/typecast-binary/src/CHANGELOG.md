@@ -1,5 +1,11 @@
 # typecast-binary
 
+## 1.0.0 · 2026-12-29
+
+### Minor changes
+
+- `BinaryWriter.EncodeBounded` returns null when the encoded value exceeds the limit. The UTF-8 writer avoids a temporary byte array except when an unbounded writer must validate a pattern before changing its output.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

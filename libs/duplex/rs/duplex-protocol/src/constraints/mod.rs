@@ -71,6 +71,9 @@ impl<'a> ConstraintTable<'a> {
 
             for message in &protocol.messages {
                 self.schema.verify_fields(&message.fields)?;
+                message
+                    .verify_snapshot()
+                    .map_err(|reason| DefinitionError::new(message.span, reason))?;
                 self.verify_limit(protocol, message)?;
 
                 let failure = message.failure();

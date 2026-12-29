@@ -1,0 +1,40 @@
+[package]
+name = "typeport-bench-typecast"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dev-dependencies]
+criterion.workspace = true
+typecast-binary.workspace = true
+typecast-core.workspace = true
+typecast-json.workspace = true
+typecast-stream.workspace = true
+typecast-termbase.workspace = true
+typecast-test-support.workspace = true
+typedef-core.workspace = true
+
+[[bench]]
+name = "binary"
+path = "binary.rs"
+harness = false
+
+[[bench]]
+name = "json"
+path = "json.rs"
+harness = false
+
+[[bench]]
+name = "termbase"
+path = "termbase.rs"
+harness = false
+
+[[bench]]
+name = "stream"
+path = "stream.rs"
+harness = false
+
+[lints]
+workspace = true

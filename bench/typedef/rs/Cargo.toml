@@ -1,0 +1,19 @@
+[package]
+name = "typeport-bench-typedef"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dev-dependencies]
+criterion.workspace = true
+typedef-schema.workspace = true
+
+[[bench]]
+name = "schema"
+path = "main.rs"
+harness = false
+
+[lints]
+workspace = true

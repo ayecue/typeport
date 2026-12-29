@@ -2,6 +2,7 @@ mod enumeration;
 mod fields;
 pub(crate) mod ref_ident;
 mod reference;
+pub(crate) mod tags;
 mod union;
 
 pub use fields::{FieldAccess, FieldsCodec};
@@ -12,7 +13,7 @@ use typecast_rs::runtime::{
     TYPECAST_CORE, TYPECAST_DECODE, TYPECAST_ENCODE, TYPECAST_VALIDATED_DECODE,
 };
 use typedef_rs::runtime::{STD_ERR, STD_OK, STD_RESULT, TYPEDEF_VALIDATION};
-use typedef_rs::{RustCodec, RustDeclarationBuilder, RustIdent, ToLiteral};
+use typedef_rs::{RuntimeItem, RustCodec, RustDeclarationBuilder, RustIdent, ToLiteral};
 use typedef_schema::TypeDeclaration;
 
 use crate::CodecRefTable;
@@ -54,7 +55,6 @@ impl<'a> BinaryCodec<'a> {
         let CodecRefTable {
             codec,
             reader: reader_type,
-            writer: writer_type,
             error,
             ..
         } = self.types.codec_items();
@@ -73,12 +73,17 @@ impl<'a> BinaryCodec<'a> {
             (quote!(_), quote!(_))
         };
 
+        let encoder = self.generate_encoder(
+            &writer,
+            &quote! {
+                #write
+                #std_ok(())
+            },
+        );
+
         quote! {
             impl #generics #typecast_encode<#codec> for #ty {
-                fn encode(&self, #writer: &mut #writer_type) -> #std_result<(), #error> {
-                    #write
-                    #std_ok(())
-                }
+                #encoder
             }
 
             impl #generics #typecast_decode<#codec> for #ty {
@@ -92,8 +97,38 @@ impl<'a> BinaryCodec<'a> {
         }
     }
 
+    fn generate_encoder(&self, name: &TokenStream2, body: &TokenStream2) -> TokenStream2 {
+        let result = self.types.rust().runtime().item(STD_RESULT);
+        let CodecRefTable { writer, error, .. } = self.types.codec_items();
+
+        if !self.types.codec().supports_append() {
+            return quote! {
+                fn encode(&self, #name: &mut #writer) -> #result<(), #error> {
+                    #body
+                }
+            };
+        }
+
+        let output =
+            self.types
+                .rust()
+                .runtime()
+                .item(RuntimeItem::import(TYPECAST_CORE, "", "Append"));
+
+        quote! {
+            fn encode(&self, writer: &mut #writer) -> #result<(), #error> {
+                writer.append(self)
+            }
+
+            fn encode_append(&self, output: #output<'_>) -> #result<(), #error> {
+                let #name = &mut #writer::start_append(output);
+                #body
+            }
+        }
+    }
+
     fn generate_bindings(fields: &FieldsPlan<'_>) -> TokenStream2 {
-        RustDeclarationBuilder::generate_bindings(fields.fields().map(|field| field.field))
+        RustDeclarationBuilder::generate_bindings(fields.direct_fields.iter().copied())
     }
 
     fn generate_validated_decode(
@@ -153,9 +188,18 @@ impl<'a> BinaryCodec<'a> {
 
 impl RustCodec for BinaryCodec<'_> {
     fn runtime_marker(&self, krate: &str) -> Option<&'static str> {
-        ((krate == TYPECAST_CORE || krate == self.types.codec().runtime_crate())
-            && self.types.layout().uses_utf16_le())
-        .then_some(typedef_schema::UTF16_LE_MARKER)
+        if krate != TYPECAST_CORE && krate != self.types.codec().runtime_crate() {
+            return None;
+        }
+
+        if self.types.codec().supports_append() {
+            return Some("GENERATED_CODE_1_0");
+        }
+
+        self.types
+            .layout()
+            .uses_utf16_le()
+            .then_some(typedef_schema::UTF16_LE_MARKER)
     }
 
     fn list_runtime_crates(&self) -> Vec<&'static str> {

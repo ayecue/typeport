@@ -1,19 +1,11 @@
-use crate::support::RuleConversion;
-use crate::support::conversion::{Migration, newer, older};
-
-fn create_task(level: older::Level) -> older::Task {
-    older::Task {
-        client: "ada".to_owned(),
-        level,
-        legacy: 7,
-        quiet: true,
-    }
-}
+use typedef_test_support::fixtures::RuleConversion;
+use typedef_test_support::fixtures::conversion::{Migration, newer, older};
+use typedef_test_support::fixtures::task::TaskFixture;
 
 #[test]
 fn should_fill_copy_and_map_fields_going_up() {
     let job = RuleConversion
-        .up_job(create_task(older::Level::Verbose))
+        .up_job(TaskFixture::create_task(older::Level::Verbose))
         .unwrap();
 
     assert_eq!(

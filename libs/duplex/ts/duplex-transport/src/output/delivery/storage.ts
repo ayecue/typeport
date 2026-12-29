@@ -1,0 +1,76 @@
+import type { Bundle, DeliveryStrategy } from '@typeport/duplex-strategy';
+
+import { Route } from '../../frame/route.js';
+
+export interface Binding {
+  readonly id: symbol;
+  readonly strategy: DeliveryStrategy;
+  readonly route: Route;
+  isReleased: boolean;
+  readonly bundle: Bundle;
+  readonly limit: number;
+}
+
+export interface PendingFrame {
+  readonly binding: Binding;
+  readonly key: number;
+  readonly bytes: Uint8Array;
+  /** Position in the peer's ordered output at the first selection attempt. */
+  orderedEnd: bigint | undefined;
+}
+
+/** The frames the strategies refer to with opaque symbols. */
+export class DeliveryStorage {
+  readonly #frames = new Map<symbol, PendingFrame>();
+  #bytes = 0;
+
+  get pendingBytes(): number {
+    return this.#bytes;
+  }
+
+  get(id: symbol): PendingFrame | undefined {
+    return this.#frames.get(id);
+  }
+
+  hasPending(strategy: DeliveryStrategy): boolean {
+    for (const frame of this.#frames.values()) if (frame.binding.strategy === strategy) return true;
+
+    return false;
+  }
+
+  /** A custom strategy can store several frames for one key, but can replace at most one. */
+  getReplacementLimit(binding: Binding, key: number): number {
+    let bytes = 0;
+
+    for (const frame of this.#frames.values()) {
+      if (frame.binding !== binding || frame.key !== key) continue;
+      bytes = Math.max(bytes, frame.bytes.length);
+    }
+
+    return bytes;
+  }
+
+  add(id: symbol, frame: PendingFrame): void {
+    this.#frames.set(id, frame);
+    this.#bytes += frame.bytes.length;
+  }
+
+  remove(id: symbol): PendingFrame | undefined {
+    const frame = this.#frames.get(id);
+
+    if (frame === undefined) return undefined;
+    this.#frames.delete(id);
+    this.#bytes -= frame.bytes.length;
+
+    return frame;
+  }
+
+  releaseRoute(route: Route): void {
+    for (const [id, frame] of this.#frames) if (Route.equals(frame.binding.route, route)) this.remove(id);
+  }
+
+  clear(): void {
+    this.#frames.clear();
+    this.#bytes = 0;
+  }
+}

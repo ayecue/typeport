@@ -1,5 +1,11 @@
 # typecast-module-rs
 
+## 1.0.0 · 2026-12-29
+
+### Minor changes
+
+- Use `RsGenerator::generate_binary_codec` to emit a standalone codec for wire types defined in another Rust module. `RustBinaryCodecModule` assembles the module from `StandaloneBinaryCodec` items.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

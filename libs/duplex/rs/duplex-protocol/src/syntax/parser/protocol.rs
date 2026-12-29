@@ -3,9 +3,9 @@ use typedef_schema::{
 };
 
 use super::{
-    ACK, CLOSE_THRESHOLD, FLAVOUR, HEALTH_CHECK, INTERVAL, LIMIT, MAX_MESSAGE, MESSAGE, OFF, OPEN,
-    PLACEHOLDER, REFUSE, RESULT, SECURITY, SIGNED_KEYWORD, STREAM, STREAM_WINDOW, TIMEOUT,
-    UNHEALTHY_THRESHOLD,
+    ACK, BY, CLOSE_THRESHOLD, FLAVOUR, HEALTH_CHECK, INTERVAL, LIMIT, MAX_MESSAGE, MESSAGE, OFF,
+    OPEN, PLACEHOLDER, REFUSE, RESULT, SECURITY, SIGNED_KEYWORD, SNAPSHOT, STREAM, STREAM_WINDOW,
+    TIMEOUT, UNHEALTHY_THRESHOLD,
 };
 use crate::model::{
     Flavour, Handshake, HealthCheckSetting, Message, Peer, Protocol, Response, ResponseBody, Role,
@@ -351,6 +351,7 @@ impl<'p> ProtocolParser<'p> {
         }
 
         let (mut timeout, mut limit) = (None, None);
+        let mut snapshot_key = None;
 
         loop {
             let span = self.parser.peek().span;
@@ -369,6 +370,30 @@ impl<'p> ProtocolParser<'p> {
                         format!("`{name}` declares more than one timeout"),
                     ));
                 }
+            } else if self.parser.consume_keyword(SNAPSHOT) {
+                if snapshot_key.is_some() {
+                    return Err(DefinitionError::new(
+                        span,
+                        format!("`{name}` declares more than one snapshot key"),
+                    ));
+                }
+
+                if !self.parser.consume_keyword(BY) {
+                    return Err(self.parser.create_token_error("`by`"));
+                }
+
+                let key = self.parser.parse_name()?;
+                let field = fields
+                    .iter()
+                    .find(|field| field.name == key)
+                    .ok_or_else(|| {
+                        DefinitionError::new(
+                            span,
+                            format!("unknown snapshot key `{key}` on `{name}`"),
+                        )
+                    })?;
+
+                snapshot_key = Some(field.order);
             } else if self.parser.consume_keyword(LIMIT) {
                 if limit.replace(self.parser.parse_size()?).is_some() {
                     return Err(DefinitionError::new(
@@ -391,6 +416,7 @@ impl<'p> ProtocolParser<'p> {
             fields,
             stream,
             response,
+            snapshot_key,
             timeout,
             limit,
             span: token.span,

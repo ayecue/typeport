@@ -19,20 +19,22 @@ public static partial class JsonValue
             codec.Write,
             reader =>
             {
+                if (!reader.Validates)
+                {
+                    return codec.Read(reader);
+                }
+
                 var start = reader.BeginValue();
                 var value = codec.Read(reader);
 
-                if (reader.Validates)
+                if (value.CompareTo(min) < 0)
                 {
-                    if (value.CompareTo(min) < 0)
-                    {
-                        throw reader.CreateValidationException(start, Requirement.Minimum, min);
-                    }
+                    throw reader.CreateValidationException(start, Requirement.Minimum, min);
+                }
 
-                    if (value.CompareTo(max) > 0)
-                    {
-                        throw reader.CreateValidationException(start, Requirement.Maximum, max);
-                    }
+                if (value.CompareTo(max) > 0)
+                {
+                    throw reader.CreateValidationException(start, Requirement.Maximum, max);
                 }
 
                 return value;
@@ -50,13 +52,13 @@ public static partial class JsonValue
             codec.Write,
             reader =>
             {
-                var start = reader.BeginValue();
-                var value = codec.Read(reader);
-
                 if (!reader.Validates)
                 {
-                    return value;
+                    return codec.Read(reader);
                 }
+
+                var start = reader.BeginValue();
+                var value = codec.Read(reader);
 
                 var length = Measure(value);
 

@@ -1,54 +1,94 @@
+use std::collections::HashMap;
+
 use super::SchemaCheck;
 use crate::error::DefinitionError;
 use crate::model::{Payload, TypeDeclaration, TypeKind, TypeRef};
 
+enum Visit<'a> {
+    Enter(&'a TypeDeclaration),
+    Exit(&'a str),
+}
+
+enum State {
+    Active,
+    Complete,
+}
+
 impl<'a> SchemaCheck<'a> {
-    /// A `list` or `record` may contain its own type.
-    pub(super) fn verify_self_containment(
-        &self,
-        declaration: &'a TypeDeclaration,
-        path: &mut Vec<&'a str>,
-    ) -> Result<(), DefinitionError> {
-        if path.contains(&declaration.name.as_str()) {
-            return Err(DefinitionError::new(
-                declaration.span,
-                format!(
-                    "the type `{}` contains itself; wrap the reference in a `list` or `record`",
-                    declaration.name
-                ),
-            ));
-        }
+    pub(super) fn verify_self_containment(&self) -> Result<(), DefinitionError> {
+        let mut states = HashMap::with_capacity(self.types.len());
+        let mut visits = Vec::new();
 
-        path.push(&declaration.name);
+        for root in self.schema.types() {
+            visits.push(Visit::Enter(root));
+            while let Some(visit) = visits.pop() {
+                let declaration = match visit {
+                    Visit::Exit(name) => {
+                        states.insert(name, State::Complete);
+                        continue;
+                    }
+                    Visit::Enter(declaration) => declaration,
+                };
+                let name = declaration.name.as_str();
 
-        let fields: Vec<&TypeRef> = match &declaration.kind {
-            TypeKind::Struct { .. } => self
-                .schema
-                .resolve_struct_fields(declaration)
-                .into_iter()
-                .map(|field| &field.ty)
-                .collect(),
-            TypeKind::Union(variants) => variants
-                .iter()
-                .flat_map(|variant| match &variant.payload {
-                    Payload::Unit => Vec::new(),
-                    Payload::Value(ty) => vec![ty],
-                    Payload::Fields(fields) => fields.iter().map(|field| &field.ty).collect(),
-                })
-                .collect(),
-            TypeKind::Enumeration(_) => Vec::new(),
-        };
+                match states.get(name) {
+                    Some(State::Complete) => continue,
+                    Some(State::Active) => {
+                        return Err(DefinitionError::new(
+                            declaration.span,
+                            format!(
+                                "the type `{name}` contains itself; wrap the reference in a `list` or `record`"
+                            ),
+                        ));
+                    }
+                    None => {}
+                }
 
-        for ty in fields {
-            if let TypeRef::Declaration(name) = ty.non_null()
-                && let Some(inner) = self.types.get(name.as_str())
-            {
-                self.verify_self_containment(inner, path)?;
+                states.insert(name, State::Active);
+                visits.push(Visit::Exit(name));
+                self.schedule_fields(declaration, &mut visits);
             }
         }
 
-        path.pop();
-
         Ok(())
+    }
+
+    /// Push in reverse order so the first diagnostic follows declaration and field order.
+    fn schedule_fields(&self, declaration: &'a TypeDeclaration, visits: &mut Vec<Visit<'a>>) {
+        let mut schedule = |ty: &TypeRef| {
+            // Lists and records may contain their own declaration.
+            if let TypeRef::Declaration(name) = ty.non_null()
+                && let Some(inner) = self.types.get(name.as_str())
+            {
+                visits.push(Visit::Enter(inner));
+            }
+        };
+
+        match &declaration.kind {
+            TypeKind::Struct { .. } => {
+                for field in self
+                    .schema
+                    .resolve_struct_fields(declaration)
+                    .into_iter()
+                    .rev()
+                {
+                    schedule(&field.ty);
+                }
+            }
+            TypeKind::Union(variants) => {
+                for variant in variants.iter().rev() {
+                    match &variant.payload {
+                        Payload::Unit => {}
+                        Payload::Value(ty) => schedule(ty),
+                        Payload::Fields(fields) => {
+                            for field in fields.iter().rev() {
+                                schedule(&field.ty);
+                            }
+                        }
+                    }
+                }
+            }
+            TypeKind::Enumeration(_) => {}
+        }
     }
 }

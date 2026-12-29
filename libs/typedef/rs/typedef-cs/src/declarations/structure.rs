@@ -11,6 +11,7 @@ impl<'s> CsDeclarationBuilder<'_, 's> {
         code: &mut CsCode,
         declaration: &'s TypeDeclaration,
         fields: &'s [Field],
+        codecs: Option<&mut CsCode>,
     ) {
         let name = declaration.name.to_pascal_name();
         let properties = self.create_struct_properties(declaration);
@@ -33,18 +34,30 @@ impl<'s> CsDeclarationBuilder<'_, 's> {
 
         code.write_docs(declaration.docs.lines());
         code.write_block(head, |code| {
+            let mut field_types = self.metadata.format_field_types(&name, &properties);
+
+            if codecs.is_some() {
+                field_types = format!("global::System.Array.AsReadOnly({field_types})");
+            }
+
             Self::write_arguments(
                 code,
                 struct_type,
                 vec![
                     declaration.name.to_string_literal(),
                     self.metadata.format_tags(&declaration.tags),
-                    self.metadata.format_field_types(&name, &properties),
+                    field_types,
                     CsMetadata::format_create(&name, &properties),
                 ],
             );
             code.write_line("");
-            Self::write_properties(code, &name, &properties, base_property_count);
+            Self::write_fields(
+                code,
+                &name,
+                &properties,
+                base_property_count,
+                codecs.is_some(),
+            );
 
             if let Some(original) = declaration
                 .overlay
@@ -56,6 +69,8 @@ impl<'s> CsDeclarationBuilder<'_, 's> {
         });
 
         if !self.codecs.is_empty() {
+            let code = codecs.unwrap_or(code);
+
             code.write_line("");
             code.write_block(
                 format!(

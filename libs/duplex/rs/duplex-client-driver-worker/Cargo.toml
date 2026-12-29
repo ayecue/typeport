@@ -1,0 +1,33 @@
+[package]
+name = "duplex-client-driver-worker"
+description = "Attach Duplex clients to a same-thread pair, a native port or a postMessage port"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[lib]
+doctest = false
+
+[features]
+host = ["duplex-transport-worker/host", "dep:duplex-transport-stream"]
+child = ["duplex-transport-worker/child", "dep:duplex-transport-stream"]
+local = ["duplex-transport-worker/local"]
+port = ["dep:duplex-local-messaging", "duplex-transport-worker/port"]
+web = ["duplex-transport-worker/web"]
+worker = ["web", "duplex-transport-worker/worker"]
+security = ["duplex-transport-worker/security"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+duplex-transport-stream = { workspace = true, optional = true }
+duplex-local-messaging = { workspace = true, optional = true }
+
+[dependencies]
+duplex-transport.workspace = true
+duplex-core.workspace = true
+duplex-transport-worker.workspace = true
+
+[lints]
+workspace = true

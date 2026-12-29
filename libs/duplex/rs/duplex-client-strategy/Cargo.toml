@@ -1,0 +1,16 @@
+[package]
+name = "duplex-client-strategy"
+description = "Typed outgoing delivery bindings for Duplex clients"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[dependencies]
+duplex-core.workspace = true
+duplex-strategy.workspace = true
+
+[lints]
+workspace = true

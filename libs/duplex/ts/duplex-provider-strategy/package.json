@@ -1,0 +1,49 @@
+{
+  "name": "@typeport/duplex-provider-strategy",
+  "version": "1.0.0",
+  "description": "Typeport Duplex provider outgoing catalogs and session-scoped delivery senders",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "libs/duplex/ts/duplex-provider-strategy"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "devDependencies": {
+    "@typeport/duplex-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@typeport/duplex-core": "workspace:^"
+  },
+  "dependencies": {
+    "@typeport/duplex-strategy": "workspace:*"
+  }
+}

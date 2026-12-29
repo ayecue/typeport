@@ -73,6 +73,7 @@ impl<K: RecordKey, V: Encode<Json>> Encode<Json> for BTreeMap<K, V> {
             if writer.minor() < key.key_minor() {
                 return Err(Error::Encode(EncodeFailure::Unavailable));
             }
+
             writer.write_key(key.as_key());
             value.encode(writer)?;
         }

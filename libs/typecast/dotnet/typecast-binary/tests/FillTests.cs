@@ -1,14 +1,14 @@
 using Typeport.Typecast.Binary.Read;
-using Typeport.Typecast.Binary.Tests.FillSchema;
 using Typeport.Typecast.Binary.Write;
-using FillTask = Typeport.Typecast.Binary.Tests.FillSchema.Task;
+using Typeport.Typecast.TestSupport.Binary.FillSchema;
+using FillTask = Typeport.Typecast.TestSupport.Binary.FillSchema.Task;
 
 namespace Typeport.Typecast.Binary.Tests;
 
 public class FillTest
 {
     [Fact]
-    public void ShouldFillFieldsAnOlderMinorDidNotWrite()
+    public void should_fill_fields_an_older_minor_did_not_write()
     {
         var value = new FillTask("root", Level.High, "ignored", 9, 9);
         var writer = new BinaryWriter { Minor = 0 };

@@ -1,5 +1,13 @@
 # typedef-rs
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- Reuse type analysis when generating Rust derives for schemas with shared and recursive types.
+
+- A migration can delegate individual fields to manual conversion hooks while converting the remaining fields automatically.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

@@ -1,0 +1,46 @@
+[package]
+name = "duplex-transport"
+description = "Duplex framing, transport drivers, scheduling and bounded output"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+
+[dependencies]
+duplex-core.workspace = true
+duplex-scheduler.workspace = true
+duplex-strategy.workspace = true
+duplex-strategy-batch.workspace = true
+thiserror.workspace = true
+typecast-binary.workspace = true
+typecast-core.workspace = true
+typedef-core.workspace = true
+rustc-hash.workspace = true
+slotmap.workspace = true
+x25519-dalek = { workspace = true, optional = true }
+ed25519-dalek = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+hmac = { workspace = true, optional = true }
+getrandom = { workspace = true, optional = true }
+typecast-stream.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+ring = { workspace = true, optional = true }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+chacha20poly1305 = { workspace = true, optional = true }
+
+[features]
+# Drivers that accept a caller's scheduler need the trait without selecting a runtime.
+scheduler = []
+security = ["dep:x25519-dalek", "dep:ed25519-dalek", "dep:chacha20poly1305", "dep:ring", "dep:sha2", "dep:hmac", "dep:getrandom"]
+
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+snow.workspace = true

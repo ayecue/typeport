@@ -1,0 +1,54 @@
+{
+  "name": "@typeport/duplex-provider-driver-stream",
+  "version": "1.0.0",
+  "description": "Listen for TCP connections and adopt Node streams for Duplex providers",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "libs/duplex/ts/duplex-provider-driver-stream"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "node": {
+        "source": "./src/index.ts",
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@typeport/duplex-core": "workspace:^",
+    "@typeport/duplex-transport": "workspace:^"
+  },
+  "dependencies": {
+    "@typeport/duplex-transport-stream": "workspace:*"
+  },
+  "devDependencies": {
+    "@typeport/duplex-client-driver-stream": "workspace:*",
+    "@typeport/duplex-core": "workspace:*",
+    "@typeport/duplex-transport": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "exports": {
+      ".": {
+        "node": {
+          "types": "./dist/index.d.ts",
+          "import": "./dist/index.js"
+        }
+      }
+    }
+  }
+}

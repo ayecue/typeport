@@ -4,6 +4,8 @@ use super::SchemaCheck;
 use crate::error::DefinitionError;
 use crate::model::{Member, Payload, TypeDeclaration, TypeKind};
 
+pub const MAX_UNION_VARIANTS: usize = 256;
+
 impl SchemaCheck<'_> {
     pub(super) fn verify_declaration(
         &self,
@@ -18,6 +20,17 @@ impl SchemaCheck<'_> {
                         format!(
                             "the union `{}` requires at least one variant",
                             declaration.name
+                        ),
+                    ));
+                }
+
+                if variants.len() > MAX_UNION_VARIANTS {
+                    return Err(DefinitionError::new(
+                        declaration.span,
+                        format!(
+                            "the union `{}` has {} variants, but at most {MAX_UNION_VARIANTS} are supported",
+                            declaration.name,
+                            variants.len()
                         ),
                     ));
                 }

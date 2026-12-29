@@ -163,6 +163,14 @@ impl VersionedDefinition for Definition {
         Fingerprint::hash_definition(self, additions)
     }
 
+    fn compute_fingerprint_at_revision(
+        &self,
+        additions: &ProtocolAdditionTable,
+        encoding_revision: u32,
+    ) -> u32 {
+        Fingerprint::hash_definition_at_revision(self, additions, encoding_revision)
+    }
+
     fn name_fingerprint(&self) -> u32 {
         let mut fingerprint = NameFingerprint::default();
         let _ = fingerprint.write_schema(&self.schema);

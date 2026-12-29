@@ -1,5 +1,11 @@
 # typecast-cs
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- Version alignment with the Typeport 1.0 release.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

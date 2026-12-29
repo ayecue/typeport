@@ -1,21 +1,16 @@
 # Typeport.Duplex.Security
 
-Encryption for the duplex providers of [typeport](https://github.com/ayecue/typeport) in C#: `NoiseSecurity` secures a
-transport as the crate `duplex-core` and the npm package `@typeport/duplex-core` do.
+`NoiseSecurity` encrypts a transport. Without a verifier it accepts any peer. This TCP server pins the client's public key:
 
 ```csharp
-var security = new NoiseSecurity(
-    SecurityRole.Responder,
-    identity,
-    NoiseSecurity.CreatePinnedKeyVerifier(clientPublicKey)
-);
-var provider = new TcpProvider(hub, endpoint, accept, security);
+using Typeport.Duplex.Provider.Driver.Stream;
+using Typeport.Duplex.Security;
+
+var verify = NoiseSecurity.CreatePinnedKeyVerifier(clientPublicKey);
+var security = new NoiseSecurity(SecurityRole.Responder, identity, verify);
+using var server = new TcpServer(hub, endpoint, accept, security);
 ```
 
-It targets `netstandard2.1` and depends on
-[BouncyCastle.Cryptography](https://www.nuget.org/packages/BouncyCastle.Cryptography).
-[libs/duplex/dotnet/README.md](https://github.com/ayecue/typeport/blob/main/libs/duplex/dotnet/README.md#security)
-describes its options.
+Use a 32-byte Ed25519 secret for `identity` and `SecurityRole.Initiator` on the connecting side. Both peers must agree on [batch signing](https://github.com/ayecue/typeport/blob/main/libs/duplex/dotnet/README.md#security).
 
-`Typeport.Duplex.Security.Sources` contains the same library as C# sources, for projects that compile it into their own
-assembly, such as Unity plugins.
+`netstandard2.1` · [Typeport.Duplex.Security.Sources](https://www.nuget.org/packages/Typeport.Duplex.Security.Sources)

@@ -1,31 +1,16 @@
-use std::path::Path;
-
 use duplex_protocol::Definition;
 use typedef_schema::VersionedDefinition;
 
-use crate::support::folders::{
-    DUPLEX_DEFINITIONS, EXTERNAL_FOLDERS, collect_definition_folders, create_library,
-};
+use crate::support::folders::DefinitionFolders;
 
 #[test]
 fn should_load_every_folder_of_versions() {
-    let mut definition_folders = Vec::new();
-
-    for folder in DUPLEX_DEFINITIONS {
-        collect_definition_folders(
-            &Path::new(env!("DUPLEX")).join(folder),
-            &mut definition_folders,
-        );
-    }
-
-    definition_folders
-        .extend(EXTERNAL_FOLDERS.map(|folder| Path::new(env!("DUPLEX_TS")).join(folder)));
-    definition_folders.sort();
+    let definition_folders = DefinitionFolders::collect();
 
     let failures: Vec<String> = definition_folders
         .iter()
-        .filter_map(
-            |folder| match create_library(folder).load::<Definition>(folder) {
+        .filter_map(|folder| {
+            match DefinitionFolders::create_library(folder).load::<Definition>(folder) {
                 Err(error) => Some(error.to_string()),
                 Ok(versions) => {
                     for major in 1..=versions.latest().expect("a version").version.major {
@@ -53,13 +38,13 @@ fn should_load_every_folder_of_versions() {
 
                     None
                 }
-            },
-        )
+            }
+        })
         .collect();
 
     assert!(
-        definition_folders.len() > EXTERNAL_FOLDERS.len(),
-        "no folders under libs/duplex/"
+        !definition_folders.is_empty(),
+        "no folders under tests/duplex/fixtures/"
     );
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }

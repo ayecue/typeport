@@ -1,5 +1,21 @@
 # @typeport/cli
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- Typeport 1.0 uses Duplex core 2.0. Upgrade both peers and regenerate their bindings. `MessageItems` and `ResponseItems` can carry several stream items for one exchange. Each item consumes one credit.
+
+- This package supplies the Typeport 1.0 CLI. Generate Duplex bindings with `--role client` or `--role provider` and install the matching role package. Both roles can issue requests. Only provider bindings include migration adapters.
+
+- Declare `snapshot by entity_id` on a notification to replace pending updates by a required `u32` key. Changing the snapshot declaration of an existing message requires a new protocol major. Ordinary sends stay ordered.
+
+- Binary codecs use encoding revision 1. For a locked revision 0 schema, run `typeport commit <folder>` and answer the migration questions to create a new major. Keep the revision 0 decoder for stored data.
+
+- Generated C# preserves the declared types of `u8`, `i8`, `u16` and `i16` literals. JSON readers now compile when these fields have defaults. Tag values box as `byte`, `sbyte`, `ushort` and `short`, respectively.
+
+- Set `migrations` to `"automatic"` for conversions based on schema history, `"manual"` for conversion hooks or `"types"` for older bindings alone. Use `migration_pairs` to select the majors to convert between.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes
@@ -100,22 +116,13 @@
 
 ## 0.1.3 · 2026-12-13
 
-A generated Rust protocol module contains only its local peer's send trait: the provider's module no longer has the
-client's `<Client>Channel` trait or its impl for `Channel<Client, D, C>`, and the client's module no longer has the
-provider's. Both peers' `Peer` impls stay, since a channel accesses the remote peer through `Peer::Remote`.
+A generated Rust protocol module contains only its local peer's send trait: the provider's module no longer has the client's `<Client>Channel` trait or its impl for `Channel<Client, D, C>`, and the client's module no longer has the provider's. Both peers' `Peer` impls stay, since a channel accesses the remote peer through `Peer::Remote`.
 
 ## 0.1.1 · 2026-12-12
 
-`typeport generate` writes GreyScript: the `greyscript` language (the feature `greyscript` of `typeport-cli`, on by
-default) writes a module per schema with the termbase codec, with the encoders and decoders of the unions its options
-`encoders` and `decoders` name, a `header`, and `variant_sets` that export the indexes of tagged variants; with the
-option `runtime`, a target also writes the termbase runtime module once.
-`typecast-termbase-greyscript` writes the GreyScript code and carries the GreyScript termbase runtime,
-`GreyScriptCodec::RUNTIME`.
+`typeport generate` writes GreyScript: the `greyscript` language (the feature `greyscript` of `typeport-cli`, on by default) writes a module per schema with the termbase codec, with the encoders and decoders of the unions its options `encoders` and `decoders` name, a `header`, and `variant_sets` that export the indexes of tagged variants; with the option `runtime`, a target also writes the termbase runtime module once. `typecast-termbase-greyscript` writes the GreyScript code and carries the GreyScript termbase runtime, `GreyScriptCodec::RUNTIME`.
 
-The GitHub release of a version has the reman plugin of typeport, `reman-typeport-worker` for the eight platforms of
-`typeport` with its manifest `reman-plugin.json`, which serves reman's `duplex` and `schema` ecosystems, beside the
-`typeport` binaries.
+The GitHub release of a version has the reman plugin of typeport, `reman-typeport-worker` for the eight platforms of `typeport` with its manifest `reman-plugin.json`, which serves reman's `duplex` and `schema` ecosystems, beside the `typeport` binaries.
 
 ## 0.1.0 · 2026-12-12
 

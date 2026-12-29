@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <DuplexCore>Typeport.Duplex.Core</DuplexCore>
+    <DuplexCore Condition="$(MSBuildProjectName.EndsWith('.Sources'))"
+      >Typeport.Duplex.Core.Sources</DuplexCore>
+  </PropertyGroup>
+
+  <!-- Restore resolves the local project. Pack intersects its minimum version with this exact constraint. -->
+  <ItemGroup>
+    <PackageReference Include="$(DuplexCore)" Version="[$(PackageVersion)]" />
+  </ItemGroup>
+
+  <Target Name="CheckDuplexCoreReference" BeforeTargets="CollectPackageReferences;GenerateNuspec">
+    <Error
+      Condition="'@(ProjectReference->WithMetadataValue('Filename', '$(DuplexCore)')->Count())' != '1'"
+      Text="$(PackageId) must reference exactly one $(DuplexCore) project."
+    />
+  </Target>
+</Project>

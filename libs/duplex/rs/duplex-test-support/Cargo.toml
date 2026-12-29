@@ -1,31 +1,75 @@
 [package]
 name = "duplex-test-support"
-description = "Test helpers for duplex: an in-memory driver, a manual clock and scheduler, a frame codec, generated-file checks and the fixture protocols"
+description = "Test helpers for duplex: an in-memory driver, pre-setup transport drivers, a manual clock and scheduler, a frame codec, generated-file checks and the fixture protocols"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-include.workspace = true
+publish = false
+autotests = false
 
 [lib]
 doctest = false
 
 [features]
-security = ["duplex-core/security"]
-tokio = ["dep:tokio"]
+security = ["duplex-transport/security"]
+tokio = ["dep:tokio", "duplex-channel/handler"]
+drivers = [
+    "security",
+    "tokio",
+    "dep:duplex-client-driver-http",
+    "dep:duplex-client-driver-stream",
+    "dep:duplex-client-driver-websocket",
+    "dep:duplex-provider-driver-http",
+    "dep:duplex-provider-driver-stream",
+    "dep:duplex-provider-driver-websocket",
+    "dep:duplex-local-messaging",
+    "dep:duplex-relay",
+    "dep:duplex-transport-stream",
+    "dep:duplex-transport-worker",
+    "dep:rcgen",
+    "dep:tokio-rustls",
+    "tokio/macros",
+    "tokio/net",
+    "tokio/process",
+    "tokio/sync",
+    "tokio/time",
+]
 
 [dependencies]
+duplex-channel.workspace = true
+duplex-transport.workspace = true
+duplex-client.workspace = true
+duplex-provider.workspace = true
 duplex-core.workspace = true
 duplex-protocol.workspace = true
 duplex-scheduler = { workspace = true, features = ["manual"] }
+duplex-client-driver-http = { workspace = true, optional = true, features = ["security"] }
+duplex-client-driver-stream = { workspace = true, optional = true, features = ["security", "stdio"] }
+duplex-client-driver-websocket = { workspace = true, optional = true, features = ["security"] }
+duplex-provider-driver-http = { workspace = true, optional = true, features = ["security"] }
+duplex-provider-driver-stream = { workspace = true, optional = true, features = ["security", "stdio"] }
+duplex-provider-driver-websocket = { workspace = true, optional = true, features = ["security"] }
+duplex-local-messaging = { workspace = true, optional = true }
+duplex-relay = { workspace = true, optional = true }
+duplex-transport-stream = { workspace = true, optional = true, features = ["security", "stdio", "tcp"] }
+duplex-transport-worker = { workspace = true, optional = true, features = ["host", "child", "local", "port", "security"] }
+rcgen = { workspace = true, optional = true }
 serde_json.workspace = true
 tokio = { workspace = true, optional = true, features = ["rt", "io-util", "io-std"] }
+tokio-rustls = { workspace = true, optional = true }
 typecast-binary.workspace = true
+typecast-test-support.workspace = true
 typedef-core.workspace = true
 typedef-schema.workspace = true
+typedef-test-support.workspace = true
 typecast-core.workspace = true
 typecast-stream.workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
 
 [lints]
 workspace = true

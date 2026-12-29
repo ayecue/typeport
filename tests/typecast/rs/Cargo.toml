@@ -1,0 +1,19 @@
+[package]
+name = "typeport-tests-typecast"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true
+typecast-binary.workspace = true
+typecast-core.workspace = true
+typecast-json.workspace = true
+typecast-stream.workspace = true
+typecast-termbase.workspace = true
+typecast-test-support.workspace = true
+typedef-core.workspace = true
+
+[lints]
+workspace = true

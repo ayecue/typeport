@@ -1,0 +1,12 @@
+[package]
+name = "summary"
+edition = "2024"
+publish = false
+
+[lib]
+name = "typeport_example_custom_language"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+typeport-cli.workspace = true
+typeport-generator-core.workspace = true

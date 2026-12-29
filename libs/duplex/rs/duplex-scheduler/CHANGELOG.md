@@ -1,5 +1,11 @@
 # duplex-scheduler
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- Tokio timeouts and the first interval tick now measure from the scheduling call. A delay before the task’s first poll no longer extends the deadline.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

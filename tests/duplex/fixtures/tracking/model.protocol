@@ -1,0 +1,29 @@
+use core 2.0;
+
+protocol Tracking = "tracking" {
+    provider Tracker {
+        message Event { text: string } limit 4MiB
+        message Echo { value: u32 } -> u32
+        message Position {
+            entity_id: u32,
+            text: string(1..),
+        } snapshot by entity_id limit 4MiB
+    }
+
+    client Observer {
+        message Notice { text: string }
+        message Status {
+            text: string(1..),
+            entity_id: u32,
+        } snapshot by entity_id
+        message Location {
+            flatten at: Point,
+            entity_id: u32,
+        } snapshot by entity_id
+    }
+}
+
+struct Point {
+    x: u32,
+    y: u32,
+}

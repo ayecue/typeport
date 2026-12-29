@@ -1,20 +1,17 @@
-pub mod binary;
+#[cfg(feature = "drivers")]
+pub mod drivers;
+mod files;
 pub mod fixtures;
-mod folder;
-pub mod frames;
-pub mod future;
-pub mod generation;
-#[cfg(feature = "tokio")]
-pub mod local;
-mod memory;
-mod recorder;
-mod repository;
-mod scheduler;
-mod tasks;
+mod runtime;
+mod transport;
 
 pub use duplex_scheduler::{ManualClock, ManualTimer};
-pub use folder::TempFolder;
-pub use memory::{Memory, MemoryQueue};
-pub use recorder::create_recorder;
-pub use scheduler::ManualScheduler;
-pub use tasks::TaskQueue;
+pub use files::{binary, generation};
+#[cfg(feature = "tokio")]
+pub use runtime::local;
+pub use runtime::{ManualScheduler, TaskQueue, future};
+pub use transport::{Memory, MemoryQueue, Recorder, frames};
+
+#[cfg(test)]
+#[path = "tests/support/shared.rs"]
+mod test_support;

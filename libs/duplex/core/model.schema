@@ -52,6 +52,12 @@ enum FrameKind {
     MessageCredit = 16,
     /// A byte set to 1 on the last part, then the part bytes; consecutive parts on one route form the frame.
     Fragment = 17,
+    /// Packed response stream items for one exchange: its ID, a u16 item count (>= 1), then length-prefixed item
+    /// payloads.
+    ResponseItems = 18,
+    /// Packed message stream items for one exchange: its ID, a u16 item count (>= 1), then length-prefixed item
+    /// payloads.
+    MessageItems = 19,
 }
 
 struct Version {

@@ -1,0 +1,33 @@
+[package]
+name = "duplex-provider"
+description = "Serve a typed Duplex protocol with optional major-version migrations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+include.workspace = true
+autotests = false
+
+[dependencies]
+typedef-core.workspace = true
+duplex-channel.workspace = true
+duplex-transport.workspace = true
+duplex-core.workspace = true
+thiserror.workspace = true
+duplex-provider-strategy.workspace = true
+duplex-provider-strategy-batch.workspace = true
+duplex-strategy.workspace = true
+typecast-binary.workspace = true
+typecast-core.workspace = true
+
+[dev-dependencies]
+duplex-provider-strategy-snapshot.workspace = true
+duplex-test-support.workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

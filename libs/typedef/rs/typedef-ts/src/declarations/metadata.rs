@@ -7,7 +7,7 @@ use typedef_schema::{
 use crate::RuntimeSymbol;
 use crate::ast::{ClassMemberModifiers, Ts};
 use crate::declarations::VALUE_PROPERTY;
-use crate::runtime::{FIELD_METADATA_SYMBOL, TAG_SYMBOL};
+use crate::runtime::{FIELD_METADATA_SYMBOL, TAG_SYMBOL, VALUE_KIND_SYMBOL};
 use crate::type_mapper::TsTypeMapper;
 use crate::type_mapper::names::TsName;
 
@@ -43,7 +43,12 @@ impl<'r, 't, 'a> TsMetadata<'r, 't, 'a> {
     #[must_use]
     pub fn generate_value_type(&self, shape: &TypeShape<'_>) -> Expression<'a> {
         let ts = self.ts;
-        let kind = |kind: &str| ("kind", ts.create_string_literal(kind));
+        let kind = |name: &str| {
+            (
+                "kind",
+                ts.create_member(ts.create_id(ts.import_runtime(VALUE_KIND_SYMBOL)), name),
+            )
+        };
         let declaration = |name: &str, type_name: &str| {
             ts.create_object(vec![
                 kind(name),
@@ -55,26 +60,26 @@ impl<'r, 't, 'a> TsMetadata<'r, 't, 'a> {
         };
 
         match shape {
-            TypeShape::Bool => ts.create_object(vec![kind("bool")]),
-            TypeShape::Char => ts.create_object(vec![kind("char")]),
-            TypeShape::String(..) => ts.create_object(vec![kind("string")]),
-            TypeShape::Bytes(_) => ts.create_object(vec![kind("bytes")]),
-            TypeShape::Number(..) => ts.create_object(vec![kind("number")]),
+            TypeShape::Bool => ts.create_object(vec![kind("Bool")]),
+            TypeShape::Char => ts.create_object(vec![kind("Char")]),
+            TypeShape::String(..) => ts.create_object(vec![kind("String")]),
+            TypeShape::Bytes(_) => ts.create_object(vec![kind("Bytes")]),
+            TypeShape::Number(..) => ts.create_object(vec![kind("Number")]),
             TypeShape::List(item, _) => {
-                ts.create_object(vec![kind("list"), ("item", self.generate_value_type(item))])
+                ts.create_object(vec![kind("List"), ("item", self.generate_value_type(item))])
             }
             TypeShape::Record { key, value, .. } => ts.create_object(vec![
-                kind("record"),
+                kind("Record"),
                 ("key", self.generate_value_type(key)),
                 ("value", self.generate_value_type(value)),
             ]),
             TypeShape::Nullable(inner) => ts.create_object(vec![
-                kind("nullable"),
+                kind("Nullable"),
                 ("value", self.generate_value_type(inner)),
             ]),
-            TypeShape::Struct(name) => declaration("struct", name),
-            TypeShape::Union(name) => declaration("union", name),
-            TypeShape::Enumeration(name) => declaration("enumeration", name),
+            TypeShape::Struct(name) => declaration("Struct", name),
+            TypeShape::Union(name) => declaration("Union", name),
+            TypeShape::Enumeration(name) => declaration("Enumeration", name),
         }
     }
 
@@ -234,7 +239,7 @@ impl<'r, 't, 'a> TsMetadata<'r, 't, 'a> {
     pub fn generate_list_type(&self, item: RuntimeSymbol) -> TSType<'a> {
         let ts = self.ts;
 
-        ts.create_type(
+        ts.create_global_type(
             "ReadonlyArray",
             vec![ts.create_type(ts.import_runtime(item), Vec::new())],
         )

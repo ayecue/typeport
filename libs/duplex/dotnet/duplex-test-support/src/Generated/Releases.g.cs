@@ -60,7 +60,7 @@ public static class ReleaseTagCodec
 
     public static ReleaseTag Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var index = reader.ReadU32();
+        var index = (uint)reader.ReadU8();
         switch (index)
         {
             case 0: return LatestCodec.Read(reader);
@@ -74,7 +74,7 @@ public static class ReleaseTagCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, ReleaseTag.Latest value)
         {
-            writer.WriteU32(0);
+            writer.WriteU8((byte)(0u));
         }
 
         public static ReleaseTag.Latest Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
@@ -87,7 +87,7 @@ public static class ReleaseTagCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, ReleaseTag.Label value)
         {
-            writer.WriteU32(1);
+            writer.WriteU8((byte)(1u));
             writer.WriteString(value.Value);
         }
 
@@ -102,7 +102,7 @@ public static class ReleaseTagCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, ReleaseTag.Exact value)
         {
-            writer.WriteU32(2);
+            writer.WriteU8((byte)(2u));
             writer.WriteString(value.Name);
         }
 
@@ -129,17 +129,17 @@ public static class ChannelCodec
 
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Channel value)
     {
-        writer.WriteU32((uint)value);
+        writer.WriteU8((byte)((uint)value));
     }
 
     public static Channel Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (uint)reader.ReadU8();
+        if (ordinal >= 2u)
         {
-            case 0: case 1: return (Channel)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `Channel`");
+            throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `Channel`");
         }
+        return (Channel)ordinal;
     }
 }
 
@@ -166,14 +166,16 @@ public static class ReleaseCodec
 {
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Release value)
     {
-        ReleaseTagCodec.Write(writer, value.Tag);
+        writer.Reserve(1);
         ChannelCodec.Write(writer, value.Channel);
+        ReleaseTagCodec.Write(writer, value.Tag);
     }
 
     public static Release Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        ReleaseTag fieldTag = ReleaseTagCodec.Read(reader);
+        reader.EnsureUnread(1);
         Channel fieldChannel = ChannelCodec.Read(reader);
+        ReleaseTag fieldTag = ReleaseTagCodec.Read(reader);
         return new Release(fieldTag, fieldChannel);
     }
 }

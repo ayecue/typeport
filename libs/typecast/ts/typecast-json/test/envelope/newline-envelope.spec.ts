@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { StreamError } from '@typeport/typecast-core';
 
 import { NewlineEnvelope } from '../../src/index.js';
-import { encodeText } from '../support/values.js';
+import { encodeText } from '@typeport/typecast-test-support';
 
 describe('NewlineEnvelope', () => {
   it('should find the record before a newline', () => {

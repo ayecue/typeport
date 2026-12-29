@@ -1,0 +1,7 @@
+# Typeport.Duplex.Provider.Driver.WebSocket
+
+## 1.0.0 · 2026-12-29
+
+### Minor changes
+
+- Use `WebSocketListener` for ASP.NET Core upgrades on .NET 10. Other hosts can validate the path and origin with `UpgradePolicy`, then use `WebSocketProvider.Prepare` with an accepted connection.

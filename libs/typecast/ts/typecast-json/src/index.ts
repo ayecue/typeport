@@ -1,5 +1,5 @@
 export { JsonDecodeError, JsonEncodeError, JsonEncodeFailure, JsonLocation, JsonValidationError } from './errors.js';
-export { NewlineEnvelope } from './envelope/newline-envelope.js';
+export { NewlineEnvelope } from './envelope/newline.js';
 export { JsonObject, JsonReader, type JsonReaderOptions } from './read/reader.js';
 export type { JsonClass, JsonEnumerationNamespace, JsonValueCodec } from './values/codec.js';
 export { JsonListCodec, JsonMapCodec, JsonNullableCodec, JsonRecordCodec } from './values/collection-codecs.js';

@@ -1,0 +1,79 @@
+{
+  "name": "@typeport/duplex-transport",
+  "version": "1.0.0",
+  "description": "Duplex transport lifecycle, framing, scheduling and driver contracts",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayecue/typeport.git",
+    "directory": "libs/duplex/ts/duplex-transport"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./endpoint": {
+      "source": "./src/endpoint/index.ts",
+      "types": "./dist/endpoint/index.d.ts",
+      "default": "./dist/endpoint/index.js"
+    },
+    "./relay": {
+      "source": "./src/forwarding/registration.ts",
+      "types": "./dist/forwarding/registration.d.ts",
+      "default": "./dist/forwarding/registration.js"
+    },
+    "./observation": {
+      "source": "./src/monitoring/observation.ts",
+      "types": "./dist/monitoring/observation.d.ts",
+      "default": "./dist/monitoring/observation.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./endpoint": {
+        "types": "./dist/endpoint/index.d.ts",
+        "default": "./dist/endpoint/index.js"
+      },
+      "./relay": {
+        "types": "./dist/forwarding/registration.d.ts",
+        "default": "./dist/forwarding/registration.js"
+      },
+      "./observation": {
+        "types": "./dist/monitoring/observation.d.ts",
+        "default": "./dist/monitoring/observation.js"
+      }
+    }
+  },
+  "peerDependencies": {
+    "@typeport/duplex-core": "workspace:^"
+  },
+  "devDependencies": {
+    "@typeport/duplex-core": "workspace:*"
+  },
+  "dependencies": {
+    "@typeport/typecast-binary": "workspace:*",
+    "@typeport/handle-error": "workspace:*",
+    "@typeport/duplex-strategy": "workspace:*",
+    "@typeport/duplex-strategy-batch": "workspace:*"
+  }
+}

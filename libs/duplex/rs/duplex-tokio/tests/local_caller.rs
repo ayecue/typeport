@@ -143,6 +143,7 @@ fn should_not_resume_the_job_of_a_dropped_stream() {
         let _signal = DropSignal(Some(drop_report));
 
         writer.send(1).await?;
+
         let _ = resumption_receiver.await;
         let _ = resume_report.send(());
 
@@ -153,6 +154,7 @@ fn should_not_resume_the_job_of_a_dropped_stream() {
     // The thread runs one job at a time, so the next job's output means the stream's job awaits its resumption.
     assert_eq!(thread.caller().call_sync(|_| async {}), Ok(()));
     drop(stream);
+
     let _ = resumption.send(());
 
     assert_eq!(drop_reports.recv_timeout(Duration::from_secs(5)), Ok(()));
@@ -184,6 +186,7 @@ fn should_not_resume_the_job_of_a_dropped_call() {
     // The thread runs one job at a time, so the next job's output means the call's job awaits its resumption.
     assert_eq!(caller.call_sync(|_| async {}), Ok(()));
     drop(call);
+
     let _ = resumption.send(());
 
     assert_eq!(drop_reports.recv_timeout(Duration::from_secs(5)), Ok(()));

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ValidationError } from '@typeport/typedef-core';
 import { BinaryReader, BinaryWriter } from '../src/index.js';
-import { TextSample } from './strings.generated.js';
-import { encode } from './support/codec.js';
+import { TextSample } from '@typeport/typecast-test-support/binary/strings';
+import { encode } from '@typeport/typecast-test-support';
 
 describe('binary string encodings', () => {
   it('selects each encoding independently', () => {
@@ -17,7 +17,7 @@ describe('binary string encodings', () => {
       2,
       0xc3,
       0xa9,
-      6,
+      3,
       0xff,
       0xfe,
       0x3d,
@@ -25,7 +25,7 @@ describe('binary string encodings', () => {
       0x42,
       0xde,
       1,
-      2,
+      1,
       0x71,
       0x67,
       1,
@@ -33,9 +33,8 @@ describe('binary string encodings', () => {
       0xc3,
       0xa9,
       2,
-      0,
-      1,
       2,
+      1,
       65,
       0,
       1,

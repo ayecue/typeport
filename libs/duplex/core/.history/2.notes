@@ -1,0 +1,8 @@
+# 2.0
+
++ member FrameKind.ResponseItems
++ member FrameKind.MessageItems
+
+migration
+up
+down unavailable

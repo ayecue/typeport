@@ -1,5 +1,11 @@
 # typedef-schema
 
+## 1.0.0 · 2026-12-29
+
+### Patch changes
+
+- The schema fingerprint includes the binary encoding revision. Committing a locked revision 0 schema starts a new major even if the declarations are unchanged.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

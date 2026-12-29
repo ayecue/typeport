@@ -1,3 +1,6 @@
+mod binary_codec;
+
+pub use binary_codec::RustBinaryCodecModule;
 use proc_macro2::TokenStream;
 use quote::quote;
 use typecast_binary_layout::{BinaryLayout, EncodingRevisionError};
@@ -74,7 +77,7 @@ impl<'a> RustSchemaModule<'a> {
                 BinaryLayout::at_revision(
                     self.schema,
                     self.additions,
-                    self.encoding_revision.unwrap_or_default(),
+                    self.encoding_revision.unwrap_or(BinaryLayout::REVISION),
                 )
             })
             .transpose()?;

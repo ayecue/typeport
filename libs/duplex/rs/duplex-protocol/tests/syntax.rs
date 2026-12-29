@@ -7,18 +7,15 @@ use typedef_schema::{
     TypeRef, Value, Version,
 };
 
-use crate::support::{
-    SHOP, build_protocol_source, expect_error_message, expect_protocol, find_struct_fields,
-    parse_definition,
-};
+use crate::support::definition::{ProtocolFixture, SHOP};
 
 #[test]
 fn should_number_the_messages_each_peer_handles_in_their_order() {
     let source = SHOP;
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
-    let messages: Vec<(&str, u32, Role)> = expect_protocol(&definition)
+    let messages: Vec<(&str, u32, Role)> = ProtocolFixture::expect_protocol(&definition)
         .messages()
         .iter()
         .map(|message| (message.name.as_str(), message.id, message.receiver))
@@ -36,8 +33,8 @@ fn should_number_the_messages_each_peer_handles_in_their_order() {
 
 #[test]
 fn should_find_the_peers_by_their_role() {
-    let definition = parse_definition(SHOP);
-    let protocol = expect_protocol(&definition);
+    let definition = ProtocolFixture::parse(SHOP);
+    let protocol = ProtocolFixture::expect_protocol(&definition);
 
     let peers = [Role::Client, Role::Provider].map(|role| protocol.find_peer(role).name.as_str());
 
@@ -48,18 +45,21 @@ fn should_find_the_peers_by_their_role() {
 fn should_read_the_channel_of_a_protocol() {
     let source = SHOP;
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
-    assert_eq!(expect_protocol(&definition).channel, "shop");
+    assert_eq!(
+        ProtocolFixture::expect_protocol(&definition).channel,
+        "shop"
+    );
 }
 
 #[test]
 fn should_read_fields_with_their_modifiers() {
     let source = SHOP;
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
-    let messages = expect_protocol(&definition).messages();
+    let messages = ProtocolFixture::expect_protocol(&definition).messages();
     let order = &messages[0];
     let fields: Vec<(&str, bool, &TypeRef)> = order
         .fields
@@ -105,7 +105,7 @@ fn should_read_fields_with_their_modifiers() {
 fn should_read_the_payloads_of_variants() {
     let source = SHOP;
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
     let TypeKind::Union(variants) = &definition
         .schema()
@@ -132,7 +132,7 @@ fn should_read_doc_comments_and_drop_other_comments() {
     let source =
         "// A note.\n/// The first line.\n///\n///  Indented.\n//// Not a doc.\nenum E { A }";
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
     assert_eq!(
         definition.schema().types()[0].docs.lines(),
@@ -144,7 +144,7 @@ fn should_read_doc_comments_and_drop_other_comments() {
 fn should_allow_a_definition_of_types_only() {
     let source = "struct Point { x: f64, y: f64 }";
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
     assert!(definition.protocol().is_none());
     assert_eq!(definition.schema().types().len(), 1);
@@ -154,9 +154,9 @@ fn should_allow_a_definition_of_types_only() {
 fn should_take_flatten_as_a_field_name_without_a_following_name() {
     let source = "struct S { flatten: bool }";
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
-    let fields = find_struct_fields(&definition, "S");
+    let fields = ProtocolFixture::find_struct_fields(&definition, "S");
 
     assert_eq!(fields[0].name, "flatten");
     assert!(!fields[0].flatten);
@@ -166,16 +166,16 @@ fn should_take_flatten_as_a_field_name_without_a_following_name() {
 fn should_tell_where_the_syntax_breaks() {
     let source = "struct S {\n  a: string\n  b: bool\n}";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(message, "3:3: expected `}`, found `b`");
 }
 
 #[test]
 fn should_require_a_client_and_a_provider() {
-    let source = build_protocol_source("client C {}", "");
+    let source = ProtocolFixture::build_source("client C {}", "");
 
-    let message = expect_error_message(Definition::parse(&source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(&source));
 
     assert_eq!(
         message,
@@ -185,9 +185,9 @@ fn should_require_a_client_and_a_provider() {
 
 #[test]
 fn should_reject_a_second_peer_of_a_role() {
-    let source = build_protocol_source("client C {} client D {}", "");
+    let source = ProtocolFixture::build_source("client C {} client D {}", "");
 
-    let message = expect_error_message(Definition::parse(&source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(&source));
 
     assert_eq!(message, "1:46: the protocol has more than one client");
 }
@@ -196,9 +196,9 @@ fn should_reject_a_second_peer_of_a_role() {
 fn should_read_what_a_response_fails_with() {
     let source = SHOP;
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
-    let failures: Vec<_> = expect_protocol(&definition)
+    let failures: Vec<_> = ProtocolFixture::expect_protocol(&definition)
         .messages()
         .iter()
         .map(|message| message.failure())
@@ -216,22 +216,25 @@ fn should_read_what_a_response_fails_with() {
 
 #[test]
 fn should_read_a_message_without_a_response_as_a_notification() {
-    let source = build_protocol_source("client C { message N {} } provider D {}", "");
+    let source = ProtocolFixture::build_source("client C { message N {} } provider D {}", "");
 
-    let definition = parse_definition(&source);
+    let definition = ProtocolFixture::parse(&source);
 
-    assert_eq!(expect_protocol(&definition).messages()[0].response, None);
+    assert_eq!(
+        ProtocolFixture::expect_protocol(&definition).messages()[0].response,
+        None
+    );
 }
 
 #[test]
 fn should_read_streamed_responses() {
     let parse_response = |response_source: &str| {
-        let source = build_protocol_source(
+        let source = ProtocolFixture::build_source(
             &format!("client C {{ message R {{}} -> {response_source} }} provider D {{}}"),
             "struct S {}\nstruct E {}\nenum F { A }",
         );
 
-        expect_protocol(&parse_definition(&source)).messages()[0]
+        ProtocolFixture::expect_protocol(&ProtocolFixture::parse(&source)).messages()[0]
             .response
             .clone()
             .expect("the test message has a response")
@@ -273,14 +276,14 @@ fn should_read_streamed_responses() {
 
 #[test]
 fn should_read_the_stream_of_a_message() {
-    let source = build_protocol_source(
+    let source = ProtocolFixture::build_source(
         "provider D { message Upload { name: string, chunks: Stream(_, u32)<bytes> } -> bool } client C {}",
         "",
     );
 
-    let definition = parse_definition(&source);
+    let definition = ProtocolFixture::parse(&source);
 
-    let upload = &expect_protocol(&definition).messages()[0];
+    let upload = &ProtocolFixture::expect_protocol(&definition).messages()[0];
 
     assert_eq!(upload.fields.len(), 1);
 
@@ -311,7 +314,7 @@ fn should_reject_streams_out_of_place() {
     ];
 
     let errors = messages.map(|message| {
-        expect_error_message(Definition::parse(&build_protocol_source(
+        ProtocolFixture::expect_error_message(Definition::parse(&ProtocolFixture::build_source(
             &format!("client C {{ {message} }} provider D {{}}"),
             "",
         )))
@@ -332,7 +335,7 @@ fn should_reject_streams_out_of_place() {
 fn should_reject_a_type_named_as_a_keyword_of_responses() {
     let source = "use core 1.0;\nstruct Stream {}";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -344,7 +347,7 @@ fn should_reject_a_type_named_as_a_keyword_of_responses() {
 fn should_read_the_values_given_to_members() {
     let source = "enum Code { Closed = 1, Timeout = 2 }";
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
     let TypeKind::Enumeration(members) = &definition.schema().types()[0].kind else {
         panic!("an enumeration");
@@ -361,9 +364,9 @@ fn should_read_the_values_given_to_members() {
 fn should_read_bytes_and_fixed_width_integers() {
     let source = "struct S { data: bytes, hash: fixed32, seed: fixed64 }";
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
-    let tys: Vec<_> = find_struct_fields(&definition, "S")
+    let tys: Vec<_> = ProtocolFixture::find_struct_fields(&definition, "S")
         .iter()
         .map(|field| &field.ty)
         .collect();
@@ -382,7 +385,7 @@ fn should_read_bytes_and_fixed_width_integers() {
 fn should_reject_a_value_past_u32() {
     let source = "enum E { A = 4294967296 }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -394,7 +397,7 @@ fn should_reject_a_value_past_u32() {
 fn should_read_the_core_and_the_statuses_of_versions() {
     let source = "use core 1.2;\ndeprecated 1.0 \"use 2.0\";\nunsupported 1.1;\nprotocol P = \"p\" { client C {} provider D {} }";
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
     assert_eq!(definition.core(), Some(Version::new(1, 2)));
     assert_eq!(*definition.status(), Status::Current);
@@ -414,7 +417,7 @@ fn should_read_the_core_and_the_statuses_of_versions() {
 fn should_reject_an_import_without_a_schema_library() {
     let source = "use documents 1.0 as docs;\nstruct S {}";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -426,7 +429,7 @@ fn should_reject_an_import_without_a_schema_library() {
 fn should_require_a_protocol_to_use_the_core() {
     let source = "protocol P = \"p\" { client C {} provider D {} }";
 
-    let message = expect_error_message(Definition::parse(source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(source));
 
     assert_eq!(
         message,
@@ -436,14 +439,14 @@ fn should_require_a_protocol_to_use_the_core() {
 
 #[test]
 fn should_read_the_handshake_s_payloads() {
-    let source = build_protocol_source(
+    let source = ProtocolFixture::build_source(
         "open Credentials; ack Session; refuse Denial; client C {} provider D {}",
         "struct Credentials { token: string }\nstruct Session { user: string }\nenum Denial { Expired }",
     );
 
-    let definition = parse_definition(&source);
+    let definition = ProtocolFixture::parse(&source);
 
-    let handshake = &expect_protocol(&definition).handshake;
+    let handshake = &ProtocolFixture::expect_protocol(&definition).handshake;
 
     assert_eq!(
         [&handshake.open, &handshake.ack, &handshake.refusal].map(Clone::clone),
@@ -454,9 +457,10 @@ fn should_read_the_handshake_s_payloads() {
 
 #[test]
 fn should_reject_a_refusal_that_is_no_enumeration_or_union() {
-    let source = build_protocol_source("refuse S; client C {} provider D {}", "struct S {}");
+    let source =
+        ProtocolFixture::build_source("refuse S; client C {} provider D {}", "struct S {}");
 
-    let message = expect_error_message(Definition::parse(&source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(&source));
 
     assert_eq!(
         message,
@@ -466,9 +470,9 @@ fn should_reject_a_refusal_that_is_no_enumeration_or_union() {
 
 #[test]
 fn should_reject_a_second_payload_of_a_kind() {
-    let source = build_protocol_source("ack bool; ack bool; client C {} provider D {}", "");
+    let source = ProtocolFixture::build_source("ack bool; ack bool; client C {} provider D {}", "");
 
-    let message = expect_error_message(Definition::parse(&source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(&source));
 
     assert_eq!(
         message,
@@ -481,7 +485,7 @@ fn should_parse_what_security_a_protocol_needs_and_whether_it_is_signed() {
     let securities = ["security encrypted;", "security authenticated signed;"];
 
     let parsed_securities = securities.map(|security| {
-        expect_protocol(&parse_definition(&build_protocol_source(
+        ProtocolFixture::expect_protocol(&ProtocolFixture::parse(&ProtocolFixture::build_source(
             &format!("{security} client C {{}} provider D {{}}"),
             "",
         )))
@@ -505,7 +509,7 @@ fn should_parse_what_security_a_protocol_needs_and_whether_it_is_signed() {
 
 #[test]
 fn should_refuse_signed_as_a_security_level() {
-    let source = build_protocol_source("security signed; client C {} provider D {}", "");
+    let source = ProtocolFixture::build_source("security signed; client C {} provider D {}", "");
 
     let parse_result = Definition::parse(&source);
 
@@ -514,14 +518,14 @@ fn should_refuse_signed_as_a_security_level() {
 
 #[test]
 fn should_parse_the_flavours_of_a_protocol() {
-    let source = build_protocol_source(
+    let source = ProtocolFixture::build_source(
         "flavour stdio { health_check = off; } flavour worker { health_check = { interval = 1000, close_threshold = 5 }; } client C {} provider D {}",
         "",
     );
 
-    let definition = parse_definition(&source);
+    let definition = ProtocolFixture::parse(&source);
 
-    let flavours: Vec<_> = expect_protocol(&definition)
+    let flavours: Vec<_> = ProtocolFixture::expect_protocol(&definition)
         .flavours
         .iter()
         .map(|flavour| (flavour.transport.as_str(), flavour.health_check))
@@ -548,9 +552,9 @@ fn should_parse_defaults_and_constants() {
     let source =
         "const LIMIT: i32 = -3;\nstruct S { a: i32 = LIMIT, b: f64 = 2.25, c: bool = true }";
 
-    let definition = parse_definition(source);
+    let definition = ProtocolFixture::parse(source);
 
-    let fields = find_struct_fields(&definition, "S");
+    let fields = ProtocolFixture::find_struct_fields(&definition, "S");
     let defaults: Vec<_> = fields.iter().map(|field| field.default.clone()).collect();
 
     assert_eq!(
@@ -570,14 +574,14 @@ fn should_parse_defaults_and_constants() {
 
 #[test]
 fn should_read_the_timeouts_of_messages_in_their_units() {
-    let source = build_protocol_source(
+    let source = ProtocolFixture::build_source(
         "client C {} provider D { message A {} -> u8 timeout 5s message B {} -> u8 timeout 250ms message E {} -> u8 timeout 2m message F {} -> u8 timeout 40 message G {} -> u8 }",
         "",
     );
 
-    let definition = parse_definition(&source);
+    let definition = ProtocolFixture::parse(&source);
 
-    let timeouts: Vec<_> = expect_protocol(&definition)
+    let timeouts: Vec<_> = ProtocolFixture::expect_protocol(&definition)
         .messages()
         .iter()
         .map(|message| message.timeout)
@@ -591,14 +595,14 @@ fn should_read_the_timeouts_of_messages_in_their_units() {
 
 #[test]
 fn should_read_the_timeout_and_the_most_a_message_takes_of_a_flavour() {
-    let source = build_protocol_source(
+    let source = ProtocolFixture::build_source(
         "flavour http { timeout = 30s; max_message = 4MiB; health_check = { interval = 2s }; } client C {} provider D {}",
         "",
     );
 
-    let definition = parse_definition(&source);
+    let definition = ProtocolFixture::parse(&source);
 
-    let flavour = &expect_protocol(&definition).flavours[0];
+    let flavour = &ProtocolFixture::expect_protocol(&definition).flavours[0];
 
     assert_eq!(
         (flavour.timeout, flavour.max_message, flavour.health_check),
@@ -616,9 +620,10 @@ fn should_read_the_timeout_and_the_most_a_message_takes_of_a_flavour() {
 
 #[test]
 fn should_reject_a_timeout_of_a_notification() {
-    let source = build_protocol_source("client C {} provider D { message A {} timeout 5s }", "");
+    let source =
+        ProtocolFixture::build_source("client C {} provider D { message A {} timeout 5s }", "");
 
-    let message = expect_error_message(Definition::parse(&source));
+    let message = ProtocolFixture::expect_error_message(Definition::parse(&source));
 
     assert_eq!(
         message,
@@ -631,7 +636,7 @@ fn should_reject_durations_and_sizes_out_of_range_or_of_other_units() {
     let settings = ["timeout = 5h", "timeout = 0s", "max_message = 8GiB"];
 
     let messages = settings.map(|setting| {
-        expect_error_message(Definition::parse(&build_protocol_source(
+        ProtocolFixture::expect_error_message(Definition::parse(&ProtocolFixture::build_source(
             &format!("flavour http {{ {setting}; }} client C {{}} provider D {{}}"),
             "",
         )))

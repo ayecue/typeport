@@ -1,20 +1,11 @@
 use std::path::Path;
 
 use typedef_schema::{Schema, SchemaLibrary};
-use typedef_test_support::{DECLARATION_RENAMES, GeneratedFixture};
+use typedef_test_support::DECLARATION_RENAMES;
 use typeport_generator_core::{CodecSet, DefinitionGenerator, ModuleName, SchemaModule};
 use typeport_generator_cs::{CsGenerator, CsOptions};
 
-fn create_fixture(name: &str, file: &str) -> GeneratedFixture {
-    GeneratedFixture::with_path(
-        name,
-        Path::new(env!("TYPECAST")).join(format!(
-            "dotnet/typecast-binary/tests/Generated/{file}.g.cs"
-        )),
-        "UPDATE_CS",
-        "typecast-binary-cs",
-    )
-}
+use crate::support::BinaryFixture;
 
 #[test]
 fn should_generate_the_binary_codec_of_the_fixture() {
@@ -22,15 +13,16 @@ fn should_generate_the_binary_codec_of_the_fixture() {
         ("declarations", "Declarations", DECLARATION_RENAMES),
         ("strings", "Strings", &[]),
     ] {
-        let fixture = create_fixture(name, file);
+        let fixture = BinaryFixture::create(name, file);
         let schema = fixture.read_schema(renames);
         let module = SchemaModule::from_schema(
             ModuleName::new(name),
             &schema,
-            format!("libs/typedef/fixtures/{name}.schema"),
+            format!("tests/typedef/fixtures/{name}.schema"),
         )
         .with_codecs(CodecSet::new(["binary"]));
-        let options = CsOptions::default().with_namespace("Typeport.Typecast.Binary.Tests.{Name}");
+        let options =
+            CsOptions::default().with_namespace("Typeport.Typecast.TestSupport.Binary.{Name}");
         let files = CsGenerator.generate_schema(&module, &options).unwrap();
 
         fixture.assert_up_to_date(&files[0].text);
@@ -39,10 +31,10 @@ fn should_generate_the_binary_codec_of_the_fixture() {
 
 #[test]
 fn should_generate_the_binary_codec_of_a_schema_with_cross_minor_imports() {
-    let fixtures = Path::new(env!("TYPEDEF")).join("fixtures");
+    let fixtures = Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures");
     let mut library = SchemaLibrary::new([fixtures.clone()]);
     let options =
-        CsOptions::default().with_namespace("Typeport.Typecast.Binary.Tests.{Name}Schema");
+        CsOptions::default().with_namespace("Typeport.Typecast.TestSupport.Binary.{Name}Schema");
 
     for name in ["ruler", "gauge", "fill"] {
         let history = library
@@ -61,7 +53,7 @@ fn should_generate_the_binary_codec_of_a_schema_with_cross_minor_imports() {
             .unwrap()
             .remove(0);
 
-        create_fixture(name, file.path.to_str().unwrap().trim_end_matches(".g.cs"))
+        BinaryFixture::create(name, file.path.to_str().unwrap().trim_end_matches(".g.cs"))
             .assert_up_to_date(&file.text);
     }
 }

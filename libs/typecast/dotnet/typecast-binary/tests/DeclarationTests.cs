@@ -1,14 +1,14 @@
 using System.Text;
 using Typeport.Typecast.Binary.Read;
-using Typeport.Typecast.Binary.Tests.Declarations;
-using static Typeport.Typecast.Binary.Tests.Support.BinaryCodecFixture;
+using Typeport.Typecast.TestSupport.Binary.Declarations;
+using static Typeport.Typecast.TestSupport.Support.BinaryCodecFixture;
 
 namespace Typeport.Typecast.Binary.Tests;
 
 public class DeclarationTests
 {
     [Fact]
-    public void ShouldReadAStructBackAsItWasWritten()
+    public void should_read_a_struct_back_as_it_was_written()
     {
         var settings = new Settings(
             level: Level.Warning,
@@ -41,7 +41,7 @@ public class DeclarationTests
     }
 
     [Fact]
-    public void ShouldWriteTheFieldsAStructExtendsBeforeItsOwn()
+    public void should_write_the_fields_a_struct_extends_before_its_own()
     {
         var program = new ScheduledProgram("backup", ["-q"], "guest", 300);
 
@@ -57,7 +57,7 @@ public class DeclarationTests
                 5,
                 .. Encoding.UTF8.GetBytes("guest"),
                 0xac,
-                0x02,
+                0x04,
             ],
             data
         );
@@ -70,7 +70,7 @@ public class DeclarationTests
     }
 
     [Fact]
-    public void ShouldReadEachVariantOfAUnionBack()
+    public void should_read_each_variant_of_a_union_back()
     {
         Output[] outputs =
         [

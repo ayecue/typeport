@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BinaryReader, BinaryWriter } from '../src/index.js';
-import { Level, Task } from './fill.generated.js';
+import { Level, Task } from '@typeport/typecast-test-support/binary/fill';
 
 describe('minor fills', () => {
   it('should fill fields an older minor did not write', () => {

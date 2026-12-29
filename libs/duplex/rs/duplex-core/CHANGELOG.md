@@ -1,5 +1,21 @@
 # duplex-core
 
+## 1.0.0 · 2026-12-29
+
+### Major changes
+
+- Typeport 1.0 uses Duplex core 2.0. Upgrade both peers and regenerate their bindings. `MessageItems` and `ResponseItems` can carry several stream items for one exchange. Each item consumes one credit.
+
+- Regenerate Duplex bindings. `duplex-core` defines protocol descriptors and wire values. Use `duplex-transport` for framing and drivers, `duplex-channel` for shared session and exchange APIs, and `duplex-client` or `duplex-provider` for the local role.
+
+- Rust bindings check `GENERATED_CODE_1_0` on `duplex-core`, `duplex-transport`, `duplex-channel` and the selected role. Set `core`, `transport`, `channel`, `client` or `provider` to use a renamed or re-exported crate.
+
+- Choose `duplex-client-driver-*` or `duplex-provider-driver-*` for HTTP, streams, WebSockets or workers. Prepare the transport, attach channels, then call `start` once. Use `duplex-relay` for forwarding and `duplex-local-messaging` for acknowledged ports.
+
+- Declare `snapshot by entity_id` on a notification to replace pending updates by a required `u32` key. Changing the snapshot declaration of an existing message requires a new protocol major. Ordinary sends stay ordered.
+
+- Transport metrics, channel metrics, bounded event logs and OpenTelemetry are separate, optional packages. Monitoring is off by default.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes
@@ -100,11 +116,7 @@
 
 ## 0.2.0 · 2026-12-13
 
-A handler that panics under a scheduler that catches panics, such as `TokioScheduler`, no longer stops the dispatch
-of its thread. Before, the hub stayed marked as active and the transport as queued, so no later message of any
-transport on that thread reached its handler while health checks still succeeded. Now the hub and the transport
-recover their state as the panic unwinds: the panicking call is rejected with `DroppedMessage`, and the work queued
-behind it and every later message are dispatched.
+A handler that panics under a scheduler that catches panics, such as `TokioScheduler`, no longer stops the dispatch of its thread. Before, the hub stayed marked as active and the transport as queued, so no later message of any transport on that thread reached its handler while health checks still succeeded. Now the hub and the transport recover their state as the panic unwinds: the panicking call is rejected with `DroppedMessage`, and the work queued behind it and every later message are dispatched.
 
 ## 0.1.0 · 2026-12-12
 

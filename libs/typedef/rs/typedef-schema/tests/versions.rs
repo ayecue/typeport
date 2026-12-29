@@ -14,6 +14,7 @@ fn should_require_a_major_for_a_change_in_string_encoding() {
             &[(Version::new(1, 0), old), (Version::new(1, 1), new)],
         )
     };
+
     check("struct Text { entries: list<record<string<utf8>, string<utf8>?>> }").unwrap();
     for new in [
         "struct Text { entries: list<record<string<utf16le>, string?>> }",
@@ -39,12 +40,15 @@ fn should_keep_the_origin_minor_when_resolving_a_qualified_field() {
     let schema = Schema::parse_in("use level 1.1 as l;", &mut root.library()).unwrap();
     let entry = Entry::new(EntryKind::FIELD, "l.Limit.count", vec![]);
     let mut additions = AdditionTable::default();
+
     SchemaAdditionRecorder::new(&schema)
         .add_entries(&mut additions, &[entry], 2)
         .unwrap();
+
     let TypeKind::Struct { fields, .. } = &schema.find_declaration("l.Limit").unwrap().kind else {
         panic!("a struct");
     };
+
     assert_eq!(additions.resolve_field_minor(&fields[0]), 0);
     assert_eq!(additions.resolve_field_minor(&fields[1]), 1);
 }
@@ -69,6 +73,7 @@ fn should_resolve_added_items_by_their_full_path_and_skip_children_of_new_items(
     ]
     .map(|(kind, path)| Entry::new(kind, path, vec![]));
     let mut additions = AdditionTable::default();
+
     SchemaAdditionRecorder::new(&schema)
         .add_entries(&mut additions, &entries, 3)
         .unwrap();
@@ -77,21 +82,27 @@ fn should_resolve_added_items_by_their_full_path_and_skip_children_of_new_items(
         let TypeKind::Struct { fields, .. } = &schema.find_declaration(name).unwrap().kind else {
             panic!("a struct");
         };
+
         assert_eq!(additions.resolve_field_minor(&fields[0]), minor);
     }
+
     let TypeKind::Union(variants) = &schema.find_declaration("Event").unwrap().kind else {
         panic!("a union");
     };
+
     for (variant, (minor, field_minor)) in variants.iter().zip([(0, 3), (3, 0)]) {
         let Payload::Fields(fields) = &variant.payload else {
             panic!("variant fields")
         };
+
         assert_eq!(additions.resolve_variant_minor(variant), minor);
         assert_eq!(additions.resolve_field_minor(&fields[0]), field_minor);
     }
+
     let TypeKind::Enumeration(members) = &schema.find_declaration("State").unwrap().kind else {
         panic!("an enumeration");
     };
+
     assert_eq!(additions.resolve_member_minor(&members[0]), 0);
     assert_eq!(additions.resolve_member_minor(&members[1]), 3);
 }
@@ -100,6 +111,7 @@ fn should_resolve_added_items_by_their_full_path_and_skip_children_of_new_items(
 fn should_reject_an_added_item_of_the_wrong_kind_or_parent() {
     let schema = Schema::parse("enum State { Open, Closed }").unwrap();
     let recorder = SchemaAdditionRecorder::new(&schema);
+
     for (kind, path, item) in [
         (EntryKind::VARIANT, "State.Open", "variant"),
         (EntryKind::FIELD, "State.Open", "field"),
@@ -109,6 +121,7 @@ fn should_reject_an_added_item_of_the_wrong_kind_or_parent() {
         let error = recorder
             .add_entries(&mut AdditionTable::default(), &[entry], 2)
             .unwrap_err();
+
         assert_eq!(
             error.to_string(),
             format!("the entry `{path}` is invalid: a missing added {item}")
@@ -137,6 +150,7 @@ fn should_follow_type_references_when_declarations_change_order() {
     else {
         panic!("an enumeration");
     };
+
     assert_eq!(latest.additions.resolve_member_minor(&members[1]), 1);
 }
 

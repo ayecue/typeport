@@ -8,7 +8,7 @@ mod values;
 mod write;
 
 pub use codec::Json;
-pub use envelope::newline_envelope::NewlineEnvelope;
+pub use envelope::newline::NewlineEnvelope;
 pub use error::{DecodeFailure, EncodeFailure, Error, Location};
 pub use read::reader::{JsonOffset, JsonReader};
 pub use values::key::JsonKey;

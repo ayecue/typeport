@@ -1,5 +1,13 @@
 # typecast-binary
 
+## 1.0.0 · 2026-12-29
+
+### Minor changes
+
+- Generated Rust binary codecs append directly to the output buffer with `Encode::encode_append`. They require the 1.0 markers in `typecast-core` and `typecast-binary`. The runtimes retain the 0.1 and 0.6 markers for earlier modules.
+
+- Use `BinaryWriter::append` for a value and `BinaryWriter::start_append` for a scoped `BinaryOutput`. Short length prefixes and UTF-16LE strings write directly to the output buffer.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes

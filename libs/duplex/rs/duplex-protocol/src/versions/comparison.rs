@@ -242,6 +242,13 @@ impl<'a> ProtocolComparison<'a> {
             let span = new_message.span;
             let name = &new_message.name;
 
+            if old_message.snapshot_key != new_message.snapshot_key {
+                return Err(DefinitionError::new(
+                    span,
+                    format!("changes the snapshot key of `{name}`"),
+                ));
+            }
+
             match (&old_message.stream, &new_message.stream) {
                 (None, None) => {}
                 (Some(old_stream_field), Some(new_stream_field)) => {

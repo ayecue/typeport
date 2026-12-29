@@ -1,70 +1,78 @@
+mod bindings;
 mod declarations;
+mod migration;
+mod names;
 
 use std::fmt;
 
+use bindings::{Channel, Router};
 use declarations::DeclarationBuilder;
 pub use duplex_protocol::Role;
 use duplex_protocol::{Definition, Plan, Status};
+pub use migration::MigrationModule;
 use typecast_binary_cs::Binary;
 use typecast_binary_layout_cs::{BinaryCodec, BinaryStatementBuilder};
 use typedef_cs::{CsCode, CsDeclarationBuilder, CsNamespaceTable};
 use typedef_schema::MinorVersionTable;
 
+#[cfg(test)]
+#[path = "tests/lib.rs"]
+mod tests;
+
 pub struct Module<'a> {
     major: MinorVersionTable<'a, Definition>,
+    role: Role,
     namespace: &'a str,
     source: &'a str,
-    imports: Option<&'a CsNamespaceTable>,
+    directives: Vec<String>,
 }
 
 impl<'a> Module<'a> {
     /// `source` is the generated-code header's source, such as `calculator 1.1 for the provider (calculator)`.
-    #[must_use]
-    pub fn generate_provider(
+    pub fn generate(
         major: MinorVersionTable<'a, Definition>,
+        role: Role,
         namespace: &'a str,
         source: &'a str,
-    ) -> Self {
+    ) -> Result<Self, String> {
+        Self::generate_with_imports(major, role, namespace, source, &CsNamespaceTable::default())
+    }
+
+    pub fn generate_with_imports(
+        major: MinorVersionTable<'a, Definition>,
+        role: Role,
+        namespace: &'a str,
+        source: &'a str,
+        imports: &CsNamespaceTable,
+    ) -> Result<Self, String> {
         let latest_minor = major.latest();
         let protocol = latest_minor
             .definition
             .protocol()
-            .unwrap_or_else(|| panic!("{} declares a protocol", latest_minor.version));
+            .ok_or_else(|| "declares no protocol".to_owned())?;
 
-        assert!(
-            *latest_minor.definition.status() != Status::Unavailable,
-            "{} is supported",
-            latest_minor.version
-        );
-        if let Err(error) = Plan::new(major).verify_import_minors() {
-            panic!("{}: {error}", latest_minor.version);
+        if *latest_minor.definition.status() == Status::Unavailable {
+            return Err("the version is unavailable".to_owned());
         }
 
-        assert!(
-            !protocol.handshake.is_declared(),
-            "`{}` has a handshake, which the C# core can't serve yet",
-            protocol.name
-        );
+        let plan = Plan::new(major);
 
-        Self {
+        plan.verify_import_minors()
+            .map_err(|error| error.to_string())?;
+        names::NameTable::verify(&plan, protocol, role, namespace, imports)?;
+
+        Ok(Self {
             major,
+            role,
             namespace,
             source,
-            imports: None,
-        }
-    }
-
-    #[must_use]
-    pub fn with_imports(mut self, imports: &'a CsNamespaceTable) -> Self {
-        self.imports = Some(imports);
-
-        self
+            directives: imports.namespace_directives(plan.definition.schema())?,
+        })
     }
 }
 
 impl fmt::Display for Module<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let latest_minor = self.major.latest();
         let plan = Plan::new(self.major);
         let statement_builder = BinaryStatementBuilder::new(&Binary, &plan.layout);
         let binary_codec = BinaryCodec::new(&statement_builder);
@@ -80,18 +88,6 @@ impl fmt::Display for Module<'_> {
         ));
         code.write_line("#nullable enable");
         code.write_line("");
-        if plan.definition.has_imported_types() {
-            let imports = self.imports.unwrap_or_else(|| {
-                panic!(
-                    "{} imports a schema; pass the namespaces of the imported schemas with `with_imports`",
-                    latest_minor.version
-                )
-            });
-
-            imports.write_using_directives(&mut code, plan.definition.schema());
-            code.write_line("");
-        }
-
         code.write_versioned_runtime_markers(
             &[
                 "Typeport.Typedef.Core",
@@ -101,15 +97,30 @@ impl fmt::Display for Module<'_> {
             |namespace| {
                 if namespace == "Typeport.Typecast.Binary" && plan.layout.uses_utf16_le() {
                     typedef_schema::UTF16_LE_MARKER
-                } else if namespace == "Typeport.Duplex" && protocol.protocol.security.is_some() {
-                    "GENERATED_CODE_0_6"
+                } else if namespace == "Typeport.Duplex" {
+                    "GENERATED_CODE_1_0"
                 } else {
                     typedef_schema::GENERATED_CODE_MARKER
                 }
             },
         );
-        code.write_line(format!("namespace {};", self.namespace));
+
+        let role = DeclarationBuilder::to_role_name(self.role);
+
+        code.write_line(format!(
+            "[assembly: global::Typeport.Duplex.Generated{role}Code_1_0]"
+        ));
         code.write_line("");
+        code.write_line(format!("namespace {}.{role};", self.namespace));
+        code.write_line("");
+        for directive in &self.directives {
+            code.write_line(directive);
+        }
+
+        if !self.directives.is_empty() {
+            code.write_line("");
+        }
+
         statement_builder
             .requirements()
             .generate_patterns(&mut code);
@@ -118,7 +129,11 @@ impl fmt::Display for Module<'_> {
 
         protocol_declaration_builder.generate_messages(&mut code, protocol);
         protocol_declaration_builder.generate_protocol(&mut code, protocol);
-        DeclarationBuilder::generate_provider(&mut code, protocol);
+
+        let local = protocol.select_role(self.role);
+
+        Router(local).write(&mut code);
+        Channel(local).write(&mut code);
 
         formatter.write_str(&code.into_text())
     }

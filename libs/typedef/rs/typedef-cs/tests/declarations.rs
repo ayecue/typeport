@@ -21,6 +21,16 @@ fn should_give_trailing_omittable_parameters_their_defaults() {
 }
 
 #[test]
+fn should_preserve_the_integer_type_of_a_boxed_tag_value() {
+    let text = declare("tag port: u16 on field; struct Service { @port(41741) host: string }");
+
+    assert!(
+        text.contains(r#"Tags.Tag("port", (ushort)(41741))"#),
+        "{text}"
+    );
+}
+
+#[test]
 fn should_write_the_codec_members_of_a_struct_in_its_codec_class() {
     let text = declare(SETTINGS);
     let settings = &text[find_position(&text, "public sealed class Settings")..];
@@ -83,4 +93,24 @@ fn should_write_the_enum_type_of_an_enumeration_in_its_static_class() {
 
     assert!(level.contains("new global::Typeport.Typedef.Core.Tags.MemberType(\"Error\", 1u, "));
     assert!(find_position(level, "EnumType") < find_position(level, "// codec of Level"));
+}
+
+#[test]
+fn should_not_hoist_collection_defaults_with_mutable_nested_values() {
+    let text = declare(
+        r#"
+struct Defaults {
+    labels: list<string> = ["a", "b"],
+    matrix: list<list<u32>> = [[1]],
+    groups: record<string, list<u32>> = { "k": [1] },
+    empty_groups: record<string, list<u32>> = {},
+}
+"#,
+    );
+
+    assert!(text.contains("private static readonly"));
+    assert!(text.contains("defaultLabels"));
+    assert!(text.contains("defaultEmptyGroups"));
+    assert!(!text.contains("defaultMatrix"));
+    assert!(!text.contains("defaultGroups"));
 }

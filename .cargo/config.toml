@@ -5,6 +5,7 @@ split-debuginfo = "packed"
 
 # Repository-relative paths of the fixtures and generated files that tests, benches and examples read.
 [env]
+TYPEPORT_TESTS = { value = "tests", relative = true, force = true }
 TYPEDEF = { value = "libs/typedef", relative = true, force = true }
 TYPECAST = { value = "libs/typecast", relative = true, force = true }
 DUPLEX = { value = "libs/duplex", relative = true, force = true }

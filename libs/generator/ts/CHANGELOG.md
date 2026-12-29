@@ -1,5 +1,19 @@
 # typeport-generator-ts
 
+## 1.0.0 · 2026-12-29
+
+### Major changes
+
+- Generate Duplex bindings with `--role client` or `--role provider` and install the matching role package. Both roles can issue requests. Only provider bindings include migration adapters.
+
+- Generated TypeScript uses private import names, qualifies shadowed globals and applies `packages` mappings to Typecast and Typedef imports. Major-version adapters refer to each version’s declared protocol name.
+
+- Regenerate bindings to use numeric `SecurityLevel` and field metadata. Generated modules check `GENERATED_CODE_1_0` on the core, transport, channel and selected role packages.
+
+- Reject unsupported binary encoding revisions during schema generation when `binary` is selected.
+
+- Set `migrations` to `"automatic"` for conversions based on schema history, `"manual"` for conversion hooks or `"types"` for older bindings alone. Use `migration_pairs` to select the majors to convert between.
+
 ## 0.6.1 · 2026-12-23
 
 ### Patch changes
