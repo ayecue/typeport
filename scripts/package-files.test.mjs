@@ -46,7 +46,8 @@ test('finds nothing missing in a manifest without targets', () => {
 test('marks all internal test-support npm packages as private so pack skips them', async () => {
   const { globSync, readFileSync } = await import('node:fs');
   const { resolve } = await import('node:path');
-  const root = resolve(new URL('..', import.meta.url).pathname);
+  const { fileURLToPath } = await import('node:url');
+  const root = fileURLToPath(new URL('..', import.meta.url));
   const manifests = globSync('libs/*/ts/*-test-support/package.json', { cwd: root });
 
   assert.ok(manifests.length >= 3, 'expected typedef, typecast, and duplex test-support packages');

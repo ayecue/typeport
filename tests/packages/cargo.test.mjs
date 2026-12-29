@@ -70,12 +70,12 @@ before(() => {
   );
 });
 
-test('should_round_trip_generated_values_and_validate_external_test_support', () => {
+test('should round trip generated values and validate external test support', () => {
   cargo('run', '--quiet', '-p', 'sample-provider');
   cargo('test', '--quiet', '-p', 'sample-provider');
 });
 
-test('should_compile_generated_rust_without_clippy_warnings', () => {
+test('should compile generated Rust without Clippy warnings', () => {
   cargo('clippy', '--quiet', '--no-deps', '-p', 'sample-provider', '--', '-D', 'warnings', '-W', 'clippy::pedantic');
 });
 
@@ -83,7 +83,7 @@ for (const [role, peer] of [
   ['client', 'provider'],
   ['provider', 'client']
 ]) {
-  test(`should_compile_the_${role}_without_the_${peer}`, () => {
+  test(`should compile the ${role} without the ${peer}`, () => {
     const tree = cargo('tree', '-p', `sample-${role}`, '-e', 'normal', '--prefix', 'none');
     assert.match(tree, new RegExp(`^duplex-${role} `, 'm'));
     assert.doesNotMatch(tree, new RegExp(`^duplex-${peer}[- ]`, 'm'));
@@ -91,22 +91,22 @@ for (const [role, peer] of [
   });
 }
 
-test('should_install_telemetry_without_either_role', () => {
+test('should install telemetry without either role', () => {
   const tree = cargo('tree', '-p', 'duplex-opentelemetry', '-e', 'normal', '--prefix', 'none');
   assert.match(tree, /^duplex-opentelemetry /m);
   assert.doesNotMatch(tree, /^duplex-(?:client|provider)[- ]/m);
 });
 
-test('should_call_the_generated_provider_over_a_memory_pair', () => {
+test('should call the generated provider over a memory pair', () => {
   cargo('run', '--quiet', '-p', 'call');
 });
 
-test('should_register_a_custom_generator_without_the_default_languages', () => {
+test('should register a custom generator without the default languages', () => {
   cargo('run', '--quiet', '-p', 'summary', '--', 'generate', 'summary', 'provider/schemas/gauge', '--out', 'out');
   assert.match(readFileSync(join(folder, 'out/gauge.txt'), 'utf8'), /^Summary of gauge 1\.1\nimport ruler\ntype Gauge/);
 });
 
-test('should_reject_a_newer_generated_code_contract', () => {
+test('should reject a newer generated code contract', () => {
   const file = join(provider, 'src/gauge.rs');
   const source = readFileSync(file, 'utf8');
   try {

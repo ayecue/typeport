@@ -19,6 +19,7 @@ env:
   NEXTEST_FAILURE_OUTPUT: immediate-final
   DOTNET_NOLOGO: '1'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  PLAYWRIGHT_DIR: libs/duplex/ts/duplex-client-driver-http
 
 defaults:
   run:
@@ -223,8 +224,6 @@ jobs:
 
   typescript:
     name: TypeScript (${{ matrix.os }})
-    env:
-      PLAYWRIGHT_DIR: libs/duplex/ts/duplex-client-driver-http
     strategy:
       fail-fast: false
       matrix:

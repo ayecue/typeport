@@ -606,7 +606,7 @@ fn should_schedule_the_next_snapshot_after_a_drain_waker_panics() {
     queue.run_tasks();
 
     let waker = CallbackWaker::create(|| panic!("drain waker"));
-    let mut drain = Box::pin(transport.drain());
+    let mut drain = std::pin::pin!(transport.drain());
 
     assert!(
         drain

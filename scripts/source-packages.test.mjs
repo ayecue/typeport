@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { listLibrariesWithoutSources } from './source-packages.mjs';
 
-test('should_list_the_library_packages_without_a_source_package', () => {
+test('should list the library packages without a source package', () => {
   assert.deepEqual(
     listLibrariesWithoutSources([
       'Typeport.Duplex.Core',

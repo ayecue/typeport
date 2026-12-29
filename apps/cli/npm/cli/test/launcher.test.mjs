@@ -10,7 +10,7 @@ import { Script } from 'node:vm';
 const launcher = fileURLToPath(new URL('../bin/typeport.js', import.meta.url));
 const platforms = JSON.parse(readFileSync(new URL('../../platforms.json', import.meta.url)));
 
-test('should_forward_arguments_and_the_binary_exit_status', () => {
+test('should forward arguments and the binary exit status', () => {
   const result = spawnSync(
     process.execPath,
     [
@@ -28,7 +28,7 @@ test('should_forward_arguments_and_the_binary_exit_status', () => {
   assert.deepEqual(JSON.parse(result.stdout), ['--check', 'two words']);
 });
 
-test('should_report_an_unavailable_binary_override', () => {
+test('should report an unavailable binary override', () => {
   const binary = `${launcher}.missing`;
   const result = spawnSync(process.execPath, [launcher, '--version'], {
     encoding: 'utf8',
@@ -40,7 +40,7 @@ test('should_report_an_unavailable_binary_override', () => {
   assert.match(result.stderr, /ENOENT/);
 });
 
-test('should_restrict_each_optional_binary_to_its_target', () => {
+test('should restrict each optional binary to its target', () => {
   const cli = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
 
   assert.deepEqual(
@@ -100,7 +100,7 @@ function launch({ os, cpu, libc }, installed) {
 for (const target of platforms) {
   const name = `@typeport/cli-${target.name}`;
 
-  test(`should_launch_the_binary_for_${target.name.replaceAll('-', '_')}`, () => {
+  test(`should launch the binary for ${target.name}`, () => {
     assert.deepEqual(launch(target, true), {
       request: `${name}/package.json`,
       binary: join('node_modules', name, 'bin', target.os === 'win32' ? 'typeport.exe' : 'typeport'),
@@ -108,7 +108,7 @@ for (const target of platforms) {
     });
   });
 
-  test(`should_report_a_missing_${target.name.replaceAll('-', '_')}_package`, () => {
+  test(`should report a missing ${target.name} package`, () => {
     const result = launch(target, false);
     assert.equal(result.status, 1);
     assert.equal(result.binary, undefined);
@@ -116,7 +116,7 @@ for (const target of platforms) {
   });
 }
 
-test('should_distinguish_an_unsupported_platform_from_a_missing_package', () => {
+test('should distinguish an unsupported platform from a missing package', () => {
   const result = launch({ os: 'linux', cpu: 's390x', libc: 'glibc' }, false);
   assert.equal(result.status, 1);
   assert.equal(result.binary, undefined);

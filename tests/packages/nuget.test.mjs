@@ -33,7 +33,7 @@ before(() => {
   run(sample, 'dotnet', 'build');
 });
 
-test('should_pack_a_readme_and_a_source_variant_for_each_library', () => {
+test('should pack a README and a source variant for each library', () => {
   assert(ids.includes('Typeport.Duplex.Core'));
   assert(ids.includes('Typeport.Duplex.OpenTelemetry'));
   assert.deepEqual(listLibrariesWithoutSources(ids), []);
@@ -44,24 +44,24 @@ test('should_pack_a_readme_and_a_source_variant_for_each_library', () => {
   }
 });
 
-test('should_run_the_generated_binary_and_json_codecs', () => {
+test('should run the generated binary and JSON codecs', () => {
   run(sample, 'dotnet', 'run', '--no-build');
 });
 
-test('should_generate_older_types_only_for_the_schema_that_requests_them', () => {
+test('should generate older types only for the schema that requests them', () => {
   assert(existsSync(join(generated, 'migration.g.cs')));
   assert(!existsSync(join(generated, 'migration.v1.g.cs')));
   assert(existsSync(join(generated, 'conversion.v1.g.cs')));
   assert(!existsSync(join(generated, 'conversion.v1.migration.g.cs')));
 });
 
-test('should_identify_an_unsupported_tool_runtime_before_generation', () => {
+test('should identify an unsupported tool runtime before generation', () => {
   assert.throws(() => run(sample, 'dotnet', 'build', '--no-restore', '-p:TypeportRid=missing-target'), {
     stdout: /Typeport\.Tools has no typeport binary for missing-target/
   });
 });
 
-test('should_skip_unchanged_schemas_and_regenerate_after_a_history_change', () => {
+test('should skip unchanged schemas and regenerate after a history change', () => {
   const build = () => run(sample, 'dotnet', 'build', '--no-restore', '-v:n');
   assert.match(build(), /Skipping target "_TypeportGenerateFolders" because all output files are up-to-date/);
   const later = new Date(Date.now() + 60000);
@@ -69,14 +69,14 @@ test('should_skip_unchanged_schemas_and_regenerate_after_a_history_change', () =
   assert.match(build(), /Typeport: schemas\/ruler/);
 });
 
-test('should_reject_a_newer_generated_code_contract', () => {
+test('should reject a newer generated code contract', () => {
   const project = join(folder, 'Mismatch');
   const ruler = readFileSync(join(generated, 'ruler.g.cs'), 'utf8');
   writeFileSync(join(project, 'Ruler.g.cs'), ruler.replaceAll('GeneratedCode_0_1', 'GeneratedCode_0_2'));
   assert.throws(() => run(project, 'dotnet', 'build'), { stdout: /error CS\d+: .*GeneratedCode_0_2/ });
 });
 
-test('should_respect_an_in_project_output_folder', () => {
+test('should respect an in-project output folder', () => {
   run(sample, 'dotnet', 'build', '-p:TypeportOutput=Generated/');
   assert(existsSync(join(sample, 'Generated/gauge.g.cs')));
 });
@@ -85,7 +85,7 @@ for (const [role, peer] of [
   ['Client', 'Provider'],
   ['Provider', 'Client']
 ]) {
-  test(`should_compile_the_${role.toLowerCase()}_without_the_other_role`, () => {
+  test(`should compile the ${role.toLowerCase()} without the other role`, () => {
     const project = join(folder, role);
     cpSync(join(folder, 'Role'), project, { recursive: true });
     copyProtocol(project, 'calculator');
@@ -105,7 +105,7 @@ for (const [role, peer] of [
   });
 }
 
-test('should_expose_the_same_public_and_protected_declarations_from_sources_and_assemblies', () => {
+test('should expose the same public and protected declarations from sources and assemblies', () => {
   const runner = join(folder, 'api-parity');
   run(runner, 'dotnet', 'build');
   const libraries = ids.filter((id) => id !== 'Typeport.Tools' && !id.endsWith('.Sources'));
@@ -133,7 +133,7 @@ test('should_expose_the_same_public_and_protected_declarations_from_sources_and_
   }
 });
 
-test('should_run_a_netstandard_plugin_without_typeport_assemblies', () => {
+test('should run a .NET Standard plugin without Typeport assemblies', () => {
   const app = join(folder, 'App');
   run(app, 'dotnet', 'run', '-c', 'Release');
   run(plugin, 'dotnet', 'build', '-c', 'Release', '--no-restore', '-p:ImplicitUsings=enable');

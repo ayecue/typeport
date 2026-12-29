@@ -82,7 +82,12 @@ describe('provider process', () => {
     await channel.send(new Shout({ text: 'open' }));
     process.kill(host.pid!, 'SIGTERM');
     await expect(channel.closeEvent).resolves.toBe(ErrorCode.ConnectionLoss);
-    await expect(host.exitEvent).resolves.toMatchObject({ signal: 'SIGTERM', isKilled: false });
+    // Windows has no signals: the child ends with exit code 1.
+    await expect(host.exitEvent).resolves.toEqual(
+      process.platform === 'win32'
+        ? { code: 1, signal: null, isKilled: false }
+        : { code: null, signal: 'SIGTERM', isKilled: false }
+    );
   });
 
   it('should report a program that cannot start', async () => {

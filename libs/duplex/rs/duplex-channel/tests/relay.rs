@@ -740,7 +740,7 @@ fn should_wake_drains_and_the_sender_of_a_dropped_relay_after_the_scheduler_pani
 
     let recorders = [(); 2].map(|()| Arc::new(WakeRecorder::default()));
     let wakers = recorders.clone().map(Waker::from);
-    let mut drain = Box::pin(transport.drain());
+    let mut drain = std::pin::pin!(transport.drain());
 
     assert!(
         std::pin::pin!(sender.flush())

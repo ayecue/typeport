@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
@@ -55,15 +56,18 @@ internal static class StreamSetup
             ? item
             : throw new TimeoutException($"no {typeof(T).Name} arrived");
 
-    internal static void RunUntil(Hub hub, Func<bool> isComplete) =>
-        Assert.True(
-            SpinWait.SpinUntil(
-                () =>
-                {
-                    hub.RunReadyWork();
-                    return isComplete();
-                },
-                WaitLimit
-            )
-        );
+    internal static void RunUntil(Hub hub, Func<bool> isComplete)
+    {
+        var elapsed = Stopwatch.StartNew();
+        var spinner = new SpinWait();
+        while (true)
+        {
+            hub.RunReadyWork();
+            if (isComplete())
+                return;
+            Assert.True(elapsed.Elapsed < WaitLimit, "the hub did not finish in time");
+            // Windows sleeps for about 16 ms, too long between the hundreds of writes that some tests wait for.
+            spinner.SpinOnce(sleep1Threshold: -1);
+        }
+    }
 }

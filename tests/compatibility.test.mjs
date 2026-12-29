@@ -19,12 +19,12 @@ import {
 import { BROWSER_CASES, BROWSER_PROVIDERS, createBrowserSession, hasChromium } from './duplex/browser.mjs';
 import { repoRoot, validateSharedFixtures } from './fixtures.mjs';
 
-test('should_validate_shared_fixtures_and_schemas', validateSharedFixtures);
+test('should validate shared fixtures and schemas', validateSharedFixtures);
 
 for (const project of ['Generator', 'Typecast', 'Typedef']) {
   const area = project.toLowerCase();
 
-  test(`should_preserve_${area}_compatibility_across_runtimes`, (context) => {
+  test(`should preserve ${area} compatibility across runtimes`, (context) => {
     const folder = mkdtempSync(join(tmpdir(), `typeport-${area}-`));
     const typescript = join(folder, 'typescript');
     const projectPath = `tests/${area}/dotnet/Typeport.Tests.${project}.csproj`;

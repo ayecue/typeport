@@ -57,11 +57,11 @@ before(() => {
   generate(sample);
 });
 
-test('should_round_trip_binary_and_json_with_the_installed_cli', () => {
+test('should round trip binary and JSON with the installed CLI', () => {
   run(sample, process.execPath, 'dist/main.js');
 });
 
-test('should_identify_the_missing_platform_package', () => {
+test('should identify the missing platform package', () => {
   const path = join(sample, `node_modules/@typeport/cli-${platform.name}`);
   renameSync(path, `${path}.moved`);
   try {
@@ -74,7 +74,7 @@ test('should_identify_the_missing_platform_package', () => {
   }
 });
 
-test('should_reject_a_missing_marker_in_declarations_and_at_runtime', () => {
+test('should reject a missing marker in declarations and at runtime', () => {
   const paths = ['index.js', 'index.d.ts'].map((file) =>
     join(sample, 'node_modules/@typeport/typecast-json/dist', file)
   );
@@ -88,7 +88,7 @@ test('should_reject_a_missing_marker_in_declarations_and_at_runtime', () => {
   }
 });
 
-test('should_exchange_a_request_between_independently_installed_roles', { timeout: 30000 }, async () => {
+test('should exchange a request between independently installed roles', { timeout: 30000 }, async () => {
   const roles = [];
   for (const role of ['client', 'provider']) {
     const project = join(folder, role);

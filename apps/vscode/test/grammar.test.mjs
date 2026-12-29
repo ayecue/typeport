@@ -10,7 +10,7 @@ const grammars = new Map(
   ])
 );
 
-test('should_load_the_shared_schema_rules_for_protocol_files', () => {
+test('should load the shared schema rules for protocol files', () => {
   const schema = grammars.get('typedef-schema');
   const protocol = grammars.get('duplex-protocol');
   const imports = protocol.patterns.filter(({ include }) => !include.startsWith('#'));
@@ -23,7 +23,7 @@ test('should_load_the_shared_schema_rules_for_protocol_files', () => {
   }
 });
 
-test('should_match_named_declarations_only_at_word_boundaries', () => {
+test('should match named declarations only at word boundaries', () => {
   const declarations = grammars.get('typedef-schema').repository.declarations.patterns;
   const protocol = grammars.get('duplex-protocol').repository.protocol.patterns;
 
@@ -39,7 +39,7 @@ test('should_match_named_declarations_only_at_word_boundaries', () => {
   }
 });
 
-test('should_resolve_every_internal_repository_reference_and_compile_patterns', () => {
+test('should resolve every internal repository reference and compile patterns', () => {
   function walk(node, repository, language) {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {

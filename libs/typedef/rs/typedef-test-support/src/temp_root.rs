@@ -35,7 +35,8 @@ impl TempRoot {
     }
 
     pub fn write(&self, relative: &str, content: &str) -> PathBuf {
-        let path = self.path.join(relative);
+        // Collecting the components replaces each `/` with the separator of the platform.
+        let path: PathBuf = self.path.join(relative).components().collect();
 
         fs::create_dir_all(path.parent().expect("a file path")).expect("create parent directory");
         fs::write(&path, content).expect("write fixture");

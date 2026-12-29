@@ -16,6 +16,9 @@ public class AbortTests
         var hub = new Hub();
         var (client, server) = ConnectSockets();
         using var closing = client;
+        // Windows otherwise buffers a write of any size and completes it immediately.
+        if (OperatingSystem.IsWindows())
+            server.SendBufferSize = 0;
         var driver = new StreamConnection(
             hub,
             StreamDriver.CreateFromTcpClient(server, BothRoles),
