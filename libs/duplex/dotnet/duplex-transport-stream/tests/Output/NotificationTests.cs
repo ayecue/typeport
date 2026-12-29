@@ -52,45 +52,52 @@ public class NotificationTests
     }
 
     [Fact]
-    public void should_resume_a_blocked_channel_without_a_timer()
+    public async Task should_resume_a_blocked_channel_without_a_timer()
     {
+        var cancellation = TestContext.Current.CancellationToken;
         // The clock never advances, so a retry timer could not fire.
         var hub = new Hub(() => 0);
+        // Its own thread sleeps between the hundreds of writes. A polling test would compete with them for the processor.
+        hub.Start();
         var (client, server) = ConnectSockets();
         using var closing = client;
-        using var driver = new StreamConnection(
-            hub,
-            StreamDriver.CreateFromTcpClient(server, BothRoles)
-        );
-        var channel = new CalculatorChannel(
-            driver.Transport,
-            new FixtureSetup.Logger([]),
-            new ChannelOptions { WithoutHealthCheck = true }
-        );
-        var hasShutDown = false;
-        driver.Transport.OnShutdown += () => hasShutDown = true;
-        driver.Start();
+        var acknowledgment = CreateSignal<bool>();
+        var overload = CreateSignal<Exception?>();
+        var shutdown = CreateSignal<bool>();
+        StreamConnection? driver = null;
+        CalculatorChannel? channel = null;
+        hub.Post(() =>
+        {
+            driver = new StreamConnection(hub, StreamDriver.CreateFromTcpClient(server, BothRoles));
+            channel = new CalculatorChannel(
+                driver.Transport,
+                new FixtureSetup.Logger([]),
+                new ChannelOptions { WithoutHealthCheck = true }
+            );
+            channel.OnAck += _ => acknowledgment.TrySetResult(true);
+            driver.Transport.OnShutdown += () => shutdown.TrySetResult(true);
+            driver.Start();
+        });
         client.GetStream().Write(Enclose(FixtureSetup.CreateOpenBatch()));
-        RunUntil(hub, () => channel.Connection != null);
+        await acknowledgment.Task.WaitAsync(WaitLimit, cancellation);
         void SendUntilOverload()
         {
             for (; ; )
-                channel.Send(CreateLargeProgress());
+                channel!.Send(CreateLargeProgress());
         }
-        Assert.Throws<ChannelException>((Action)SendUntilOverload);
-        channel.Close();
-        hub.RunReadyWork();
-        Assert.False(hasShutDown);
-
-        var reader = new Thread(() =>
+        hub.Post(() =>
         {
-            var buffer = new byte[64 * 1024];
-            while (client.GetStream().Read(buffer) > 0) { }
+            var failure = Record.Exception((Action)SendUntilOverload);
+            channel!.Close();
+            hub.Post(() => overload.SetResult(failure));
         });
-        reader.Start();
+        Assert.IsType<ChannelException>(await overload.Task.WaitAsync(WaitLimit, cancellation));
+        Assert.False(shutdown.Task.IsCompleted);
 
-        RunUntil(hub, () => hasShutDown);
-        driver.Dispose();
-        Assert.True(reader.Join(WaitLimit));
+        var reading = client.GetStream().CopyToAsync(System.IO.Stream.Null, cancellation);
+
+        await shutdown.Task.WaitAsync(WaitLimit, cancellation);
+        await hub.StopAsync(driver!.Dispose).WaitAsync(WaitLimit, cancellation);
+        await reading.WaitAsync(WaitLimit, cancellation);
     }
 }
