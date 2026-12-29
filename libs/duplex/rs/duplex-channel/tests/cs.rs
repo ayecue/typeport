@@ -33,6 +33,11 @@ fn should_generate_tracking() {
 }
 
 #[test]
+fn should_generate_flattened_text_and_lists_for_the_cs_tests() {
+    CsFixture::assert_roles("explorer", "explorer");
+}
+
+#[test]
 fn should_generate_the_calculator_for_the_cs_tests() {
     CsFixture::assert_roles("calculator", "calculator");
 }

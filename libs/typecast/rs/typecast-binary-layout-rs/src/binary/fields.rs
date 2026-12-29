@@ -87,6 +87,15 @@ impl<'a> FieldsCodec<'a> {
         FieldAccess::Place(quote!(#expr.#leaf))
     }
 
+    /// A message has its own text and lists as `Cow`, but the struct of a local `flatten` owns them.
+    fn field_form(&self, field: &FieldPlan<'_>) -> Form {
+        if self.form == Form::Reference && !field.flatten_path.is_empty() {
+            Form::Value
+        } else {
+            self.form
+        }
+    }
+
     fn binding_ident(field: &FieldPlan<'_>) -> Ident {
         if field.flatten_path.is_empty() {
             return field.field.name.to_binding_ident();
@@ -173,7 +182,7 @@ impl<'a> FieldsCodec<'a> {
 
             if let [field] = block.fields.as_slice() {
                 let binding = Self::binding_ident(field);
-                let ty = self.types.map_field(field, self.form);
+                let ty = self.types.map_field(field, self.field_form(field));
                 let absent_value = self.generate_absent_value(field);
                 let absent_value = ElseBranch(&absent_value);
 
@@ -231,7 +240,7 @@ impl<'a> FieldsCodec<'a> {
             | FieldValue::PackedOptionalNullableBool
             | FieldValue::PackedInt { .. } => {
                 let binding = Self::binding_ident(field);
-                let ty = self.types.map_field(field, self.form);
+                let ty = self.types.map_field(field, self.field_form(field));
                 let value = self.generate_header_read(field);
 
                 Some(quote! { let #binding: #ty = #value; })
@@ -247,7 +256,7 @@ impl<'a> FieldsCodec<'a> {
             let reads = block.fixed_fields.iter().map(|fixed| {
                 let field = &block.fields[fixed.index];
                 let binding = Self::binding_ident(field);
-                let ty = self.types.map_field(field, self.form);
+                let ty = self.types.map_field(field, self.field_form(field));
                 let value = self.generate_fixed_slice_read(field, *fixed);
 
                 quote! { let #binding: #ty = #value; }
@@ -261,7 +270,7 @@ impl<'a> FieldsCodec<'a> {
             let reads = block.fixed_fields.iter().map(|fixed| {
                 let field = &block.fields[fixed.index];
                 let binding = Self::binding_ident(field);
-                let ty = self.types.map_field(field, self.form);
+                let ty = self.types.map_field(field, self.field_form(field));
                 let value = self.generate_value_read(field);
 
                 quote! { let #binding: #ty = #value; }
@@ -274,7 +283,7 @@ impl<'a> FieldsCodec<'a> {
         let tail_reads = block.tail_fields.iter().map(|&index| {
             let field = &block.fields[index];
             let binding = Self::binding_ident(field);
-            let ty = self.types.map_field(field, self.form);
+            let ty = self.types.map_field(field, self.field_form(field));
             let value = self.generate_value_read(field);
 
             quote! { let #binding: #ty = #value; }
@@ -483,7 +492,10 @@ impl<'a> FieldsCodec<'a> {
         let std_none = self.types.rust().runtime().item(STD_NONE);
         let Some(fill) = &field.field.fill else {
             return match &field.default {
-                Some(default) => self.types.map_form_value(default, &field.ty, self.form),
+                Some(default) => {
+                    self.types
+                        .map_form_value(default, &field.ty, self.field_form(field))
+                }
                 None => quote!(#std_none),
             };
         };
@@ -493,7 +505,8 @@ impl<'a> FieldsCodec<'a> {
                 .resolve_value(literal, &field.field.ty)
                 .expect("a fill literal has the field's type");
 
-            self.types.map_form_value(&value, &field.ty, self.form)
+            self.types
+                .map_form_value(&value, &field.ty, self.field_form(field))
         };
 
         match fill {
@@ -509,7 +522,10 @@ impl<'a> FieldsCodec<'a> {
                     .expect("a fill source is a field of the same struct");
                 let source = Self::binding_ident(source_field);
 
-                if self.types.is_copy(&source_field.ty, self.form) {
+                if self
+                    .types
+                    .is_copy(&source_field.ty, self.field_form(source_field))
+                {
                     quote!(#source)
                 } else {
                     quote!(#source.clone())
@@ -892,7 +908,7 @@ impl<'a> FieldsCodec<'a> {
             self.types.generate_validated_read(
                 field.ty.non_null(),
                 Some(field.position),
-                self.form,
+                self.field_form(field),
             ),
         );
 

@@ -554,6 +554,39 @@ fn should_declare_later_minor_absent_defaults_before_reading_minor_blocks() {
 }
 
 #[test]
+fn should_return_locals_in_declaration_order_when_a_later_minor_adds_an_inner_field() {
+    let versions = VersionHistory::<Schema>::from_sources(
+        "declaration-order",
+        &[
+            (
+                Version::new(1, 0),
+                "struct Base { first: string }
+                 struct Derived extends Base { label: string }
+                 struct Whole { flatten base: Base, label: string }",
+            ),
+            (
+                Version::new(1, 1),
+                "struct Base { first: string, added: string = \"x\" }
+                 struct Derived extends Base { label: string }
+                 struct Whole { flatten base: Base, label: string }",
+            ),
+        ],
+    )
+    .expect("the versions build");
+    let latest = versions.latest().expect("latest");
+    let layout = BinaryLayout::new(&latest.definition, &latest.additions);
+    let builder = BinaryStatementBuilder::new(&ByteCodec, &layout);
+
+    for name in ["Derived", "Whole"] {
+        let fields = Support::struct_fields(&layout, name);
+        let owner = builder.create_owner(name.to_owned(), fields);
+        let locals = builder.read_fields(&mut CsCode::default(), fields, &owner);
+
+        assert_eq!(locals, ["fieldFirst", "fieldAdded", "fieldLabel"], "{name}");
+    }
+}
+
+#[test]
 fn should_expose_the_layout_and_codec_by_reference() {
     let schema = SchemaFixture::parse("struct S { s: string(1..=4) }");
     let layout = BinaryLayout::new(&schema, &crate::support::ADDITIONS);

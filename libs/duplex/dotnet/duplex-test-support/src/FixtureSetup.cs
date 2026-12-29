@@ -8,6 +8,7 @@ using Typeport.Typecast.Binary.Write;
 using Typeport.Typedef.Core.Values;
 using BinaryReader = Typeport.Typecast.Binary.Read.BinaryReader;
 using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
+using ExplorerProvider = Typeport.Duplex.TestSupport.Explorer.Provider;
 using Layout = Typeport.Duplex.TestSupport.Layouts;
 
 namespace Typeport.Duplex.TestSupport;
@@ -171,6 +172,21 @@ internal static class FixtureSetup
             new LabelLayout("test", 300, true, "a"),
             (value, writer) => LabelLayoutCodec.Write(writer, value),
             LabelLayoutCodec.Read
+        ),
+        ["openedPlace"] = Create(
+            new ExplorerProvider.Open("home", "disk"),
+            (value, writer) => ExplorerProvider.OpenCodec.Write(writer, value),
+            ExplorerProvider.OpenCodec.Read
+        ),
+        ["movedPlace"] = Create(
+            new ExplorerProvider.Move(folder: "home", drive: "disk", reason: "sort"),
+            (value, writer) => ExplorerProvider.MoveCodec.Write(writer, value),
+            ExplorerProvider.MoveCodec.Read
+        ),
+        ["selectedItems"] = Create(
+            new ExplorerProvider.Select(["a", "b"], [1, 2], "two"),
+            (value, writer) => ExplorerProvider.SelectCodec.Write(writer, value),
+            ExplorerProvider.SelectCodec.Read
         ),
     };
 

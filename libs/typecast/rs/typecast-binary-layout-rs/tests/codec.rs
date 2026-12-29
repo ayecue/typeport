@@ -208,3 +208,28 @@ fn should_generate_fields_initializers_and_owned_initializers_per_form() {
 
     assert_eq!(owned_value, "first_name:String::from(first_name),count,id");
 }
+
+#[test]
+fn should_own_the_text_of_flattened_fields_in_messages() {
+    let schema = SchemaFixture::parse(
+        "struct Place { folder: string, name: string }
+         struct Open { flatten place: Place }
+         struct Move { flatten place: Place, reason: string }",
+    );
+    let layout = BinaryLayout::new(&schema, &ADDITIONS);
+    let runtime = RuntimeImportTable::new();
+    let mapper = BinaryTypeMapper::new(&TestCodec, &layout, None, &runtime);
+    let fields = Support::struct_fields(&layout, "Move");
+
+    assert!(!BinaryTypeMapper::has_borrowed_fields(
+        Support::struct_fields(&layout, "Open")
+    ));
+    assert!(BinaryTypeMapper::has_borrowed_fields(fields));
+
+    let read =
+        RustSource::compact(&FieldsCodec::new(&mapper, fields, Form::Reference).generate_read());
+
+    assert!(read.contains("letfield_place_folder:String="), "{read}");
+    assert!(read.contains("letfield_place_name:String="), "{read}");
+    assert!(read.contains("letfield_reason:Cow<'a,str>="), "{read}");
+}

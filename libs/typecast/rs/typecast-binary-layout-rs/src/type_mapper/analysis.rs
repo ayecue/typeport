@@ -6,12 +6,14 @@ use typedef_schema::TypeShape;
 use super::BinaryTypeMapper;
 
 impl<'a> BinaryTypeMapper<'a> {
+    /// Fields of a local `flatten` don't count: their struct owns its values.
     pub fn has_borrowed_fields(fields: &FieldsPlan<'_>) -> bool {
         fields.fields().any(|field| {
-            matches!(
-                field.ty.non_null(),
-                TypeShape::String(..) | TypeShape::List(..)
-            )
+            field.flatten_path.is_empty()
+                && matches!(
+                    field.ty.non_null(),
+                    TypeShape::String(..) | TypeShape::List(..)
+                )
         })
     }
 

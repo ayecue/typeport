@@ -7,6 +7,7 @@ use duplex_test_support::fixtures::calculator_client::{Add, Divide, DivisionFail
 use duplex_test_support::fixtures::calculator_provider::{
     self as provider, Calculator, Phase, ProgressRef, Step, StepRef,
 };
+use duplex_test_support::fixtures::explorer_provider::{MoveRef, OpenRef, SelectRef};
 use duplex_test_support::fixtures::layouts::{
     CharacterLayout, DefaultLayout, EntryLayout, Example, Flags, GREETING, NumberLayout, PRECISION,
     Shape, Signal,
@@ -104,6 +105,32 @@ fn should_write_a_flattened_struct_where_its_field_is() {
 
     assert_eq!(bytes, [1, 1, b'a']);
     BinaryCheck::verify_round_trip(&print_layout);
+}
+
+#[test]
+fn should_read_flattened_text_and_lists_as_owned_and_borrowed_values() {
+    let opened = BinaryCheck::create_opened_place();
+    let moved = BinaryCheck::create_moved_place();
+    let selected = BinaryCheck::create_selected_items();
+
+    BinaryCheck::verify_round_trip(&opened);
+    BinaryCheck::verify_round_trip(&moved);
+    BinaryCheck::verify_round_trip(&selected);
+
+    let bytes = BinaryCodec::encode_bytes(&opened);
+    let opened_reference = OpenRef::decode_ref(&mut BinaryReader::new(&bytes));
+
+    assert_eq!(opened_reference.map(OpenRef::into_owned), Ok(opened));
+
+    let bytes = BinaryCodec::encode_bytes(&moved);
+    let moved_reference = MoveRef::decode_ref(&mut BinaryReader::new(&bytes));
+
+    assert_eq!(moved_reference.map(MoveRef::into_owned), Ok(moved));
+
+    let bytes = BinaryCodec::encode_bytes(&selected);
+    let selected_reference = SelectRef::decode_ref(&mut BinaryReader::new(&bytes));
+
+    assert_eq!(selected_reference.map(SelectRef::into_owned), Ok(selected));
 }
 
 #[test]

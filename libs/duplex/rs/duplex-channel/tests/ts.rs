@@ -17,6 +17,13 @@ fn should_generate_tracking() {
 }
 
 #[test]
+fn should_generate_flattened_text_and_lists_for_the_ts_tests() {
+    let major = DefinitionFixture::load_major("explorer", 1);
+
+    TsFixture::assert_protocol_modules("explorer", major);
+}
+
+#[test]
 fn should_generate_the_calculator_modules_for_the_ts_tests() {
     let major = DefinitionFixture::load_major("calculator", 1);
 

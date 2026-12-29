@@ -9,6 +9,7 @@ import { ChannelError } from '@typeport/duplex-transport';
 import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
 import { DivisionFailure, Phase, Quotient, Step } from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
+import { Move, Open, Select } from '@typeport/duplex-test-support/fixtures/explorer.provider';
 import {
   CharacterLayout,
   DefaultLayout,
@@ -140,7 +141,10 @@ export const layouts: [string, { write(writer: BinaryWriter): void }, Layout<unk
     }),
     EntryLayout
   ],
-  ['label', new LabelLayout({ text: 'test', count: 300, flag: true, label: 'a' }), LabelLayout]
+  ['label', new LabelLayout({ text: 'test', count: 300, flag: true, label: 'a' }), LabelLayout],
+  ['openedPlace', new Open({ folder: 'home', drive: 'disk' }), Open],
+  ['movedPlace', new Move({ folder: 'home', drive: 'disk', reason: 'sort' }), Move],
+  ['selectedItems', new Select({ names: ['a', 'b'], sizes: [1, 2], label: 'two' }), Select]
 ];
 
 export const bodies: Record<string, () => string> = {

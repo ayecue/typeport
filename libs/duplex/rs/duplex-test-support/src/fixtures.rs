@@ -54,6 +54,14 @@ pub mod tracking_client;
 pub mod tracking_provider;
 #[rustfmt::skip]
 #[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
+#[path = "fixtures/explorer/client.generated.rs"]
+pub mod explorer_client;
+#[rustfmt::skip]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
+#[path = "fixtures/explorer/provider.generated.rs"]
+pub mod explorer_provider;
+#[rustfmt::skip]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/calculator/v2_provider.generated.rs"]
 pub mod calculator_v2_provider;
 #[rustfmt::skip]

@@ -832,7 +832,13 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
             locals.extend(block_locals);
         }
 
+        // Blocks group fields by minor, but the constructor takes them in declaration order.
+        locals.sort_by(|(left, _), (right, _)| left.cmp(right));
+
         locals
+            .into_iter()
+            .flat_map(|(_, field_locals)| field_locals)
+            .collect()
     }
 
     fn create_fill_expression(
@@ -917,7 +923,7 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
         block: &BlockPlan<'_>,
         owner: &CsOwner,
         declares: bool,
-    ) -> Vec<String> {
+    ) -> Vec<(Vec<usize>, Vec<String>)> {
         let is_byte = self.codec.flag_width() == FlagWidth::BYTE;
         let flags: Vec<String> = block
             .flags
@@ -940,7 +946,7 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
             .collect();
 
         // Read in wire order: header-only fields, then fixed prefix (with single EnsureUnread),
-        // then tail fields. Return locals in declaration order (`block.fields`).
+        // then tail fields. Return each field's locals with its declared position.
         for field in &block.fields {
             if matches!(
                 field.value,
@@ -999,12 +1005,15 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
         for (index, field) in block.fields.iter().enumerate() {
             if let FieldValue::Flatten { .. } = &field.value {
                 if let Some((_, inner)) = flatten_locals.iter().find(|(i, _)| *i == index) {
-                    locals.extend(inner.iter().cloned());
+                    locals.push((field.validation_path(), inner.clone()));
                 }
             } else {
                 let property = Property::new(self.layout.schema(), field, owner);
 
-                locals.push(Self::create_field_local(&property));
+                locals.push((
+                    field.validation_path(),
+                    vec![Self::create_field_local(&property)],
+                ));
             }
         }
 

@@ -3,6 +3,7 @@ use std::fmt::Debug;
 
 use duplex_test_support::binary::BinaryCodec;
 use duplex_test_support::fixtures::calculator_provider::{Phase, Progress, Quotient, Step};
+use duplex_test_support::fixtures::explorer_provider::{Move, Open, Place, Select, Selection};
 use duplex_test_support::fixtures::layouts::{
     CharacterLayout, DefaultLayout, EntryLayout, Example, Flags, Keyword, KeywordLayout,
     LabelLayout, NumberLayout, Options, PrintLayout, Raw, Shape, Signal, SignalLayout,
@@ -140,7 +141,45 @@ impl BinaryCheck {
                     label: "a".to_owned(),
                 }),
             ),
+            (
+                "openedPlace",
+                BinaryCodec::encode_bytes(&Self::create_opened_place()),
+            ),
+            (
+                "movedPlace",
+                BinaryCodec::encode_bytes(&Self::create_moved_place()),
+            ),
+            (
+                "selectedItems",
+                BinaryCodec::encode_bytes(&Self::create_selected_items()),
+            ),
         ]
+    }
+
+    pub fn create_opened_place() -> Open {
+        Open {
+            place: Place {
+                folder: "home".to_owned(),
+                drive: "disk".to_owned(),
+            },
+        }
+    }
+
+    pub fn create_moved_place() -> Move<'static> {
+        Move {
+            place: Self::create_opened_place().place,
+            reason: "sort".into(),
+        }
+    }
+
+    pub fn create_selected_items() -> Select<'static> {
+        Select {
+            selection: Selection {
+                names: vec!["a".to_owned(), "b".to_owned()],
+                sizes: vec![1, 2],
+            },
+            label: "two".into(),
+        }
     }
 
     pub fn create_example() -> Example {

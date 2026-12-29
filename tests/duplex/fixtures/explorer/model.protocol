@@ -1,0 +1,28 @@
+use core 2.0;
+
+/// Flattens structs that hold text and lists into messages. Minor 1 adds a field to one of the structs.
+protocol Explorer = "explorer" {
+    provider Host {
+        message Open { flatten place: Place }
+        message Move {
+            flatten place: Place,
+            reason: string,
+        }
+        message Select {
+            flatten selection: Selection,
+            label: string,
+        }
+    }
+
+    client Window {}
+}
+
+struct Place {
+    folder: string,
+    drive: string = "main",
+}
+
+struct Selection {
+    names: list<string>,
+    sizes: list<u32>,
+}

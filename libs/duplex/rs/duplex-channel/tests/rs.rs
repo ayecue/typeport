@@ -60,6 +60,12 @@ fn should_generate_tracking() {
 }
 
 #[test]
+fn should_generate_flattened_text_and_lists_for_the_rust_tests() {
+    RsFixture::assert_protocol("explorer", "explorer", 1, Role::Provider);
+    RsFixture::assert_protocol("explorer", "explorer", 1, Role::Client);
+}
+
+#[test]
 fn should_generate_the_calculator_modules_for_the_rust_tests() {
     RsFixture::assert_protocol("calculator", "calculator", 1, Role::Provider);
     RsFixture::assert_protocol("calculator", "calculator", 1, Role::Client);
