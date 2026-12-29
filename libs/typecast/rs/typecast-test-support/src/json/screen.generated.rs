@@ -86,8 +86,8 @@ impl Encode<Binary> for Screen {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_value(&self.limits)?;
         writer.write_value(&self.level)?;
+        writer.write_value(&self.limits)?;
         writer.write_value(&self.lines)?;
         Ok(())
     }
@@ -99,12 +99,19 @@ impl Decode<Binary> for Screen {
         reason = "bindings preserve the schema's field names"
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
+        let fixed = reader.take(1)?;
+        let field_level: super::limits::Level = super::limits::Level::try_from(
+                u32::from(fixed[0]),
+            )
+            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                value,
+                name: "Level",
+            }))?;
         let field_limits: super::limits::Limits = {
             const VALIDATION: Validation = Validation::Any;
             ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let field_level: super::limits::Level = Decode::<Binary>::decode(reader)?;
         let field_lines: u32 = Decode::<Binary>::decode(reader)?;
         Ok(Self {
             limits: field_limits,

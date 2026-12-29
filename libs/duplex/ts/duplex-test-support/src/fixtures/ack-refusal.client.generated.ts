@@ -22,15 +22,9 @@ export enum Denial {
   Expired = 0
 }
 export namespace Denial {
-  export function write(writer: BinaryWriter, value: Denial): void {
-    writer.writeU32(value);
-  }
+  export function write(writer: BinaryWriter, value: Denial): void {}
   export function read(reader: BinaryReader): Denial {
-    const value = reader.readU32();
-    if (value >= 1) {
-      throw new RangeError(`no member ${value} of \`Denial\``);
-    }
-    return value;
+    return Denial.Expired;
   }
   export const tags: ReadonlyArray<Tag> = [];
   export const members: ReadonlyArray<MemberMetadata> = [{
@@ -64,10 +58,10 @@ export const Access = {
     minor: 0
   },
   core: {
-    major: 1,
+    major: 2,
     minor: 0
   },
-  versions: [{ fingerprint: 457356129 }],
+  versions: [{ fingerprint: 1490170489 }],
   peers: [AccessPeer.Member, AccessPeer.Service],
   messages: [[], []],
   handshake: AccessHandshake,

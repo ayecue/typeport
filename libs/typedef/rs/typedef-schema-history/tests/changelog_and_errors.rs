@@ -1,6 +1,7 @@
 use typedef_schema_definition::{Schema, Version};
 use typedef_schema_history::{
-    Entry, EntryKind, HistoryDefinition, MajorChangelog, VersionReplay,
+    CURRENT_ENCODING_REVISION, EntryKind, HistoryDefinition, MajorChangelog, VersionLock,
+    VersionReplay,
 };
 
 #[test]
@@ -22,7 +23,10 @@ fn should_format_and_parse_changelog_filenames_and_describe_entry_kinds() {
     assert_eq!(Schema::describe_kind(EntryKind::IMPORT), "import");
     assert_eq!(Schema::describe_kind(EntryKind::TAG_DECLARATION), "tag");
     assert_eq!(Schema::describe_kind(EntryKind::TAG_VALUE), "tag value");
-    assert!(Schema::show_footer_extension(&[]).unwrap().is_empty());
+    assert_eq!(
+        Schema::show_footer_extension(&[]).unwrap(),
+        Vec::<String>::new()
+    );
     assert_eq!(
         Schema::show_footer_extension(&[1, 2, 3]).unwrap(),
         vec!["3 opaque bytes"]
@@ -31,56 +35,37 @@ fn should_format_and_parse_changelog_filenames_and_describe_entry_kinds() {
 
 #[test]
 fn should_render_initial_unchanged_modified_added_and_removed_versions() {
-    let v0_entries = vec![
-        Entry {
-            kind: EntryKind::STRUCT,
-            path: "Point".to_owned(),
-            attributes: vec![("tag".to_owned(), "v0".to_owned())],
-        },
-        Entry {
-            kind: EntryKind::FIELD,
-            path: "Point.x".to_owned(),
-            attributes: vec![("type".to_owned(), "u32".to_owned())],
-        },
-    ];
-    let v1_entries = vec![
-        Entry {
-            kind: EntryKind::STRUCT,
-            path: "Point".to_owned(),
-            attributes: vec![("tag".to_owned(), "v1".to_owned())],
-        },
-        Entry {
-            kind: EntryKind::FIELD,
-            path: "Point.y".to_owned(),
-            attributes: vec![("type".to_owned(), "i32".to_owned())],
-        },
-    ];
-
-    let v0 = VersionReplay {
+    let initial = VersionReplay {
         version: Version::new(1, 0),
-        entries: v0_entries.clone(),
-        lock: Some([0; 32]),
+        entries: Schema::parse("struct Point { x: u32 }")
+            .unwrap()
+            .to_entries(),
+        lock: Some(VersionLock { hash: 0 }),
         migration: None,
+        encoding_revision: CURRENT_ENCODING_REVISION,
     };
-    let v0_same = VersionReplay {
+    let unchanged = VersionReplay {
         version: Version::new(1, 1),
-        entries: v0_entries,
-        lock: Some([1; 32]),
-        migration: None,
+        lock: Some(VersionLock { hash: 1 }),
+        ..initial.clone()
     };
-    let v2_open = VersionReplay {
+    let open = VersionReplay {
         version: Version::new(1, 2),
-        entries: v1_entries,
+        entries: Schema::parse("struct Origin {} struct Point extends Origin { y: i32 }")
+            .unwrap()
+            .to_entries(),
         lock: None,
         migration: None,
+        encoding_revision: CURRENT_ENCODING_REVISION,
     };
-
     let mut changelog = MajorChangelog::new(1);
-    changelog.add_version::<Schema>(None, &v0);
-    changelog.add_version::<Schema>(Some(&v0), &v0_same);
-    changelog.add_version::<Schema>(Some(&v0_same), &v2_open);
+
+    changelog.add_version::<Schema>(None, &initial);
+    changelog.add_version::<Schema>(Some(&initial), &unchanged);
+    changelog.add_version::<Schema>(Some(&unchanged), &open);
 
     let text = changelog.into_text();
+
     assert!(text.contains("# 1.0\n\n+ struct Point\n"), "{text}");
     assert!(text.contains("# 1.1\n\nno changes\n"), "{text}");
     assert!(text.contains("# 1.2 (open)\n"), "{text}");

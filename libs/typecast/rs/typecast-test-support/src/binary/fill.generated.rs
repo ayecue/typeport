@@ -99,14 +99,14 @@ impl Encode<Binary> for Level {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_u32(u32::from(*self));
+        writer.write_byte(u32::to_le_bytes(u32::from(*self))[0]);
         Ok(())
     }
 }
 
 impl Decode<Binary> for Level {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
+        let value = u32::from(reader.read_byte()?);
         Self::try_from(value)
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
                 value,
@@ -207,12 +207,12 @@ impl Encode<Binary> for Task {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_value(&self.client)?;
         writer.write_value(&self.level)?;
+        writer.write_value(&self.client)?;
         if writer.minor() >= 1 {
-            writer.write_value(&self.owner)?;
             writer.write_value(&self.priority)?;
             writer.write_value(&self.retries)?;
+            writer.write_value(&self.owner)?;
         }
         Ok(())
     }
@@ -224,12 +224,18 @@ impl Decode<Binary> for Task {
         reason = "bindings preserve the schema's field names"
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
+        let fixed = reader.take(1)?;
+        let field_level: Level = Level::try_from(u32::from(fixed[0]))
+            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                value,
+                name: "Level",
+            }))?;
         let field_client: String = Decode::<Binary>::decode(reader)?;
-        let field_level: Level = Decode::<Binary>::decode(reader)?;
         let (field_owner, field_priority, field_retries) = if reader.minor() >= 1 {
+            let fixed = reader.take(2)?;
+            let field_priority: u8 = fixed[0];
+            let field_retries: u8 = fixed[1];
             let field_owner: String = Decode::<Binary>::decode(reader)?;
-            let field_priority: u8 = Decode::<Binary>::decode(reader)?;
-            let field_retries: u8 = Decode::<Binary>::decode(reader)?;
             (field_owner, field_priority, field_retries)
         } else {
             (
@@ -277,12 +283,18 @@ impl<'a> BorrowDecode<'a, Binary> for TaskRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
+        let fixed = reader.take(1)?;
+        let field_level: Level = Level::try_from(u32::from(fixed[0]))
+            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                value,
+                name: "Level",
+            }))?;
         let field_client: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_level: Level = BorrowDecode::<Binary>::decode_ref(reader)?;
         let (field_owner, field_priority, field_retries) = if reader.minor() >= 1 {
+            let fixed = reader.take(2)?;
+            let field_priority: u8 = fixed[0];
+            let field_retries: u8 = fixed[1];
             let field_owner: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-            let field_priority: u8 = BorrowDecode::<Binary>::decode_ref(reader)?;
-            let field_retries: u8 = BorrowDecode::<Binary>::decode_ref(reader)?;
             (field_owner, field_priority, field_retries)
         } else {
             (

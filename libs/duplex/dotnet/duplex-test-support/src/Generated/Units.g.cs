@@ -15,7 +15,7 @@ public sealed class Length
         new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("value", typeof(uint), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Length)instance).Value), new global::Typeport.Typedef.Core.Tags.FieldType("unit", typeof(Unit), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Length)instance).Unit), new global::Typeport.Typedef.Core.Tags.FieldType("precision", typeof(byte), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Length)instance).Precision) },
         values => new Length((uint)values[0]!, (Unit)values[1]!, (byte)values[2]!));
 
-    public Length(uint value, Unit unit = Unit.Metre, byte precision = 0)
+    public Length(uint value, Unit unit = Unit.Metre, byte precision = (byte)(0))
     {
         Value = value;
         Unit = unit;
@@ -37,6 +37,7 @@ public static class LengthCodec
         UnitCodec.Write(writer, value.Unit);
         if (writer.Minor >= 1)
         {
+            writer.Reserve(1);
             writer.WriteU8(value.Precision);
         }
     }
@@ -45,9 +46,10 @@ public static class LengthCodec
     {
         uint fieldValue = reader.ReadU32();
         Unit fieldUnit = UnitCodec.Read(reader);
-        byte fieldPrecision = 0;
+        byte fieldPrecision = (byte)(0);
         if (reader.Minor >= 1)
         {
+            reader.EnsureUnread(1);
             fieldPrecision = reader.ReadU8();
         }
         return new Length(fieldValue, fieldUnit, fieldPrecision);
@@ -73,16 +75,22 @@ public static class UnitCodec
         {
             throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.Unavailable);
         }
-        writer.WriteU32((uint)value);
+        if (writer.Minor < 1)
+        {
+        }
+        else
+        {
+            writer.WriteU8((byte)((uint)value));
+        }
     }
 
     public static Unit Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (reader.Minor < 1 ? 0u : (uint)reader.ReadU8());
+        if (ordinal >= 2u)
         {
-            case 0: case 1: return (Unit)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `Unit`");
+            throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `Unit`");
         }
+        return (Unit)ordinal;
     }
 }

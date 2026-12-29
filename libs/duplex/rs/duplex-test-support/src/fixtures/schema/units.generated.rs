@@ -89,7 +89,9 @@ impl Decode<Binary> for Length {
         let field_value: u32 = Decode::<Binary>::decode(reader)?;
         let field_unit: Unit = Decode::<Binary>::decode(reader)?;
         let field_precision: u8 = if reader.minor() >= 1 {
-            Decode::<Binary>::decode(reader)?
+            let fixed = reader.take(1)?;
+            let field_precision: u8 = fixed[0];
+            field_precision
         } else {
             0
         };
@@ -226,14 +228,20 @@ impl Encode<Binary> for Unit {
                 ),
             );
         }
-        writer.write_u32(u32::from(*self));
+        if writer.minor() < 1 {} else {
+            writer.write_byte(u32::to_le_bytes(u32::from(*self))[0]);
+        }
         Ok(())
     }
 }
 
 impl Decode<Binary> for Unit {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
+        let value = if reader.minor() < 1 {
+            0u32
+        } else {
+            u32::from(reader.read_byte()?)
+        };
         Self::try_from(value)
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
                 value,

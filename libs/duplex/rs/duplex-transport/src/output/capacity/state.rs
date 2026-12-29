@@ -1,17 +1,17 @@
 use std::cell::RefCell;
 
 use super::FramePermit;
-use super::grant::WriteGrants;
+use super::grant::WriteGrantState;
 use super::occupancy::Occupancy;
 use super::wakeup::CapacityWakeup;
 use crate::driver::Driver;
 use crate::endpoint::EndpointTable;
 use crate::keys::{EndpointId, WriteWaiterKey};
-use crate::output::batch::BatchStorage;
+use crate::output::ordered::OrderedStorage;
 
 pub(in crate::output) struct WriteCapacity<D: Driver> {
     pub(super) occupancy: Occupancy,
-    pub(super) grants: WriteGrants,
+    pub(super) grants: WriteGrantState,
     pub(super) wakeup: CapacityWakeup<D>,
 }
 
@@ -19,7 +19,7 @@ impl<D: Driver> Default for WriteCapacity<D> {
     fn default() -> Self {
         Self {
             occupancy: Occupancy::default(),
-            grants: WriteGrants::default(),
+            grants: WriteGrantState::default(),
             wakeup: CapacityWakeup::default(),
         }
     }
@@ -60,8 +60,8 @@ impl<D: Driver> WriteCapacity<D> {
         self.wakeup.is_record_waiting()
     }
 
-    pub(in crate::output) fn wait_for_record(&self, driver: &D, on_retry: impl FnOnce() + 'static) {
-        self.wakeup.wait_for_record(&self.grants, driver, on_retry);
+    pub(in crate::output) fn await_record(&self, driver: &D, on_retry: impl FnOnce() + 'static) {
+        self.wakeup.await_record(&self.grants, driver, on_retry);
     }
 
     pub(in crate::output) fn resume_record(&self) {
@@ -91,7 +91,7 @@ impl<D: Driver> WriteCapacity<D> {
         &self,
         endpoints: &EndpointTable,
         except: Option<EndpointId>,
-        storage: &RefCell<BatchStorage>,
+        storage: &RefCell<OrderedStorage>,
         queued_bytes: impl FnOnce() -> usize,
     ) -> bool {
         !self.grants.is_in_turn() && self.wakeup.is_requested() && {
@@ -105,7 +105,7 @@ impl<D: Driver> WriteCapacity<D> {
     pub(in crate::output) fn has_delivery_capacity(
         &self,
         endpoints: &EndpointTable,
-        storage: &RefCell<BatchStorage>,
+        storage: &RefCell<OrderedStorage>,
         queued_bytes: usize,
     ) -> bool {
         !self.is_blocked_for_write()
@@ -114,7 +114,7 @@ impl<D: Driver> WriteCapacity<D> {
 
     pub(in crate::output) fn has_capacity(
         &self,
-        storage: &RefCell<BatchStorage>,
+        storage: &RefCell<OrderedStorage>,
         queued_bytes: usize,
     ) -> bool {
         !self.is_blocked_for_write()
@@ -124,7 +124,7 @@ impl<D: Driver> WriteCapacity<D> {
 
     pub(in crate::output) fn can_resume(
         &self,
-        storage: &RefCell<BatchStorage>,
+        storage: &RefCell<OrderedStorage>,
         endpoints: &EndpointTable,
         queued_bytes: usize,
         endpoint: EndpointId,
@@ -135,7 +135,7 @@ impl<D: Driver> WriteCapacity<D> {
 
     pub(in crate::output) fn can_forward(
         &self,
-        storage: &RefCell<BatchStorage>,
+        storage: &RefCell<OrderedStorage>,
         endpoints: &EndpointTable,
         queued_bytes: usize,
         endpoint: EndpointId,

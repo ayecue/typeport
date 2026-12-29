@@ -14,7 +14,7 @@ namespace Typeport.Duplex.Internal.IO.WebSocket;
 internal sealed class WebSocketDriver
     : IQueuedBytes,
         IReadControl,
-        IWriteNotifications,
+        IWriteNotification,
         IRecordCapacity,
         IFailureReports
 {

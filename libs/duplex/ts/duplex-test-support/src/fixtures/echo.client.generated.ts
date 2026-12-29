@@ -69,10 +69,10 @@ export const Echo = {
     minor: 0
   },
   core: {
-    major: 1,
+    major: 2,
     minor: 0
   },
-  versions: [{ fingerprint: 2471824305 }],
+  versions: [{ fingerprint: 3730267113 }],
   peers: [EchoPeer.Page, EchoPeer.Worker],
   messages: [[], [Shout]],
   tags: []

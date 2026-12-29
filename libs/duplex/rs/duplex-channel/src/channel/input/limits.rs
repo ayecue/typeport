@@ -49,12 +49,12 @@ impl<'a, P: Peer, D: Driver> FrameLimits<'a, P, D> {
                     rejection_sender.write_rejection(connection, id, ErrorCode::Overload);
                 }
             }
-            FrameKind::MessageItem | FrameKind::MessageEnd => {
+            FrameKind::MessageItem | FrameKind::MessageItems | FrameKind::MessageEnd => {
                 if let Some(entry_id) = self.exchange.store.find_inbound_id(id) {
                     rejection_sender.reject_inbound(entry_id, ErrorCode::Overload);
                 }
             }
-            FrameKind::ResponseStart | FrameKind::ResponseItem => {
+            FrameKind::ResponseStart | FrameKind::ResponseItem | FrameKind::ResponseItems => {
                 if let Some(entry_id) = self.exchange.store.find_response_target(id) {
                     RequestCancellation::new(self.exchange)
                         .cancel_outbound(entry_id, ErrorCode::Overload);

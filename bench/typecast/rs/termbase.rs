@@ -22,6 +22,7 @@ where
             let mut writer: TermbaseWriter = Termbase::create_writer(Vec::new(), NEWEST_MINOR);
 
             black_box(value).encode(&mut writer).unwrap();
+
             black_box(Termbase::into_bytes(writer))
         });
     });
@@ -94,6 +95,7 @@ fn benchmark_units(criterion: &mut Criterion) {
             let mut writer = TermbaseWriter::new();
 
             writer.write_units(black_box(&values)).unwrap();
+
             black_box((writer.values().len(), writer.buffer().len()))
         });
     });
@@ -118,4 +120,5 @@ criterion_group!(
     benchmark_numbers,
     benchmark_units
 );
+
 criterion_main!(termbase);

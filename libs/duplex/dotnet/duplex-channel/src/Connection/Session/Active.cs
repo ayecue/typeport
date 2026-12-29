@@ -9,10 +9,17 @@ internal sealed class ActiveSession
 {
     public ExchangeStore Exchanges { get; private set; } = null!;
 
-    public ActiveSession(HandshakeMessage ack, VersionNumber peerVersion)
+    public ActiveSession(
+        HandshakeMessage ack,
+        VersionNumber peerVersion,
+        IPayloadCodec? payloadCodec = null
+    )
     {
         Identity = ack.Identity;
         Core = ack.Core;
+        Migration = ack.Migration;
+        if (Migration != null)
+            OlderCodec = new ChannelCodec(Migration.OlderBinding, payloadCodec);
         var note = ack.Control.Deprecation;
         Metadata = new ActiveConnection(
             ack.Connection,
@@ -25,6 +32,8 @@ internal sealed class ActiveSession
     public object Identity { get; }
     public ActiveConnection Metadata { get; }
     public VersionNumber Core { get; }
+    public ISessionMigration? Migration { get; }
+    public ChannelCodec? OlderCodec { get; }
     public uint Connection => Metadata.Connection;
     public VersionNumber Protocol => Metadata.Version;
 

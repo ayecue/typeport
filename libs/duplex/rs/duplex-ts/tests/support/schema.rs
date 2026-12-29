@@ -2,7 +2,7 @@ pub struct AliasFixture;
 
 impl AliasFixture {
     const SOURCE: &str = r#"
-use core 1.0;
+use core 2.0;
 use typedef 1.0;
 
 const BODY: u8 = 17;
@@ -49,7 +49,7 @@ pub struct PeerFixture;
 
 impl PeerFixture {
     pub const SOURCE: &str = r#"
-use core 1.0;
+use core 2.0;
 
 protocol PeerCheck = "peer-check" {
     provider Provider {

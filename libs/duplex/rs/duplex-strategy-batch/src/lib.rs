@@ -1,8 +1,4 @@
-mod fragment;
 mod pass;
-mod plan;
-mod planner;
+mod strategy;
 
-pub use fragment::MIN_FRAGMENT_BYTES;
-pub use plan::MAX_BATCH_BYTES;
-pub use planner::BatchPlanner;
+pub use strategy::{BatchStrategy, MAX_BATCH_BYTES, MIN_FRAGMENT_BYTES};

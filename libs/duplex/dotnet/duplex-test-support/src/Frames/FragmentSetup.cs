@@ -23,7 +23,7 @@ internal static class FragmentSetup
     public static Control CreateOpen(ProtocolDefinition definition) =>
         new Control(FrameKind.Open)
         {
-            Core = new VersionNumber(1, 0),
+            Core = new VersionNumber(2, 0),
             Protocol = definition.Version,
             Fingerprint = definition.GetVersion(definition.Version.Minor)!.Fingerprint,
         };

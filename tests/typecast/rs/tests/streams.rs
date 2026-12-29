@@ -120,6 +120,7 @@ fn enclose_records<E: Envelope>(records: &[Vec<u8>]) -> Vec<u8> {
 
     for payload in records {
         let mut record = OutboundRecord::from(payload.clone());
+
         RecordStream::<E>::enclose(&mut record);
         output.extend_from_slice(record.as_slice());
     }
@@ -134,6 +135,7 @@ fn split_stream<E: Envelope>(bytes: &[u8], chunk_size: usize) -> Vec<Vec<u8>> {
     for chunk in bytes.chunks(chunk_size) {
         let target = stream.prepare_read_target();
         let len = chunk.len();
+
         target[..len].copy_from_slice(chunk);
         stream
             .read(len, |record| records.push(record.as_ref().to_vec()))
@@ -141,6 +143,7 @@ fn split_stream<E: Envelope>(bytes: &[u8], chunk_size: usize) -> Vec<Vec<u8>> {
     }
 
     assert_eq!(stream.unread_bytes(), 0);
+
     records
 }
 
@@ -162,7 +165,9 @@ fn should_preserve_complex_struct_and_union_streams_across_binary_and_json() {
         Json::from_bytes::<json_decl::Tool>(&tool_json_bytes).unwrap(),
         json_tool
     );
+
     let json_text = std::str::from_utf8(&tool_json_bytes).unwrap();
+
     assert!(json_text.contains("\"$schema\""));
     assert!(json_text.contains("\"miniscript\""));
     assert!(json_text.contains("\"number-literals\""));
@@ -203,6 +208,7 @@ fn should_preserve_complex_struct_and_union_streams_across_binary_and_json() {
             .into_iter()
             .map(|r| Binary::from_bytes(&r).unwrap())
             .collect();
+
     assert_eq!(decoded_bin, bin_outputs);
 
     let decoded_json: Vec<json_decl::Output> =
@@ -210,10 +216,12 @@ fn should_preserve_complex_struct_and_union_streams_across_binary_and_json() {
             .into_iter()
             .map(|r| Json::from_bytes(&r).unwrap())
             .collect();
+
     assert_eq!(decoded_json, json_outputs);
 
     if let Some(folder) = env::var_os("TYPEPORT_EXCHANGE") {
         let root = Path::new(&folder);
+
         fs::write(root.join("tool.bin"), &tool_bin_bytes).unwrap();
         fs::write(root.join("tool.json"), &tool_json_bytes).unwrap();
         fs::write(root.join("outputs.bin.stream"), &bin_stream).unwrap();
@@ -222,12 +230,14 @@ fn should_preserve_complex_struct_and_union_streams_across_binary_and_json() {
         if env::var_os("TYPEPORT_EXCHANGE_VERIFY").is_some() {
             for prefix in ["dotnet", "typescript"] {
                 let peer_tool_bin = fs::read(root.join(format!("{prefix}-tool.bin"))).unwrap();
+
                 assert_eq!(
                     Binary::from_bytes::<bin_decl::Tool>(&peer_tool_bin).unwrap(),
                     bin_tool
                 );
 
                 let peer_tool_json = fs::read(root.join(format!("{prefix}-tool.json"))).unwrap();
+
                 assert_eq!(
                     Json::from_bytes::<json_decl::Tool>(&peer_tool_json).unwrap(),
                     json_tool
@@ -240,6 +250,7 @@ fn should_preserve_complex_struct_and_union_streams_across_binary_and_json() {
                         .into_iter()
                         .map(|r| Binary::from_bytes(&r).unwrap())
                         .collect();
+
                 assert_eq!(peer_bin, bin_outputs);
 
                 let peer_ndjson = fs::read(root.join(format!("{prefix}-outputs.ndjson"))).unwrap();
@@ -248,6 +259,7 @@ fn should_preserve_complex_struct_and_union_streams_across_binary_and_json() {
                         .into_iter()
                         .map(|r| Json::from_bytes(&r).unwrap())
                         .collect();
+
                 assert_eq!(peer_json, json_outputs);
             }
         }

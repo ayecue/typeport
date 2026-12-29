@@ -200,7 +200,7 @@ fn should_generate_open_metadata_for_partial_handshakes() {
         ("open-refusal", "open bool?; refuse Denial;", true, DENIAL),
     ] {
         let source = format!(
-            r#"use core 1.0;
+            r#"use core 2.0;
 protocol Access = "{name}" {{
     {declarations}
     client Member {{}}
@@ -280,6 +280,7 @@ fn should_emit_only_older_client_module_without_migration_adapter_for_client_tar
             older.latest().version,
             newer.latest().version
         ),
+        manual: false,
     };
     let options = TsOptions::default().with_suffix(".generated");
     let files = TsGenerator
@@ -293,7 +294,7 @@ fn should_emit_only_older_client_module_without_migration_adapter_for_client_tar
 #[test]
 fn should_reference_each_major_protocol_name_when_a_migration_renames_the_protocol() {
     const OLDER_SOURCE: &str = r#"
-use core 1.0;
+use core 2.0;
 
 protocol FirstName = "rename-test" {
     provider Service {
@@ -304,7 +305,7 @@ protocol FirstName = "rename-test" {
 }
 "#;
     const NEWER_SOURCE: &str = r#"
-use core 1.0;
+use core 2.0;
 
 protocol SecondName = "rename-test" {
     provider Service {
@@ -347,6 +348,7 @@ protocol SecondName = "rename-test" {
         older: older_module,
         newer: newer_module,
         source: "rename-test 1.0 and 2.0".to_owned(),
+        manual: false,
     };
     let files = TsGenerator
         .generate_protocol_migration(&migration, &options)

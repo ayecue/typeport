@@ -83,11 +83,13 @@ impl LifetimeElision {
         if let Some((_, path, _)) = &mut item.trait_ {
             header_counter.visit_path_mut(path);
         }
+
         let header_counts = header_counter.counts;
 
         let mut total_counter = LifetimeCounter::new(&candidates);
 
         visit_mut::visit_item_impl_mut(&mut total_counter, item);
+
         let total_counts = total_counter.counts;
 
         let elidable: Vec<Ident> = candidates

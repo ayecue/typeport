@@ -140,7 +140,9 @@ fn should_serve_long_poll_timeout_and_event_stream_headers() {
 
         timeout(Duration::from_secs(2), async {
             let created = lp_peer.post(&[1, 7]).await;
+
             assert!(created.starts_with("http/1.1 204"), "{created}");
+
             let id = created
                 .lines()
                 .find_map(|line| line.strip_prefix("duplex-transport: "))
@@ -153,6 +155,7 @@ fn should_serve_long_poll_timeout_and_event_stream_headers() {
                     &[],
                 )
                 .await;
+
             assert!(poll.starts_with("http/1.1 204"), "{poll}");
         })
         .await
@@ -175,6 +178,7 @@ fn should_serve_long_poll_timeout_and_event_stream_headers() {
                     &[],
                 )
                 .await;
+
             assert!(bad.starts_with("http/1.1 400"), "{bad}");
         })
         .await
@@ -199,6 +203,7 @@ fn should_bind_http_server_with_security_factory() {
 
         timeout(Duration::from_secs(2), async {
             let response = peer.request("GET", "/unknown", "", &[]).await;
+
             assert!(response.starts_with("http/1.1 404"), "{response}");
         })
         .await

@@ -8,7 +8,8 @@ internal sealed class ReentrantSink : IEventSinkFactory, IEventSink
 
     public IEventSink Create(OwnerAccess owner) => this;
 
-    public IRouteEvents CreateRoute(uint channel, Role role) => throw new NotSupportedException();
+    public IRouteEventSink CreateRoute(uint channel, Role role) =>
+        throw new NotSupportedException();
 
     public void BeginEnd(ErrorCode reason, FailureCategory? failure) => Reenter?.Invoke();
 

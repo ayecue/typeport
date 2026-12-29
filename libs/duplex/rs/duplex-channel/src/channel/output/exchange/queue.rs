@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 
 use duplex_core::definition::FrameKind;
-use duplex_transport::frame::Rejection;
+use duplex_transport::frame::{MessageSegment, Rejection};
 
 use super::DeferrableFrame;
 use super::credits::CreditTable;
@@ -15,11 +15,15 @@ struct DeferredQueue {
     credits: CreditTable,
     cancellations: VecDeque<(EntryId, u32)>,
     rejections: VecDeque<(u32, Rejection)>,
+    raw_segments: VecDeque<(MessageSegment, u32, Vec<u8>)>,
 }
 
 impl DeferredQueue {
     fn is_empty(&self) -> bool {
-        self.credits.is_empty() && self.cancellations.is_empty() && self.rejections.is_empty()
+        self.credits.is_empty()
+            && self.cancellations.is_empty()
+            && self.rejections.is_empty()
+            && self.raw_segments.is_empty()
     }
 }
 
@@ -52,6 +56,19 @@ impl ExchangeFrameQueue {
 
                 queue.rejections.push_back((exchange_id, rejection));
             }
+            DeferrableFrame::RawSegment {
+                segment,
+                exchange_id,
+                payload,
+            } => {
+                if queue.raw_segments.len() >= rejection_limit {
+                    return false;
+                }
+
+                queue
+                    .raw_segments
+                    .push_back((segment, exchange_id, payload));
+            }
         }
 
         self.has_items.set(true);
@@ -69,14 +86,22 @@ impl ExchangeFrameQueue {
             Some(DeferrableFrame::Credit { target, count })
         } else if let Some((id, exchange_id)) = queue.cancellations.pop_front() {
             Some(DeferrableFrame::Cancel { id, exchange_id })
+        } else if let Some((exchange_id, rejection)) = queue.rejections.pop_front() {
+            Some(DeferrableFrame::Rejection {
+                exchange_id,
+                rejection,
+            })
         } else {
             queue
-                .rejections
+                .raw_segments
                 .pop_front()
-                .map(|(exchange_id, rejection)| DeferrableFrame::Rejection {
-                    exchange_id,
-                    rejection,
-                })
+                .map(
+                    |(segment, exchange_id, payload)| DeferrableFrame::RawSegment {
+                        segment,
+                        exchange_id,
+                        payload,
+                    },
+                )
         };
 
         self.has_items.set(!queue.is_empty());
@@ -105,5 +130,6 @@ impl ExchangeFrameQueue {
         queue.credits.clear();
         queue.cancellations.clear();
         queue.rejections.clear();
+        queue.raw_segments.clear();
     }
 }

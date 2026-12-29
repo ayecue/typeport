@@ -3,14 +3,14 @@ use std::cell::Cell;
 use crate::keys::{EndpointId, WriteWaiterKey};
 
 #[derive(Default)]
-pub(super) struct WriteGrants {
+pub(super) struct WriteGrantState {
     grant: Cell<Option<(EndpointId, WriteWaiterKey)>>,
     next_endpoint: Cell<usize>,
     turn_counter: Cell<u64>,
     turn: Cell<Option<u64>>,
 }
 
-impl WriteGrants {
+impl WriteGrantState {
     pub(super) fn is_granted(&self) -> bool {
         self.grant.get().is_some()
     }

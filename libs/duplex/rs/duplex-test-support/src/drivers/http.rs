@@ -83,22 +83,28 @@ impl HttpTestProvider {
             HttpMode::LongPoll => {
                 let server =
                     Self::bind::<ServerLongPoll>(secure, signed_batches, allow_origin).await?;
+
                 on_ready(server.local_addr());
                 std::future::pending::<()>().await;
+
                 Ok(())
             }
             HttpMode::Events => {
                 let server =
                     Self::bind::<ServerEventStream>(secure, signed_batches, allow_origin).await?;
+
                 on_ready(server.local_addr());
                 std::future::pending::<()>().await;
+
                 Ok(())
             }
             HttpMode::Stream => {
                 let server =
                     Self::bind::<ServerByteStream>(secure, signed_batches, allow_origin).await?;
+
                 on_ready(server.local_addr());
                 std::future::pending::<()>().await;
+
                 Ok(())
             }
         }

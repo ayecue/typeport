@@ -49,6 +49,7 @@ impl Schema {
     pub fn uses_utf16_le(&self) -> bool {
         let fields_use_utf16 =
             |fields: &[Field]| fields.iter().any(|field| field.ty.uses_utf16_le());
+
         self.types
             .iter()
             .any(|declaration| match &declaration.kind {

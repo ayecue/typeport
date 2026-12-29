@@ -7,7 +7,7 @@ namespace Typeport.Duplex.Integration;
 /// </summary>
 public interface IEventSink
 {
-    IRouteEvents CreateRoute(uint channel, Role role);
+    IRouteEventSink CreateRoute(uint channel, Role role);
 
     void BeginEnd(ErrorCode reason, FailureCategory? failure);
 

@@ -102,7 +102,7 @@ impl ConstraintTable<'_> {
     }
 
     fn compute_upper_bound(&self, ty: &TypeRef) -> u64 {
-        if let Some(size) = self.definition.compute_max_size(ty) {
+        if let Some(size) = self.definition.compute_unspecialized_max_size(ty) {
             return size;
         }
 

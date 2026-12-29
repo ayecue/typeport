@@ -53,7 +53,7 @@ public class StopTests
     }
 
     [Fact]
-    public async Task should_wait_for_dedicated_exit_and_preserve_both_stop_failures()
+    public async Task should_await_dedicated_exit_and_preserve_both_stop_failures()
     {
         var hub = new Hub();
         var callbackFailure = new ApplicationException("callback");

@@ -190,7 +190,16 @@ public static class PositionCodec
     {
         writer.WriteU32(value.EntityId);
         writer.Enter(1);
-        writer.WriteValidatedString(value.Text, 1L, long.MaxValue, null);
+        var text0 = value.Text;
+        var size1 = global::Typeport.Typecast.Binary.Write.BinaryWriter.Utf8.GetByteCount(text0);
+        var len2 = size1;
+        writer.ValidateLength(len2, 1L, long.MaxValue);
+        if (len2 < 1)
+        {
+            throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange);
+        }
+        writer.WriteLength(len2 - 1);
+        writer.WriteValidatedStringBody(text0, size1, 1L, long.MaxValue, null);
         writer.Exit();
     }
 
@@ -198,7 +207,7 @@ public static class PositionCodec
     {
         uint fieldEntityId = reader.ReadU32();
         reader.Enter(1);
-        string fieldText = reader.ReadValidatedString(1L, long.MaxValue, null);
+        string fieldText = reader.ReadValidatedStringWithLength(checked(reader.ReadLength() + 1), 1L, long.MaxValue, null);
         reader.Exit();
         return new Position(fieldEntityId, fieldText);
     }
@@ -290,7 +299,16 @@ public static class StatusCodec
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Status value)
     {
         writer.Enter(0);
-        writer.WriteValidatedString(value.Text, 1L, long.MaxValue, null);
+        var text0 = value.Text;
+        var size1 = global::Typeport.Typecast.Binary.Write.BinaryWriter.Utf8.GetByteCount(text0);
+        var len2 = size1;
+        writer.ValidateLength(len2, 1L, long.MaxValue);
+        if (len2 < 1)
+        {
+            throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange);
+        }
+        writer.WriteLength(len2 - 1);
+        writer.WriteValidatedStringBody(text0, size1, 1L, long.MaxValue, null);
         writer.Exit();
         writer.WriteU32(value.EntityId);
     }
@@ -298,7 +316,7 @@ public static class StatusCodec
     public static Status Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
         reader.Enter(0);
-        string fieldText = reader.ReadValidatedString(1L, long.MaxValue, null);
+        string fieldText = reader.ReadValidatedStringWithLength(checked(reader.ReadLength() + 1), 1L, long.MaxValue, null);
         reader.Exit();
         uint fieldEntityId = reader.ReadU32();
         return new Status(fieldText, fieldEntityId);
@@ -370,8 +388,8 @@ public static class Tracking
         channel: "tracking",
         channelId: 3299448700u,
         version: new global::Typeport.Duplex.VersionNumber(1, 1),
-        core: new global::Typeport.Duplex.VersionNumber(1, 0),
-        versions: new[] { new global::Typeport.Duplex.VersionInfo(1454405247u, null, false), new global::Typeport.Duplex.VersionInfo(4217767768u, null, false) },
+        core: new global::Typeport.Duplex.VersionNumber(2, 0),
+        versions: new[] { new global::Typeport.Duplex.VersionInfo(1343590119u, null, false), new global::Typeport.Duplex.VersionInfo(2718290886u, null, false) },
         messages: new[] { new[] { Notice.MessageType, Status.MessageType, Location.MessageType }, new[] { Event.MessageType, Echo.MessageType, Position.MessageType } },
         security: null,
         requiredCapabilities: global::Typeport.Duplex.Capabilities.Persistent,

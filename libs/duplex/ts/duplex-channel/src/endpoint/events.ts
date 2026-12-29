@@ -5,11 +5,11 @@ import type { Health } from '../session/health.js';
 import type { ConnectionState, ConnectionStateKind } from '../connection/state.js';
 
 type StateHook<State, Kind> = Callback<[Extract<State, { readonly kind: Kind }>]>;
-type StateEmitters<State> = { [Kind in ConnectionStateKind]?: Emitter<StateHook<State, Kind>> };
+type StateEmitterRecord<State> = { [Kind in ConnectionStateKind]?: Emitter<StateHook<State, Kind>> };
 
 export class ChannelEmitter<State extends ConnectionState = ConnectionState> {
   readonly closeEvent: Promise<ErrorCode>;
-  readonly #stateEmitters: StateEmitters<State> = {};
+  readonly #stateEmitters: StateEmitterRecord<State> = {};
   #healthEmitter: Emitter<Callback<[Health]>> | undefined;
   readonly #unpublishedStates: ConnectionState[] = [];
   readonly #unpublishedHealth: Health[] = [];
@@ -24,7 +24,7 @@ export class ChannelEmitter<State extends ConnectionState = ConnectionState> {
   subscribeState<Kind extends ConnectionStateKind>(kind: Kind, hook: StateHook<State, Kind>): Disposable {
     const emitter: Emitter<StateHook<State, Kind>> = this.#stateEmitters[kind] ?? new Emitter();
 
-    this.#stateEmitters[kind] = emitter as StateEmitters<State>[Kind];
+    this.#stateEmitters[kind] = emitter as StateEmitterRecord<State>[Kind];
 
     return emitter.emitter.addDisposable(hook);
   }

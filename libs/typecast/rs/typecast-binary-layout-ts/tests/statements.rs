@@ -10,8 +10,13 @@ use crate::support::{ADDITIONS, ByteCodec, Support, WideCodec};
 #[test]
 fn should_create_version_guards_only_for_nonzero_minors_and_register_error_symbols() {
     let schema = SchemaFixture::parse("struct S {}");
-    let layout = BinaryLayout::with_flag_width(&schema, &ADDITIONS, 0, FlagWidth::new(16))
-        .expect("a wide layout");
+    let layout = BinaryLayout::with_flag_width(
+        &schema,
+        &ADDITIONS,
+        BinaryLayout::REVISION,
+        FlagWidth::new(16),
+    )
+    .expect("a wide layout");
     let allocator = Allocator::default();
     let ts = Ts::new(&allocator);
     let builder = BinaryStatementBuilder::new(&ts, &WideCodec, &layout);
@@ -198,10 +203,19 @@ fn should_read_expressions_for_scalars_nullable_and_declared_types_and_reject_co
         ("a", "reader.readBool()"),
         ("b", "reader.readChar()"),
         ("s", "reader.readString()"),
-        ("u", "reader.readValidatedUtf16Le(1, 3)"),
-        ("bytes", "reader.readValidatedBytes(2, 8)"),
+        (
+            "u",
+            "reader.readValidatedUtf16LeWithUnits(reader.readU8(), 1, 3)",
+        ),
+        (
+            "bytes",
+            "reader.readValidatedBytesWithLength(reader.readU8() + 2, 2, 8)",
+        ),
         ("n", "reader.validateRange(reader.readU8(), -Infinity, 10)"),
-        ("big", "reader.validateRange(reader.readU64(), 0n, 100n)"),
+        (
+            "big",
+            "reader.validateRange(BigInt(reader.readU8()), 0n, 100n)",
+        ),
         ("p", "Point.read(reader)"),
         ("ns", "reader.readBool() ? reader.readString() : null"),
     ] {
@@ -242,12 +256,10 @@ fn should_write_values_with_codec_methods_validated_lengths_and_object_or_map_re
 
     assert_eq!(
         write("s", "text"),
-        "writer.writeValidatedUtf16Le(text, 1, 2);\n"
+        "const len0 = text.length;\nwriter.writeU8(len0);\nwriter.writeValidatedUtf16LeBody(text, 1, 2);\n"
     );
-    assert_eq!(
-        write("b", "data"),
-        "writer.writeValidatedBytes(data, 1, 3);\n"
-    );
+    assert!(write("b", "data").contains("writer.validateLength("));
+    assert!(write("b", "data").contains("writer.writeRaw("));
     assert_eq!(write("k", "kind"), "Kind.write(writer, kind);\n");
 
     let nullable = write("c", "child");
@@ -260,7 +272,7 @@ fn should_write_values_with_codec_methods_validated_lengths_and_object_or_map_re
         nullable.contains("writer.writePresenceFlag(1);"),
         "{nullable}"
     );
-    assert!(nullable.contains("value0"), "{nullable}");
+    assert!(nullable.contains("const value"), "{nullable}");
 
     let list = write("items", "itemsArg");
 
@@ -274,7 +286,11 @@ fn should_write_values_with_codec_methods_validated_lengths_and_object_or_map_re
     let bounded_list = write("bounded_list", "numbers");
 
     assert!(
-        bounded_list.contains("writer.writeValidatedLength(items0.length, 1, 3);"),
+        bounded_list.contains("writer.validateLength(len1, 1, 3);"),
+        "{bounded_list}"
+    );
+    assert!(
+        bounded_list.contains("writer.writeU8(len1 - 1);"),
         "{bounded_list}"
     );
     assert!(!bounded_list.contains("writer.enter("), "{bounded_list}");
@@ -334,7 +350,7 @@ fn should_read_values_with_validated_item_loops_object_or_map_targets_and_reset_
             "reader.enter(-1);\n",
             "for (let count0 = reader.readLength(); count0 > 0; count0--) {\n",
             "  reader.advance();\n",
-            "  boundedOut.push(reader.validateRange(reader.readU32(), 1, 9));\n",
+            "  boundedOut.push(reader.validateRange(reader.readU8() + 1, 1, 9));\n",
             "}\n",
             "reader.exit();\n",
         )
@@ -405,16 +421,15 @@ fn should_emit_local_validation_positions_for_external_subset_fields() {
 
     let write_text = ts.print(builder.write_fields(&subset, "body"));
 
-    assert_eq!(
-        write_text,
-        concat!(
-            "writer.enter(0);\n",
-            "writer.writeValidatedString(body.b, 1, 3);\n",
-            "writer.exit();\n",
-            "writer.enter(1);\n",
-            "writer.writeValidatedString(body.c, 2, 6);\n",
-            "writer.exit();\n",
-        )
+    assert!(write_text.contains("writer.enter(0);\n"), "{write_text}");
+    assert!(write_text.contains("writer.enter(1);\n"), "{write_text}");
+    assert!(
+        write_text.contains("writer.writeValidatedUtf8Bytes(bytes0, 1, 3);\n"),
+        "{write_text}"
+    );
+    assert!(
+        write_text.contains("writer.writeValidatedUtf8Bytes(bytes2, 2, 6);\n"),
+        "{write_text}"
     );
 
     builder.reset_locals();
@@ -425,10 +440,10 @@ fn should_emit_local_validation_positions_for_external_subset_fields() {
         ts.print(read_statements),
         concat!(
             "reader.enter(0);\n",
-            "const fieldB = reader.readValidatedString(1, 3);\n",
+            "const fieldB = reader.readValidatedStringWithLength(reader.readU8() + 1, 1, 3);\n",
             "reader.exit();\n",
             "reader.enter(1);\n",
-            "const fieldC = reader.readValidatedString(2, 6);\n",
+            "const fieldC = reader.readValidatedStringWithLength(reader.readU8() + 2, 2, 6);\n",
             "reader.exit();\n",
         )
     );

@@ -70,6 +70,23 @@ impl<'s> RustMigrationBuilder<'s> {
     }
 
     #[must_use]
+    pub fn to_field_method_ident(
+        direction: Direction,
+        parent_path: &str,
+        field_name: &str,
+    ) -> Ident {
+        let mut parts = vec![direction.prefix().to_owned()];
+
+        for segment in parent_path.split('.') {
+            parts.push(Name::from_pascal(segment).to_snake());
+        }
+
+        parts.push(Name::from_snake(field_name).to_snake());
+
+        format_ident!("{}", parts.join("_"))
+    }
+
+    #[must_use]
     pub fn generate_trait(&self, ident: &Ident, directions: &[Direction]) -> TokenStream {
         let methods = directions.iter().flat_map(|&direction| {
             self.generate_methods(&self.migration.resolve_all_conversions(direction))

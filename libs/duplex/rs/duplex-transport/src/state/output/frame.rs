@@ -1,7 +1,7 @@
 use crate::definition::Role;
 use crate::driver::Driver;
 use crate::error::Error;
-use crate::frame::FrameEncoder;
+use crate::frame::OutboxEncoder;
 use crate::keys::EndpointId;
 use crate::output::{FramePermit, FrameTarget, RawBatchWriter};
 use crate::state::TransportState;
@@ -15,7 +15,7 @@ impl<D: Driver> TransportState<D> {
         &self,
         permit: FramePermit<'_>,
         target: FrameTarget,
-        write: impl FnOnce(&mut FrameEncoder<'_>) -> Result<(), Error>,
+        write: impl FnOnce(&mut OutboxEncoder<'_>) -> Result<(), Error>,
         on_commit: impl FnOnce() -> T,
     ) -> Result<T, Error> {
         self.check_output()?;
@@ -37,7 +37,7 @@ impl<D: Driver> TransportState<D> {
     pub(crate) fn try_write(
         &self,
         target: FrameTarget,
-        write: impl FnOnce(&mut FrameEncoder<'_>) -> Result<(), Error>,
+        write: impl FnOnce(&mut OutboxEncoder<'_>) -> Result<(), Error>,
         can_commit: impl FnOnce() -> Result<(), Error>,
         on_commit: impl FnOnce(),
     ) -> Result<(), Error> {

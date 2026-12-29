@@ -24,6 +24,12 @@ pub enum Frame {
         id: u32,
         body: Range<usize>,
     },
+    Items {
+        for_message: bool,
+        id: u32,
+        count: u16,
+        body: Range<usize>,
+    },
     Rejection {
         id: u32,
         rejection: Rejection,
@@ -48,6 +54,16 @@ impl Frame {
         match self {
             Self::Message { id, .. } => (Some(FrameKind::Message), *id),
             Self::Segment { segment, id, .. } => (Some(segment.frame_kind()), Some(*id)),
+            Self::Items {
+                for_message, id, ..
+            } => (
+                Some(if *for_message {
+                    FrameKind::MessageItems
+                } else {
+                    FrameKind::ResponseItems
+                }),
+                Some(*id),
+            ),
             Self::Rejection { id, .. } => (Some(FrameKind::Failure), Some(*id)),
             _ => (None, None),
         }
@@ -92,6 +108,34 @@ impl Frame {
             FrameKind::ResponseStart => segment(MessageSegment::ResponseStart, payload)?,
             FrameKind::ResponseItem => segment(MessageSegment::ResponseItem, payload)?,
             FrameKind::MessageItem => segment(MessageSegment::MessageItem, payload)?,
+            FrameKind::ResponseItems | FrameKind::MessageItems => {
+                let id = payload.read_u32()?;
+                let count = u16::from_le_bytes(payload.read_array::<2>()?);
+
+                if count == 0 {
+                    return Err(Error::Decode(DecodeFailure::EmptyItemPack));
+                }
+
+                let items_range = body(payload);
+                let mut check = BinaryReader::new(payload.take_all());
+
+                for _ in 0..count {
+                    let item_len = check.read_length()?;
+
+                    check.take(item_len)?;
+                }
+
+                if check.unread_len() != 0 {
+                    return Err(Error::Decode(DecodeFailure::MalformedItemPack));
+                }
+
+                Self::Items {
+                    for_message: kind == FrameKind::MessageItems,
+                    id,
+                    count,
+                    body: items_range,
+                }
+            }
             FrameKind::MessageEnd => segment(MessageSegment::MessageEnd, payload)?,
             FrameKind::Failure => {
                 let id = payload.read_u32()?;

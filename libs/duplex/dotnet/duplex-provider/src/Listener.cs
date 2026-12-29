@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using Typeport.Duplex.Integration;
 
 namespace Typeport.Duplex.Internal.Provider;
@@ -9,16 +10,21 @@ internal sealed class ProviderListener : IEndpointHandler
     private readonly HandshakeAcceptance acceptance;
     private DeferredInput? deferredInput;
 
-    public ProviderListener(ProtocolDefinition protocol, IConnectionHandler? handler)
+    public ProviderListener(
+        ProtocolDefinition protocol,
+        IConnectionHandler? handler,
+        IReadOnlyList<IMigrationFactory>? migrations = null
+    )
     {
         if ((protocol.Handshake != null) != (handler != null))
             throw new ArgumentException(
                 "Supply a connection handler exactly when the protocol declares a handshake",
                 nameof(handler)
             );
+        var table = new MigrationTable(protocol, migrations);
         var decisions =
             handler == null ? null : new HandshakeValidationHandler(protocol.Handshake!, handler);
-        acceptance = new HandshakeAcceptance(new VersionNegotiation(protocol), decisions);
+        acceptance = new HandshakeAcceptance(new VersionNegotiation(protocol, table), decisions);
     }
 
     public event Action<ActiveConnection>? OnAck;

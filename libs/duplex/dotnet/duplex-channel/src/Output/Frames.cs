@@ -7,7 +7,7 @@ namespace Typeport.Duplex.Internal.Channel;
 internal sealed class FrameOutput
 {
     // Codecs receive only this endpoint's scratch storage, never the transport's committed bytes.
-    private readonly FrameEncoder scratch = new(new BinaryWriter());
+    private readonly OutboxEncoder scratch = new(new BinaryWriter());
 
     public FrameOutput(EndpointRoute route)
     {

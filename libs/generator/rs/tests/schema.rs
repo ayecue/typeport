@@ -39,7 +39,7 @@ fn should_reference_the_external_type_in_a_versioned_binary_codec() {
     };
     let file = generate(&module).unwrap();
 
-    assert_eq!(file, generate(&module.with_encoding_revision(0)).unwrap());
+    assert_eq!(file, generate(&module.with_encoding_revision(1)).unwrap());
     assert_eq!(file.path, Path::new("map_point_v2.rs"));
     assert!(file.text.contains("\npub struct PointCodec;\n"));
     assert!(file.text.contains("value: &crate::model::Point,"));
@@ -63,7 +63,7 @@ fn should_check_the_revision_only_when_generating_binary_codecs() {
     assert_eq!(
         files,
         RsGenerator
-            .generate_schema(&binary.clone().with_encoding_revision(0), &options)
+            .generate_schema(&binary.clone().with_encoding_revision(1), &options)
             .unwrap()
     );
     assert_eq!(
@@ -112,6 +112,7 @@ fn should_describe_support_and_generate_schema_migrations() {
     use typeport_generator_core::{Role, SchemaMigrationModule};
 
     let support = RsGenerator.describe_support();
+
     assert_eq!(RsGenerator.name(), "rs");
     assert_eq!(support.codecs, vec!["binary", "json", "termbase"]);
     assert_eq!(support.roles, vec![Role::Client, Role::Provider]);
@@ -136,6 +137,7 @@ fn should_describe_support_and_generate_schema_migrations() {
     let files = RsGenerator
         .generate_schema_migration(&migration, &RsOptions::default())
         .unwrap();
+
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].path, Path::new("record_v1_migration.rs"));
     assert!(files[0].text.contains("pub mod older"));

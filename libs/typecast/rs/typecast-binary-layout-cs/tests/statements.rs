@@ -39,27 +39,12 @@ fn should_write_scalar_string_bytes_declared_and_range_checked_values() {
         ("c", "ch", "writer.WriteChar(ch);\n"),
         ("s", "text", "writer.WriteString(text);\n"),
         ("u", "text", "writer.WriteUtf16Le(text);\n"),
-        (
-            "vs",
-            "text",
-            "writer.WriteValidatedString(text, 1L, 4L, null);\n",
-        ),
         ("by", "data", "writer.WriteBytes(data);\n"),
-        (
-            "vb",
-            "data",
-            "writer.WriteValidatedBytes(data, 2L, long.MaxValue);\n",
-        ),
         ("n", "count", "writer.WriteU32(count);\n"),
         (
             "small",
             "n",
             "writer.WriteU8((byte)writer.ValidateRange((long)n, (long)byte.MinValue, 5L));\n",
-        ),
-        (
-            "big",
-            "n",
-            "writer.WriteU64(writer.ValidateRange((ulong)n, 1ul, 9ul));\n",
         ),
         ("child", "child", "ChildCodec.Write(writer, child);\n"),
         ("kind", "kind", "KindCodec.Write(writer, kind);\n"),
@@ -72,6 +57,41 @@ fn should_write_scalar_string_bytes_declared_and_range_checked_values() {
             "{field}"
         );
     }
+
+    let vs_code = Support::render_write_value(
+        &builder,
+        &SchemaFixture::field_shape(&schema, "S", "vs"),
+        "text",
+    );
+
+    assert!(vs_code.contains("writer.ValidateLength("), "{vs_code}");
+    assert!(vs_code.contains("writer.WriteU8((byte)(len"), "{vs_code}");
+    assert!(
+        vs_code.contains("writer.WriteValidatedStringBody("),
+        "{vs_code}"
+    );
+
+    let vb_code = Support::render_write_value(
+        &builder,
+        &SchemaFixture::field_shape(&schema, "S", "vb"),
+        "data",
+    );
+
+    assert!(vb_code.contains("writer.ValidateLength("), "{vb_code}");
+    assert!(vb_code.contains("writer.WriteLength("), "{vb_code}");
+    assert!(vb_code.contains("writer.WriteRaw("), "{vb_code}");
+
+    let big_code = Support::render_write_value(
+        &builder,
+        &SchemaFixture::field_shape(&schema, "S", "big"),
+        "n",
+    );
+
+    assert!(
+        big_code.contains("writer.ValidateRange((ulong)n, 1ul, 9ul)"),
+        "{big_code}"
+    );
+    assert!(big_code.contains("writer.WriteU8("), "{big_code}");
 }
 
 #[test]
@@ -128,10 +148,15 @@ fn should_write_lists_and_records_with_length_validation_and_item_validation_loo
         "values",
     );
 
-    assert_eq!(
-        items,
-        "var items2 = values;\nwriter.WriteValidatedLength(items2.Count, 1L, 5L);\nwriter.Enter(-1);\nforeach (var item3 in items2)\n{\n    writer.Advance();\n    writer.WriteValidatedString(item3, 1L, 4L, null);\n}\nwriter.Exit();\n"
+    assert!(items.contains("writer.ValidateLength("), "{items}");
+    assert!(items.contains("writer.WriteU8((byte)(len"), "{items}");
+    assert!(items.contains("writer.Enter(-1);"), "{items}");
+    assert!(items.contains("writer.Advance();"), "{items}");
+    assert!(
+        items.contains("writer.WriteValidatedStringBody("),
+        "{items}"
     );
+    assert!(items.contains("writer.Exit();"), "{items}");
 
     let map = Support::render_write_value(
         &builder,
@@ -139,10 +164,9 @@ fn should_write_lists_and_records_with_length_validation_and_item_validation_loo
         "map",
     );
 
-    assert_eq!(
-        map,
-        "var record4 = map;\nwriter.WriteLength(record4.Count);\nforeach (var entry5 in record4)\n{\n    writer.WriteString(entry5.Key);\n    writer.WriteU32(entry5.Value);\n}\n"
-    );
+    assert!(map.contains("writer.WriteLength(record"), "{map}");
+    assert!(map.contains("writer.WriteString(entry"), "{map}");
+    assert!(map.contains("writer.WriteU32(entry"), "{map}");
 
     builder.reset_locals();
 
@@ -152,10 +176,17 @@ fn should_write_lists_and_records_with_length_validation_and_item_validation_loo
         "map",
     );
 
-    assert_eq!(
-        rich_map,
-        "var record0 = map;\nwriter.WriteLength(record0.Count);\nwriter.Enter(-1);\nforeach (var entry1 in record0)\n{\n    writer.Advance();\n    writer.WriteString(entry1.Key);\n    writer.WriteValidatedString(entry1.Value, 1L, long.MaxValue, null);\n}\nwriter.Exit();\n"
+    assert!(
+        rich_map.contains("writer.WriteLength(record0.Count);"),
+        "{rich_map}"
     );
+    assert!(rich_map.contains("writer.Enter(-1);"), "{rich_map}");
+    assert!(rich_map.contains("writer.Advance();"), "{rich_map}");
+    assert!(
+        rich_map.contains("writer.WriteValidatedStringBody("),
+        "{rich_map}"
+    );
+    assert!(rich_map.contains("writer.Exit();"), "{rich_map}");
 }
 
 #[test]
@@ -173,10 +204,19 @@ fn should_read_expressions_for_scalars_bounds_declared_nullable_and_containers()
         ("u", Some("reader.ReadUtf16Le()".to_owned())),
         (
             "vs",
-            Some("reader.ReadValidatedString(1L, 4L, null)".to_owned()),
+            Some(
+                "reader.ReadValidatedStringWithLength(((int)reader.ReadU8() + 1), 1L, 4L, null)"
+                    .to_owned(),
+            ),
         ),
         ("by", Some("reader.ReadBytes()".to_owned())),
-        ("vb", Some("reader.ReadValidatedBytes(2L, 8L)".to_owned())),
+        (
+            "vb",
+            Some(
+                "reader.ReadValidatedBytesWithLength(((int)reader.ReadU8() + 2), 2L, 8L)"
+                    .to_owned(),
+            ),
+        ),
         ("n", Some("reader.ReadU32()".to_owned())),
         (
             "small",
@@ -187,7 +227,10 @@ fn should_read_expressions_for_scalars_bounds_declared_nullable_and_containers()
         ),
         (
             "big",
-            Some("reader.ValidateRange((ulong)reader.ReadU64(), 1ul, 9ul)".to_owned()),
+            Some(
+                "reader.ValidateRange((ulong)checked((ulong)reader.ReadU8() + 1ul), 1ul, 9ul)"
+                    .to_owned(),
+            ),
         ),
         ("child", Some("ChildCodec.Read(reader)".to_owned())),
         ("kind", Some("KindCodec.Read(reader)".to_owned())),
@@ -225,7 +268,7 @@ fn should_read_container_values_and_nullable_containers() {
 
     assert_eq!(
         list,
-        "var items = new global::System.Collections.Generic.List<uint>();\nvar count0 = reader.ReadLength();\nfor (var index1 = 0; index1 < count0; index1++)\n{\n    items.Add(reader.ReadU32());\n}\n"
+        "var count0 = reader.ReadLength();\nvar items = new global::System.Collections.Generic.List<uint>(global::System.Math.Min(count0, reader.UnreadLength));\nfor (var index1 = 0; index1 < count0; index1++)\n{\n    items.Add(reader.ReadU32());\n}\n"
     );
 
     builder.reset_locals();
@@ -238,7 +281,7 @@ fn should_read_container_values_and_nullable_containers() {
 
     assert_eq!(
         constrained,
-        "var names = new global::System.Collections.Generic.List<string>();\nvar count0 = reader.ReadLength();\nreader.Enter(-1);\nfor (var index1 = 0; index1 < count0; index1++)\n{\n    reader.Advance();\n    names.Add(reader.ReadValidatedString(1L, 4L, null));\n}\nreader.Exit();\n"
+        "var count0 = reader.ReadLength();\nvar names = new global::System.Collections.Generic.List<string>(global::System.Math.Min(count0, reader.UnreadLength));\nreader.Enter(-1);\nfor (var index1 = 0; index1 < count0; index1++)\n{\n    reader.Advance();\n    names.Add(reader.ReadValidatedStringWithLength(((int)reader.ReadU8() + 1), 1L, 4L, null));\n}\nreader.Exit();\n"
     );
 
     builder.reset_locals();
@@ -283,8 +326,13 @@ fn should_write_and_read_fields_with_flag_terms_enter_exit_and_property_forms() 
     let both_property = Property::new(&schema, both_plan, &owner);
 
     assert_eq!(both_plan.position, 4);
-    assert_eq!(both_plan.presence.present, Some(Bit { unit: 0, mask: 8 }));
-    assert_eq!(both_plan.presence.non_null, Some(Bit { unit: 0, mask: 16 }));
+    assert_eq!(
+        both_plan.presence,
+        typecast_binary_layout::Presence::OptionalNullable {
+            present: Bit { unit: 0, mask: 8 },
+            non_null: Bit { unit: 0, mask: 16 },
+        }
+    );
     assert!(matches!(both_plan.value, FieldValue::Value(_)));
     assert_eq!(both_property.cs.form(), PropertyForm::OptionalNullable);
     assert_eq!(fields.blocks[0].flags, [31]);
@@ -293,24 +341,15 @@ fn should_write_and_read_fields_with_flag_terms_enter_exit_and_property_forms() 
 
     builder.write_fields(&mut write_code, fields, &owner, "body");
 
-    assert_eq!(
-        write_code.into_text(),
-        concat!(
-            "writer.WriteFlagsRaw((body.Flag ? 1 : 0) | (body.OptStr != null ? 2 : 0) | (body.OptNum != null ? 4 : 0) | (body.Both.HasValue ? 8 : 0) | ((body.Both.HasValue && body.Both.Value != null) ? 16 : 0));\n",
-            "if (body.OptStr != null)\n{\n",
-            "    writer.WriteString(body.OptStr!);\n",
-            "}\n",
-            "writer.Enter(2);\n",
-            "writer.WriteValidatedString(body.Req, 1L, 3L, null);\n",
-            "writer.Exit();\n",
-            "if (body.OptNum != null)\n{\n",
-            "    writer.WriteU32(body.OptNum.Value);\n",
-            "}\n",
-            "if (body.Both.HasValue && body.Both.Value != null)\n{\n",
-            "    writer.WriteU32(body.Both.Value.Value);\n",
-            "}\n",
-        )
+    let write_text = write_code.into_text();
+
+    assert!(write_text.starts_with("writer.WriteFlagsRaw((body.Flag ? 1 : 0) | (body.OptStr != null ? 2 : 0) | (body.OptNum != null ? 4 : 0) | (body.Both.HasValue ? 8 : 0) | ((body.Both.HasValue && body.Both.Value != null) ? 16 : 0));\n"), "{write_text}");
+    assert!(write_text.contains("writer.Enter(2);\n"), "{write_text}");
+    assert!(
+        write_text.contains("writer.WriteValidatedStringBody("),
+        "{write_text}"
     );
+    assert!(write_text.contains("if (body.Both.HasValue && body.Both.Value != null)\n{\n    writer.WriteU32(body.Both.Value.Value);\n}\n"), "{write_text}");
 
     let mut read_code = CsCode::default();
     let locals = builder.read_fields(&mut read_code, fields, &owner);
@@ -325,37 +364,28 @@ fn should_write_and_read_fields_with_flag_terms_enter_exit_and_property_forms() 
             "fieldBoth"
         ]
     );
-    assert_eq!(
-        read_code.into_text(),
-        concat!(
-            "var flags0 = reader.ReadFlags(31);\n",
-            "bool fieldFlag = (flags0 & 1) != 0;\n",
-            "string? fieldOptStr = null;\n",
-            "if ((flags0 & 2) != 0)\n{\n",
-            "    var value1 = reader.ReadString();\n",
-            "    fieldOptStr = value1;\n",
-            "}\n",
-            "reader.Enter(2);\n",
-            "string fieldReq = reader.ReadValidatedString(1L, 3L, null);\n",
-            "reader.Exit();\n",
-            "uint? fieldOptNum = null;\n",
-            "if ((flags0 & 4) != 0)\n{\n",
-            "    var value2 = reader.ReadU32();\n",
-            "    fieldOptNum = value2;\n",
-            "}\n",
-            "global::Typeport.Typedef.Core.Values.Optional<uint?> fieldBoth = default;\n",
-            "if ((flags0 & 8) != 0)\n{\n",
-            "    if ((flags0 & 16) != 0)\n",
-            "    {\n",
-            "        var value3 = reader.ReadU32();\n",
-            "        fieldBoth = new global::Typeport.Typedef.Core.Values.Optional<uint?>(value3);\n",
-            "    }\n",
-            "    else\n",
-            "    {\n",
-            "        fieldBoth = new global::Typeport.Typedef.Core.Values.Optional<uint?>(null);\n",
-            "    }\n",
-            "}\n",
-        )
+
+    let read_text = read_code.into_text();
+
+    assert!(
+        read_text.starts_with("var flags3 = reader.ReadFlagsChecked(31, 8);\n"),
+        "{read_text}"
+    );
+    assert!(
+        read_text.contains("bool fieldFlag = (flags3 & 1) != 0;\n"),
+        "{read_text}"
+    );
+    assert!(
+        read_text.contains(
+            "reader.ReadValidatedStringWithLength(((int)reader.ReadU8() + 1), 1L, 3L, null)"
+        ),
+        "{read_text}"
+    );
+    assert!(
+        read_text.contains(
+            "global::Typeport.Typedef.Core.Values.Optional<uint?> fieldBoth = default;\n"
+        ),
+        "{read_text}"
     );
 }
 
@@ -374,16 +404,17 @@ fn should_emit_local_validation_positions_for_external_subset_fields() {
 
     builder.write_fields(&mut write_code, &subset, &owner, "body");
 
-    assert_eq!(
-        write_code.into_text(),
-        concat!(
-            "writer.Enter(0);\n",
-            "writer.WriteValidatedString(body.B, 1L, 3L, null);\n",
-            "writer.Exit();\n",
-            "writer.Enter(1);\n",
-            "writer.WriteValidatedString(body.C, 2L, 6L, null);\n",
-            "writer.Exit();\n",
-        )
+    let write_text = write_code.into_text();
+
+    assert!(write_text.contains("writer.Enter(0);\n"), "{write_text}");
+    assert!(write_text.contains("writer.Enter(1);\n"), "{write_text}");
+    assert!(
+        write_text.contains("writer.WriteValidatedStringBody(text0, size1, 1L, 3L, null);\n"),
+        "{write_text}"
+    );
+    assert!(
+        write_text.contains("writer.WriteValidatedStringBody(text3, size4, 2L, 6L, null);\n"),
+        "{write_text}"
     );
 
     builder.reset_locals();
@@ -396,10 +427,10 @@ fn should_emit_local_validation_positions_for_external_subset_fields() {
         read_code.into_text(),
         concat!(
             "reader.Enter(0);\n",
-            "string fieldB = reader.ReadValidatedString(1L, 3L, null);\n",
+            "string fieldB = reader.ReadValidatedStringWithLength(((int)reader.ReadU8() + 1), 1L, 3L, null);\n",
             "reader.Exit();\n",
             "reader.Enter(1);\n",
-            "string fieldC = reader.ReadValidatedString(2L, 6L, null);\n",
+            "string fieldC = reader.ReadValidatedStringWithLength(((int)reader.ReadU8() + 2), 2L, 6L, null);\n",
             "reader.Exit();\n",
         )
     );

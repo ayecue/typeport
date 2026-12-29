@@ -114,12 +114,16 @@ export class Uint8Array {
   write(writer: BinaryWriter): void {
     const body = this[BODY];
     writer.enter(0);
-    writer.writeValidatedBytes(body.data, 1, globalThis.Infinity);
+    const bytes0 = body.data;
+    const len1 = bytes0.length;
+    writer.validateLength(len1, 1, globalThis.Infinity);
+    writer.writeLength(len1 - 1);
+    writer.writeRaw(bytes0);
     writer.exit();
   }
   static read(reader: BinaryReader): Uint8Array {
     reader.enter(0);
-    const fieldData = reader.readValidatedBytes(1, globalThis.Infinity);
+    const fieldData = reader.readValidatedBytesWithLength(reader.readLength() + 1, 1, globalThis.Infinity);
     reader.exit();
     return new Uint8Array({ data: fieldData });
   }
@@ -133,15 +137,9 @@ export enum RangeError {
   First = 0
 }
 export namespace RangeError {
-  export function write(writer: BinaryWriter, value: RangeError): void {
-    writer.writeU32(value);
-  }
+  export function write(writer: BinaryWriter, value: RangeError): void {}
   export function read(reader: BinaryReader): RangeError {
-    const value = reader.readU32();
-    if (value >= 1) {
-      throw new globalThis.RangeError(`no member ${value} of \`RangeError\``);
-    }
-    return value;
+    return RangeError.First;
   }
   export const tags: ReadonlyArray<Tag> = [];
   export const members: ReadonlyArray<MemberMetadata> = [{
@@ -338,7 +336,7 @@ export class Error extends Message<ObjectPeer.Member, object, StreamExchange<voi
     super({});
   }
   static override readonly messageItemRange = [1, globalThis.Infinity] as const;
-  static override readonly messageItemSize = 7;
+  static override readonly messageItemSize = 6;
   static override readonly responseItemSize = 12;
   static override readonly tags: ReadonlyArray<Tag> = [];
   static override readonly fields: ReadonlyArray<FieldMetadata> = [];
@@ -424,10 +422,10 @@ export const Object = {
     minor: 0
   },
   core: {
-    major: 1,
+    major: 2,
     minor: 0
   },
-  versions: [{ fingerprint: 3497333417 }],
+  versions: [{ fingerprint: 3446467783 }],
   peers: [ObjectPeer.Member, ObjectPeer.Service],
   messages: [[M], [Promise, Error]],
   handshake: ObjectHandshake,

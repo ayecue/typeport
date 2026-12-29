@@ -6,7 +6,7 @@ import { encodeRecord as encode, MAX_SEQUENCE } from './support/codec.js';
 describe('Records', () => {
   it('should prefix batches with length and sequence', () => {
     expect(encode(1n, Uint8Array.of(7, 8))).toEqual(Uint8Array.of(3, 1, 7, 8));
-    expect(encode(200n, Uint8Array.of(9))).toEqual(Uint8Array.of(3, 0xc8, 0x01, 9));
+    expect(encode(200n, Uint8Array.of(9))).toEqual(Uint8Array.of(3, 0x88, 0x03, 9));
   });
 
   it.each([1n, 127n, 128n, 2n ** 53n, 2n ** 53n + 1n, MAX_SEQUENCE])('should round trip sequence %s', (sequence) => {
@@ -22,8 +22,8 @@ describe('Records', () => {
   it.each([
     ['a zero sequence', [2, 0, 9]],
     ['an empty batch', [1, 1]],
-    ['a sequence without an end', [2, 0x80, 0x80]],
-    ['a sequence above 64 bits', [11, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x02, 1]],
+    ['a truncated sequence', [2, 0xc0, 0x80]],
+    ['a non-canonical sequence', [3, 0x80, 0x00, 1]],
     ['a heartbeat outside a stream', [0]],
     ['a record above the limit', [65]]
   ])('should reject invalid record %s', (_, bytes) => {
@@ -77,7 +77,7 @@ describe('Records', () => {
 
   it('should split bodies only into complete batches', () => {
     expect([...Records.split(Uint8Array.of(1, 7, 2, 8, 9))]).toEqual([Uint8Array.of(7), Uint8Array.of(8, 9)]);
-    for (const body of [[0], [2, 1], [0x80], [0x80, 0x80, 0x80, 0x80, 1]])
+    for (const body of [[0], [2, 1], [0x80], [0xf0, 0x00, 0x00, 0x00, 1]])
       expect(() => [...Records.split(Uint8Array.from(body))]).toThrow(CodecError);
   });
 });

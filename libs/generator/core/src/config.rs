@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::{CodecSet, GenerationError, Target};
+use crate::{CodecSet, GenerationError, MigrationMode, Target};
 
 /// Paths in `typeport.toml` are relative to the file.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -12,6 +12,19 @@ pub struct GenerationConfig {
     roots: Vec<PathBuf>,
     #[serde(default, rename = "target")]
     targets: Vec<TargetConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+enum MigrationsConfig {
+    Flag(bool),
+    Mode(String),
+}
+
+impl Default for MigrationsConfig {
+    fn default() -> Self {
+        Self::Flag(false)
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -25,7 +38,9 @@ struct TargetConfig {
     major: Option<u16>,
     role: Option<String>,
     #[serde(default)]
-    migrations: bool,
+    migrations: MigrationsConfig,
+    #[serde(default)]
+    migration_pairs: Vec<[u16; 2]>,
     roots: Option<Vec<PathBuf>>,
     #[serde(default)]
     options: toml::Table,
@@ -88,7 +103,36 @@ impl TargetConfig {
         target.codecs = CodecSet::parse(&self.codecs)?;
         target.major = self.major;
         target.role = self.role.as_deref().map(Target::parse_role).transpose()?;
-        target.migrations = self.migrations;
+        match &self.migrations {
+            MigrationsConfig::Flag(enabled) => {
+                target.migrations = *enabled;
+                target.migration_mode = MigrationMode::Automatic;
+            }
+            MigrationsConfig::Mode(keyword) => match keyword.as_str() {
+                "none" | "false" => {
+                    target.migrations = false;
+                    target.migration_mode = MigrationMode::Automatic;
+                }
+                other => {
+                    target.migrations = true;
+                    target.migration_mode = MigrationMode::parse(other)?;
+                }
+            },
+        }
+
+        target.migration_pairs = self
+            .migration_pairs
+            .iter()
+            .map(|&[older, newer]| {
+                if older == 0 || older >= newer {
+                    return Err(format!(
+                        "invalid migration pair `[{older}, {newer}]`: older major must be positive and less than newer major"
+                    ));
+                }
+
+                Ok((older, newer))
+            })
+            .collect::<Result<_, _>>()?;
         target.options.clone_from(&self.options);
 
         Ok(target)

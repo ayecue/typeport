@@ -14,6 +14,7 @@ using Typeport.Duplex.Provider.Driver.WebSocket;
 using Typeport.Duplex.Provider.Driver.Worker;
 using CalcClient = Typeport.Duplex.TestSupport.Calculator.Client;
 using CalcProvider = Typeport.Duplex.TestSupport.Calculator.Provider;
+using CalcV2Provider = Typeport.Duplex.TestSupport.Calculator.V2.Provider;
 using LoginProvider = Typeport.Duplex.TestSupport.Login.Provider;
 using TrackingProvider = Typeport.Duplex.TestSupport.Tracking.Provider;
 using VaultProvider = Typeport.Duplex.TestSupport.Vault.Provider;
@@ -70,7 +71,7 @@ public static class TestDrivers
         ChannelOptions? options = null
     ) => new(transport, policy, options ?? new ChannelOptions { StreamWindow = 8 });
 
-    private static ITransportSecurity? ClientSecurity(
+    private static ITransportSecurity? CreateClientSecurity(
         bool secure,
         bool signedBatches,
         bool untrusted
@@ -104,6 +105,27 @@ public static class TestDrivers
         return server;
     }
 
+    public static TcpServer StartTcpV2Provider(Hub hub, bool strict = false)
+    {
+        var server = new TcpServer(
+            hub,
+            new IPEndPoint(IPAddress.Loopback, 0),
+            transport =>
+            {
+                var router = new DivisionV2Router();
+                var options = new ProviderOptions(
+                    new ChannelOptions { StreamWindow = 8 },
+                    strict ? null : [new CalculatorMigration1Impl()]
+                );
+                var channel = new CalcV2Provider.CalculatorChannel(transport, router, options);
+                router.Channel = channel;
+                transport.OnShutdown += transport.Disconnect;
+            }
+        );
+        server.Start();
+        return server;
+    }
+
     public static async Task<PreparedTransport> ConnectTcpClientAsync(
         Hub hub,
         int port,
@@ -114,7 +136,7 @@ public static class TestDrivers
     )
     {
         var driver = await ClientStreamDriver.ConnectAsync("127.0.0.1", port, cancellation);
-        var security = ClientSecurity(secure, signedBatches, untrusted);
+        var security = CreateClientSecurity(secure, signedBatches, untrusted);
         var tcs = new TaskCompletionSource<PreparedTransport>(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
@@ -185,7 +207,7 @@ public static class TestDrivers
     )
     {
         var driver = new HttpDriver(new ClientHttpOptions(url, mode));
-        var security = ClientSecurity(secure, signedBatches, untrusted);
+        var security = CreateClientSecurity(secure, signedBatches, untrusted);
         return Transport.Prepare(hub, driver, security: security);
     }
 
@@ -242,7 +264,7 @@ public static class TestDrivers
     )
     {
         var connection = await WebSocketConnector.ConnectAsync(url, cancellation: cancellation);
-        var security = ClientSecurity(secure, signedBatches, untrusted);
+        var security = CreateClientSecurity(secure, signedBatches, untrusted);
         var tcs = new TaskCompletionSource<PreparedTransport>(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
@@ -297,7 +319,7 @@ public static class TestDrivers
         return ClientWorkerDriver.PrepareProcess(
             hub,
             info,
-            security: ClientSecurity(secure, signedBatches, untrusted)
+            security: CreateClientSecurity(secure, signedBatches, untrusted)
         );
     }
 }

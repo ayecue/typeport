@@ -152,7 +152,7 @@ export abstract class Reading {
   static readonly tags: ReadonlyArray<Tag> = [];
   abstract write(writer: BinaryWriter): void;
   static read(reader: BinaryReader): Reading {
-    const index = reader.readU32();
+    const index = reader.readU8();
     switch (index) {
       case 0: return Reading.Measured.read(reader);
       case 1: return Reading.Missing.read(reader);
@@ -181,7 +181,7 @@ export namespace Reading {
       return this[BODY].value;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(0);
+      writer.writeU8(0);
       const body = this[BODY];
       const importerMinor0 = writer.enterImportMinor([1, 1]);
       body.value.write(writer);
@@ -203,7 +203,7 @@ export namespace Reading {
     static readonly tags: ReadonlyArray<Tag> = [];
     static readonly fields: ReadonlyArray<FieldMetadata> = [];
     override write(writer: BinaryWriter): void {
-      writer.writeU32(1);
+      writer.writeU8(1);
     }
     static read(reader: BinaryReader): Reading.Missing {
       return new Reading.Missing();

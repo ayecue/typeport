@@ -115,9 +115,11 @@ impl<'d> ProtocolEntryWriter<'d> {
                 .map_or(Json::Null, Self::encode_response),
             Json::from(message.id),
         ];
+
         if let Some(key) = message.snapshot_key {
             attributes.push(Json::from(key));
         }
+
         self.entries.push(Entry::new(MESSAGE, path, attributes));
         self.entries.push(Entry::new(
             MESSAGE_SETTINGS,

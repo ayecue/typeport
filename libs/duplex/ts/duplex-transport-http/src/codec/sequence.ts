@@ -1,13 +1,21 @@
 import { CodecError } from './error.js';
 
-const PAYLOAD_BITS = 7n;
-const PAYLOAD_MASK = 0x7fn;
-const CONTINUATION = 0x80;
+const MIN_CANONICAL: readonly bigint[] = [
+  0n,
+  1n << 7n,
+  1n << 14n,
+  1n << 21n,
+  1n << 28n,
+  1n << 35n,
+  1n << 42n,
+  1n << 49n,
+  1n << 56n
+];
 
 /** Sequences are unsigned 64-bit integers, so they exceed the integers a number represents exactly. */
 export const Sequence = {
   MAX: 0xffff_ffff_ffff_ffffn,
-  MAX_BYTES: 10,
+  MAX_BYTES: 9,
 
   parse(text: string): bigint | undefined {
     const digits = text.trim();
@@ -20,41 +28,101 @@ export const Sequence = {
   },
 
   measure(sequence: bigint): number {
-    let size = 1;
+    if (sequence < 1n << 7n) return 1;
+    if (sequence < 1n << 14n) return 2;
+    if (sequence < 1n << 21n) return 3;
+    if (sequence < 1n << 28n) return 4;
+    if (sequence < 1n << 35n) return 5;
+    if (sequence < 1n << 42n) return 6;
+    if (sequence < 1n << 49n) return 7;
+    if (sequence < 1n << 56n) return 8;
 
-    for (let remainder = sequence >> PAYLOAD_BITS; remainder > 0n; remainder >>= PAYLOAD_BITS) size++;
-
-    return size;
+    return 9;
   },
 
   write(output: Uint8Array, offset: number, sequence: bigint): number {
-    let remainder = sequence;
+    if (sequence < 1n << 7n) {
+      output[offset++] = Number(sequence);
 
-    while (remainder > PAYLOAD_MASK) {
-      output[offset++] = Number(remainder & PAYLOAD_MASK) | CONTINUATION;
-      remainder >>= PAYLOAD_BITS;
+      return offset;
     }
 
-    output[offset++] = Number(remainder);
+    const size = Sequence.measure(sequence);
+    const tail = size - 1;
+
+    if (tail === 8) {
+      output[offset++] = 0xff;
+
+      let rem = sequence;
+
+      for (let i = 0; i < 8; i++) {
+        output[offset++] = Number(rem & 0xffn);
+        rem >>= 8n;
+      }
+
+      return offset;
+    }
+
+    if (tail === 7) {
+      output[offset++] = 0xfe;
+
+      let rem = sequence;
+
+      for (let i = 0; i < 7; i++) {
+        output[offset++] = Number(rem & 0xffn);
+        rem >>= 8n;
+      }
+
+      return offset;
+    }
+
+    const payloadBits = BigInt(7 - tail);
+    const prefixMask = (0xff << (8 - tail)) & 0xff;
+    const lowMask = (1n << payloadBits) - 1n;
+
+    output[offset++] = prefixMask | Number(sequence & lowMask);
+
+    let rem = sequence >> payloadBits;
+
+    for (let i = 0; i < tail; i++) {
+      output[offset++] = Number(rem & 0xffn);
+      rem >>= 8n;
+    }
 
     return offset;
   },
 
   read(record: Uint8Array): { readonly sequence: bigint; readonly end: number } {
-    let sequence = 0n;
-    let shift = 0n;
+    if (record.byteLength === 0) throw new CodecError();
 
-    for (let index = 0; index < record.byteLength && index < Sequence.MAX_BYTES; index++) {
-      const byte = record[index]!;
+    const first = record[0]!;
 
-      sequence |= (BigInt(byte) & PAYLOAD_MASK) << shift;
-      shift += PAYLOAD_BITS;
-      if ((byte & CONTINUATION) !== 0) continue;
-      if (sequence > Sequence.MAX) break;
+    if (first < 0x80) return { sequence: BigInt(first), end: 1 };
 
-      return { sequence, end: index + 1 };
+    const tail = Math.clz32(~first & 0xff) - 24;
+    const end = 1 + tail;
+
+    if (end > record.byteLength) throw new CodecError();
+
+    let tailVal = 0n;
+
+    for (let i = tail; i >= 1; i--) {
+      tailVal = (tailVal << 8n) | BigInt(record[i]!);
     }
 
-    throw new CodecError();
+    let sequence: bigint;
+
+    if (tail >= 7) {
+      sequence = tailVal;
+    } else {
+      const payloadBits = BigInt(7 - tail);
+      const low = BigInt(first & ((1 << (7 - tail)) - 1));
+
+      sequence = low | (tailVal << payloadBits);
+    }
+
+    if (sequence < MIN_CANONICAL[tail]! || sequence > Sequence.MAX) throw new CodecError();
+
+    return { sequence, end };
   }
 } as const;

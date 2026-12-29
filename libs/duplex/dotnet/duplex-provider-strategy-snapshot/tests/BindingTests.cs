@@ -58,7 +58,10 @@ public class BindingTests : BindingSetup
         var empty = new Status("", 1);
         if (skipValidation)
         {
-            Assert.Equal(DeliveryStatus.Replaced, binding.Submit(empty));
+            var error = Assert.Throws<Typeport.Typecast.Binary.Errors.EncodeException>(() =>
+                binding.Submit(empty)
+            );
+            Assert.Equal(Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange, error.Failure);
             return;
         }
         var stats = strategy.GetStats();

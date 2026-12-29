@@ -9,6 +9,7 @@ use crate::support::values::{decode, encode};
 #[test]
 fn should_bound_string_encoding() {
     let text = "a漢🙂".repeat(256);
+
     for utf16 in [false, true] {
         let encode = |writer: &mut BinaryWriter| {
             if utf16 {
@@ -18,8 +19,11 @@ fn should_bound_string_encoding() {
             }
         };
         let mut writer = BinaryWriter::new();
+
         encode(&mut writer).unwrap();
+
         let size = writer.len();
+
         assert_eq!(
             BinaryWriter::encode_bounded(size, encode).unwrap(),
             Some(writer.into_bytes())
@@ -39,7 +43,7 @@ fn should_write_utf16_code_units_at_length_boundaries() {
             let mut expected = BinaryWriter::new();
 
             expected.write_byte(17);
-            expected.write_length(bytes.len()).unwrap();
+            expected.write_length(bytes.len() / 2).unwrap();
             expected.write_raw(&bytes);
 
             let encode = |writer: &mut BinaryWriter| {
@@ -65,13 +69,16 @@ fn should_write_utf16_code_units_at_length_boundaries() {
 fn should_bound_length_prefix_expansion() {
     let encode = |writer: &mut BinaryWriter| {
         let prefix = writer.reserve_length();
+
         writer.write_raw(&[0; 128]);
 
         writer.finish_reserved_length(prefix)
     };
+
     for limit in [0, 1, 128, 129] {
         assert_eq!(BinaryWriter::encode_bounded(limit, encode).unwrap(), None);
     }
+
     assert_eq!(
         BinaryWriter::encode_bounded(130, encode)
             .unwrap()
@@ -91,13 +98,16 @@ fn should_select_the_encoding_of_each_string_independently() {
         suffix: "Z".into(),
     };
     let bytes = [
-        2, 0xc3, 0xa9, 6, 0xff, 0xfe, 0x3d, 0xd8, 0x42, 0xde, 1, 2, 0x71, 0x67, 1, 2, 0xc3, 0xa9,
-        2, 0, 1, 2, 65, 0, 1, 90,
+        2, 0xc3, 0xa9, 3, 0xff, 0xfe, 0x3d, 0xd8, 0x42, 0xde, 1, 1, 0x71, 0x67, 1, 2, 0xc3, 0xa9,
+        2, 2, 1, 65, 0, 1, 90,
     ];
+
     assert_eq!(encode(&sample), bytes);
     assert_eq!(decode::<TextSample>(&bytes).unwrap(), sample);
+
     let view =
         TextSampleRef::decode_ref(&mut BinaryReader::new(&bytes).with_validation(true)).unwrap();
+
     assert!(matches!(view.body, Cow::Owned(_)));
     assert_eq!(view.title.as_ptr(), bytes[1..].as_ptr());
     assert_eq!(view.into_owned(), sample);
@@ -107,6 +117,7 @@ fn should_select_the_encoding_of_each_string_independently() {
     ] {
         let data = encode(&variant);
         let view = TextValueRef::decode_ref(&mut BinaryReader::new(&data)).unwrap();
+
         assert_eq!(view.into_owned(), variant);
     }
 }
@@ -115,11 +126,14 @@ fn should_select_the_encoding_of_each_string_independently() {
 fn should_validate_utf8_length_and_pattern_after_transcoding() {
     for (body, valid) in [("12345678", true), ("東東東", false), ("\n", false)] {
         let mut writer = typecast_binary::BinaryWriter::new();
+
         writer.write_string("").unwrap();
         writer.write_utf16_le(body).unwrap();
         writer.write_raw(&[0, 0, 0]);
+
         let mut reader = BinaryReader::new(writer.as_slice()).with_validation(true);
         let result = TextSample::decode(&mut reader);
+
         assert_eq!(result.is_ok(), valid);
         if !valid {
             assert!(matches!(result, Err(Error::Invalid(_))));
@@ -129,19 +143,17 @@ fn should_validate_utf8_length_and_pattern_after_transcoding() {
 
 #[test]
 fn should_reject_malformed_utf16_even_without_validation() {
-    for bytes in [
-        &[1, 0][..],
-        &[2, 0, 0xd8],
-        &[2, 0, 0xdc],
-        &[4, 0, 0xd8, 65, 0],
-    ] {
+    for bytes in [&[1, 0, 0xd8][..], &[1, 0, 0xdc], &[2, 0, 0xd8, 65, 0]] {
         assert_eq!(
             BinaryReader::new(bytes).read_utf16_le(),
             Err(Error::Decode(DecodeFailure::InvalidUtf16Le))
         );
     }
-    assert_eq!(
-        BinaryReader::new(&[2, 0]).read_utf16_le(),
-        Err(Error::Decode(DecodeFailure::InputEnd))
-    );
+
+    for bytes in [&[1, 0][..], &[2, 0, 0xd8]] {
+        assert_eq!(
+            BinaryReader::new(bytes).read_utf16_le(),
+            Err(Error::Decode(DecodeFailure::InputEnd))
+        );
+    }
 }

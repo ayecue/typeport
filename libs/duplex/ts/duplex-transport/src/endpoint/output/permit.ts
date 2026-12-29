@@ -4,6 +4,7 @@ import { FrameKind } from '@typeport/duplex-core/wire';
 import { Role } from '@typeport/duplex-core';
 import { ChannelError } from '../../errors/channel.js';
 import { FrameEncoder } from '../../frame/encoder.js';
+import type { StreamItemKind } from '../../frame/packed.js';
 import { FrameReader, getShortFrameEnd } from '../../frame/reader.js';
 import type { CommitListener, TransportWriter } from '../../output/writer.js';
 
@@ -55,6 +56,36 @@ export class PermitSlot {
     }
 
     this.writer.commit(isStream);
+  }
+
+  writeStreamItem(
+    target: FrameEncoder,
+    itemKind: StreamItemKind,
+    id: number,
+    encodeBody: (source: BinaryWriter) => void,
+    verify?: () => void
+  ): void {
+    const source = this.#begin(target);
+    let size: number;
+    let bytes: Uint8Array | undefined;
+
+    try {
+      encodeBody(source);
+      this.#requireCurrent(source, verify);
+      size = source.size;
+      if (size > BinaryWriter.LOOP_COPY_LIMIT) bytes = source.getBytes();
+      if (verify !== undefined) {
+        verify();
+        this.#requireCurrent(source);
+      }
+
+      this.#current = undefined;
+    } catch (error) {
+      this.discard(source);
+      throw error;
+    }
+
+    this.writer.commitStreamItem(itemKind, id, source, size, bytes);
   }
 
   revoke(): void {

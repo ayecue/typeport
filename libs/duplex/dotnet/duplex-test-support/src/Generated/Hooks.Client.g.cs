@@ -76,7 +76,7 @@ public static class HookChangeCodec
 
     public static HookChange Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var index = reader.ReadU32();
+        var index = (uint)reader.ReadU8();
         switch (index)
         {
             case 0: return InstallCodec.Read(reader);
@@ -91,7 +91,7 @@ public static class HookChangeCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, HookChange.Install value)
         {
-            writer.WriteU32(0);
+            writer.WriteU8((byte)(0u));
             writer.WriteByte((byte)((value.Tag != null ? 1 : 0) | (value.Channel != null ? 2 : 0)));
             if (value.Tag != null)
             {
@@ -126,7 +126,7 @@ public static class HookChangeCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, HookChange.Pin value)
         {
-            writer.WriteU32(1);
+            writer.WriteU8((byte)(1u));
             Setup.ReleaseTagCodec.Write(writer, value.Value);
         }
 
@@ -141,7 +141,7 @@ public static class HookChangeCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, HookChange.Replace value)
         {
-            writer.WriteU32(2);
+            writer.WriteU8((byte)(2u));
             var items0 = value.Releases;
             writer.WriteLength(items0.Count);
             foreach (var item1 in items0)
@@ -152,8 +152,8 @@ public static class HookChangeCodec
 
         public static HookChange.Replace Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
         {
-            var value0 = new global::System.Collections.Generic.List<Setup.Release>();
             var count1 = reader.ReadLength();
+            var value0 = new global::System.Collections.Generic.List<Setup.Release>(global::System.Math.Min(count1, reader.UnreadLength));
             for (var index2 = 0; index2 < count1; index2++)
             {
                 value0.Add(Setup.ReleaseCodec.Read(reader));
@@ -167,7 +167,7 @@ public static class HookChangeCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, HookChange.Remove value)
         {
-            writer.WriteU32(3);
+            writer.WriteU8((byte)(3u));
         }
 
         public static HookChange.Remove Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
@@ -207,12 +207,13 @@ public static class InstallationCodec
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Installation value)
     {
         writer.WriteByte((byte)((value.Previous != null ? 1 : 0)));
+        writer.Reserve(1);
+        Setup.ChannelCodec.Write(writer, value.Channel);
         Setup.ReleaseTagCodec.Write(writer, value.Tag);
         if (value.Previous != null)
         {
             Setup.ReleaseTagCodec.Write(writer, value.Previous!);
         }
-        Setup.ChannelCodec.Write(writer, value.Channel);
         var items0 = value.Releases;
         writer.WriteLength(items0.Count);
         foreach (var item1 in items0)
@@ -224,6 +225,8 @@ public static class InstallationCodec
     public static Installation Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
         var flags0 = reader.ReadFlags(1);
+        reader.EnsureUnread(1);
+        Setup.Channel fieldChannel = Setup.ChannelCodec.Read(reader);
         Setup.ReleaseTag fieldTag = Setup.ReleaseTagCodec.Read(reader);
         Setup.ReleaseTag? fieldPrevious = null;
         if ((flags0 & 1) != 0)
@@ -231,9 +234,8 @@ public static class InstallationCodec
             var value1 = Setup.ReleaseTagCodec.Read(reader);
             fieldPrevious = value1;
         }
-        Setup.Channel fieldChannel = Setup.ChannelCodec.Read(reader);
-        var value2 = new global::System.Collections.Generic.List<Setup.Release>();
         var count3 = reader.ReadLength();
+        var value2 = new global::System.Collections.Generic.List<Setup.Release>(global::System.Math.Min(count3, reader.UnreadLength));
         for (var index4 = 0; index4 < count3; index4++)
         {
             value2.Add(Setup.ReleaseCodec.Read(reader));
@@ -356,8 +358,8 @@ public static class InstallCodec
             var value1 = Setup.ReleaseTagCodec.Read(reader);
             fieldPin = value1;
         }
-        var value2 = new global::System.Collections.Generic.List<Setup.ReleaseTag>();
         var count3 = reader.ReadLength();
+        var value2 = new global::System.Collections.Generic.List<Setup.ReleaseTag>(global::System.Math.Min(count3, reader.UnreadLength));
         for (var index4 = 0; index4 < count3; index4++)
         {
             value2.Add(Setup.ReleaseTagCodec.Read(reader));
@@ -369,16 +371,16 @@ public static class InstallCodec
             var value5 = Setup.ChannelCodec.Read(reader);
             fieldChannel = value5;
         }
-        var value6 = new global::System.Collections.Generic.List<Setup.Channel>();
         var count7 = reader.ReadLength();
+        var value6 = new global::System.Collections.Generic.List<Setup.Channel>(global::System.Math.Min(count7, reader.UnreadLength));
         for (var index8 = 0; index8 < count7; index8++)
         {
             value6.Add(Setup.ChannelCodec.Read(reader));
         }
         global::System.Collections.Generic.IReadOnlyList<Setup.Channel> fieldChannels = value6;
         Setup.Release fieldCurrent = Setup.ReleaseCodec.Read(reader);
-        var value9 = new global::System.Collections.Generic.List<Setup.Release>();
         var count10 = reader.ReadLength();
+        var value9 = new global::System.Collections.Generic.List<Setup.Release>(global::System.Math.Min(count10, reader.UnreadLength));
         for (var index11 = 0; index11 < count10; index11++)
         {
             value9.Add(Setup.ReleaseCodec.Read(reader));
@@ -499,8 +501,8 @@ public static class Hooks
         channel: "hooks",
         channelId: 2679941595u,
         version: new global::Typeport.Duplex.VersionNumber(1, 0),
-        core: new global::Typeport.Duplex.VersionNumber(1, 0),
-        versions: new[] { new global::Typeport.Duplex.VersionInfo(97369851u, null, false) },
+        core: new global::Typeport.Duplex.VersionNumber(2, 0),
+        versions: new[] { new global::Typeport.Duplex.VersionInfo(868146291u, null, false) },
         messages: new[] { new[] { InstallationStatus.MessageType }, new[] { Install.MessageType, Change.MessageType } },
         security: null,
         requiredCapabilities: global::Typeport.Duplex.Capabilities.Persistent,

@@ -73,8 +73,8 @@ public static class GaugeCodec
         Ruler fieldRuler = RulerCodec.Read(reader);
         reader.Minor = importerMinor1;
         var importerMinor2 = reader.EnterImportMinor(1, 1);
-        var value3 = new global::System.Collections.Generic.List<Ruler>();
         var count4 = reader.ReadLength();
+        var value3 = new global::System.Collections.Generic.List<Ruler>(global::System.Math.Min(count4, reader.UnreadLength));
         for (var index5 = 0; index5 < count4; index5++)
         {
             value3.Add(RulerCodec.Read(reader));
@@ -138,7 +138,7 @@ public static class ReadingCodec
 
     public static Reading Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var index = reader.ReadU32();
+        var index = (uint)reader.ReadU8();
         switch (index)
         {
             case 0: return MeasuredCodec.Read(reader);
@@ -151,7 +151,7 @@ public static class ReadingCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Reading.Measured value)
         {
-            writer.WriteU32(0);
+            writer.WriteU8((byte)(0u));
             var importerMinor0 = writer.EnterImportMinor(1, 1);
             RulerCodec.Write(writer, value.Value);
             writer.Minor = importerMinor0;
@@ -170,7 +170,7 @@ public static class ReadingCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Reading.Missing value)
         {
-            writer.WriteU32(1);
+            writer.WriteU8((byte)(1u));
         }
 
         public static Reading.Missing Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)

@@ -2059,7 +2059,7 @@ fn should_ignore_a_repeat_during_the_refusal_capacity_check() {
         0,
         Frame::Open {
             id: 7,
-            core: Version { major: 1, minor: 0 },
+            core: Version { major: 2, minor: 0 },
             protocol: Version { major: 1, minor: 1 },
             fingerprint: Calculation::VERSIONS[1].fingerprint ^ 1,
             payload: vec![],
@@ -2096,7 +2096,7 @@ fn should_preserve_an_unsent_refusal_on_open_retry() {
         0,
         Frame::Open {
             id: 7,
-            core: duplex_test_support::frames::Version { major: 1, minor: 0 },
+            core: duplex_test_support::frames::Version { major: 2, minor: 0 },
             protocol: duplex_test_support::frames::Version { major: 1, minor: 1 },
             fingerprint: Calculation::VERSIONS[1].fingerprint ^ 1,
             payload: vec![],
@@ -2154,7 +2154,7 @@ fn should_advertise_the_listener_after_an_incompatible_open_during_retirement() 
                 0,
                 Frame::Open {
                     id: 8,
-                    core: Version { major: 1, minor: 0 },
+                    core: Version { major: 2, minor: 0 },
                     protocol: Version { major: 1, minor: 1 },
                     fingerprint: Calculation::VERSIONS[1].fingerprint ^ 1,
                     payload: Vec::new(),
@@ -2838,7 +2838,7 @@ fn should_reject_insecure_input_before_startup() {
                 0,
                 vec![Frame::Open {
                     id: 77,
-                    core: Version { major: 1, minor: 0 },
+                    core: Version { major: 2, minor: 0 },
                     protocol: Version {
                         major: Vault::VERSION.major,
                         minor: Vault::VERSION.minor,

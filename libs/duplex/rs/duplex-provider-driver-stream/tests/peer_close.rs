@@ -35,7 +35,7 @@ fn should_deliver_a_peer_close_blocked_by_a_sibling_fragment_at_end_of_stream() 
             ])
             .await;
         fixture.peer.shutdown().await.unwrap();
-        fixture.wait_for_disconnect().await;
+        fixture.await_disconnect().await;
 
         assert_eq!(
             *fixture.events.borrow(),
@@ -60,7 +60,7 @@ fn should_deliver_a_peer_close_over_several_dispatch_cycles_at_end_of_stream() {
         expected_events.extend(["Denial".to_owned(), "ConnectionLoss".to_owned()]);
         fixture.send_calculator(frames).await;
         fixture.peer.shutdown().await.unwrap();
-        fixture.wait_for_disconnect().await;
+        fixture.await_disconnect().await;
 
         assert_eq!(*fixture.events.borrow(), expected_events);
     });
@@ -80,7 +80,7 @@ fn should_discard_a_blocked_peer_close_when_the_last_record_is_truncated() {
             .await;
         fixture.send_partial_record().await;
         fixture.peer.shutdown().await.unwrap();
-        fixture.wait_for_disconnect().await;
+        fixture.await_disconnect().await;
 
         assert_eq!(*fixture.events.borrow(), ["ConnectionLoss"]);
     });
@@ -96,7 +96,7 @@ fn should_discard_deliveries_without_a_peer_close_at_end_of_stream() {
             .send_calculator(vec![PeerCloseFixture::create_log("log")])
             .await;
         fixture.peer.shutdown().await.unwrap();
-        fixture.wait_for_disconnect().await;
+        fixture.await_disconnect().await;
 
         assert_eq!(*fixture.events.borrow(), ["ConnectionLoss"]);
     });
@@ -126,7 +126,7 @@ fn should_refuse_new_messages_while_a_peer_close_waits_after_end_of_stream() {
             ])
             .await;
         fixture.peer.shutdown().await.unwrap();
-        fixture.wait_for_disconnect().await;
+        fixture.await_disconnect().await;
 
         assert_eq!(
             *refusals.borrow(),
@@ -161,7 +161,7 @@ fn should_finish_a_peer_close_when_a_write_fails_after_end_of_stream() {
         frames.push(PeerCloseFixture::create_close());
         fixture.send_calculator(frames).await;
         fixture.peer.shutdown().await.unwrap();
-        fixture.wait_for_disconnect().await;
+        fixture.await_disconnect().await;
 
         assert_eq!(*end_reasons.borrow(), [Some(ErrorCode::ConnectionLoss)]);
         assert_eq!(fixture.events.borrow().len(), 3002);

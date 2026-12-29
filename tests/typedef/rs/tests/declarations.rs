@@ -62,6 +62,7 @@ fn should_find_the_setting_field_by_its_exact_tag() {
 
     if let Some(folder) = env::var_os("TYPEPORT_EXCHANGE") {
         let root = Path::new(&folder);
+
         fs::write(root.join("setting.txt"), key).unwrap();
 
         if env::var_os("TYPEPORT_EXCHANGE_VERIFY").is_some() {
@@ -100,12 +101,14 @@ fn should_distinguish_omitted_null_and_numeric_overlay_values() {
     assert_eq!(values, vector.expected_tags);
     if let Some(folder) = env::var_os("TYPEPORT_EXCHANGE") {
         let root = Path::new(&folder);
+
         fs::write(root.join("overlay.json"), Json::to_bytes(&values).unwrap()).unwrap();
 
         if env::var_os("TYPEPORT_EXCHANGE_VERIFY").is_some() {
             for relative in ["tags.json", "typescript/overlay.json"] {
                 let bytes = fs::read(root.join(relative)).unwrap();
                 let decoded = Json::from_bytes::<Vec<Option<u32>>>(&bytes).unwrap();
+
                 assert_eq!(decoded, vector.expected_tags);
             }
         }

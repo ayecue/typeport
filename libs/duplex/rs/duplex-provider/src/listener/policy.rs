@@ -102,7 +102,7 @@ where
             version: P::Protocol::VERSION,
             versions: P::Protocol::VERSIONS,
         };
-        let candidate =
+        let mut candidate =
             match Negotiation::resolve(&self.migrations, native, core, protocol, fingerprint) {
                 Ok(candidate) => candidate,
                 Err(reason) => return self.refuse(transition, id, EncodedRefusal::new(reason)),
@@ -121,7 +121,32 @@ where
         let Some(completion) = self.claim(transition, id) else {
             return;
         };
-        let open = (self.codec.decode_open)(payload);
+
+        let older_minor = candidate.protocol().minor;
+        let migrated_open;
+        let open_payload =
+            if let Some(session) = candidate.instantiate_session(P::Protocol::VERSION) {
+                match session.migrate_open(payload, older_minor) {
+                    Ok(bytes) => {
+                        migrated_open = bytes;
+
+                        migrated_open.as_slice()
+                    }
+                    Err(reason) => {
+                        if completion.is_current() {
+                            let settle = self.claim.create_settlement(completion, candidate);
+
+                            settle(Err(Err(reason)));
+                        }
+
+                        return;
+                    }
+                }
+            } else {
+                payload
+            };
+
+        let open = (self.codec.decode_open)(open_payload);
 
         if !completion.is_current() {
             return;

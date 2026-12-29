@@ -12,8 +12,13 @@ use crate::support::{ADDITIONS, ByteCodec, Support};
 #[test]
 fn should_panic_when_layout_and_codec_flag_widths_disagree() {
     let schema = SchemaFixture::parse("struct S { a: bool }");
-    let layout = BinaryLayout::with_flag_width(&schema, &ADDITIONS, 0, FlagWidth::new(16))
-        .expect("a wide layout");
+    let layout = BinaryLayout::with_flag_width(
+        &schema,
+        &ADDITIONS,
+        BinaryLayout::REVISION,
+        FlagWidth::new(16),
+    )
+    .expect("a wide layout");
     let allocator = Allocator::default();
     let ts = Ts::new(&allocator);
 
@@ -100,12 +105,12 @@ fn should_write_struct_members_with_custom_flag_method_and_field_bindings() {
             "  }\n",
             "  static read(reader: CustomReader): Point {\n",
             "    const flags0 = reader.readFlags(3);\n",
-            "    const fieldX = reader.readU32();\n",
             "    const fieldFlag = (flags0 & 1) !== 0;\n",
+            "    const fieldX = reader.readU32();\n",
             "    const fieldUserName = (flags0 & 2) !== 0 ? reader.readString() : undefined;\n",
             "    return new Point({\n",
-            "      x: fieldX,\n",
             "      flag: fieldFlag,\n",
+            "      x: fieldX,\n",
             "      userName: fieldUserName\n",
             "    });\n",
             "  }\n",
@@ -152,7 +157,7 @@ fn should_generate_union_abstract_write_and_variant_specific_members() {
     let none_members = codec.generate_variant_members(union, &variants[0]);
     let none_text = Support::render_members(&ts, "None", none_members);
 
-    assert!(none_text.contains("writer.writeU32(0);"), "{none_text}");
+    assert!(none_text.contains("writer.writeU8(0);"), "{none_text}");
     assert!(none_text.contains("return new U.None();"), "{none_text}");
     assert!(
         none_text.contains("override write(writer: CustomWriter): void"),
@@ -162,13 +167,13 @@ fn should_generate_union_abstract_write_and_variant_specific_members() {
     let num_members = codec.generate_variant_members(union, &variants[1]);
     let num_text = Support::render_members(&ts, "Num", num_members);
 
-    assert!(num_text.contains("writer.writeU32(1);"), "{num_text}");
+    assert!(num_text.contains("writer.writeU8(1);"), "{num_text}");
     assert!(num_text.contains("return new U.Num("), "{num_text}");
 
     let pair_members = codec.generate_variant_members(union, &variants[2]);
     let pair_text = Support::render_members(&ts, "Pair", pair_members);
 
-    assert!(pair_text.contains("writer.writeU32(2);"), "{pair_text}");
+    assert!(pair_text.contains("writer.writeU8(2);"), "{pair_text}");
     assert!(pair_text.contains("return new U.Pair("), "{pair_text}");
     assert!(
         pair_text.contains("override write(writer: CustomWriter): void {"),
@@ -212,10 +217,10 @@ fn should_guard_later_minor_variants_and_members_on_write_only() {
         codec.generate_variant_members(union, &variants[1]),
     );
 
-    assert!(!one_text.contains("writer.minor <"), "{one_text}");
+    assert!(one_text.contains("if (writer.minor < 1)"), "{one_text}");
     assert!(two_text.contains("if (writer.minor < 1)"), "{two_text}");
     assert!(two_text.contains("EncodeFailure.Unavailable"), "{two_text}");
-    assert!(two_text.contains("writer.writeU32(1);"), "{two_text}");
+    assert!(two_text.contains("writer.writeU8("), "{two_text}");
 
     let enum_text = ts.print(
         codec.generate_enumeration_functions(latest.definition.find_declaration("E").expect("E")),
@@ -223,7 +228,7 @@ fn should_guard_later_minor_variants_and_members_on_write_only() {
 
     assert!(enum_text.contains("export function write("), "{enum_text}");
     assert!(enum_text.contains("export function read("), "{enum_text}");
-    assert!(enum_text.contains("if (value >= 3)"), "{enum_text}");
+    assert!(enum_text.contains("if (ordinal >= 3)"), "{enum_text}");
     assert!(enum_text.contains("if (value === E.C)"), "{enum_text}");
     assert!(!enum_text.contains("if (value === E.A)"), "{enum_text}");
     assert!(!enum_text.contains("if (value === E.B)"), "{enum_text}");
@@ -233,7 +238,7 @@ fn should_guard_later_minor_variants_and_members_on_write_only() {
 }
 
 #[test]
-fn should_check_unknown_enumeration_values_by_map_lookup_for_non_positional_values() {
+fn should_check_unknown_enumeration_values_by_switch_for_non_positional_values() {
     let schema = SchemaFixture::parse("enum Sparse { Low = 3, High = 40 }");
     let layout = BinaryLayout::new(&schema, &ADDITIONS);
     let allocator = Allocator::default();
@@ -245,7 +250,9 @@ fn should_check_unknown_enumeration_values_by_map_lookup_for_non_positional_valu
         codec.generate_enumeration_functions(schema.find_declaration("Sparse").expect("Sparse")),
     );
 
-    assert!(text.contains("if (Sparse[value] === undefined)"), "{text}");
-    assert!(!text.contains(">= 2"), "{text}");
+    assert!(text.contains("case Sparse.Low:"), "{text}");
+    assert!(text.contains("case Sparse.High:"), "{text}");
+    assert!(text.contains("case 0: return Sparse.Low;"), "{text}");
+    assert!(text.contains("case 1: return Sparse.High;"), "{text}");
     assert!(!text.contains("writer.minor <"), "{text}");
 }

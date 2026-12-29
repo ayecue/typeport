@@ -34,6 +34,10 @@ impl Session {
         self.protocol.minor
     }
 
+    pub(crate) fn packs_items(&self) -> bool {
+        self.core.major >= 2 || self.core.minor >= 1
+    }
+
     pub(crate) fn has_codec(&self) -> bool {
         self.codec.is_some()
     }

@@ -1,33 +1,26 @@
 use std::cell::Cell;
 
-use duplex_strategy::OrderedPlanner;
-
-use crate::DefaultPlanner;
-
 pub(in crate::output) struct FlushSchedule {
     threshold: Cell<usize>,
     has_pending: Cell<bool>,
     prompt: Cell<bool>,
 }
 
-impl Default for FlushSchedule {
-    fn default() -> Self {
+impl FlushSchedule {
+    pub(in crate::output) fn new(initial_threshold: usize) -> Self {
         Self {
-            threshold: Cell::new(DefaultPlanner::flush_threshold(0)),
+            threshold: Cell::new(initial_threshold.max(1)),
             has_pending: Cell::new(false),
             prompt: Cell::new(false),
         }
     }
-}
 
-impl FlushSchedule {
     pub(in crate::output) fn should_flush_now(&self, pending_bytes: usize) -> bool {
         pending_bytes >= self.threshold.get()
     }
 
-    pub(in crate::output) fn update_threshold(&self, pending_bytes: usize) {
-        self.threshold
-            .set(DefaultPlanner::flush_threshold(pending_bytes));
+    pub(in crate::output) fn update_threshold(&self, next_threshold: usize) {
+        self.threshold.set(next_threshold.max(1));
     }
 
     pub(in crate::output) fn clear_flush_request(&self) {

@@ -51,7 +51,7 @@ public sealed partial class EndpointRoute
         ushort minor,
         long maxFrame,
         bool waitsForTurn,
-        FrameEncoder scratch,
+        OutboxEncoder scratch,
         out FrameTransaction frame
     )
     {
@@ -76,7 +76,7 @@ public sealed partial class EndpointRoute
         }
         activeFrame = writer.FrameNumber;
         scratch.Reset(minor);
-        frame = new FrameTransaction(this, writer.FrameNumber, scratch, target);
+        frame = new FrameTransaction(this, writer.FrameNumber, scratch);
         return true;
     }
 
@@ -87,10 +87,16 @@ public sealed partial class EndpointRoute
             throw ChannelException.CreateUnavailable();
     }
 
-    internal void CommitFrame(long number)
+    internal void CommitFrame(long number, FrameEncoder scratch)
     {
         activeFrame = null;
-        transport.Writer.CommitFrame(number);
+        transport.Writer.CommitFrame(number, scratch);
+    }
+
+    internal void CommitStreamItem(long number, byte itemKind, uint id, byte[] body, int length)
+    {
+        activeFrame = null;
+        transport.Writer.CommitStreamItem(number, itemKind, id, body, length);
     }
 
     internal void CancelFrame(long number)

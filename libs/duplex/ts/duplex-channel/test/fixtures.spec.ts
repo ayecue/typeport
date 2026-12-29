@@ -193,29 +193,19 @@ describe('binary layouts', () => {
     expect(readMember).toThrow('no member 3 of `Phase`');
   });
 
-  it('should encode declared member values and reject unknown values', () => {
+  it('should encode dense member ordinals and reject unknown ordinals', () => {
     const bytes = writeToHex((writer) => Signal.write(writer, Signal.Kill));
     const readUnknownMember = () => read({ read: (reader) => Signal.read(reader) }, '03');
 
-    expect(bytes).toBe('09');
+    expect(bytes).toBe('02');
     expect(readUnknownMember).toThrow('no member 3 of `Signal`');
   });
 
   it('should match rust 64 bit integer round trips', () => {
     const extremes: [string, (writer: BinaryWriter) => void, (reader: BinaryReader) => bigint, bigint][] = [
-      [
-        'ffffffffffffffffff01',
-        (writer) => writer.writeU64(2n ** 64n - 1n),
-        (reader) => reader.readU64(),
-        2n ** 64n - 1n
-      ],
-      ['ffffffffffffffffff01', (writer) => writer.writeI64(-(2n ** 63n)), (reader) => reader.readI64(), -(2n ** 63n)],
-      [
-        'feffffffffffffffff01',
-        (writer) => writer.writeI64(2n ** 63n - 1n),
-        (reader) => reader.readI64(),
-        2n ** 63n - 1n
-      ],
+      ['ffffffffffffffffff', (writer) => writer.writeU64(2n ** 64n - 1n), (reader) => reader.readU64(), 2n ** 64n - 1n],
+      ['ffffffffffffffffff', (writer) => writer.writeI64(-(2n ** 63n)), (reader) => reader.readI64(), -(2n ** 63n)],
+      ['fffeffffffffffffff', (writer) => writer.writeI64(2n ** 63n - 1n), (reader) => reader.readI64(), 2n ** 63n - 1n],
       [
         'ffffffffffffffff',
         (writer) => writer.writeFixed64(2n ** 64n - 1n),
@@ -233,11 +223,37 @@ describe('binary layouts', () => {
   it('should round trip 64 bit integers across the safe integer boundary', () => {
     const zigzag = (value: bigint) => (value < 0n ? -value * 2n - 1n : value * 2n);
     const encodeVaruint = (value: bigint) => {
-      let hex = '';
+      if (value < 128n) return Number(value).toString(16).padStart(2, '0');
 
-      for (; value >= 0x80n; value >>= 7n) hex += ((value & 0x7fn) | 0x80n).toString(16).padStart(2, '0');
+      let tail = 1;
 
-      return hex + value.toString(16).padStart(2, '0');
+      while (tail < 7 && value >= 1n << BigInt(7 * (tail + 1))) tail++;
+      if (value >= 1n << 56n) tail = 8;
+      else if (value >= 1n << 49n) tail = 7;
+
+      const bytes: number[] = [];
+
+      if (tail === 8) {
+        bytes.push(0xff);
+        for (let i = 0; i < 8; i++) bytes.push(Number((value >> BigInt(i * 8)) & 0xffn));
+      } else if (tail === 7) {
+        bytes.push(0xfe);
+        for (let i = 0; i < 7; i++) bytes.push(Number((value >> BigInt(i * 8)) & 0xffn));
+      } else {
+        const lowBits = 7 - tail;
+        const prefix = (0xff << (8 - tail)) & 0xff;
+
+        bytes.push(prefix | Number(value & ((1n << BigInt(lowBits)) - 1n)));
+
+        let rem = value >> BigInt(lowBits);
+
+        for (let i = 0; i < tail; i++) {
+          bytes.push(Number(rem & 0xffn));
+          rem >>= 8n;
+        }
+      }
+
+      return bytes.map((b) => b.toString(16).padStart(2, '0')).join('');
     };
 
     const values = [2n ** 47n, 2n ** 48n, 2n ** 52n, 2n ** 53n, 2n ** 56n]
@@ -261,7 +277,7 @@ describe('binary layouts', () => {
     expect(() => writer.writeU64(2n ** 64n)).toThrow(RangeError);
     expect(() => writer.writeI64(2n ** 63n)).toThrow(RangeError);
     expect(() => writer.writeFixed64(-1n)).toThrow(RangeError);
-    expect(() => read({ read: (reader) => reader.readU64() }, 'ffffffffffffffffff02')).toThrow(RangeError);
+    expect(() => read({ read: (reader) => reader.readU64() }, '8000')).toThrow(RangeError);
   });
 
   it('should zigzag encode signed integers', () => {
@@ -269,7 +285,7 @@ describe('binary layouts', () => {
       writeToHex((writer) => writer.writeI64(value))
     );
 
-    expect(values.slice(0, 4)).toEqual(['01', '02', '7f', '8001']);
+    expect(values.slice(0, 4)).toEqual(['01', '02', '7f', '8002']);
     expect(read({ read: (reader) => reader.readI64() }, values[4]!)).toBe(-(2n ** 52n) - 3n);
   });
 
@@ -287,7 +303,7 @@ describe('binary layouts', () => {
 
     const bytes = writer.getBytes();
 
-    expect(encodeHex(bytes.subarray(0, 3))).toBe('ac0207');
+    expect(encodeHex(bytes.subarray(0, 3))).toBe('ac0407');
     expect(bytes.length).toBe(302);
   });
 });

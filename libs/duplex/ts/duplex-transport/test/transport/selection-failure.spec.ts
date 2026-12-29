@@ -4,8 +4,8 @@ import { handleError } from '@typeport/handle-error';
 import { describe, afterEach, expect, it, vi } from 'vitest';
 
 import { Bundle, Submission } from '../../src/index.js';
-import { Egress } from '../../src/output/batch/egress.js';
-import { Outbox } from '../../src/output/batch/outbox.js';
+import { Egress } from '../../src/output/ordered/egress.js';
+import { Outbox } from '../../src/output/ordered/outbox.js';
 import { DeliveryRegistry } from '../../src/output/delivery/registry.js';
 import { collectPayloads, flushAll, OTHER, PROVIDER_ROUTE, write } from '../support/egress.js';
 import { createInterruptedOutput, encodeDelivery, InterruptedSelection } from '../support/interrupted-selection.js';

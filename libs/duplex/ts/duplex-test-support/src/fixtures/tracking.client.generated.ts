@@ -170,13 +170,17 @@ export class Position extends Message<TrackingPeer.Observer, Position.Fields> {
     const body = this[BODY];
     writer.writeU32(body.entityId);
     writer.enter(1);
-    writer.writeValidatedString(body.text, 1, Infinity);
+    const bytes0 = writer.encodeUtf8Temp(body.text);
+    const len1 = bytes0.length;
+    writer.validateLength(len1, 1, Infinity);
+    writer.writeLength(len1 - 1);
+    writer.writeValidatedUtf8Bytes(bytes0, 1, Infinity);
     writer.exit();
   }
   static read(reader: BinaryReader): Position {
     const fieldEntityId = reader.readU32();
     reader.enter(1);
-    const fieldText = reader.readValidatedString(1, Infinity);
+    const fieldText = reader.readValidatedStringWithLength(reader.readLength() + 1, 1, Infinity);
     reader.exit();
     return new Position({
       entityId: fieldEntityId,
@@ -252,13 +256,17 @@ export class Status extends Message<TrackingPeer.Tracker, Status.Fields> {
   write(writer: BinaryWriter): void {
     const body = this[BODY];
     writer.enter(0);
-    writer.writeValidatedString(body.text, 1, Infinity);
+    const bytes0 = writer.encodeUtf8Temp(body.text);
+    const len1 = bytes0.length;
+    writer.validateLength(len1, 1, Infinity);
+    writer.writeLength(len1 - 1);
+    writer.writeValidatedUtf8Bytes(bytes0, 1, Infinity);
     writer.exit();
     writer.writeU32(body.entityId);
   }
   static read(reader: BinaryReader): Status {
     reader.enter(0);
-    const fieldText = reader.readValidatedString(1, Infinity);
+    const fieldText = reader.readValidatedStringWithLength(reader.readLength() + 1, 1, Infinity);
     reader.exit();
     const fieldEntityId = reader.readU32();
     return new Status({
@@ -351,10 +359,10 @@ export const Tracking = {
     minor: 1
   },
   core: {
-    major: 1,
+    major: 2,
     minor: 0
   },
-  versions: [{ fingerprint: 1454405247 }, { fingerprint: 4217767768 }],
+  versions: [{ fingerprint: 1343590119 }, { fingerprint: 2718290886 }],
   peers: [TrackingPeer.Observer, TrackingPeer.Tracker],
   messages: [[
     Notice,

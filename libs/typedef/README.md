@@ -2,6 +2,8 @@
 
 Declare types, constraints and defaults in `model.schema`. Commit each schema change with `typeport commit <folder>`. Keep the resulting `.history/` with the model.
 
+New majors use binary encoding revision 1. If the last locked version uses revision 0, `typeport commit` starts a new major even when the declarations are unchanged.
+
 [Schema syntax](../../docs/schemas.md) · [Versioning and migrations](../../docs/history.md) · [Code generation](../../docs/generation.md) · [VS Code highlighting](../../apps/vscode/)
 
 ## Runtimes

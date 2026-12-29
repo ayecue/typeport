@@ -70,6 +70,24 @@ impl<P: Peer, D: Driver> SliceInput<'_, P, D> {
                 self.segment_input()
                     .receive_message_stream(&session, segment, id, body(range));
             }
+            Frame::Items {
+                for_message: false,
+                id,
+                count,
+                body: range,
+            } => {
+                self.segment_input()
+                    .receive_response_items(&session, id, count, &body(range));
+            }
+            Frame::Items {
+                for_message: true,
+                id,
+                count,
+                body: range,
+            } => {
+                self.segment_input()
+                    .receive_message_items(&session, id, count, &body(range));
+            }
             Frame::Rejection { id, rejection } => {
                 if let Some(id) = self.exchange.store.find_response_target(id) {
                     let error = rejection.error();

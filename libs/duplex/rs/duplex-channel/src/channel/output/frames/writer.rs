@@ -1,7 +1,7 @@
 use duplex_core::definition::ErrorCode;
 use duplex_core::{MessageRequirementTable, Peer};
 use duplex_transport::endpoint::{EndpointTransport, FrameSettings};
-use duplex_transport::frame::{FrameEncoder, MessageSegment};
+use duplex_transport::frame::{MessageSegment, OutboxEncoder};
 use duplex_transport::{Driver, Error};
 
 use super::FrameOptions;
@@ -72,7 +72,7 @@ impl<'a, P: Peer, D: Driver> FrameOutput<'a, P, D> {
         &self,
         id: EntryId,
         options: &FrameOptions,
-        write: impl FnOnce(&mut FrameEncoder<'_>) -> Result<(), Error>,
+        write: impl FnOnce(&mut OutboxEncoder<'_>) -> Result<(), Error>,
         on_commit: impl FnOnce(),
     ) -> Result<(), Error> {
         let generation = self
@@ -81,6 +81,18 @@ impl<'a, P: Peer, D: Driver> FrameOutput<'a, P, D> {
             .current_generation()
             .ok_or_else(|| self.exchange.end_error())?;
 
+        self.write_segment_with_generation(id, generation, options, write, on_commit)
+    }
+
+    #[inline]
+    pub(in crate::channel) fn write_segment_with_generation(
+        &self,
+        id: EntryId,
+        generation: u64,
+        options: &FrameOptions,
+        write: impl FnOnce(&mut OutboxEncoder<'_>) -> Result<(), Error>,
+        on_commit: impl FnOnce(),
+    ) -> Result<(), Error> {
         self.try_write_frame(
             FrameSettings {
                 bundle: options.bundle,
@@ -102,7 +114,7 @@ impl<'a, P: Peer, D: Driver> FrameOutput<'a, P, D> {
     pub(in crate::channel) fn try_write_frame(
         &self,
         target: FrameSettings,
-        write: impl FnOnce(&mut FrameEncoder<'_>) -> Result<(), Error>,
+        write: impl FnOnce(&mut OutboxEncoder<'_>) -> Result<(), Error>,
         can_commit: impl FnOnce() -> Result<(), Error>,
         on_commit: impl FnOnce(),
     ) -> Result<(), Error> {

@@ -103,7 +103,7 @@ fn should_generate_protocol_files_for_both_roles_with_role_and_name_placeholders
         ]
     );
     assert!(
-        provider_text.contains("\nnamespace Generated.Provider;\n"),
+        provider_text.contains("\nnamespace Generated.V2.Provider;\n"),
         "{provider_text}"
     );
     assert!(
@@ -177,56 +177,136 @@ fn should_wrap_protocol_generation_errors_with_module_name_and_version() {
 }
 
 #[test]
-fn should_reject_migrations_by_default_with_language_limit_errors() {
-    let schema = SchemaFixture::parse("struct S { x: u32 }");
-    let rules = VersionMigration::default();
+fn should_generate_schema_migration_files_for_cs() {
+    let older = SchemaFixture::parse("struct Item { id: u16, label: string }");
+    let newer = SchemaFixture::parse("struct Item { id: u32, label?: string, tag: string }");
+    let rules = VersionMigration {
+        up: typedef_schema::RuleSet {
+            rules: vec![typedef_schema::Rule::Manual {
+                path: "Item.tag".to_owned(),
+            }],
+            ..typedef_schema::RuleSet::default()
+        },
+        ..VersionMigration::default()
+    };
     let migration =
-        TypeMigration::new(&schema, &schema, &rules).expect("the identity type migration builds");
+        TypeMigration::new(&older, &newer, &rules).expect("the schema migration builds");
     let older_schema =
-        SchemaModule::from_schema(ModuleName::new("s").with_major(1), &schema, "s 1.0");
-    let newer_schema = SchemaModule::from_schema(ModuleName::new("s"), &schema, "s 2.0");
+        SchemaModule::from_schema(ModuleName::new("item").with_major(1), &older, "item 1.0");
+    let newer_schema = SchemaModule::from_schema(ModuleName::new("item"), &newer, "item 2.0");
 
-    let schema_error = CsGenerator
+    let files = CsGenerator
         .generate_schema_migration(
             &SchemaMigrationModule {
                 older: older_schema,
                 newer: newer_schema,
                 migration: &migration,
-                source: "s 1 to 2".to_owned(),
+                source: "item 1 to 2".to_owned(),
             },
             &CsOptions::default(),
         )
-        .expect_err("cs has no schema migrations");
+        .expect("cs generates schema migrations");
 
-    assert_eq!(
-        schema_error.to_string(),
-        "the `cs` generator has no schema migrations"
+    assert_eq!(files.len(), 2);
+    assert_eq!(files[0].path, PathBuf::from("Item.V1.g.cs"));
+    assert_eq!(files[1].path, PathBuf::from("Item.V1.Migration.g.cs"));
+    assert!(
+        files[1]
+            .text
+            .contains("public abstract class ItemMigration1")
     );
+    assert!(
+        files[1]
+            .text
+            .contains("public virtual Newer.Item UpItem(Older.Item value)")
+    );
+    assert!(
+        files[1]
+            .text
+            .contains("public abstract string UpItemTag(Older.Item value);")
+    );
+    assert!(files[1].text.contains("(uint)(value.Id)"));
 
-    let history =
-        VersionHistory::<Definition>::from_sources("service", &[(Version::new(1, 0), SERVICE)])
-            .expect("the protocol parses");
-    let major = history.find_major(1).expect("major 1");
-    let module = ProtocolModule::new(
-        ModuleName::new("service"),
-        major,
+    let history = VersionHistory::<Definition>::from_sources(
+        "service",
+        &[(Version::new(1, 0), SERVICE), (Version::new(2, 0), SERVICE)],
+    )
+    .expect("the protocol parses");
+    let major_1 = history.find_major(1).expect("major 1");
+    let major_2 = history.find_major(2).expect("major 2");
+    let older_client = ProtocolModule::new(
+        ModuleName::new("service").with_major(1),
+        major_1,
         Role::Client,
         "service 1.0",
     );
+    let newer_client = ProtocolModule::new(
+        ModuleName::new("service"),
+        major_2,
+        Role::Client,
+        "service 2.0",
+    );
 
-    let protocol_error = CsGenerator
+    let client_files = CsGenerator
         .generate_protocol_migration(
             &ProtocolMigrationModule {
-                older: module.clone(),
-                newer: module,
-                source: "service".to_owned(),
+                older: older_client,
+                newer: newer_client,
+                source: "service 1 to 2".to_owned(),
+                manual: false,
             },
             &CsOptions::default(),
         )
-        .expect_err("cs has no protocol migrations");
+        .expect("cs client protocol migration generates older client bindings only");
 
+    assert_eq!(client_files.len(), 1);
     assert_eq!(
-        protocol_error.to_string(),
-        "the `cs` generator has no protocol migrations"
+        client_files[0].path,
+        PathBuf::from("Service.V1.Client.g.cs")
+    );
+
+    let older_provider = ProtocolModule::new(
+        ModuleName::new("service").with_major(1),
+        major_1,
+        Role::Provider,
+        "service 1.0",
+    );
+    let newer_provider = ProtocolModule::new(
+        ModuleName::new("service"),
+        major_2,
+        Role::Provider,
+        "service 2.0",
+    );
+
+    let provider_files = CsGenerator
+        .generate_protocol_migration(
+            &ProtocolMigrationModule {
+                older: older_provider,
+                newer: newer_provider,
+                source: "service 1 to 2".to_owned(),
+                manual: false,
+            },
+            &CsOptions::default(),
+        )
+        .expect("cs provider protocol migration generates older and migration files");
+
+    assert_eq!(provider_files.len(), 2);
+    assert_eq!(
+        provider_files[0].path,
+        PathBuf::from("Service.V1.Provider.g.cs")
+    );
+    assert_eq!(
+        provider_files[1].path,
+        PathBuf::from("Service.V1.Provider.Migration.g.cs")
+    );
+    assert!(
+        provider_files[1].text.contains(
+            "public abstract class ServiceMigration1 : global::Typeport.Duplex.Migration"
+        )
+    );
+    assert!(
+        provider_files[1]
+            .text
+            .contains("public virtual OlderMajor.Ping MigratePing(NewerMajor.Ping message)")
     );
 }

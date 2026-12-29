@@ -79,7 +79,7 @@ Items may appear in any order. Commas separate fields, variants and members; a t
 - `flatten name: Struct` adds the struct's fields to the containing struct. The field can't be optional, nullable or defaulted.
 - `struct B extends A` places the fields of `A` before those of `B`. Rust structs contain all fields; TypeScript and C# classes extend the class of `A`.
 - A type can contain itself only through a `list` or `record`.
-- Unions and enumerations need at least one variant or member.
+- Unions need 1 to 256 variants; enumerations need at least one member.
 - Enumeration values are unique and below 2³². Assign a value to every member, or to none for sequential values from 0.
 - TypeScript represents 64-bit integers as `bigint` and `bytes` as `Uint8Array`.
 
@@ -113,7 +113,7 @@ record<u32>(1..)
 - Ranges are `min..=max`, `..=max` or `min..`.
 - Lengths count UTF-8 bytes, bytes, items or entries.
 - A string accepts one length and one `match`. The pattern must match the entire string. Matching takes linear time; compiled patterns are limited to 256 KiB, and assertions such as `\b` are rejected.
-- Requirements apply to present, non-null values and don't affect the encoding. Changing one requires a new major.
+- Requirements apply to present, non-null values. Inside declared types, integer ranges and length bounds also specialize the [binary encoding](codecs.md#binary) and participate in protocol fingerprints. Changing any requirement requires a new major.
 
 ### Defaults
 

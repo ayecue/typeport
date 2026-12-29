@@ -12,6 +12,7 @@ internal sealed class AcceptanceCandidate
     private readonly VersionNegotiation versions;
     private readonly HandshakeMessage open;
     private readonly VersionInfo? info;
+    private readonly ISessionMigration? sessionMigration;
 
     // Handlers can still use their token after the attempt ends.
     private CancellationTokenSource? cancellation;
@@ -21,17 +22,20 @@ internal sealed class AcceptanceCandidate
         HandshakeAcceptance owner,
         VersionNegotiation versions,
         HandshakeInput input,
-        VersionInfo? info
+        VersionInfo? info,
+        ISessionMigration? sessionMigration = null
     )
     {
         this.owner = owner;
         this.versions = versions;
         open = input.Message;
         this.info = info;
-        Attempt = input.Claim(Cancel);
+        this.sessionMigration = sessionMigration;
+        Attempt = input.Claim(Cancel, sessionMigration);
     }
 
     public DecisionAttempt Attempt { get; }
+    public ISessionMigration? SessionMigration => sessionMigration;
     public CancellationToken Cancellation => (cancellation ??= new CancellationTokenSource()).Token;
     public HandshakeState HandshakeState { get; private set; } = HandshakeState.Validating;
 
@@ -41,7 +45,7 @@ internal sealed class AcceptanceCandidate
             return;
         try
         {
-            reply = versions.Prepare(Attempt, open, info, outcome);
+            reply = versions.Prepare(Attempt, open, info, sessionMigration, outcome);
         }
         catch (Exception) when (Attempt.CanHandleFailure())
         {
@@ -49,6 +53,7 @@ internal sealed class AcceptanceCandidate
                 Attempt,
                 open,
                 info,
+                sessionMigration,
                 HandshakeOutcome.CreateFailure(ErrorCode.MalformedMessage)
             );
         }

@@ -21,7 +21,9 @@ impl CsSchemaModule<'_, '_> {
         BinaryLayout::at_revision(
             self.module.schema,
             self.module.additions,
-            self.module.encoding_revision.unwrap_or_default(),
+            self.module
+                .encoding_revision
+                .unwrap_or(BinaryLayout::REVISION),
         )
         .map_err(|error| GenerationError::Definition(error.to_string()))
     }
@@ -30,7 +32,7 @@ impl CsSchemaModule<'_, '_> {
         &self,
     ) -> Result<(String, String), GenerationError> {
         let module = self.module;
-        let namespace = self.options.create_namespace(&module.module.name);
+        let namespace = self.options.create_module_namespace(&module.module);
         let layout = self.create_binary_layout()?;
         let statements = BinaryStatementBuilder::new(&Binary, &layout);
         let binary = BinaryCodec::new(&statements);
@@ -82,7 +84,7 @@ impl CsSchemaModule<'_, '_> {
         let termbase = termbase_layout.as_ref().map(TermbaseCodec::new);
         let mut declarations = CsDeclarationBuilder::new(module.schema);
 
-        let namespace = self.options.create_namespace(&module.module.name);
+        let namespace = self.options.create_module_namespace(&module.module);
 
         CsNameTable::for_schema(
             module.schema,

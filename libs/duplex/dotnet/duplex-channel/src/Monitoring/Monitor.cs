@@ -10,7 +10,7 @@ internal sealed class ChannelMonitor
     private readonly Hub hub;
     private readonly Role role;
     private readonly IGaugeSource<ChannelOccupancy> source;
-    private readonly IRouteEvents? events;
+    private readonly IRouteEventSink? events;
     private bool hasEstablishedSession;
     private bool hasSession;
     private Health health;

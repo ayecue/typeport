@@ -43,7 +43,7 @@ fn should_append_nested_strings_with_their_individual_layouts() {
         .unwrap();
     assert_eq!(
         writer.as_slice(),
-        [42, 1, 2, 0xc3, 0xa9, 1, 1, 2, 0x71, 0x67]
+        [42, 1, 2, 0xc3, 0xa9, 1, 1, 1, 0x71, 0x67]
     );
 }
 

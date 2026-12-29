@@ -9,9 +9,40 @@ import { Negotiation } from '../src/handshake/negotiation.js';
 import { MigrationCatalog } from '../src/migration/catalog.js';
 import { MigrationCodec } from '../src/migration/codec.js';
 import { MigrationPath } from '../src/migration/path.js';
-import type { Migration } from '../src/migration/step.js';
+import { Migration } from '../src/migration/step.js';
 import { MigrationTable } from '../src/migration/table.js';
 import { ProviderSetup } from '../src/setup.js';
+
+class StubMigration extends Migration {
+  readonly #getNewer: (type: IMessage) => IMessage | undefined;
+  readonly #getOlder: (type: IMessage) => IMessage | undefined;
+  readonly #rewrite: (segment: MessageSegment, type: IMessage, value: unknown) => unknown;
+
+  constructor(
+    older: Protocol,
+    newer: Protocol,
+    getNewer: (type: IMessage) => IMessage | undefined = () => undefined,
+    getOlder: (type: IMessage) => IMessage | undefined = () => undefined,
+    rewrite: (segment: MessageSegment, type: IMessage, value: unknown) => unknown = (_s, _t, v) => v
+  ) {
+    super(older, newer);
+    this.#getNewer = getNewer;
+    this.#getOlder = getOlder;
+    this.#rewrite = rewrite;
+  }
+
+  override getNewerType(type: IMessage): IMessage | undefined {
+    return this.#getNewer(type);
+  }
+
+  override getOlderType(type: IMessage): IMessage | undefined {
+    return this.#getOlder(type);
+  }
+
+  override rewrite(segment: MessageSegment, type: IMessage, value: unknown): unknown {
+    return this.#rewrite(segment, type, value);
+  }
+}
 
 function createMessage(id: number, name: string): IMessage {
   return { id, name } as unknown as IMessage;
@@ -50,31 +81,31 @@ describe('duplex-provider migration and negotiation internals', () => {
     const p2 = createProtocol('calc', 2, { messages: [[m2], []] });
     const p3 = createProtocol('calc', 3, { messages: [[m3], []] });
 
-    const step12: Migration = {
-      older: p1,
-      newer: p2,
-      getNewerType: (t) => (t === m1 ? m2 : undefined),
-      getOlderType: (t) => (t === m2 ? m1 : undefined),
-      rewrite: (_seg, type, value) => (type === m1 ? `${String(value)}->v2` : `${String(value)}->v1`)
-    };
-    const step23: Migration = {
-      older: p2,
-      newer: p3,
-      getNewerType: (t) => (t === m2 ? m3 : undefined),
-      getOlderType: (t) => (t === m3 ? m2 : undefined),
-      rewrite: (_seg, type, value) => (type === m2 ? `${String(value)}->v3` : `${String(value)}->v2`)
-    };
+    const step12 = new StubMigration(
+      p1,
+      p2,
+      (t) => (t === m1 ? m2 : undefined),
+      (t) => (t === m2 ? m1 : undefined),
+      (_seg, type, value) => (type === m1 ? `${String(value)}->v2` : `${String(value)}->v1`)
+    );
+    const step23 = new StubMigration(
+      p2,
+      p3,
+      (t) => (t === m2 ? m3 : undefined),
+      (t) => (t === m3 ? m2 : undefined),
+      (_seg, type, value) => (type === m2 ? `${String(value)}->v3` : `${String(value)}->v2`)
+    );
 
     const path = new MigrationPath([step12, step23]);
 
     expect(path.oldestProtocol).toBe(p1);
-    expect(path.getNewestType(m1)).toBe(m3);
-    expect(path.getOldestType(m3)).toBe(m1);
-    expect(() => path.getNewestType(orphan)).toThrow(ChannelError);
-    expect(() => path.getOldestType(orphan)).toThrow(ChannelError);
 
     const codec = new MigrationCodec([step12, step23]);
 
+    expect(codec.getNewestType(m1)).toBe(m3);
+    expect(codec.getOldestType(m3)).toBe(m1);
+    expect(() => codec.getNewestType(orphan)).toThrow(ChannelError);
+    expect(() => codec.getOldestType(orphan)).toThrow(ChannelError);
     expect(codec.migrateUp(MessageSegment.Message, m1, 'a')).toBe('a->v2->v3');
     expect(codec.migrateDown(MessageSegment.ResponseEnd, m3, 'b')).toBe('b->v2->v1');
     expect(() => codec.migrateUp(MessageSegment.Message, orphan, 'x')).toThrow(
@@ -84,7 +115,10 @@ describe('duplex-provider migration and negotiation internals', () => {
       expect.objectContaining({ kind: ChannelErrorKind.Unavailable, code: ErrorCode.UnsupportedVersion })
     );
 
-    const catalog = new MigrationCatalog(path);
+    const catalog = new MigrationCatalog(
+      path.oldestProtocol,
+      path.instantiate({ olderVersion: p1.version, nativeVersion: p3.version })
+    );
 
     expect(catalog.isNative).toBe(false);
     expect(catalog.selectMessages()).toBe(p1.messages);
@@ -102,19 +136,13 @@ describe('duplex-provider migration and negotiation internals', () => {
     const p3 = createProtocol('calc', 3);
     const other = createProtocol('other', 1);
     const clientOnly = createProtocol('calc', 1, { peers: [Role.Client] });
-    const dummy = (older: Protocol, newer: Protocol): Migration => ({
-      older,
-      newer,
-      getNewerType: () => undefined,
-      getOlderType: () => undefined,
-      rewrite: (_s, _t, v) => v
-    });
+    const dummy = (older: Protocol, newer: Protocol): Migration => new StubMigration(older, newer);
 
     expect(() => new MigrationTable(p2, Role.Client, [dummy(p1, p2)])).toThrow(TypeError);
     expect(() => new MigrationTable(p2, Role.Provider, [dummy(other, p2)])).toThrow(TypeError);
     expect(() => new MigrationTable(p2, Role.Provider, [dummy(p1, other)])).toThrow(TypeError);
     expect(() => new MigrationTable(p2, Role.Provider, [dummy(clientOnly, p2)])).toThrow(TypeError);
-    expect(() => new MigrationTable(p3, Role.Provider, [dummy(p1, p3)])).toThrow(TypeError);
+    expect(() => new MigrationTable(p3, Role.Provider, [dummy(p3, p1)])).toThrow(TypeError);
     expect(() => new MigrationTable(p2, Role.Provider, [dummy(p2, p3)])).toThrow(TypeError);
     expect(() => new MigrationTable(p2, Role.Provider, [dummy(p1, createProtocol('calc', 2))])).toThrow(TypeError);
     expect(() => new MigrationTable(p2, Role.Provider, [dummy(p1, p2), dummy(p1, p2)])).toThrow(TypeError);

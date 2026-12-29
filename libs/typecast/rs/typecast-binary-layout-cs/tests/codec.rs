@@ -97,7 +97,7 @@ fn should_write_variant_members_for_unit_value_and_fields_payloads() {
         unit_code.into_text(),
         concat!(
             "\npublic static void Write(global::TestCompany.Codec.BinaryWriter writer, U.Empty value)\n{\n",
-            "    writer.WriteU32(0);\n",
+            "    writer.WriteU8((byte)(0u));\n",
             "}\n",
             "\npublic static U.Empty Read(global::TestCompany.Codec.BinaryReader reader)\n{\n",
             "    return new U.Empty();\n",
@@ -113,7 +113,7 @@ fn should_write_variant_members_for_unit_value_and_fields_payloads() {
         value_code.into_text(),
         concat!(
             "\npublic static void Write(global::TestCompany.Codec.BinaryWriter writer, U.Num value)\n{\n",
-            "    writer.WriteU32(1);\n",
+            "    writer.WriteU8((byte)(1u));\n",
             "    writer.WriteU32(value.Value);\n",
             "}\n",
             "\npublic static U.Num Read(global::TestCompany.Codec.BinaryReader reader)\n{\n",
@@ -131,14 +131,14 @@ fn should_write_variant_members_for_unit_value_and_fields_payloads() {
         fields_code.into_text(),
         concat!(
             "\npublic static void Write(global::TestCompany.Codec.BinaryWriter writer, U.Pair value)\n{\n",
-            "    writer.WriteU32(2);\n",
+            "    writer.WriteU8((byte)(2u));\n",
             "    writer.WriteFlagsRaw((value.Flag ? 1 : 0));\n",
             "    writer.WriteU32(value.X);\n",
             "}\n",
             "\npublic static U.Pair Read(global::TestCompany.Codec.BinaryReader reader)\n{\n",
             "    var flags0 = reader.ReadFlags(1);\n",
-            "    uint fieldX = reader.ReadU32();\n",
             "    bool fieldFlag = (flags0 & 1) != 0;\n",
+            "    uint fieldX = reader.ReadU32();\n",
             "    return new U.Pair(fieldX, fieldFlag);\n",
             "}\n",
         )
@@ -174,10 +174,9 @@ fn should_write_enumeration_members_with_only_later_minor_guards_and_grouped_cas
     assert!(!text.contains("value == E.A &&"), "{text}");
     assert!(!text.contains("value == E.B &&"), "{text}");
     assert!(text.contains("throw new global::TestCompany.Codec.Errors.EncodeException(global::TestCompany.Codec.Errors.EncodeFailure.Unavailable);"), "{text}");
-    assert!(text.contains("writer.WriteU32((uint)value);"), "{text}");
-    assert!(
-        text.contains("case 3: case 7: case 9: return (E)value;"),
-        "{text}"
-    );
-    assert!(text.contains("default: throw new global::TestCompany.Codec.Errors.DecodeException($\"no member {value} of `E`\");"), "{text}");
+    assert!(text.contains("writer.WriteU8((byte)(ordinal));"), "{text}");
+    assert!(text.contains("case 0u: return E.A;"), "{text}");
+    assert!(text.contains("case 1u: return E.B;"), "{text}");
+    assert!(text.contains("case 2u: return E.C;"), "{text}");
+    assert!(text.contains("default: throw new global::TestCompany.Codec.Errors.DecodeException($\"no member {ordinal} of `E`\");"), "{text}");
 }

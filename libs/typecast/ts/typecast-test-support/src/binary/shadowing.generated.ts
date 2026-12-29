@@ -107,23 +107,29 @@ export class Uint8Array {
   }
   write(writer: BinaryWriter): void {
     const body = this[BODY];
-    writer.enter(0);
-    writer.writeValidatedBytes(body.data, 1, globalThis.Infinity);
-    writer.exit();
+    writer.reserve(8);
     writer.enter(1);
     writer.writeF64(writer.validateRange(body.limit, globalThis.Number.NEGATIVE_INFINITY, 3));
     writer.exit();
+    writer.enter(0);
+    const bytes0 = body.data;
+    const len1 = bytes0.length;
+    writer.validateLength(len1, 1, globalThis.Infinity);
+    writer.writeLength(len1 - 1);
+    writer.writeRaw(bytes0);
+    writer.exit();
   }
   static read(reader: BinaryReader): Uint8Array {
-    reader.enter(0);
-    const fieldData = reader.readValidatedBytes(1, globalThis.Infinity);
-    reader.exit();
+    reader.ensureUnread(8);
     reader.enter(1);
     const fieldLimit = reader.validateRange(reader.readF64(), globalThis.Number.NEGATIVE_INFINITY, 3);
     reader.exit();
+    reader.enter(0);
+    const fieldData = reader.readValidatedBytesWithLength(reader.readLength() + 1, 1, globalThis.Infinity);
+    reader.exit();
     return new Uint8Array({
-      data: fieldData,
-      limit: fieldLimit
+      limit: fieldLimit,
+      data: fieldData
     });
   }
 }
@@ -275,32 +281,32 @@ export class RangeError extends TypeportReader.Ruler {
   }
   write(writer: BinaryWriter): void {
     const body = this[BODY];
-    writer.writeU32(body.length);
-    if (writer.minor >= 1) {
-      writer.writeU32(body.marks);
-    }
     writer.writeByte(body.reading !== null ? 1 : 0);
+    writer.writeU32(body.length);
     if (body.reading !== null) {
       const importerMinor0 = writer.enterImportMinor([1]);
       body.reading.write(writer);
       writer.minor = importerMinor0;
     }
+    if (writer.minor >= 1) {
+      writer.writeU32(body.marks);
+    }
   }
   static read(reader: BinaryReader): RangeError {
+    const flags0 = reader.readFlags(1);
     const fieldLength = reader.readU32();
+    const importerMinor1 = reader.enterImportMinor([1]);
+    const fieldReading = (flags0 & 1) !== 0 ? TypeportWriter.Reading.read(reader) : null;
+    reader.minor = importerMinor1;
     let fieldMarks: number = 5;
     if (reader.minor >= 1) {
-      const value0 = reader.readU32();
-      fieldMarks = value0;
+      const value2 = reader.readU32();
+      fieldMarks = value2;
     }
-    const flags1 = reader.readFlags(1);
-    const importerMinor2 = reader.enterImportMinor([1]);
-    const fieldReading = (flags1 & 1) !== 0 ? TypeportWriter.Reading.read(reader) : null;
-    reader.minor = importerMinor2;
     return new RangeError({
       length: fieldLength,
-      marks: fieldMarks,
-      reading: fieldReading
+      reading: fieldReading,
+      marks: fieldMarks
     });
   }
 }
@@ -358,14 +364,14 @@ export enum ReadonlyMap {
 }
 export namespace ReadonlyMap {
   export function write(writer: BinaryWriter, value: ReadonlyMap): void {
-    writer.writeU32(value);
+    writer.writeU8(value);
   }
   export function read(reader: BinaryReader): ReadonlyMap {
-    const value = reader.readU32();
-    if (value >= 2) {
-      throw new globalThis.RangeError(`no member ${value} of \`ReadonlyMap\``);
+    const ordinal = reader.readU8();
+    if (ordinal >= 2) {
+      throw new globalThis.RangeError(`no member ${ordinal} of \`ReadonlyMap\``);
     }
-    return value;
+    return ordinal;
   }
   export const tags: globalThis.ReadonlyArray<Tag> = [];
   export const members: globalThis.ReadonlyArray<MemberMetadata> = [{
@@ -382,15 +388,9 @@ export enum Number {
   One = 0
 }
 export namespace Number {
-  export function write(writer: BinaryWriter, value: Number): void {
-    writer.writeU32(value);
-  }
+  export function write(writer: BinaryWriter, value: Number): void {}
   export function read(reader: BinaryReader): Number {
-    const value = reader.readU32();
-    if (value >= 1) {
-      throw new globalThis.RangeError(`no member ${value} of \`Number\``);
-    }
-    return value;
+    return Number.One;
   }
   export const tags: globalThis.ReadonlyArray<Tag> = [];
   export const members: globalThis.ReadonlyArray<MemberMetadata> = [{
@@ -440,6 +440,7 @@ export class Bounds {
   }
   write(writer: BinaryWriter): void {
     const body = this[BODY];
+    writer.reserve(24);
     writer.writeF64(body.lower);
     writer.writeF64(body.upper);
     writer.enter(2);
@@ -447,6 +448,7 @@ export class Bounds {
     writer.exit();
   }
   static read(reader: BinaryReader): Bounds {
+    reader.ensureUnread(24);
     const fieldLower = reader.readF64();
     const fieldUpper = reader.readF64();
     reader.enter(2);
@@ -475,7 +477,7 @@ export abstract class Infinity {
   static readonly tags: globalThis.ReadonlyArray<Tag> = [];
   abstract write(writer: BinaryWriter): void;
   static read(reader: BinaryReader): Infinity {
-    const index = reader.readU32();
+    const index = reader.readU8();
     switch (index) {
       case 0: return Infinity.Ruler.read(reader);
       case 1: return Infinity.Task.read(reader);
@@ -504,7 +506,7 @@ export namespace Infinity {
       return this[BODY].value;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(0);
+      writer.writeU8(0);
       const body = this[BODY];
       const importerMinor0 = writer.enterImportMinor([1]);
       body.value.write(writer);
@@ -556,21 +558,23 @@ export namespace Infinity {
       return this[BODY].position;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(1);
+      writer.writeU8(1);
       const body = this[BODY];
+      writer.reserve(1);
+      ReadonlyMap.write(writer, body.position);
       const importerMinor0 = writer.enterImportMinor([1]);
       body.task.write(writer);
       writer.minor = importerMinor0;
-      ReadonlyMap.write(writer, body.position);
     }
     static read(reader: BinaryReader): Infinity.Task {
+      reader.ensureUnread(1);
+      const fieldPosition = ReadonlyMap.read(reader);
       const importerMinor0 = reader.enterImportMinor([1]);
       const fieldTask = TypeportValue.Task.read(reader);
       reader.minor = importerMinor0;
-      const fieldPosition = ReadonlyMap.read(reader);
       return new Infinity.Task({
-        task: fieldTask,
-        position: fieldPosition
+        position: fieldPosition,
+        task: fieldTask
       });
     }
   }

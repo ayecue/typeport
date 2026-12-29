@@ -124,14 +124,14 @@ impl Encode<Binary> for Channel {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_u32(u32::from(*self));
+        writer.write_byte(u32::to_le_bytes(u32::from(*self))[0]);
         Ok(())
     }
 }
 
 impl Decode<Binary> for Channel {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
+        let value = u32::from(reader.read_byte()?);
         Self::try_from(value)
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
                 value,
@@ -508,11 +508,11 @@ impl Encode<Binary> for Output {
         let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Text(value) => {
-                writer.write_u32(0);
+                writer.write_byte(u32::to_le_bytes(0)[0]);
                 writer.write_value(value)?;
             }
             Self::Append { path: field_path, append: field_append } => {
-                writer.write_u32(1);
+                writer.write_byte(u32::to_le_bytes(1)[0]);
                 let mut flags = [0; 1];
                 if *field_append {
                     flags[0] |= 1;
@@ -521,7 +521,7 @@ impl Encode<Binary> for Output {
                 writer.write_value(field_path)?;
             }
             Self::Nothing => {
-                writer.write_u32(2);
+                writer.write_byte(u32::to_le_bytes(2)[0]);
             }
         }
         Ok(())
@@ -535,12 +535,12 @@ impl Decode<Binary> for Output {
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => Self::Text(Decode::<Binary>::decode(reader)?),
                 1 => {
                     let flags = [reader.read_flags(1)?];
-                    let field_path: String = Decode::<Binary>::decode(reader)?;
                     let field_append: bool = flags[0] & 1 != 0;
+                    let field_path: String = Decode::<Binary>::decode(reader)?;
                     Self::Append {
                         path: field_path,
                         append: field_append,
@@ -585,14 +585,14 @@ impl<'a> BorrowDecode<'a, Binary> for OutputRef<'a> {
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => Self::Text(BorrowDecode::<Binary>::decode_ref(reader)?),
                 1 => {
                     let flags = [reader.read_flags(1)?];
+                    let field_append: bool = flags[0] & 1 != 0;
                     let field_path: &'a str = BorrowDecode::<
                         Binary,
                     >::decode_ref(reader)?;
-                    let field_append: bool = flags[0] & 1 != 0;
                     Self::Append {
                         path: field_path,
                         append: field_append,

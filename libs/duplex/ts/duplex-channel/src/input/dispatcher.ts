@@ -78,6 +78,8 @@ export class FrameDispatcher {
         return this.#outgoingFlows.get(frame.id)?.handleResponse(MessageSegment.ResponseStart, frame.body, session);
       case FrameKind.ResponseItem:
         return this.#outgoingFlows.get(frame.id)?.handleResponse(MessageSegment.ResponseItem, frame.body, session);
+      case FrameKind.ResponseItems:
+        return this.#outgoingFlows.get(frame.id)?.handleResponseItems(frame.count, frame.body, session);
       case FrameKind.ResponseEnd:
         return this.#outgoingFlows.get(frame.id)?.handleResponse(MessageSegment.ResponseEnd, frame.body, session);
       case FrameKind.Failure:
@@ -87,6 +89,8 @@ export class FrameDispatcher {
         return this.#outgoingFlows.get(frame.id)?.handleResponse(MessageSegment.Failure, frame.body, session);
       case FrameKind.MessageItem:
         return this.#incomingFlows.get(frame.id)?.handleSegment(MessageSegment.MessageItem, frame.body, session);
+      case FrameKind.MessageItems:
+        return this.#incomingFlows.get(frame.id)?.handleMessageItems(frame.count, frame.body, session);
       case FrameKind.MessageEnd:
         return this.#incomingFlows.get(frame.id)?.handleSegment(MessageSegment.MessageEnd, frame.body, session);
       case FrameKind.ResponseCredit:

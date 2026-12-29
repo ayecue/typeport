@@ -114,6 +114,7 @@ fn benchmark_security(criterion: &mut Criterion) {
                             text: Cow::Borrowed(&note),
                         })
                         .unwrap();
+
                         let sum = user.send(&Add { a: 1, b: 2 }).unwrap().await.unwrap();
 
                         assert_eq!(black_box(sum), 3);

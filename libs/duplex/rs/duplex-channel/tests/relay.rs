@@ -901,7 +901,7 @@ fn should_close_only_the_overloaded_relay_when_a_driver_ignores_pause() {
         Frame::Ack {
             id: 1,
             connection: 42,
-            core: Version { major: 1, minor: 0 },
+            core: Version { major: 2, minor: 0 },
             protocol: Version { major: 1, minor: 1 },
             fingerprint: 0,
             deprecation: None,
@@ -1059,7 +1059,7 @@ fn should_forward_with_pending_driver_bytes() {
 }
 
 #[test]
-fn should_wait_for_the_close_write_before_completing_drain() {
+fn should_await_the_close_write_before_completing_drain() {
     for reason in [ErrorCode::Denial, ErrorCode::ConnectionLoss] {
         RelayedProvider::check_close_completion(reason);
     }

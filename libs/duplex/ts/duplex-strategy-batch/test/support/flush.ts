@@ -1,54 +1,48 @@
-import { RoutePlan, type PlannedSlice } from '@typeport/duplex-strategy';
-import { BatchPlanner } from '../../src/index.js';
-import type { MetadataOutbox } from './outbox.js';
+import type { OutboxGrant } from '@typeport/duplex-strategy';
+import { BatchStrategy } from '../../src/index.js';
+import { MetadataOutbox, QueueSet } from './outbox.js';
 
-export const BATCH_BYTES = 64 * 1024;
-
-export const MIN_FRAGMENT_BYTES = 16 * 1024;
-
-export type SliceRange = readonly [outbox: string, start: number, end: number];
-
-/** Plans and commits batches of the outboxes like a transport's writer. */
 export class Flush {
-  readonly planner = new BatchPlanner<string, MetadataOutbox>();
-  readonly outboxes: MetadataOutbox[];
-  #planned: readonly PlannedSlice<string, MetadataOutbox>[] = [];
+  readonly strategy = new BatchStrategy();
+  readonly grants: OutboxGrant[] = [];
 
-  constructor(...outboxes: MetadataOutbox[]) {
-    this.outboxes = outboxes;
+  constructor(readonly outboxes: MetadataOutbox[]) {}
+
+  begin(): void {
+    const ready: number[] = [];
+
+    this.outboxes.forEach((outbox, index) => {
+      if (outbox.isEmpty) return;
+      ready.push(index);
+    });
+    this.beginWith(ready);
   }
 
-  get planned(): readonly PlannedSlice<string, MetadataOutbox>[] {
-    return this.#planned;
+  beginWith(ready: readonly number[]): void {
+    this.strategy.begin(ready, new QueueSet(this.outboxes));
   }
 
-  start(ready = this.#getReady()): void {
-    this.planner.startPass(ready);
+  commitNext(): Array<readonly [number, number, number]> | undefined {
+    const queues = new QueueSet(this.outboxes);
+
+    if (!this.strategy.plan(queues, this.grants)) return undefined;
+
+    const committed = this.grants.map(
+      (grant) => [grant.outbox, grant.bundle, this.outboxes[grant.outbox]!.consumeBundle(grant.bundle)] as const
+    );
+
+    this.strategy.commit(queues);
+
+    return committed;
   }
 
-  commitNext(ready = this.#getReady()): readonly SliceRange[] | undefined {
-    const group = this.planner.planNext(ready);
+  commitRoute(index: number): readonly [number, number, number] | undefined {
+    this.strategy.exclude(index);
 
-    if (group === undefined) return undefined;
+    const bundle = this.outboxes[index]?.frontBundle;
 
-    return this.#commit(group);
-  }
+    if (bundle === undefined) return undefined;
 
-  commitRoute(outbox: MetadataOutbox): readonly SliceRange[] {
-    if (this.planner.planRoute(outbox) === RoutePlan.Direct) throw new Error('Expected planned slices');
-
-    return this.#commit([]);
-  }
-
-  #getReady(): readonly MetadataOutbox[] {
-    return this.outboxes.filter((outbox) => outbox.frontRun !== undefined);
-  }
-
-  #commit(group: readonly MetadataOutbox[]): readonly SliceRange[] {
-    this.#planned = [...this.planner.slices];
-    for (const slice of this.#planned) slice.outbox.commit(slice);
-    this.planner.advance(group);
-
-    return this.#planned.map(({ outbox, start, end }) => [outbox.name, start, end]);
+    return [index, bundle, this.outboxes[index]!.consumeBundle(bundle)] as const;
   }
 }

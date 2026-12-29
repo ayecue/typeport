@@ -45,33 +45,35 @@ public static class TextSampleCodec
     {
         writer.WriteString(value.Title);
         writer.Enter(1);
-        writer.WriteValidatedUtf16Le(value.Body, 1L, 8L, Patterns.Pattern0);
-        writer.Exit();
-        var record0 = value.Labels;
-        writer.WriteLength(record0.Count);
-        foreach (var entry1 in record0)
+        var text0 = value.Body;
+        var len1 = text0.Length;
+        if ((uint)len1 > 255u)
         {
-            writer.WriteUtf16Le(entry1.Key);
-            var items2 = entry1.Value;
-            writer.WriteLength(items2.Count);
-            foreach (var item3 in items2)
+            throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange);
+        }
+        writer.WriteU8((byte)len1);
+        writer.WriteValidatedUtf16LeBody(text0, 1L, 8L, Patterns.Pattern0);
+        writer.Exit();
+        var record2 = value.Labels;
+        writer.WriteLength(record2.Count);
+        foreach (var entry3 in record2)
+        {
+            writer.WriteUtf16Le(entry3.Key);
+            var items4 = entry3.Value;
+            writer.WriteLength(items4.Count);
+            foreach (var item5 in items4)
             {
-                writer.WriteString(item3);
+                writer.WriteString(item5);
             }
         }
-        var items4 = value.Lines;
-        writer.WriteLength(items4.Count);
-        foreach (var item5 in items4)
+        var items6 = value.Lines;
+        writer.WriteLength(items6.Count);
+        writer.WritePresenceBits(items6);
+        foreach (var item7 in items6)
         {
-            var value6 = item5;
-            if (value6 == null)
+            if (item7 != null)
             {
-                writer.WriteByte(0);
-            }
-            else
-            {
-                writer.WriteByte(1);
-                writer.WriteUtf16Le(value6);
+                writer.WriteUtf16Le(item7);
             }
         }
         writer.WriteString(value.Suffix);
@@ -81,15 +83,15 @@ public static class TextSampleCodec
     {
         string fieldTitle = reader.ReadString();
         reader.Enter(1);
-        string fieldBody = reader.ReadValidatedUtf16Le(1L, 8L, Patterns.Pattern0);
+        string fieldBody = reader.ReadValidatedUtf16LeWithUnits((int)reader.ReadU8(), 1L, 8L, Patterns.Pattern0);
         reader.Exit();
         var value0 = new global::System.Collections.Generic.Dictionary<string, global::System.Collections.Generic.IReadOnlyList<string>>();
         var count1 = reader.ReadLength();
         for (var index2 = 0; index2 < count1; index2++)
         {
             var key3 = reader.ReadUtf16Le();
-            var item4 = new global::System.Collections.Generic.List<string>();
             var count5 = reader.ReadLength();
+            var item4 = new global::System.Collections.Generic.List<string>(global::System.Math.Min(count5, reader.UnreadLength));
             for (var index6 = 0; index6 < count5; index6++)
             {
                 item4.Add(reader.ReadString());
@@ -97,11 +99,19 @@ public static class TextSampleCodec
             value0[key3] = item4;
         }
         global::System.Collections.Generic.IReadOnlyDictionary<string, global::System.Collections.Generic.IReadOnlyList<string>> fieldLabels = value0;
-        var value7 = new global::System.Collections.Generic.List<string?>();
         var count8 = reader.ReadLength();
-        for (var index9 = 0; index9 < count8; index9++)
+        var bits9 = reader.ReadPresenceBits(count8);
+        var value7 = new global::System.Collections.Generic.List<string?>(count8);
+        for (var index10 = 0; index10 < count8; index10++)
         {
-            value7.Add(reader.ReadBool() ? (string?)reader.ReadUtf16Le() : null);
+            if ((bits9[index10 >> 3] & (1 << (index10 & 7))) != 0)
+            {
+                value7.Add(reader.ReadUtf16Le());
+            }
+            else
+            {
+                value7.Add(null);
+            }
         }
         global::System.Collections.Generic.IReadOnlyList<string?> fieldLines = value7;
         string fieldSuffix = reader.ReadString();
@@ -153,7 +163,7 @@ public static class TextValueCodec
 
     public static TextValue Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var index = reader.ReadU32();
+        var index = (uint)reader.ReadU8();
         switch (index)
         {
             case 0: return Utf16LeCodec.Read(reader);
@@ -166,7 +176,7 @@ public static class TextValueCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, TextValue.Utf16Le value)
         {
-            writer.WriteU32(0);
+            writer.WriteU8((byte)(0u));
             writer.WriteUtf16Le(value.Value);
         }
 
@@ -181,7 +191,7 @@ public static class TextValueCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, TextValue.Utf8 value)
         {
-            writer.WriteU32(1);
+            writer.WriteU8((byte)(1u));
             writer.WriteString(value.Value);
         }
 

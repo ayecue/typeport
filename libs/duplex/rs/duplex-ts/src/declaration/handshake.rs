@@ -106,7 +106,11 @@ impl<'p, 't, 'a> HandshakeClass<'p, 't, 'a> {
         let ts = self.ts;
         let writer = self.codec.create_writer_parameter();
         let (writer, parameter, statements) = match payload {
-            Some(payload) => (writer, value, self.codec.write_value(payload, value)),
+            Some(payload) => (
+                writer,
+                value,
+                self.codec.write_unspecialized_value(payload, value),
+            ),
             None => (
                 Parameter::new(UNUSED_WRITER, writer.ty),
                 placeholder,
@@ -137,7 +141,7 @@ impl<'p, 't, 'a> HandshakeClass<'p, 't, 'a> {
         let reader = self.codec.create_reader_parameter();
         let (reader, statements) = match payload {
             Some(payload) => {
-                let mut statements = self.codec.read_value(payload, value);
+                let mut statements = self.codec.read_unspecialized_value(payload, value);
 
                 statements.push(ts.create_return(Some(ts.create_id(value))));
 

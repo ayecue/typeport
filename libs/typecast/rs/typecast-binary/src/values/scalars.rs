@@ -47,8 +47,73 @@ macro_rules! impl_scalar_codec {
     };
 }
 
+impl Encode<Binary> for bool {
+    fn encode_append(&self, output: Append<'_>) -> Result<(), Error> {
+        BinaryWriter::start_append(output).write_bool(*self);
+
+        Ok(())
+    }
+
+    fn encode(&self, writer: &mut BinaryWriter) -> Result<(), Error> {
+        writer.write_bool(*self);
+
+        Ok(())
+    }
+
+    fn encode_items(items: &[Self], writer: &mut BinaryWriter) -> Result<(), Error> {
+        writer.output().write_bool_bits(items);
+
+        Ok(())
+    }
+
+    fn encode_append_items(items: &[Self], output: Append<'_>) -> Result<(), Error> {
+        BinaryWriter::start_append(output).write_bool_bits(items);
+
+        Ok(())
+    }
+
+    fn encode_option_items(
+        items: &[Option<Self>],
+        writer: &mut BinaryWriter,
+    ) -> Result<bool, Error> {
+        writer.output().write_nullable_bool_bits(items);
+
+        Ok(true)
+    }
+
+    fn encode_append_option_items(
+        items: &[Option<Self>],
+        output: Append<'_>,
+    ) -> Result<bool, Error> {
+        BinaryWriter::start_append(output).write_nullable_bool_bits(items);
+
+        Ok(true)
+    }
+}
+
+impl Decode<Binary> for bool {
+    fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, Error> {
+        reader.read_bool()
+    }
+
+    fn decode_items(
+        reader: &mut BinaryReader<'_>,
+        length: usize,
+        _: usize,
+    ) -> Result<Vec<Self>, Error> {
+        reader.read_bool_bits(length)
+    }
+
+    fn decode_option_items(
+        reader: &mut BinaryReader<'_>,
+        length: usize,
+        _: usize,
+    ) -> Result<Option<Vec<Option<Self>>>, Error> {
+        reader.read_nullable_bool_bits(length).map(Some)
+    }
+}
+
 impl_scalar_codec! {
-    bool => write_bool, read_bool, write_bool_slice, read_bool_items;
     char => write_char, read_char;
     u8 => write_u8, read_u8, write_raw, read_fixed_items(u8::from_le_bytes);
     u16 => write_u16, read_u16;

@@ -20,7 +20,7 @@ export {
   type CloseControl,
   type ListenControl
 } from '../frame/control.js';
-export { NO_LIMIT, FrameEncoder, type PayloadEncoder } from '../frame/encoder.js';
+export { NO_LIMIT, MAX_PACKED_FRAME_BYTES, FrameEncoder, type PayloadEncoder } from '../frame/encoder.js';
 export { type Frame, FrameReader, type FrameHead } from '../frame/reader.js';
 export { NO_CONNECTION } from '../frame/route.js';
 export { type CommitListener } from '../output/writer.js';

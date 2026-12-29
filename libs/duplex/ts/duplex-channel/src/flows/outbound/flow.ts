@@ -1,4 +1,4 @@
-import type { BinaryReader } from '@typeport/typecast-binary';
+import { BinaryReader } from '@typeport/typecast-binary';
 
 import { ErrorCode, type Violation, MessageSegment, type IMessage } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-core/wire';
@@ -10,7 +10,7 @@ import { FinalEventKind, Inbox } from '../../streams/input/inbox.js';
 import type { ResponseSource } from '../../streams/input/source.js';
 import { INITIAL_CREDIT, ReceiveWindow } from '../../streams/input/window.js';
 import { ItemWriter } from '../../streams/output/items.js';
-import type { ItemTarget, StreamSink } from '../../streams/output/sink.js';
+import type { ItemBatchCursor, ItemTarget, StreamSink } from '../../streams/output/sink.js';
 import { RequestStreamWriter } from '../../streams/request/writer.js';
 import { ResponseStreamReader } from '../../streams/response/reader.js';
 import { Validation } from '../validation.js';
@@ -102,6 +102,26 @@ export class OutgoingFlow implements ResponseSource, StreamSink, ItemTarget, Com
     this.#state.handleResponse(this, segment, body, session);
   }
 
+  handleResponseItems(count: number, body: BinaryReader, session: Session): void {
+    const buffer = body.buffer;
+    const minor = body.minor;
+
+    for (let index = 0; index < count; index++) {
+      if (!this.isAwaitingResponse) return;
+
+      const length = body.readLength();
+      const start = body.offset;
+      const end = start + length;
+
+      body.offset = end;
+
+      const itemReader = new BinaryReader(buffer, start, end);
+
+      itemReader.minor = minor;
+      this.#state.handleResponse(this, MessageSegment.ResponseItem, itemReader, session);
+    }
+  }
+
   handleRejection(code: ErrorCode, violation?: Violation): void {
     this.#state.handleRejection(this, code, violation);
   }
@@ -185,6 +205,47 @@ export class OutgoingFlow implements ResponseSource, StreamSink, ItemTarget, Com
 
   writeItem(value: unknown): void {
     this.writeSegment(MessageSegment.MessageItem, value);
+  }
+
+  writeItems(cursor: ItemBatchCursor, maxCount: number): number | undefined {
+    const error = this.writeError;
+
+    if (error !== undefined) throw error;
+
+    const validates = this.#host.settings.validatesOutput;
+    let outcome: { count: number; deferredError: unknown } | undefined;
+
+    try {
+      outcome = this.#host.messages.writeMessageItems(
+        this.exchangeId,
+        this.type,
+        maxCount,
+        this,
+        () => cursor.peek(),
+        (offset) => Validation.validateItem(validates, this.type.messageItemRange, this.#sentItemCount + offset + 1),
+        () => cursor.advance()
+      );
+    } catch (error) {
+      if (ChannelError.isOverloadRejection(error)) this.#host.metrics?.recordOverloadReturn();
+      if (error instanceof ChannelError && error.violation !== undefined) throw error;
+      if (this.#host.messages.peerCloseReason === undefined) this.cancel();
+      throw error;
+    }
+
+    if (outcome === undefined) return undefined;
+    this.#sentItemCount += outcome.count;
+    if (outcome.deferredError !== undefined) {
+      const deferred = outcome.deferredError;
+
+      if (ChannelError.isOverloadRejection(deferred)) this.#host.metrics?.recordOverloadReturn();
+      if (!(deferred instanceof ChannelError && deferred.violation !== undefined)) {
+        if (this.#host.messages.peerCloseReason === undefined) this.cancel();
+      }
+
+      throw deferred;
+    }
+
+    return outcome.count;
   }
 
   get writeError(): ChannelError | undefined {

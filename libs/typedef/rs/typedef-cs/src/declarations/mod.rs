@@ -237,6 +237,7 @@ impl<'r, 's> CsDeclarationBuilder<'r, 's> {
             ));
             wrote_default = true;
         }
+
         if wrote_default {
             code.write_line("");
         }

@@ -40,15 +40,9 @@
                 }
               },
               {
-                "ResponseItem": {
+                "ResponseItems": {
                   "id": 0,
-                  "Count": 1
-                }
-              },
-              {
-                "ResponseItem": {
-                  "id": 0,
-                  "Count": 2
+                  "Count": [1, 2]
                 }
               },
               {

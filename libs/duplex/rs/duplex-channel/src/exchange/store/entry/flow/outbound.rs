@@ -82,6 +82,54 @@ impl Entry {
         }
     }
 
+    pub(in crate::exchange::store) fn deliver_outbound_response_items(
+        &mut self,
+        events: &mut dyn Iterator<Item = Event>,
+        count_items: bool,
+        defer: bool,
+    ) -> (ResponseAction, usize, Option<Waker>) {
+        if !matches!(self.flow, Flow::Outbound(OutboundState::Response(_))) {
+            return (ResponseAction::Ignore, 0, None);
+        }
+
+        if defer {
+            let mut enqueued = 0usize;
+
+            for event in events {
+                if count_items && matches!(event, Event::Item(_)) {
+                    self.count_item(RESPONSE_STREAM);
+                }
+
+                self.defer_response_item(event);
+                enqueued += 1;
+            }
+
+            return (
+                if enqueued > 0 {
+                    ResponseAction::EnqueueSettlement
+                } else {
+                    ResponseAction::Ignore
+                },
+                enqueued,
+                None,
+            );
+        }
+
+        let mut waker = None;
+
+        for event in events {
+            if count_items && matches!(event, Event::Item(_)) {
+                self.count_item(RESPONSE_STREAM);
+            }
+
+            if let Some(next_waker) = self.input_mut().and_then(|input| input.push(event)) {
+                waker = Some(next_waker);
+            }
+        }
+
+        (ResponseAction::CheckError, 0, waker)
+    }
+
     pub(in crate::exchange::store::entry) fn verify_request_output(&self) -> Result<(), Error> {
         match self.flow {
             Flow::Outbound(OutboundState::Dispatch(_) | OutboundState::Response(_)) => Ok(()),

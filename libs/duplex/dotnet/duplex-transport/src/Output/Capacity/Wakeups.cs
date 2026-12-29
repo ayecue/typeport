@@ -13,7 +13,7 @@ internal sealed class WriteResumeScheduler
     private const long FallbackMilliseconds = 10;
 
     private readonly Hub hub;
-    private readonly IWriteNotifications? notifications;
+    private readonly IWriteNotification? notifications;
     private readonly Func<bool> hasCapacity;
     private readonly Action resumeDelivery;
     private Action? resumeRecord;
@@ -41,7 +41,7 @@ internal sealed class WriteResumeScheduler
     )
     {
         this.hub = hub;
-        notifications = driver as IWriteNotifications;
+        notifications = driver as IWriteNotification;
         this.hasCapacity = hasCapacity;
         this.resumeDelivery = resumeDelivery;
         continueWrites = ContinueWrites;

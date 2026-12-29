@@ -117,7 +117,7 @@ fn should_write_typed_literals_and_keep_locks_when_the_footer_changes() {
 
     let mut other_revision = data.files[0].clone();
 
-    other_revision.encoding_revision = 1;
+    other_revision.encoding_revision = 2;
 
     assert_ne!(
         other_revision.compute_hash(None),

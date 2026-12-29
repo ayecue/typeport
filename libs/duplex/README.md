@@ -6,9 +6,11 @@ Duplex carries typed messages, requests and streams over a shared connection. [D
 
 ## Connections and limits
 
+Typeport 1.0 uses [Duplex core 2.0](core/CHANGELOG.md). Upgrade both peers and regenerate their bindings together. Core 2.0 can pack several stream items into one frame. Each item still consumes one credit.
+
 The client sends `Open`. The provider accepts with `Ack` or refuses. Either peer can initiate the messages its protocol declares. A client channel serves one connection; create another to reconnect. A provider can listen again after a session ends.
 
-Negotiation selects the client's major and the older minor. Rust and TypeScript providers can serve older majors through [migrations](../../docs/protocols.md#migrations). A message introduced after the selected minor is dropped for notifications and fails with `UnsupportedVersion` for requests.
+Negotiation selects the client's application protocol major and the older minor. Rust, TypeScript and .NET providers can serve older application majors through [migrations](../../docs/protocols.md#migrations). Both peers must still use the same Duplex core major. A message introduced after the selected minor is dropped for notifications and fails with `UnsupportedVersion` for requests.
 
 | Per-channel limit | Default | Rust `limits` | TypeScript `limits` | .NET `ChannelOptions` |
 |---|---:|---|---|---|
@@ -60,7 +62,7 @@ let transport = owner.start()?;
 let sum = user.send(&Add { a: 20, b: 22 })?.await?;
 ```
 
-- Use `connect()` for `Open = ()`, including an `ack`-only handshake. Otherwise use `open(&payload)`. Providers use `handle_connect` for declared handshakes. `migrate` accepts consecutive major conversions in any order; `listen()` checks the chain.
+- Use `connect()` for `Open = ()`, including an `ack`-only handshake. Otherwise use `open(&payload)`. Providers use `handle_connect` for declared handshakes. `migrate` and `migrate_per_connection` accept major conversions (including direct multi-major jumps and custom `MigrationBuilder` adapters) in any order; `listen()` validates that every path reaches the provider's major without cycles.
 - For a handler that calls back on its channel, capture `builder.weak_channel()` and upgrade it inside the handler. See the [provider](rs/duplex-provider-driver-stream/examples/tcp-provider.rs) and [client](rs/duplex-client-driver-stream/examples/tcp-user.rs) examples.
 - Server callbacks register channels before startup. Return handles to keep them alive. Keep the running `Transport` for `driver()`, `delivery_stats()` and `close_all()`. `Channel::drain()` covers all channels. `Channel::queued_bytes()` counts only bytes queued by the shared driver.
 - Dropping the last channel handle starts a graceful `Close`. Dropping an unused responder rejects with `DroppedMessage`. Keep polling a waiting write or drop it to release its reserved turn. For streams, `send_all` waits for credit and capacity.
@@ -152,7 +154,9 @@ positions.Submit(new Position(7, "moving"));
 
 ### Custom delivery strategies
 
-Implement the [strategy contract](../../docs/duplex-flow-control.md#strategy-contract). For example, the first-value policies in [Rust](rs/duplex-channel/tests/support/strategy.rs), [TypeScript](ts/duplex-transport/test/support/first-value.ts) and [.NET](dotnet/duplex-provider/tests/Support/FirstValue.cs) use handles to select stored frames. Rust extensions use `Sender` and `Delivery` from `duplex-client-strategy` or `duplex-provider-strategy`:
+Each transport uses `BatchStrategy` for ordered sends by default. To change how it groups channels, divides the byte budget and schedules flushes, pass a factory at preparation time: `TransportOptions::with_ordered_strategy` in Rust, `TransportOptions.orderedStrategy` in TypeScript or `new TransportOptions(orderedStrategy: factory)` in .NET. The transport stores the frames and enforces ordering and capacity.
+
+For keyed notifications, implement the [delivery strategy contract](../../docs/duplex-flow-control.md#strategy-contract). The first-value policies in [Rust](rs/duplex-channel/tests/support/strategy.rs), [TypeScript](ts/duplex-test-support/src/harness/first-value.ts) and [.NET](dotnet/duplex-provider/tests/Support/FirstValue.cs) use handles to select stored frames. Rust extensions use `Sender` and `Delivery` from `duplex-client-strategy` or `duplex-provider-strategy`:
 
 ```rust
 sender.register_strategy(FirstValue::default())?;
@@ -163,7 +167,7 @@ sender.flush_delivery()?;
 
 ## Monitoring
 
-Rust exposes `transport.end_reason()` and `end_details()` after shutdown. Optional crates `duplex-event-log`, `duplex-metrics-transport` and `duplex-metrics-channel` collect events and counters. For tracing and metrics use [OpenTelemetry](../../docs/monitoring.md): `duplex-opentelemetry`, `@typeport/duplex-opentelemetry` or `Typeport.Duplex.OpenTelemetry`. The application supplies the parent context. The wire format stays unchanged.
+Rust exposes `transport.end_reason()` and `end_details()` after shutdown. Optional crates `duplex-event-log`, `duplex-metrics-transport` and `duplex-metrics-channel` collect events and counters. For tracing and metrics use [OpenTelemetry](../../docs/monitoring.md): `duplex-opentelemetry`, `@typeport/duplex-opentelemetry` or `Typeport.Duplex.OpenTelemetry`. The application supplies the parent context. Duplex sends no trace context on the wire.
 
 ## Conformance
 

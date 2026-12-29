@@ -2,7 +2,7 @@ import { Socket } from 'node:net';
 import type { Readable, Writable } from 'node:stream';
 
 import type { Transport } from '@typeport/duplex-transport';
-import { StreamDriver, StreamAttachment, type ChildPipes } from '@typeport/duplex-transport-stream';
+import { StreamDriver, StreamAttachment, type ChildStdio } from '@typeport/duplex-transport-stream';
 
 import { providerStreamAttachment } from './attachment.js';
 import { StreamListener } from './listener.js';
@@ -54,7 +54,7 @@ export class ProviderStreamDriver {
     return StreamDriver.createFromStdio(this.#resolveAttachments(options)).prepare(transport);
   }
 
-  static adoptChild(child: ChildPipes, options: ProviderStreamOptions = {}): Owner {
+  static adoptChild(child: ChildStdio, options: ProviderStreamOptions = {}): Owner {
     const { transport } = options;
 
     return StreamDriver.createFromChild(child, this.#resolveAttachments(options), options.owned).prepare(transport);

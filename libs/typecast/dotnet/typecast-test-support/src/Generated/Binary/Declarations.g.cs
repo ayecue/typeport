@@ -31,17 +31,17 @@ public static class LevelCodec
 
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Level value)
     {
-        writer.WriteU32((uint)value);
+        writer.WriteU8((byte)((uint)value));
     }
 
     public static Level Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (uint)reader.ReadU8();
+        if (ordinal >= 3u)
         {
-            case 0: case 1: case 2: return (Level)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `Level`");
+            throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `Level`");
         }
+        return (Level)ordinal;
     }
 }
 
@@ -60,16 +60,18 @@ public static class SignalCodec
 
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Signal value)
     {
-        writer.WriteU32((uint)value);
+        uint ordinal = value switch { Signal.Hang => 0u, Signal.Kill => 1u, _ => throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange) };
+        writer.WriteU8((byte)(ordinal));
     }
 
     public static Signal Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (uint)reader.ReadU8();
+        switch (ordinal)
         {
-            case 1: case 9: return (Signal)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `Signal`");
+            case 0u: return Signal.Hang;
+            case 1u: return Signal.Kill;
+            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `Signal`");
         }
     }
 }
@@ -90,17 +92,17 @@ public static class FeatureCodec
 
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Feature value)
     {
-        writer.WriteU32((uint)value);
+        writer.WriteU8((byte)((uint)value));
     }
 
     public static Feature Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (uint)reader.ReadU8();
+        if (ordinal >= 3u)
         {
-            case 0: case 1: case 2: return (Feature)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `Feature`");
+            throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `Feature`");
         }
+        return (Feature)ordinal;
     }
 }
 
@@ -167,7 +169,13 @@ public static class LineLimitsCodec
     {
         writer.WriteByte((byte)((value.TagsPerLine != null ? 1 : 0)));
         writer.Enter(0);
-        writer.WriteU32((uint)writer.ValidateRange((long)value.TextPerLine, 1L, (long)uint.MaxValue));
+        var val1 = (long)((uint)writer.ValidateRange((long)value.TextPerLine, 1L, (long)uint.MaxValue));
+        if (val1 < 1L)
+        {
+            throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange);
+        }
+        var diff0 = unchecked((ulong)(val1 - 1L));
+        writer.WriteVaruint(diff0);
         writer.Exit();
         if (value.TagsPerLine != null)
         {
@@ -179,7 +187,7 @@ public static class LineLimitsCodec
     {
         var flags0 = reader.ReadFlags(1);
         reader.Enter(0);
-        uint fieldTextPerLine = (uint)reader.ValidateRange((long)reader.ReadU32(), 1L, (long)uint.MaxValue);
+        uint fieldTextPerLine = (uint)reader.ValidateRange((long)checked((uint)(checked((long)reader.ReadVaruint()) + 1L)), 1L, (long)uint.MaxValue);
         reader.Exit();
         uint? fieldTagsPerLine = null;
         if ((flags0 & 1) != 0)
@@ -256,60 +264,86 @@ public static class SettingsCodec
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Settings value)
     {
         writer.WriteByte((byte)((value.Level != null ? 1 : 0) | (value.Aliases != null ? 2 : 0) | (value.LineLimits != null ? 4 : 0)));
+        writer.Reserve(9);
+        SignalCodec.Write(writer, value.Signal);
+        writer.WriteF64(value.Ratio);
         writer.Enter(0);
-        writer.WriteValidatedString(value.Name, 1L, 16L, null);
+        var text0 = value.Name;
+        var size1 = global::Typeport.Typecast.Binary.Write.BinaryWriter.Utf8.GetByteCount(text0);
+        var len2 = size1;
+        writer.ValidateLength(len2, 1L, 16L);
+        if ((uint)(len2 - 1) > 255u)
+        {
+            throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange);
+        }
+        writer.WriteU8((byte)(len2 - 1));
+        writer.WriteValidatedStringBody(text0, size1, 1L, 16L, null);
         writer.Exit();
         writer.Enter(1);
-        writer.WriteU32((uint)writer.ValidateRange((long)value.MaxChars, 1L, 160000L));
+        var val4 = (long)((uint)writer.ValidateRange((long)value.MaxChars, 1L, 160000L));
+        if (val4 < 1L)
+        {
+            throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange);
+        }
+        var diff3 = unchecked((ulong)(val4 - 1L));
+        writer.WriteVaruint(diff3);
         writer.Exit();
         writer.WriteString(value.Greeting);
         if (value.Level != null)
         {
             LevelCodec.Write(writer, value.Level.Value);
         }
-        SignalCodec.Write(writer, value.Signal);
-        var items0 = value.Extensions;
-        writer.WriteLength(items0.Count);
-        foreach (var item1 in items0)
+        var items5 = value.Extensions;
+        writer.WriteLength(items5.Count);
+        foreach (var item6 in items5)
         {
-            writer.WriteString(item1);
+            writer.WriteString(item6);
         }
-        var record2 = value.Levels;
-        writer.WriteLength(record2.Count);
-        foreach (var entry3 in record2)
+        var record7 = value.Levels;
+        writer.WriteLength(record7.Count);
+        foreach (var entry8 in record7)
         {
-            LevelCodec.Write(writer, entry3.Key);
-            SignalCodec.Write(writer, entry3.Value);
+            LevelCodec.Write(writer, entry8.Key);
+            SignalCodec.Write(writer, entry8.Value);
         }
-        var record4 = value.Features;
-        writer.WriteLength(record4.Count);
-        foreach (var entry5 in record4)
+        var record9 = value.Features;
+        writer.WriteLength(record9.Count);
+        foreach (var entry10 in record9)
         {
-            FeatureCodec.Write(writer, entry5.Key);
-            writer.WriteBool(entry5.Value);
+            FeatureCodec.Write(writer, entry10.Key);
+            writer.WriteBool(entry10.Value);
         }
-        var record6 = value.Variables;
-        writer.WriteLength(record6.Count);
-        foreach (var entry7 in record6)
+        var record11 = value.Variables;
+        writer.WriteLength(record11.Count);
+        foreach (var entry12 in record11)
         {
-            writer.WriteString(entry7.Key);
-            writer.WriteString(entry7.Value);
+            writer.WriteString(entry12.Key);
+            writer.WriteString(entry12.Value);
         }
         writer.Enter(9);
         if (value.Aliases != null)
         {
-            var record8 = value.Aliases!;
-            writer.WriteLength(record8.Count);
+            var record13 = value.Aliases!;
+            writer.WriteLength(record13.Count);
             writer.Enter(-1);
-            foreach (var entry9 in record8)
+            foreach (var entry14 in record13)
             {
                 writer.Advance();
-                writer.WriteValidatedString(entry9.Key, 1L, 8L, null);
-                var items10 = entry9.Value;
-                writer.WriteLength(items10.Count);
-                foreach (var item11 in items10)
+                var text15 = entry14.Key;
+                var size16 = global::Typeport.Typecast.Binary.Write.BinaryWriter.Utf8.GetByteCount(text15);
+                var len17 = size16;
+                writer.ValidateLength(len17, 1L, 8L);
+                if ((uint)(len17 - 1) > 255u)
                 {
-                    writer.WriteString(item11);
+                    throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange);
+                }
+                writer.WriteU8((byte)(len17 - 1));
+                writer.WriteValidatedStringBody(text15, size16, 1L, 8L, null);
+                var items18 = entry14.Value;
+                writer.WriteLength(items18.Count);
+                foreach (var item19 in items18)
+                {
+                    writer.WriteString(item19);
                 }
             }
             writer.Exit();
@@ -321,17 +355,19 @@ public static class SettingsCodec
             LineLimitsCodec.Write(writer, value.LineLimits!);
         }
         writer.Exit();
-        writer.WriteF64(value.Ratio);
     }
 
     public static Settings Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
         var flags0 = reader.ReadFlags(7);
+        reader.EnsureUnread(9);
+        Signal fieldSignal = SignalCodec.Read(reader);
+        double fieldRatio = reader.ReadF64();
         reader.Enter(0);
-        string fieldName = reader.ReadValidatedString(1L, 16L, null);
+        string fieldName = reader.ReadValidatedStringWithLength(((int)reader.ReadU8() + 1), 1L, 16L, null);
         reader.Exit();
         reader.Enter(1);
-        uint fieldMaxChars = (uint)reader.ValidateRange((long)reader.ReadU32(), 1L, 160000L);
+        uint fieldMaxChars = (uint)reader.ValidateRange((long)checked((uint)(checked((long)reader.ReadVaruint()) + 1L)), 1L, 160000L);
         reader.Exit();
         string fieldGreeting = reader.ReadString();
         Level? fieldLevel = null;
@@ -340,9 +376,8 @@ public static class SettingsCodec
             var value1 = LevelCodec.Read(reader);
             fieldLevel = value1;
         }
-        Signal fieldSignal = SignalCodec.Read(reader);
-        var value2 = new global::System.Collections.Generic.List<string>();
         var count3 = reader.ReadLength();
+        var value2 = new global::System.Collections.Generic.List<string>(global::System.Math.Min(count3, reader.UnreadLength));
         for (var index4 = 0; index4 < count3; index4++)
         {
             value2.Add(reader.ReadString());
@@ -385,9 +420,9 @@ public static class SettingsCodec
             for (var index22 = 0; index22 < count21; index22++)
             {
                 reader.Advance();
-                var key23 = reader.ReadValidatedString(1L, 8L, null);
-                var item24 = new global::System.Collections.Generic.List<string>();
+                var key23 = reader.ReadValidatedStringWithLength(((int)reader.ReadU8() + 1), 1L, 8L, null);
                 var count25 = reader.ReadLength();
+                var item24 = new global::System.Collections.Generic.List<string>(global::System.Math.Min(count25, reader.UnreadLength));
                 for (var index26 = 0; index26 < count25; index26++)
                 {
                     item24.Add(reader.ReadString());
@@ -406,7 +441,6 @@ public static class SettingsCodec
             fieldLineLimits = value27;
         }
         reader.Exit();
-        double fieldRatio = reader.ReadF64();
         return new Settings(fieldName, fieldMaxChars, fieldGreeting, fieldLevel, fieldSignal, fieldExtensions, fieldLevels, fieldFeatures, fieldVariables, fieldAliases, fieldLineLimits, fieldRatio);
     }
 }
@@ -438,6 +472,8 @@ public static class ToolCodec
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Tool value)
     {
         writer.WriteByte((byte)((value.Schema != null ? 1 : 0)));
+        writer.Reserve(1);
+        DialectCodec.Write(writer, value.Dialect);
         if (value.Schema != null)
         {
             writer.WriteString(value.Schema!);
@@ -445,12 +481,13 @@ public static class ToolCodec
         writer.Enter(1);
         SettingsCodec.Write(writer, value.Settings);
         writer.Exit();
-        DialectCodec.Write(writer, value.Dialect);
     }
 
     public static Tool Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
         var flags0 = reader.ReadFlags(1);
+        reader.EnsureUnread(1);
+        Dialect fieldDialect = DialectCodec.Read(reader);
         string? fieldSchema = null;
         if ((flags0 & 1) != 0)
         {
@@ -460,7 +497,6 @@ public static class ToolCodec
         reader.Enter(1);
         Settings fieldSettings = SettingsCodec.Read(reader);
         reader.Exit();
-        Dialect fieldDialect = DialectCodec.Read(reader);
         return new Tool(fieldSchema, fieldSettings, fieldDialect);
     }
 }
@@ -480,17 +516,17 @@ public static class DialectCodec
 
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Dialect value)
     {
-        writer.WriteU32((uint)value);
+        writer.WriteU8((byte)((uint)value));
     }
 
     public static Dialect Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (uint)reader.ReadU8();
+        if (ordinal >= 2u)
         {
-            case 0: case 1: return (Dialect)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `Dialect`");
+            throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `Dialect`");
         }
+        return (Dialect)ordinal;
     }
 }
 
@@ -547,7 +583,7 @@ public static class OutputCodec
 
     public static Output Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var index = reader.ReadU32();
+        var index = (uint)reader.ReadU8();
         switch (index)
         {
             case 0: return TextCodec.Read(reader);
@@ -561,7 +597,7 @@ public static class OutputCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Output.Text value)
         {
-            writer.WriteU32(0);
+            writer.WriteU8((byte)(0u));
             writer.WriteString(value.Value);
         }
 
@@ -576,7 +612,7 @@ public static class OutputCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Output.File value)
         {
-            writer.WriteU32(1);
+            writer.WriteU8((byte)(1u));
             writer.WriteByte((byte)((value.Append ? 1 : 0)));
             writer.WriteString(value.Path);
         }
@@ -584,8 +620,8 @@ public static class OutputCodec
         public static Output.File Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
         {
             var flags0 = reader.ReadFlags(1);
-            string fieldPath = reader.ReadString();
             bool fieldAppend = (flags0 & 1) != 0;
+            string fieldPath = reader.ReadString();
             return new Output.File(fieldPath, fieldAppend);
         }
     }
@@ -594,7 +630,7 @@ public static class OutputCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Output.Nothing value)
         {
-            writer.WriteU32(2);
+            writer.WriteU8((byte)(2u));
         }
 
         public static Output.Nothing Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
@@ -643,7 +679,7 @@ public static class ChangeCodec
 
     public static Change Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var index = reader.ReadU32();
+        var index = (uint)reader.ReadU8();
         switch (index)
         {
             case 0: return SetNameCodec.Read(reader);
@@ -656,7 +692,7 @@ public static class ChangeCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Change.SetName value)
         {
-            writer.WriteU32(0);
+            writer.WriteU8((byte)(0u));
             writer.WriteString(value.Value);
         }
 
@@ -671,7 +707,7 @@ public static class ChangeCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Change.ResetAll value)
         {
-            writer.WriteU32(1);
+            writer.WriteU8((byte)(1u));
         }
 
         public static Change.ResetAll Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
@@ -716,8 +752,8 @@ public static class ProgramCodec
     public static Program Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
         string fieldName = reader.ReadString();
-        var value0 = new global::System.Collections.Generic.List<string>();
         var count1 = reader.ReadLength();
+        var value0 = new global::System.Collections.Generic.List<string>(global::System.Math.Min(count1, reader.UnreadLength));
         for (var index2 = 0; index2 < count1; index2++)
         {
             value0.Add(reader.ReadString());
@@ -760,8 +796,8 @@ public static class GameProgramCodec
     public static GameProgram Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
         string fieldName = reader.ReadString();
-        var value0 = new global::System.Collections.Generic.List<string>();
         var count1 = reader.ReadLength();
+        var value0 = new global::System.Collections.Generic.List<string>(global::System.Math.Min(count1, reader.UnreadLength));
         for (var index2 = 0; index2 < count1; index2++)
         {
             value0.Add(reader.ReadString());
@@ -806,8 +842,8 @@ public static class ScheduledProgramCodec
     public static ScheduledProgram Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
         string fieldName = reader.ReadString();
-        var value0 = new global::System.Collections.Generic.List<string>();
         var count1 = reader.ReadLength();
+        var value0 = new global::System.Collections.Generic.List<string>(global::System.Math.Min(count1, reader.UnreadLength));
         for (var index2 = 0; index2 < count1; index2++)
         {
             value0.Add(reader.ReadString());
@@ -953,7 +989,13 @@ public static class LineLimitsOverlayCodec
         writer.Enter(0);
         if (value.TextPerLine != null)
         {
-            writer.WriteU32((uint)writer.ValidateRange((long)value.TextPerLine.Value, 1L, (long)uint.MaxValue));
+            var val1 = (long)((uint)writer.ValidateRange((long)value.TextPerLine.Value, 1L, (long)uint.MaxValue));
+            if (val1 < 1L)
+            {
+                throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange);
+            }
+            var diff0 = unchecked((ulong)(val1 - 1L));
+            writer.WriteVaruint(diff0);
         }
         writer.Exit();
         if (value.TagsPerLine.HasValue && value.TagsPerLine.Value != null)
@@ -964,12 +1006,12 @@ public static class LineLimitsOverlayCodec
 
     public static LineLimitsOverlay Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var flags0 = reader.ReadFlags(7);
+        var flags0 = reader.ReadFlagsChecked(7, 2);
         reader.Enter(0);
         uint? fieldTextPerLine = null;
         if ((flags0 & 1) != 0)
         {
-            var value1 = (uint)reader.ValidateRange((long)reader.ReadU32(), 1L, (long)uint.MaxValue);
+            var value1 = (uint)reader.ValidateRange((long)checked((uint)(checked((long)reader.ReadVaruint()) + 1L)), 1L, (long)uint.MaxValue);
             fieldTextPerLine = value1;
         }
         reader.Exit();
@@ -1068,13 +1110,28 @@ public static class SettingsOverlayCodec
         writer.Enter(0);
         if (value.Name != null)
         {
-            writer.WriteValidatedString(value.Name!, 1L, 16L, null);
+            var text0 = value.Name!;
+            var size1 = global::Typeport.Typecast.Binary.Write.BinaryWriter.Utf8.GetByteCount(text0);
+            var len2 = size1;
+            writer.ValidateLength(len2, 1L, 16L);
+            if ((uint)(len2 - 1) > 255u)
+            {
+                throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange);
+            }
+            writer.WriteU8((byte)(len2 - 1));
+            writer.WriteValidatedStringBody(text0, size1, 1L, 16L, null);
         }
         writer.Exit();
         writer.Enter(1);
         if (value.MaxChars != null)
         {
-            writer.WriteU32((uint)writer.ValidateRange((long)value.MaxChars.Value, 1L, 160000L));
+            var val4 = (long)((uint)writer.ValidateRange((long)value.MaxChars.Value, 1L, 160000L));
+            if (val4 < 1L)
+            {
+                throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange);
+            }
+            var diff3 = unchecked((ulong)(val4 - 1L));
+            writer.WriteVaruint(diff3);
         }
         writer.Exit();
         if (value.Greeting != null)
@@ -1091,58 +1148,67 @@ public static class SettingsOverlayCodec
         }
         if (value.Extensions != null)
         {
-            var items0 = value.Extensions!;
-            writer.WriteLength(items0.Count);
-            foreach (var item1 in items0)
+            var items5 = value.Extensions!;
+            writer.WriteLength(items5.Count);
+            foreach (var item6 in items5)
             {
-                writer.WriteString(item1);
+                writer.WriteString(item6);
             }
         }
         if (value.Levels != null)
         {
-            var record2 = value.Levels!;
-            writer.WriteLength(record2.Count);
-            foreach (var entry3 in record2)
+            var record7 = value.Levels!;
+            writer.WriteLength(record7.Count);
+            foreach (var entry8 in record7)
             {
-                LevelCodec.Write(writer, entry3.Key);
-                SignalCodec.Write(writer, entry3.Value);
+                LevelCodec.Write(writer, entry8.Key);
+                SignalCodec.Write(writer, entry8.Value);
             }
         }
         if (value.Features != null)
         {
-            var record4 = value.Features!;
-            writer.WriteLength(record4.Count);
-            foreach (var entry5 in record4)
+            var record9 = value.Features!;
+            writer.WriteLength(record9.Count);
+            foreach (var entry10 in record9)
             {
-                FeatureCodec.Write(writer, entry5.Key);
-                writer.WriteBool(entry5.Value);
+                FeatureCodec.Write(writer, entry10.Key);
+                writer.WriteBool(entry10.Value);
             }
         }
         if (value.Variables != null)
         {
-            var record6 = value.Variables!;
-            writer.WriteLength(record6.Count);
-            foreach (var entry7 in record6)
+            var record11 = value.Variables!;
+            writer.WriteLength(record11.Count);
+            foreach (var entry12 in record11)
             {
-                writer.WriteString(entry7.Key);
-                writer.WriteString(entry7.Value);
+                writer.WriteString(entry12.Key);
+                writer.WriteString(entry12.Value);
             }
         }
         writer.Enter(9);
         if (value.Aliases != null)
         {
-            var record8 = value.Aliases!;
-            writer.WriteLength(record8.Count);
+            var record13 = value.Aliases!;
+            writer.WriteLength(record13.Count);
             writer.Enter(-1);
-            foreach (var entry9 in record8)
+            foreach (var entry14 in record13)
             {
                 writer.Advance();
-                writer.WriteValidatedString(entry9.Key, 1L, 8L, null);
-                var items10 = entry9.Value;
-                writer.WriteLength(items10.Count);
-                foreach (var item11 in items10)
+                var text15 = entry14.Key;
+                var size16 = global::Typeport.Typecast.Binary.Write.BinaryWriter.Utf8.GetByteCount(text15);
+                var len17 = size16;
+                writer.ValidateLength(len17, 1L, 8L);
+                if ((uint)(len17 - 1) > 255u)
                 {
-                    writer.WriteString(item11);
+                    throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange);
+                }
+                writer.WriteU8((byte)(len17 - 1));
+                writer.WriteValidatedStringBody(text15, size16, 1L, 8L, null);
+                var items18 = entry14.Value;
+                writer.WriteLength(items18.Count);
+                foreach (var item19 in items18)
+                {
+                    writer.WriteString(item19);
                 }
             }
             writer.Exit();
@@ -1163,12 +1229,12 @@ public static class SettingsOverlayCodec
     public static SettingsOverlay Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
         var flags0 = reader.ReadFlags(255);
-        var flags1 = reader.ReadFlags(31);
+        var flags1 = reader.ReadFlagsChecked(31, 4);
         reader.Enter(0);
         string? fieldName = null;
         if ((flags0 & 1) != 0)
         {
-            var value2 = reader.ReadValidatedString(1L, 16L, null);
+            var value2 = reader.ReadValidatedStringWithLength(((int)reader.ReadU8() + 1), 1L, 16L, null);
             fieldName = value2;
         }
         reader.Exit();
@@ -1176,7 +1242,7 @@ public static class SettingsOverlayCodec
         uint? fieldMaxChars = null;
         if ((flags0 & 2) != 0)
         {
-            var value3 = (uint)reader.ValidateRange((long)reader.ReadU32(), 1L, 160000L);
+            var value3 = (uint)reader.ValidateRange((long)checked((uint)(checked((long)reader.ReadVaruint()) + 1L)), 1L, 160000L);
             fieldMaxChars = value3;
         }
         reader.Exit();
@@ -1201,8 +1267,8 @@ public static class SettingsOverlayCodec
         global::System.Collections.Generic.IReadOnlyList<string>? fieldExtensions = null;
         if ((flags0 & 32) != 0)
         {
-            var value7 = new global::System.Collections.Generic.List<string>();
             var count8 = reader.ReadLength();
+            var value7 = new global::System.Collections.Generic.List<string>(global::System.Math.Min(count8, reader.UnreadLength));
             for (var index9 = 0; index9 < count8; index9++)
             {
                 value7.Add(reader.ReadString());
@@ -1258,9 +1324,9 @@ public static class SettingsOverlayCodec
             for (var index27 = 0; index27 < count26; index27++)
             {
                 reader.Advance();
-                var key28 = reader.ReadValidatedString(1L, 8L, null);
-                var item29 = new global::System.Collections.Generic.List<string>();
+                var key28 = reader.ReadValidatedStringWithLength(((int)reader.ReadU8() + 1), 1L, 8L, null);
                 var count30 = reader.ReadLength();
+                var item29 = new global::System.Collections.Generic.List<string>(global::System.Math.Min(count30, reader.UnreadLength));
                 for (var index31 = 0; index31 < count30; index31++)
                 {
                     item29.Add(reader.ReadString());
@@ -1354,8 +1420,8 @@ public static class ProgramOverlayCodec
         global::System.Collections.Generic.IReadOnlyList<string>? fieldParams = null;
         if ((flags0 & 2) != 0)
         {
-            var value2 = new global::System.Collections.Generic.List<string>();
             var count3 = reader.ReadLength();
+            var value2 = new global::System.Collections.Generic.List<string>(global::System.Math.Min(count3, reader.UnreadLength));
             for (var index4 = 0; index4 < count3; index4++)
             {
                 value2.Add(reader.ReadString());
@@ -1432,8 +1498,8 @@ public static class GameProgramOverlayCodec
         global::System.Collections.Generic.IReadOnlyList<string>? fieldParams = null;
         if ((flags0 & 2) != 0)
         {
-            var value2 = new global::System.Collections.Generic.List<string>();
             var count3 = reader.ReadLength();
+            var value2 = new global::System.Collections.Generic.List<string>(global::System.Math.Min(count3, reader.UnreadLength));
             for (var index4 = 0; index4 < count3; index4++)
             {
                 value2.Add(reader.ReadString());

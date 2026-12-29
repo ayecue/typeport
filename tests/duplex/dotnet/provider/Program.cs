@@ -15,6 +15,8 @@ return positional switch
 {
     ["provider", "stdio"] => RunStdioProvider(secure),
     ["provider", "tcp"] => await RunTcpProviderAsync(secure, tlsDir),
+    ["provider", "tcp-v2"] => await RunTcpV2ProviderAsync(strict: false),
+    ["provider", "tcp-v2-strict"] => await RunTcpV2ProviderAsync(strict: true),
     ["provider", "http", var mode] => await RunHttpProviderAsync(ParseHttpMode(mode), secure),
     ["provider", "ws"] => await RunWsProviderAsync(secure),
     ["client", "stdio", var program, .. var rest] => await RunStdioClientAsync(
@@ -176,6 +178,17 @@ static async Task<int> RunTcpProviderAsync(bool secure, string? tlsDir)
     }
 
     using var server = TestDrivers.StartTcpProvider(hub, secure);
+    Announce(server.Endpoint.Port.ToString());
+    await WaitForStdinEofAsync();
+    await hub.StopAsync(() => server.Dispose());
+    return 0;
+}
+
+static async Task<int> RunTcpV2ProviderAsync(bool strict)
+{
+    var hub = new Hub();
+    hub.Start();
+    using var server = TestDrivers.StartTcpV2Provider(hub, strict);
     Announce(server.Endpoint.Port.ToString());
     await WaitForStdinEofAsync();
     await hub.StopAsync(() => server.Dispose());

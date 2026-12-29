@@ -7,7 +7,14 @@ export type { Scheduler } from './scheduler/contract.js';
 export { RuntimeScheduler } from './scheduler/runtime.js';
 export { Transport, type PreparedTransport, type TransportOptions } from './connection.js';
 export { FailureCategory, HandshakeState } from './monitoring/events.js';
-export { Bundle, DeliveryStatus } from '@typeport/duplex-strategy';
+export {
+  Bundle,
+  DeliveryStatus,
+  OutboxGrant,
+  type OrderedQueues,
+  type OrderedStrategy,
+  type OrderedStrategyFactory
+} from '@typeport/duplex-strategy';
 export {
   ReceiveOutcomeKind,
   type ReceiveOutcome,

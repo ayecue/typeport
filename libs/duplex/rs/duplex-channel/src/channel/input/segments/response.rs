@@ -2,6 +2,7 @@ use duplex_core::Peer;
 use duplex_core::definition::ErrorCode;
 use duplex_transport::frame::MessageSegment;
 use duplex_transport::{Driver, Error};
+use typecast_binary::BinaryReader;
 
 use super::SegmentInput;
 use super::target::FrameTarget;
@@ -89,6 +90,117 @@ impl<'a, P: Peer, D: Driver> SegmentInput<'a, P, D> {
             }
             ResponseAction::CheckError => {
                 if !is_start && has_error {
+                    RequestCancellation::new(self.exchange)
+                        .cancel_outbound(id, ErrorCode::Cancellation);
+                }
+            }
+        }
+    }
+
+    pub(in crate::channel) fn receive_response_items(
+        &self,
+        session: &Session,
+        exchange_id: u32,
+        count: u16,
+        body: &Body,
+    ) {
+        let segment = MessageSegment::ResponseItem;
+        let validates = self.validates_input();
+        let defer = self.transport.has_queued_work();
+
+        if !validates && !session.has_codec() {
+            let Some(id) = self.exchange.store.find_response_target(exchange_id) else {
+                return;
+            };
+            let mut reader = BinaryReader::new(body.bytes());
+            let mut events = (0..count).map(|_| {
+                let len = reader.read_length().expect("validated packed item length");
+                let start = reader.position();
+                let _ = reader.take(len).expect("validated packed item body");
+
+                Event::Item(body.slice(start..start + len))
+            });
+
+            let (action, deferred_count) = self
+                .exchange
+                .store
+                .streams()
+                .deliver_outbound_response_items(id, &mut events, false, defer);
+
+            if matches!(action, ResponseAction::EnqueueSettlement) {
+                for _ in 0..deferred_count {
+                    self.transport.enqueue(Work::Settlement(id).into_token());
+                }
+            }
+
+            return;
+        }
+
+        let Some(FrameTarget {
+            id,
+            type_id,
+            requirements,
+            mut item_count,
+        }) = self.find_outbound_target(exchange_id)
+        else {
+            return;
+        };
+        let mut reader = BinaryReader::new(body.bytes());
+        let mut remaining = count;
+        let mut has_error = false;
+        let mut events = std::iter::from_fn(|| {
+            if remaining == 0 || has_error {
+                return None;
+            }
+
+            remaining -= 1;
+
+            let len = reader.read_length().expect("validated packed item length");
+            let start = reader.position();
+            let _ = reader.take(len).expect("validated packed item body");
+            let item = body.slice(start..start + len);
+            let payload = session
+                .read_segment(segment, type_id, item)
+                .and_then(|mut decoded| {
+                    if validates {
+                        decoded.validate(requirements.validation(segment), requirements.limit)?;
+                        Self::validate_count(requirements, segment, item_count)?;
+                    }
+
+                    Ok(decoded)
+                });
+
+            match payload {
+                Ok(decoded) => {
+                    if validates {
+                        item_count += 1;
+                    }
+
+                    Some(Event::Item(decoded))
+                }
+                Err(error) => {
+                    has_error = true;
+
+                    Some(Event::Error(error))
+                }
+            }
+        });
+
+        let (action, deferred_count) = self
+            .exchange
+            .store
+            .streams()
+            .deliver_outbound_response_items(id, &mut events, validates, defer);
+
+        match action {
+            ResponseAction::Ignore => {}
+            ResponseAction::EnqueueSettlement => {
+                for _ in 0..deferred_count {
+                    self.transport.enqueue(Work::Settlement(id).into_token());
+                }
+            }
+            ResponseAction::CheckError => {
+                if has_error {
                     RequestCancellation::new(self.exchange)
                         .cancel_outbound(id, ErrorCode::Cancellation);
                 }

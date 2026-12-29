@@ -14,9 +14,9 @@
   "versions": {
     "length": 300,
     "marks": 9,
-    "minor0Bytes": [172, 2],
+    "minor0Bytes": [172, 4],
     "minor0RestoredMarks": 5,
-    "minor1Bytes": [172, 2, 9],
+    "minor1Bytes": [172, 4, 9],
     "minor1Marks": 9
   }
 }

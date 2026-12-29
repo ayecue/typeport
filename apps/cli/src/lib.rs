@@ -105,6 +105,7 @@ impl TypeportApp {
         };
         let mut library = roots.create_library(&folders);
         let mut code = ExitCode::SUCCESS;
+
         if let FolderOperation::Lock { with_imports } = operation {
             let mut plan = LockPlan::default();
             let result = folders
@@ -125,10 +126,13 @@ impl TypeportApp {
                     }
                 })
                 .and_then(|()| plan.apply());
+
             if let Err(error) = result {
                 eprintln!("{error}");
+
                 return ExitCode::FAILURE;
             }
+
             return ExitCode::SUCCESS;
         }
 

@@ -112,7 +112,7 @@ public class CapacityTests
     }
 
     [Fact]
-    public void should_wait_for_a_submission_started_by_the_capacity_probe()
+    public void should_await_a_submission_started_by_the_capacity_probe()
     {
         var output = new SubmissionSetup();
         output.Sender.Start();

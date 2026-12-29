@@ -73,13 +73,13 @@ public sealed class SessionTests
         Assert.Equal(SubmissionKind.Untracked, session.Submit([1], 0).Kind);
         Assert.Equal(SubmissionKind.Untracked, session.Submit([2], 0).Kind);
         Assert.Equal(6, session.QueuedBytes);
-        Assert.True(((IWriteNotifications)session).TryRequestNotification());
+        Assert.True(((IWriteNotification)session).TryRequestNotification());
         session.HandOff(2);
         receiver.Hub.RunReadyWork();
         Assert.Equal(1, receiver.Resumed);
         Assert.Equal(0, session.QueuedBytes);
         Assert.Equal(0, session.RecordCapacity.Available);
-        Assert.True(((IWriteNotifications)session).TryRequestNotification());
+        Assert.True(((IWriteNotification)session).TryRequestNotification());
         Assert.False(session.TryAcknowledge(3));
         Assert.True(session.TryAcknowledge(1));
         receiver.Hub.RunReadyWork();
@@ -101,7 +101,7 @@ public sealed class SessionTests
         var receiver = new Receiver();
         using var session = new Connection(HttpMode.Events, 9, _ => { });
         session.Start(receiver);
-        var notifications = (IWriteNotifications)session;
+        var notifications = (IWriteNotification)session;
         for (ulong sequence = 1; sequence <= 3; sequence++)
             Assert.Equal(SubmissionKind.Untracked, session.Submit([1], sequence).Kind);
         if (subscribeFirst)

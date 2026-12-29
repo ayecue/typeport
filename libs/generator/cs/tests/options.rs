@@ -81,7 +81,7 @@ fn should_deserialize_options_with_serde_defaults_and_deny_unknown_fields() {
 
     assert_eq!(
         unknown_error.to_string(),
-        "unknown field `namespace_prefix`, expected one of `namespace`, `file`, `protocol_file`"
+        "unknown field `namespace_prefix`, expected one of `namespace`, `file`, `older_file`, `migration_file`, `protocol_file`, `older_protocol_file`, `protocol_migration_file`"
     );
 
     let wrong_type = MapDeserializer::new(
@@ -115,7 +115,7 @@ fn should_report_support_and_language_name() {
             typeport_generator_core::Role::Provider
         ]
     );
-    assert!(!support.migrations);
+    assert!(support.migrations);
 
     let files = generator
         .generate_target_files(&CsOptions::default())

@@ -2,10 +2,10 @@ use super::TransportWriter;
 use crate::definition::{ErrorCode, Role};
 use crate::driver::Driver;
 use crate::error::Error;
-use crate::frame::FrameEncoder;
+use crate::frame::OutboxEncoder;
 use crate::keys::EndpointId;
 use crate::output::FramePermit;
-use crate::output::batch::{FrameTarget, FrameWrite, RawBatchWriter};
+use crate::output::ordered::{FrameTarget, FrameWrite, RawBatchWriter};
 
 impl<D: Driver> TransportWriter<D> {
     pub(crate) fn is_encoding(&self) -> bool {
@@ -16,7 +16,7 @@ impl<D: Driver> TransportWriter<D> {
         &self,
         driver: &D,
         target: FrameTarget,
-        write: impl FnOnce(&mut FrameEncoder<'_>) -> Result<(), Error>,
+        write: impl FnOnce(&mut OutboxEncoder<'_>) -> Result<(), Error>,
         can_commit: impl FnOnce() -> Result<(), Error>,
     ) -> Result<bool, Error> {
         if self.capacity.is_blocked_for_write() {
@@ -48,7 +48,7 @@ impl<D: Driver> TransportWriter<D> {
     pub(crate) fn write_reserved(
         &self,
         target: FrameTarget,
-        write: impl FnOnce(&mut FrameEncoder<'_>) -> Result<(), Error>,
+        write: impl FnOnce(&mut OutboxEncoder<'_>) -> Result<(), Error>,
     ) -> Result<bool, Error> {
         self.encode_frame(target, None, write, || Ok(None))
     }
@@ -57,7 +57,7 @@ impl<D: Driver> TransportWriter<D> {
         &self,
         target: FrameTarget,
         queued_bytes: Option<usize>,
-        write: impl FnOnce(&mut FrameEncoder<'_>) -> Result<(), Error>,
+        write: impl FnOnce(&mut OutboxEncoder<'_>) -> Result<(), Error>,
         can_commit: impl FnOnce() -> Result<Option<usize>, Error>,
     ) -> Result<bool, Error> {
         let Some(total) =

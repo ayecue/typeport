@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use duplex_core::definition::ErrorCode;
 use duplex_core::{ConnectionId, Peer};
+use duplex_scheduler::Clock;
 use duplex_transport::endpoint::{EndpointTransport, FrameSettings, WeakEndpoint};
 use duplex_transport::frame::Control;
 use duplex_transport::{Driver, Error};
@@ -78,6 +79,22 @@ impl<'a, P: Peer, D: Driver> ExchangeContext<'a, P, D> {
         if let Some(timeout) = DeadlineTimer::<D>::find_timeout::<P>(self.settings, type_id) {
             let now =
                 DeadlineTimer::current_time(self.transport).ok_or_else(|| self.end_error())?;
+
+            self.store.streams().record_activity(id, now, timeout)?;
+        }
+
+        Ok(())
+    }
+
+    #[inline]
+    pub(in crate::channel) fn record_activity_with_transport(
+        &self,
+        id: EntryId,
+        type_id: u32,
+        transport: &EndpointTransport<D>,
+    ) -> Result<(), Error> {
+        if let Some(timeout) = DeadlineTimer::<D>::find_timeout::<P>(self.settings, type_id) {
+            let now = transport.scheduler().now();
 
             self.store.streams().record_activity(id, now, timeout)?;
         }

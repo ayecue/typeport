@@ -6,24 +6,50 @@ namespace Typeport.Duplex.Internal.Provider;
 internal sealed class VersionNegotiation
 {
     private readonly ProtocolDefinition protocol;
+    private readonly MigrationTable migrations;
 
-    public VersionNegotiation(ProtocolDefinition protocol) => this.protocol = protocol;
+    public VersionNegotiation(ProtocolDefinition protocol, MigrationTable? migrations = null)
+    {
+        this.protocol = protocol;
+        this.migrations = migrations ?? new MigrationTable(protocol);
+    }
 
-    public ErrorCode? Check(HandshakeMessage open, out VersionInfo? info)
+    public ErrorCode? Check(HandshakeMessage open, out VersionInfo? info, out MigrationPath? path)
     {
         info = null;
-        var version = protocol.Version;
-        if (
-            open.Protocol.Major != version.Major
-            || open.Core.Major != EndpointRegistration.CoreVersion.Major
-        )
+        path = null;
+        if (open.Core.Major != EndpointRegistration.CoreVersion.Major)
             return ErrorCode.VersionMismatch;
-        info = protocol.GetVersion(open.Protocol.Minor);
+
+        ProtocolDefinition targetProtocol;
+        if (open.Protocol.Major == protocol.Version.Major)
+        {
+            targetProtocol = protocol;
+        }
+        else
+        {
+            path = migrations.FindPath(open.Protocol.Major);
+            if (path == null)
+                return ErrorCode.VersionMismatch;
+            targetProtocol = path.OldestProtocol;
+        }
+
+        var version = targetProtocol.Version;
+        info = targetProtocol.GetVersion(open.Protocol.Minor);
         if (open.Protocol.Minor <= version.Minor && info?.Fingerprint != open.Fingerprint)
             return ErrorCode.VersionMismatch;
         if (info?.Unsupported == true)
             return ErrorCode.UnsupportedVersion;
+
         return null;
+    }
+
+    public ISessionMigration? CreateSessionMigration(HandshakeMessage open, MigrationPath? path)
+    {
+        if (path == null)
+            return null;
+        var negotiated = open.Protocol.SelectLowerMinor(path.OldestProtocol.Version);
+        return path.Instantiate(new MigrationContext(negotiated, protocol.Version));
     }
 
     public RefusalDetails CreateRefusal(ErrorCode reason) =>
@@ -31,13 +57,14 @@ internal sealed class VersionNegotiation
             reason,
             EndpointRegistration.CoreVersion,
             protocol.Version,
-            protocol.Version.Major
+            migrations.GetReachableMajors()
         );
 
     public HandshakeMessage Prepare(
         DecisionAttempt attempt,
         HandshakeMessage open,
         VersionInfo? info,
+        ISessionMigration? sessionMigration,
         HandshakeOutcome outcome
     )
     {
@@ -45,15 +72,18 @@ internal sealed class VersionNegotiation
             return attempt.PrepareRefusal(
                 CreateRefusal(reason),
                 outcome.Payload,
-                outcome.EncodePayload
+                outcome.EncodePayload,
+                sessionMigration
             );
-        var negotiatedVersion = open.Protocol.SelectLowerMinor(protocol.Version);
+        var targetProtocol = sessionMigration?.OlderBinding.Definition ?? protocol;
+        var negotiatedVersion = open.Protocol.SelectLowerMinor(targetProtocol.Version);
         return attempt.PrepareAck(
             EndpointRegistration.CoreVersion.SelectLowerMinor(open.Core),
             negotiatedVersion,
-            protocol.GetVersion(negotiatedVersion.Minor)?.Fingerprint ?? 0,
+            targetProtocol.GetVersion(negotiatedVersion.Minor)?.Fingerprint ?? 0,
             info?.DeprecationNote,
-            outcome.Payload
+            outcome.Payload,
+            sessionMigration
         );
     }
 }

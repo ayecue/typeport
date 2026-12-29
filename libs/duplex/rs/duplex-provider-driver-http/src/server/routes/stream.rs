@@ -58,7 +58,7 @@ impl<M: DownstreamMode> Server<M> {
 
         task::spawn_local(async move {
             tokio::select! {
-                () = client.wait_for_disconnect() => {}
+                () = client.await_disconnect() => {}
                 () = Self::send_down(&client, last, heartbeat, format, sender) => {}
             }
         });

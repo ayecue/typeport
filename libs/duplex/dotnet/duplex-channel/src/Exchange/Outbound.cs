@@ -202,6 +202,12 @@ internal abstract class Outbound : ExchangeEntry, IDisposable
                     frame.Code = ErrorCode.MalformedMessage;
                 else if (frame.Kind == FrameKind.ResponseStart)
                     receivedStart = true;
+                else if (frame.Kind == FrameKind.ResponseItems)
+                {
+                    var maxItem = ReceiveWindow.MeasureMaxPackedItem(frame.Body!, frame.Count);
+                    if (!Window.TryReceiveItems(frame.Count, maxItem))
+                        frame.Code = ErrorCode.Overload;
+                }
                 else if (!Window.TryReceive((uint)frame.Body!.UnreadLength))
                     frame.Code = ErrorCode.Overload;
             }

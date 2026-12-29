@@ -1,4 +1,4 @@
-import { BinaryReader, BinaryWriter, CONTINUATION, PAYLOAD, SHIFT } from '@typeport/typecast-binary';
+import { BinaryReader, BinaryWriter, CONTINUATION } from '@typeport/typecast-binary';
 import { AckCodec, CloseCodec, OpenCodec, RefuseCodec, ViolationCodec } from '../codec/definition.generated.js';
 import { ErrorCode, type Violation, type VersionNumber } from '@typeport/duplex-core';
 import { FrameKind, type Version } from '@typeport/duplex-core/wire';
@@ -26,6 +26,7 @@ export type SegmentKind =
 export type Frame =
   | { kind: FrameKind.Message; typeId: number; id: number | undefined; body: BinaryReader }
   | { kind: SegmentKind; id: number; body: BinaryReader }
+  | { kind: FrameKind.ResponseItems | FrameKind.MessageItems; id: number; count: number; body: BinaryReader }
   | { kind: FrameKind.Failure; id: number; code: ErrorCode | undefined; violation?: Violation; body: BinaryReader }
   | { kind: FrameKind.ResponseCredit | FrameKind.MessageCredit; id: number; count: number }
   | { kind: FrameKind.Cancel; id: number }
@@ -137,6 +138,33 @@ export class FrameReader {
       case FrameKind.MessageItem:
       case FrameKind.MessageEnd:
         return { kind, id: reader.readU32(), body: reader };
+      case FrameKind.ResponseItems:
+      case FrameKind.MessageItems: {
+        const id = reader.readU32();
+        const low = reader.readByte();
+        const high = reader.readByte();
+        const count = low | (high << 8);
+
+        if (count === 0) throw new RangeError('a packed item frame of no items');
+
+        const bodyStart = reader.offset;
+
+        for (let index = 0; index < count; index++) {
+          const itemLength = reader.readLength();
+
+          if (itemLength > reader.end - reader.offset) throw new RangeError(ERR_FRAME_TRUNCATION);
+          reader.offset += itemLength;
+        }
+
+        if (reader.offset !== reader.end) throw new RangeError('trailing bytes in a packed item frame');
+
+        const items = new BinaryReader(reader.buffer, bodyStart, reader.end);
+
+        items.minor = reader.minor;
+
+        return { kind, id, count, body: items };
+      }
+
       case FrameKind.Failure: {
         const id = reader.readU32();
         const code = reader.readU32();
@@ -232,15 +260,45 @@ export class FrameReader {
   }
 
   static getEnd(bytes: Uint8Array, offset: number): number | undefined {
-    const payload = BinaryReader.findVaruintEnd(bytes, offset + 1);
+    const start = offset + 1;
+    const first = bytes[start];
 
-    if (payload === undefined) return undefined;
+    if (first === undefined) return undefined;
+    if ((first & CONTINUATION) === 0) return start + 1 + first;
+    if (first < 0xc0) {
+      if (start + 2 > bytes.length) return undefined;
 
-    let length = 0;
+      const length = (first & 0x3f) | (bytes[start + 1]! << 6);
 
-    for (let index = offset + 1, shift = 0; index < payload; index++, shift += SHIFT) {
-      length += (bytes[index]! & PAYLOAD) * 2 ** shift;
+      return length < 128 ? undefined : start + 2 + length;
     }
+
+    const tail = Math.clz32(~first & 0xff) - 24;
+
+    if (tail > 4) return undefined;
+
+    const payload = start + 1 + tail;
+
+    if (payload > bytes.length) return undefined;
+
+    let length: number;
+    let minCanonical: number;
+
+    if (tail === 2) {
+      length = (first & 0x1f) | ((bytes[start + 1]! | (bytes[start + 2]! << 8)) << 5);
+      minCanonical = 16_384;
+    } else if (tail === 3) {
+      length = (first & 0x0f) | ((bytes[start + 1]! | (bytes[start + 2]! << 8) | (bytes[start + 3]! << 16)) << 4);
+      minCanonical = 2_097_152;
+    } else {
+      length =
+        (first & 0x07) +
+        (bytes[start + 1]! + bytes[start + 2]! * 0x100 + bytes[start + 3]! * 0x10000 + bytes[start + 4]! * 0x1000000) *
+          8;
+      minCanonical = 268_435_456;
+    }
+
+    if (length < minCanonical || length > 0xffff_ffff) return undefined;
 
     return payload + length;
   }

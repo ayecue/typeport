@@ -124,8 +124,8 @@ impl<'de> BorrowDecode<'de, Binary> for Conversion {
 }
 
 const _: () = assert!(
-    CORE.major == 1,
-    "`Measure` builds on the core 1.0, which this duplex-core doesn't support"
+    CORE.major == 2,
+    "`Measure` builds on the core 2.0, which this duplex-core doesn't support"
 );
 
 /// Measures lengths in the units of the schema `units`, which the protocol imports at another minor than its own.
@@ -142,7 +142,7 @@ impl Protocol for Measure {
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 826_856_009,
+            fingerprint: 2_688_335_777,
             status: VersionStatus::Current,
         },
     ];

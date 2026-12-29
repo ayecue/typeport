@@ -92,6 +92,7 @@ impl<S: Envelope> RecordStream<S> {
     ) -> Result<(), StreamError> {
         self.read_while(count, |record| {
             receive(record);
+
             true
         })
         .map(|_| ())
@@ -105,6 +106,7 @@ impl<S: Envelope> RecordStream<S> {
         mut receive: impl FnMut(Record) -> bool,
     ) -> Result<bool, StreamError> {
         let mut previous_len = if count == 0 { 0 } else { self.end - self.start };
+
         self.end += count;
         if count >= self.read_max_size && self.read_size < MAX_READ_BYTES {
             self.read_size *= 2;
@@ -141,10 +143,12 @@ impl<S: Envelope> RecordStream<S> {
                 Rc::clone(&self.buffer),
                 self.start + span.start..self.start + span.end,
             ));
+
             self.start += span.next;
             if !should_continue {
                 return Ok(false);
             }
+
             previous_len = 0;
         }
     }
@@ -213,6 +217,7 @@ impl<S: Envelope> RecordStream<S> {
                 .max_record_bytes
                 .saturating_add(S::MAX_HEADER_BYTES)
                 .saturating_add(1);
+
             remainder_len.saturating_mul(2).min(limit)
         } else {
             size

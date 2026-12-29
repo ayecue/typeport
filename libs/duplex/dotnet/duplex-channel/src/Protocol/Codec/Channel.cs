@@ -20,6 +20,10 @@ internal sealed class ChannelCodec
 
     public bool IsBinary => codec == BinaryPayloadCodec.Instance;
 
+    public IPayloadCodec PayloadCodec => codec;
+
+    public ProtocolBinding Binding => binding;
+
     public ExchangeOperations GetExchange(MessageType type) => binding.GetMessage(type).Exchange!;
 
     public void EncodeMessage(MessageType type, Message message, BinaryWriter writer) =>
@@ -58,6 +62,39 @@ internal sealed class ChannelCodec
     ) =>
         WriteBoundSegment(encoder, kind, id, type == null ? null : binding.GetPayload(type), value);
 
+    public void WriteStreamItem<T>(
+        OutboxEncoder encoder,
+        FrameKind kind,
+        uint id,
+        PayloadType? type,
+        T value
+    ) =>
+        WriteBoundStreamItem(
+            encoder,
+            kind,
+            id,
+            type == null ? null : binding.GetPayload(type),
+            value
+        );
+
+    public void EncodeBoundPayload<T>(PayloadOperations operations, T value, BinaryWriter writer)
+    {
+        try
+        {
+            if (IsBinary && operations is PayloadOperations<T> payload)
+                payload.WriteValue(value, writer);
+            else
+                codec.EncodePayload(operations, value, writer);
+        }
+        catch (Exception error)
+        {
+            var exception = ChannelException.ConvertError(error);
+            if (exception == error)
+                throw;
+            throw exception;
+        }
+    }
+
     public void WriteBoundSegment<T>(
         FrameEncoder encoder,
         FrameKind kind,
@@ -69,6 +106,38 @@ internal sealed class ChannelCodec
         try
         {
             encoder.WriteSegment(
+                kind,
+                id,
+                (channel: this, operations, value),
+                static (state, writer) =>
+                {
+                    if (state.channel.IsBinary && state.operations is PayloadOperations<T> payload)
+                        payload.WriteValue(state.value, writer);
+                    else if (state.operations != null)
+                        state.channel.codec.EncodePayload(state.operations, state.value, writer);
+                }
+            );
+        }
+        catch (Exception error)
+        {
+            var exception = ChannelException.ConvertError(error);
+            if (exception == error)
+                throw;
+            throw exception;
+        }
+    }
+
+    public void WriteBoundStreamItem<T>(
+        OutboxEncoder encoder,
+        FrameKind kind,
+        uint id,
+        PayloadOperations? operations,
+        T value
+    )
+    {
+        try
+        {
+            encoder.WriteStreamItem(
                 kind,
                 id,
                 (channel: this, operations, value),

@@ -42,6 +42,7 @@ impl Encryption {
             Ok("noise-signed") => Self::Noise { sign_batches: true },
             Ok("tls") => {
                 let folder = std::env::var("TLS_CREDENTIALS").unwrap();
+
                 Self::Tls(TestTls::server_acceptor(Path::new(&folder)).unwrap())
             }
             _ => Self::Off,

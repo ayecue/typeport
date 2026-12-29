@@ -125,7 +125,7 @@ impl Encode<Binary> for HookChange {
         let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Install { tag: field_tag, channel: field_channel } => {
-                writer.write_u32(0);
+                writer.write_byte(u32::to_le_bytes(0)[0]);
                 let mut flags = [0; 1];
                 if field_tag.is_some() {
                     flags[0] |= 1;
@@ -142,15 +142,15 @@ impl Encode<Binary> for HookChange {
                 }
             }
             Self::Pin(value) => {
-                writer.write_u32(1);
+                writer.write_byte(u32::to_le_bytes(1)[0]);
                 writer.write_value(value)?;
             }
             Self::Replace { releases: field_releases } => {
-                writer.write_u32(2);
+                writer.write_byte(u32::to_le_bytes(2)[0]);
                 writer.write_value(field_releases)?;
             }
             Self::Remove => {
-                writer.write_u32(3);
+                writer.write_byte(u32::to_le_bytes(3)[0]);
             }
         }
         Ok(())
@@ -164,7 +164,7 @@ impl Decode<Binary> for HookChange {
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => {
                     let flags = [reader.read_flags(3)?];
                     let field_tag: Option<super::releases::ReleaseTag> = if flags[0] & 1
@@ -238,7 +238,7 @@ impl<'a> BorrowDecode<'a, Binary> for HookChangeRef<'a> {
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => {
                     let flags = [reader.read_flags(3)?];
                     let field_tag: Option<super::releases::ReleaseTagRef<'a>> = if flags[0]
@@ -385,11 +385,11 @@ impl Encode<Binary> for Installation {
             flags[0] |= 1;
         }
         writer.write_raw(&flags);
+        writer.write_value(&self.channel)?;
         writer.write_value(&self.tag)?;
         if let Some(value) = &self.previous {
             writer.write_value(value)?;
         }
-        writer.write_value(&self.channel)?;
         writer.write_value(&self.releases)?;
         Ok(())
     }
@@ -402,13 +402,20 @@ impl Decode<Binary> for Installation {
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
+        let fixed = reader.take(1)?;
+        let field_channel: super::releases::Channel = super::releases::Channel::try_from(
+                u32::from(fixed[0]),
+            )
+            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                value,
+                name: "setup.Channel",
+            }))?;
         let field_tag: super::releases::ReleaseTag = Decode::<Binary>::decode(reader)?;
         let field_previous: Option<super::releases::ReleaseTag> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
             None
         };
-        let field_channel: super::releases::Channel = Decode::<Binary>::decode(reader)?;
         let field_releases: Vec<super::releases::Release> = Decode::<
             Binary,
         >::decode(reader)?;
@@ -447,6 +454,14 @@ impl<'a> BorrowDecode<'a, Binary> for InstallationRef<'a> {
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
+        let fixed = reader.take(1)?;
+        let field_channel: super::releases::Channel = super::releases::Channel::try_from(
+                u32::from(fixed[0]),
+            )
+            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                value,
+                name: "setup.Channel",
+            }))?;
         let field_tag: super::releases::ReleaseTagRef<'a> = BorrowDecode::<
             Binary,
         >::decode_ref(reader)?;
@@ -457,9 +472,6 @@ impl<'a> BorrowDecode<'a, Binary> for InstallationRef<'a> {
         } else {
             None
         };
-        let field_channel: super::releases::Channel = BorrowDecode::<
-            Binary,
-        >::decode_ref(reader)?;
         let field_releases: Vec<super::releases::ReleaseRef<'a>> = BorrowDecode::<
             Binary,
         >::decode_ref(reader)?;
@@ -495,8 +507,8 @@ impl InstallationRef<'_> {
 }
 
 const _: () = assert!(
-    CORE.major == 1,
-    "`Hooks` builds on the core 1.0, which this duplex-core doesn't support"
+    CORE.major == 2,
+    "`Hooks` builds on the core 2.0, which this duplex-core doesn't support"
 );
 
 /// Installs the hook releases of the schema `releases`, which the protocol imports under the alias `setup`.
@@ -513,7 +525,7 @@ impl Protocol for Hooks {
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 97_369_851,
+            fingerprint: 868_146_291,
             status: VersionStatus::Current,
         },
     ];

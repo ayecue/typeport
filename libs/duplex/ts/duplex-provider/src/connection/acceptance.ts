@@ -1,5 +1,6 @@
 import { ErrorCode, HandshakeValue } from '@typeport/duplex-core';
-import { FrameKind, NO_BYTES, type HandshakePayload, type AttemptScope } from '@typeport/duplex-channel/endpoint';
+import type { PayloadCodec } from '@typeport/duplex-channel';
+import { FrameKind, HandshakePayload, NO_BYTES, type AttemptScope } from '@typeport/duplex-channel/endpoint';
 import type { HandshakeCandidate, PreparedAck } from '../handshake/candidate.js';
 import type { RefusalFactory } from '../listener/refusal.js';
 import { ConnectionIdentity } from '../handshake/identity.js';
@@ -11,14 +12,16 @@ import { HandshakeDecision, HandshakeOutcomeKind, type HandshakeOutcome } from '
  */
 export class HandshakeAcceptance {
   readonly #payload: HandshakePayload;
+  readonly #codec: PayloadCodec;
   readonly #refusals: RefusalFactory;
   #candidate: HandshakeCandidate | undefined;
   #attempt: AttemptScope | undefined;
   #outcome: HandshakeOutcome | undefined;
   #preparedAck: PreparedAck | undefined;
 
-  constructor(payload: HandshakePayload, refusals: RefusalFactory) {
+  constructor(payload: HandshakePayload, codec: PayloadCodec, refusals: RefusalFactory) {
     this.#payload = payload;
+    this.#codec = codec;
     this.#refusals = refusals;
   }
 
@@ -97,16 +100,27 @@ export class HandshakeAcceptance {
     let payload: Uint8Array = NO_BYTES;
 
     try {
+      const targetPayload =
+        candidate.catalog === undefined
+          ? this.#payload
+          : new HandshakePayload(candidate.catalog.oldestProtocol.handshake, this.#codec);
+
       switch (result.kind) {
         case HandshakeOutcomeKind.Failure:
           refusalReason = result.reason;
           break;
         case HandshakeOutcomeKind.Denial:
           refusalReason = ErrorCode.Denial;
-          payload = this.#payload.encode(HandshakeValue.Refusal, result.refusal);
+          payload = targetPayload.encode(
+            HandshakeValue.Refusal,
+            candidate.catalog === undefined ? result.refusal : candidate.catalog.migrateRefusal(result.refusal)
+          );
           break;
         case HandshakeOutcomeKind.Acceptance:
-          payload = this.#payload.encode(HandshakeValue.Ack, result.ack);
+          payload = targetPayload.encode(
+            HandshakeValue.Ack,
+            candidate.catalog === undefined ? result.ack : candidate.catalog.migrateAck(result.ack)
+          );
       }
     } catch {
       refusalReason = ErrorCode.MalformedMessage;

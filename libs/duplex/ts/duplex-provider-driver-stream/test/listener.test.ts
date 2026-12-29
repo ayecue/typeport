@@ -148,7 +148,7 @@ describe('TCP listener', () => {
 
       const closed = once(first, 'close');
 
-      first.write(Buffer.alloc(10, 0x80));
+      first.write(Buffer.alloc(10, 0xf0));
       await closed;
       await vi.waitFor(() => expect(dispose).toHaveBeenCalledOnce());
       expect(configure.mock.calls[0][0].endReason).toBe(ErrorCode.ConnectionLoss);

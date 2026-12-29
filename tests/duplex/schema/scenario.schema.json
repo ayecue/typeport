@@ -483,6 +483,27 @@
           }
         },
         {
+          "description": "Packed items of the streamed response to the message of the id.",
+          "type": "object",
+          "required": ["ResponseItems"],
+          "additionalProperties": false,
+          "properties": {
+            "ResponseItems": {
+              "type": "object",
+              "required": ["id", "Count"],
+              "additionalProperties": false,
+              "properties": {
+                "id": { "type": "integer", "minimum": 0 },
+                "Count": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "$ref": "#/$defs/value" }
+                }
+              }
+            }
+          }
+        },
+        {
           "description": "The message's sender takes this many more items of its response.",
           "type": "object",
           "required": ["ResponseCredit"],
@@ -516,6 +537,27 @@
                 "body": { "$ref": "#/$defs/hex", "description": "The item's bytes as they are, which may not be an item at all." }
               },
               "additionalProperties": false
+            }
+          }
+        },
+        {
+          "description": "Packed items of the stream of the message of the id.",
+          "type": "object",
+          "required": ["MessageItems"],
+          "additionalProperties": false,
+          "properties": {
+            "MessageItems": {
+              "type": "object",
+              "required": ["id", "Sum"],
+              "additionalProperties": false,
+              "properties": {
+                "id": { "type": "integer", "minimum": 0 },
+                "Sum": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "$ref": "#/$defs/value" }
+                }
+              }
             }
           }
         },

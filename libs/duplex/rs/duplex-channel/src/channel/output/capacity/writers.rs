@@ -3,7 +3,7 @@ use std::task::{Context, Poll, Waker};
 
 use duplex_core::Peer;
 use duplex_core::definition::ErrorCode;
-use duplex_transport::endpoint::{Teardown, WeakEndpoint};
+use duplex_transport::endpoint::{EndpointTransport, Teardown, WeakEndpoint};
 use duplex_transport::{Driver, Error};
 
 use crate::channel::context::ExchangeContext;
@@ -11,6 +11,25 @@ use crate::channel::output::{ChannelOutput, FlushOutcome};
 use crate::keys::{EntryId, WriteWaiterKey};
 
 impl ChannelOutput {
+    #[inline]
+    pub(in crate::channel) fn try_fast_item_transport<P: Peer, D: Driver>(
+        &self,
+        exchange: &ExchangeContext<'_, P, D>,
+    ) -> Option<(EndpointTransport<D>, u64)> {
+        if !self.exchange_frames.is_empty() || self.capacity.has_write_wakers() {
+            return None;
+        }
+
+        let transport = exchange.transport.upgrade()?;
+        let generation = exchange.lifecycle.current_generation()?;
+
+        if !transport.can_resume_item() || !exchange.is_live(generation) {
+            return None;
+        }
+
+        Some((transport, generation))
+    }
+
     #[inline]
     pub(in crate::channel) fn poll_write_capacity<P: Peer, D: Driver>(
         &self,

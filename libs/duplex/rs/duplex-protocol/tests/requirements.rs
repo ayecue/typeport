@@ -11,7 +11,7 @@ fn should_bound_utf16_le_using_the_largest_wire_size_for_a_utf8_limit() {
     let fields = ProtocolFixture::find_struct_fields(&definition, "Text");
 
     assert_eq!(definition.compute_max_size(&fields[0].ty), Some(65));
-    assert_eq!(definition.compute_max_size(&fields[1].ty), Some(130));
+    assert_eq!(definition.compute_max_size(&fields[1].ty), Some(129));
 }
 
 #[test]
@@ -279,18 +279,34 @@ fn should_accept_unbounded_fields_beside_bounded_ones_within_the_limit() {
 }
 
 #[test]
-fn should_exclude_requirements_and_limits_from_the_fingerprint() {
+fn should_include_wire_requirements_and_exclude_patterns_and_limits_from_the_fingerprint() {
     let plain = ProtocolFixture::parse(&ProtocolFixture::build_source(
         "provider D { message Note { title: string, rating: u8, chunks: Stream<bytes> } -> bool } client C {}",
         "",
     ))
     .fingerprint();
 
-    let requirements_fingerprint = ProtocolFixture::parse(&ProtocolFixture::build_source(
-        "limit 4KiB; provider D { message Note { title: string(1..=100, match \"[a-z]+\"), rating: u8(1..=5), chunks: Stream<bytes(..=1KiB)>(..=10) } -> bool limit 2KiB } client C {}",
+    let non_wire_fingerprint = ProtocolFixture::parse(&ProtocolFixture::build_source(
+        "limit 4KiB; provider D { message Note { title: string(match \"[a-z]+\"), rating: u8, chunks: Stream<bytes>(..=10) } -> bool limit 2KiB } client C {}",
         "",
     ))
     .fingerprint();
 
-    assert_eq!(requirements_fingerprint, plain);
+    assert_eq!(non_wire_fingerprint, plain);
+
+    let length_fingerprint = ProtocolFixture::parse(&ProtocolFixture::build_source(
+        "provider D { message Note { title: string(1..=100), rating: u8, chunks: Stream<bytes> } -> bool } client C {}",
+        "",
+    ))
+    .fingerprint();
+
+    assert_ne!(length_fingerprint, plain);
+
+    let range_fingerprint = ProtocolFixture::parse(&ProtocolFixture::build_source(
+        "provider D { message Note { title: string, rating: u8(1..=5), chunks: Stream<bytes> } -> bool } client C {}",
+        "",
+    ))
+    .fingerprint();
+
+    assert_ne!(range_fingerprint, plain);
 }

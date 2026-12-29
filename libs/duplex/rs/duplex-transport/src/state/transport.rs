@@ -35,7 +35,10 @@ impl<D: Driver> TransportState<D> {
             this,
             driver,
             endpoints: EndpointTable::default(),
-            writer: TransportWriter::new(options.observer.as_deref()),
+            writer: TransportWriter::new(
+                options.observer.as_deref(),
+                options.ordered_strategy.as_deref(),
+            ),
             input: BatchInput::default(),
             security: TransportSecurity::default(),
             dispatch: DispatchQueue::default(),

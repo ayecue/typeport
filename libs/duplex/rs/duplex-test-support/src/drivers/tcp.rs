@@ -83,6 +83,7 @@ impl TcpTestProvider {
 
         let owner = if let Some(acceptor) = &self.tls {
             socket.set_nodelay(true)?;
+
             let (reader, writer) = tokio::io::split(acceptor.accept(socket).await?);
 
             ProviderStreamDriver::prepare_with_name(ProviderStream, "tcp", reader, writer, options)
@@ -147,7 +148,9 @@ impl TcpTestClient {
     ) -> io::Result<PreparedTransport<ClientStreamDriver<ClientStream>>> {
         let connector = TestTls::client_connector(tls_dir)?;
         let socket = TcpStream::connect(("127.0.0.1", port)).await?;
+
         socket.set_nodelay(true)?;
+
         let tls = connector.connect(TestTls::server_name(), socket).await?;
         let (reader, writer) = tokio::io::split(tls);
 
@@ -188,6 +191,7 @@ impl TcpTestRelay {
     pub async fn serve_one(&self) -> io::Result<()> {
         let (downstream_socket, _) = self.listener.accept().await?;
         let mut downstream_opts = StreamOptions::default();
+
         if self.secure {
             downstream_opts =
                 downstream_opts.with_security(TestSecurity::provider_noise(self.signed_batches));
@@ -203,11 +207,13 @@ impl TcpTestRelay {
             Login::CHANNEL_ID,
             Tracking::CHANNEL_ID,
         ];
+
         if self.secure {
             channel_ids.push(Vault::CHANNEL_ID);
         }
 
         let mut tasks = Vec::new();
+
         for channel_id in channel_ids {
             let mut down_port: Option<Port> = None;
             let down_relay = Relay::spawn_channel(
@@ -234,6 +240,7 @@ impl TcpTestRelay {
                     if up_tx.send(batch.bytes()).await.is_err() {
                         break;
                     }
+
                     batch.acknowledge();
                 }
             }));
@@ -242,6 +249,7 @@ impl TcpTestRelay {
                     if down_tx.send(batch.bytes()).await.is_err() {
                         break;
                     }
+
                     batch.acknowledge();
                 }
             }));

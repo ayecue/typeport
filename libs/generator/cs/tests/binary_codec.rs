@@ -86,20 +86,22 @@ public static class PacketCodec
 {
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Packet value)
     {
+        writer.Reserve(1);
+        ModeCodec.Write(writer, value.Mode);
         writer.WriteU32(value.Id);
         writer.Enter(1);
         writer.WriteValidatedString(value.Label, 0L, long.MaxValue, Patterns.Pattern0);
         writer.Exit();
-        ModeCodec.Write(writer, value.Mode);
     }
 
     public static Packet Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
+        reader.EnsureUnread(1);
+        Mode fieldMode = ModeCodec.Read(reader);
         uint fieldId = reader.ReadU32();
         reader.Enter(1);
         string fieldLabel = reader.ReadValidatedString(0L, long.MaxValue, Patterns.Pattern0);
         reader.Exit();
-        Mode fieldMode = ModeCodec.Read(reader);
         return new Packet(fieldId, fieldLabel, fieldMode);
     }
 }
@@ -121,12 +123,12 @@ public static class PacketCodec
 }
 
 #[test]
-fn should_default_wire_generation_to_encoding_revision_zero() {
+fn should_default_wire_generation_to_encoding_revision_one() {
     let schema = SchemaFixture::parse(
         r#"struct S { a: u32, text: string<utf16le>(match "[a-z]+"), items: list<u8> }"#,
     );
     let module = SchemaModule::from_schema(ModuleName::new("s"), &schema, "s 1.0");
-    let revised_module = module.clone().with_encoding_revision(0);
+    let revised_module = module.clone().with_encoding_revision(1);
     let options = CsOptions::default();
 
     let (definitions, codecs) = CsGenerator
@@ -134,7 +136,7 @@ fn should_default_wire_generation_to_encoding_revision_zero() {
         .expect("wire schema generates without a revision");
     let (revised_definitions, revised_codecs) = CsGenerator
         .generate_definitions_and_codecs(&revised_module, &options, "Codecs.cs")
-        .expect("wire schema generates at revision 0");
+        .expect("wire schema generates at revision 1");
 
     assert!(
         codecs.text.contains("public static class SCodec"),
@@ -158,6 +160,6 @@ fn should_report_unsupported_encoding_revision_in_wire_generation() {
     assert!(matches!(error, GenerationError::Definition(_)));
     assert_eq!(
         error.to_string(),
-        "binary encoding revision 2 is not supported; only revision 0 is available"
+        "binary encoding revision 2 is not supported; only revision 1 is available"
     );
 }

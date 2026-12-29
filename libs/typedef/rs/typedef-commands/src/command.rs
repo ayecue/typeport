@@ -17,6 +17,9 @@ pub enum HistoryCommand {
         /// Create new versions without confirmation.
         #[arg(long = "confirmed")]
         skip_confirmation: bool,
+        /// Skip interactive migration questions and record both directions as manual.
+        #[arg(long)]
+        manual: bool,
         /// A TOML file of responses to a new major's migration questions, such as `[rename] "World.port" = "daemon_port"`.
         #[arg(long)]
         responses: Option<PathBuf>,
@@ -76,18 +79,27 @@ impl HistoryCommand {
             Self::Status { folders } => (FolderOperation::Status, folders),
             Self::Commit {
                 skip_confirmation,
+                manual,
                 responses,
                 folders,
-            } => (
-                FolderOperation::Commit {
-                    confirmation: Confirmation::new(skip_confirmation),
-                    responses: responses
-                        .map(|file| ResponseFile::read(&file))
-                        .transpose()?
-                        .unwrap_or_default(),
-                },
-                folders,
-            ),
+            } => {
+                let mut responses = responses
+                    .map(|file| ResponseFile::read(&file))
+                    .transpose()?
+                    .unwrap_or_default();
+
+                if manual {
+                    responses.set_manual();
+                }
+
+                (
+                    FolderOperation::Commit {
+                        confirmation: Confirmation::new(skip_confirmation),
+                        responses,
+                    },
+                    folders,
+                )
+            }
             Self::Lock {
                 with_imports,
                 folders,

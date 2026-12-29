@@ -15,14 +15,14 @@ export enum Level {
 }
 export namespace Level {
   export function write(writer: BinaryWriter, value: Level): void {
-    writer.writeU32(value);
+    writer.writeU8(value);
   }
   export function read(reader: BinaryReader): Level {
-    const value = reader.readU32();
-    if (value >= 3) {
-      throw new RangeError(`no member ${value} of \`Level\``);
+    const ordinal = reader.readU8();
+    if (ordinal >= 3) {
+      throw new RangeError(`no member ${ordinal} of \`Level\``);
     }
-    return value;
+    return ordinal;
   }
   export const docs: string = "Message severity.";
   export const tags: ReadonlyArray<Tag> = [];
@@ -50,14 +50,23 @@ export enum Signal {
 }
 export namespace Signal {
   export function write(writer: BinaryWriter, value: Signal): void {
-    writer.writeU32(value);
+    switch (value) {
+      case Signal.Hang:
+        writer.writeU8(0);
+        return;
+      case Signal.Kill:
+        writer.writeU8(1);
+        return;
+      default: throw new RangeError(`no member ${value} of \`Signal\``);
+    }
   }
   export function read(reader: BinaryReader): Signal {
-    const value = reader.readU32();
-    if (Signal[value] === undefined) {
-      throw new RangeError(`no member ${value} of \`Signal\``);
+    const ordinal = reader.readU8();
+    switch (ordinal) {
+      case 0: return Signal.Hang;
+      case 1: return Signal.Kill;
+      default: throw new RangeError(`no member ${ordinal} of \`Signal\``);
     }
-    return value;
   }
   export const tags: ReadonlyArray<Tag> = [];
   export const members: ReadonlyArray<MemberMetadata> = [{
@@ -77,14 +86,14 @@ export enum Feature {
 }
 export namespace Feature {
   export function write(writer: BinaryWriter, value: Feature): void {
-    writer.writeU32(value);
+    writer.writeU8(value);
   }
   export function read(reader: BinaryReader): Feature {
-    const value = reader.readU32();
-    if (value >= 3) {
-      throw new RangeError(`no member ${value} of \`Feature\``);
+    const ordinal = reader.readU8();
+    if (ordinal >= 3) {
+      throw new RangeError(`no member ${ordinal} of \`Feature\``);
     }
-    return value;
+    return ordinal;
   }
   export const tags: ReadonlyArray<Tag> = [{ name: "kebab_case" }];
   export const members: ReadonlyArray<MemberMetadata> = [
@@ -200,7 +209,7 @@ export class LineLimits {
     const body = this[BODY];
     writer.writeByte(body.tagsPerLine !== null ? 1 : 0);
     writer.enter(0);
-    writer.writeU32(writer.validateRange(body.textPerLine, 1, Infinity));
+    writer.writeVaruint(writer.validateRange(body.textPerLine, 1, Infinity) - 1);
     writer.exit();
     if (body.tagsPerLine !== null) {
       writer.writeU32(body.tagsPerLine);
@@ -209,7 +218,7 @@ export class LineLimits {
   static read(reader: BinaryReader): LineLimits {
     const flags0 = reader.readFlags(1);
     reader.enter(0);
-    const fieldTextPerLine = reader.validateRange(reader.readU32(), 1, Infinity);
+    const fieldTextPerLine = reader.validateRange(reader.readVaruint() + 1, 1, Infinity);
     reader.exit();
     const fieldTagsPerLine = (flags0 & 1) !== 0 ? reader.readU32() : null;
     return new LineLimits({
@@ -409,58 +418,68 @@ export class Settings {
   write(writer: BinaryWriter): void {
     const body = this[BODY];
     writer.writeByte((body.level !== undefined ? 1 : 0) | (body.aliases !== undefined ? 2 : 0) | (body.lineLimits !== null ? 4 : 0));
+    writer.reserve(9);
+    Signal.write(writer, body.signal);
+    writer.writeF64(body.ratio);
     writer.enter(0);
-    writer.writeValidatedString(body.name, 1, 16);
+    const bytes0 = writer.encodeUtf8Temp(body.name);
+    const len1 = bytes0.length;
+    writer.validateLength(len1, 1, 16);
+    writer.writeU8(len1 - 1);
+    writer.writeValidatedUtf8Bytes(bytes0, 1, 16);
     writer.exit();
     writer.enter(1);
-    writer.writeU32(writer.validateRange(body.maxChars, 1, 16e4));
+    writer.writeVaruint(writer.validateRange(body.maxChars, 1, 16e4) - 1);
     writer.exit();
     writer.writeString(body.greeting);
     if (body.level !== undefined) {
       Level.write(writer, body.level);
     }
-    Signal.write(writer, body.signal);
-    const items0 = body.extensions;
-    writer.writeLength(items0.length);
-    for (const item1 of items0) {
-      writer.writeString(item1);
+    const items2 = body.extensions;
+    writer.writeLength(items2.length);
+    for (const item3 of items2) {
+      writer.writeString(item3);
     }
-    const record2 = body.levels;
-    writer.writeLength(record2.size);
-    for (const key3 of record2.keys()) {
-      Level.write(writer, key3);
-      const item4 = record2.get(key3)!;
-      Signal.write(writer, item4);
+    const record4 = body.levels;
+    writer.writeLength(record4.size);
+    for (const key5 of record4.keys()) {
+      Level.write(writer, key5);
+      const item6 = record4.get(key5)!;
+      Signal.write(writer, item6);
     }
-    const record5 = body.features;
-    writer.writeLength(record5.size);
-    for (const key6 of record5.keys()) {
-      Feature.write(writer, key6);
-      const item7 = record5.get(key6)!;
-      writer.writeBool(item7);
+    const record7 = body.features;
+    writer.writeLength(record7.size);
+    for (const key8 of record7.keys()) {
+      Feature.write(writer, key8);
+      const item9 = record7.get(key8)!;
+      writer.writeBool(item9);
     }
-    const record8 = body.variables;
-    const keys9 = Object.keys(record8);
-    writer.writeLength(keys9.length);
-    for (const key10 of keys9) {
-      writer.writeString(key10);
-      const item11 = record8[key10]!;
-      writer.writeString(item11);
+    const record10 = body.variables;
+    const keys11 = Object.keys(record10);
+    writer.writeLength(keys11.length);
+    for (const key12 of keys11) {
+      writer.writeString(key12);
+      const item13 = record10[key12]!;
+      writer.writeString(item13);
     }
     writer.enter(9);
     if (body.aliases !== undefined) {
-      const record12 = body.aliases;
-      const keys13 = Object.keys(record12);
-      writer.writeLength(keys13.length);
+      const record14 = body.aliases;
+      const keys15 = Object.keys(record14);
+      writer.writeLength(keys15.length);
       writer.enter(-1);
-      for (const key14 of keys13) {
+      for (const key16 of keys15) {
         writer.advance();
-        writer.writeValidatedString(key14, 1, 8);
-        const item15 = record12[key14]!;
-        const items16 = item15;
-        writer.writeLength(items16.length);
-        for (const item17 of items16) {
-          writer.writeString(item17);
+        const bytes18 = writer.encodeUtf8Temp(key16);
+        const len19 = bytes18.length;
+        writer.validateLength(len19, 1, 8);
+        writer.writeU8(len19 - 1);
+        writer.writeValidatedUtf8Bytes(bytes18, 1, 8);
+        const item17 = record14[key16]!;
+        const items20 = item17;
+        writer.writeLength(items20.length);
+        for (const item21 of items20) {
+          writer.writeString(item21);
         }
       }
       writer.exit();
@@ -471,19 +490,20 @@ export class Settings {
       body.lineLimits.write(writer);
     }
     writer.exit();
-    writer.writeF64(body.ratio);
   }
   static read(reader: BinaryReader): Settings {
     const flags0 = reader.readFlags(7);
+    reader.ensureUnread(9);
+    const fieldSignal = Signal.read(reader);
+    const fieldRatio = reader.readF64();
     reader.enter(0);
-    const fieldName = reader.readValidatedString(1, 16);
+    const fieldName = reader.readValidatedStringWithLength(reader.readU8() + 1, 1, 16);
     reader.exit();
     reader.enter(1);
-    const fieldMaxChars = reader.validateRange(reader.readU32(), 1, 16e4);
+    const fieldMaxChars = reader.validateRange(reader.readVaruint() + 1, 1, 16e4);
     reader.exit();
     const fieldGreeting = reader.readString();
     const fieldLevel = (flags0 & 1) !== 0 ? Level.read(reader) : undefined;
-    const fieldSignal = Signal.read(reader);
     const fieldExtensions: string[] = [];
     for (let count1 = reader.readLength(); count1 > 0; count1--) {
       fieldExtensions.push(reader.readString());
@@ -513,7 +533,7 @@ export class Settings {
       reader.enter(-1);
       for (let count12 = reader.readLength(); count12 > 0; count12--) {
         reader.advance();
-        const key13 = reader.readValidatedString(1, 8);
+        const key13 = reader.readValidatedStringWithLength(reader.readU8() + 1, 1, 8);
         const item14: string[] = [];
         for (let count15 = reader.readLength(); count15 > 0; count15--) {
           item14.push(reader.readString());
@@ -527,20 +547,19 @@ export class Settings {
     reader.enter(10);
     const fieldLineLimits = (flags0 & 4) !== 0 ? LineLimits.read(reader) : null;
     reader.exit();
-    const fieldRatio = reader.readF64();
     return new Settings({
+      signal: fieldSignal,
+      ratio: fieldRatio,
       name: fieldName,
       maxChars: fieldMaxChars,
       greeting: fieldGreeting,
       level: fieldLevel,
-      signal: fieldSignal,
       extensions: fieldExtensions,
       levels: fieldLevels,
       features: fieldFeatures,
       variables: fieldVariables,
       aliases: fieldAliases,
-      lineLimits: fieldLineLimits,
-      ratio: fieldRatio
+      lineLimits: fieldLineLimits
     });
   }
 }
@@ -629,25 +648,27 @@ export class Tool {
   write(writer: BinaryWriter): void {
     const body = this[BODY];
     writer.writeByte(body.schema !== null ? 1 : 0);
+    writer.reserve(1);
+    Dialect.write(writer, body.dialect);
     if (body.schema !== null) {
       writer.writeString(body.schema);
     }
     writer.enter(1);
     body.settings.write(writer);
     writer.exit();
-    Dialect.write(writer, body.dialect);
   }
   static read(reader: BinaryReader): Tool {
     const flags0 = reader.readFlags(1);
+    reader.ensureUnread(1);
+    const fieldDialect = Dialect.read(reader);
     const fieldSchema = (flags0 & 1) !== 0 ? reader.readString() : null;
     reader.enter(1);
     const fieldSettings = Settings.read(reader);
     reader.exit();
-    const fieldDialect = Dialect.read(reader);
     return new Tool({
+      dialect: fieldDialect,
       schema: fieldSchema,
-      settings: fieldSettings,
-      dialect: fieldDialect
+      settings: fieldSettings
     });
   }
 }
@@ -669,14 +690,14 @@ export enum Dialect {
 }
 export namespace Dialect {
   export function write(writer: BinaryWriter, value: Dialect): void {
-    writer.writeU32(value);
+    writer.writeU8(value);
   }
   export function read(reader: BinaryReader): Dialect {
-    const value = reader.readU32();
-    if (value >= 2) {
-      throw new RangeError(`no member ${value} of \`Dialect\``);
+    const ordinal = reader.readU8();
+    if (ordinal >= 2) {
+      throw new RangeError(`no member ${ordinal} of \`Dialect\``);
     }
-    return value;
+    return ordinal;
   }
   export const tags: ReadonlyArray<Tag> = [{ name: "lower_case" }];
   export const members: ReadonlyArray<MemberMetadata> = [{
@@ -693,7 +714,7 @@ export abstract class Output {
   static readonly tags: ReadonlyArray<Tag> = [];
   abstract write(writer: BinaryWriter): void;
   static read(reader: BinaryReader): Output {
-    const index = reader.readU32();
+    const index = reader.readU8();
     switch (index) {
       case 0: return Output.Text.read(reader);
       case 1: return Output.File.read(reader);
@@ -720,7 +741,7 @@ export namespace Output {
       return this[BODY].value;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(0);
+      writer.writeU8(0);
       const body = this[BODY];
       writer.writeString(body.value);
     }
@@ -762,18 +783,18 @@ export namespace Output {
       return this[BODY].append;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(1);
+      writer.writeU8(1);
       const body = this[BODY];
       writer.writeByte(body.append ? 1 : 0);
       writer.writeString(body.path);
     }
     static read(reader: BinaryReader): Output.File {
       const flags0 = reader.readFlags(1);
-      const fieldPath = reader.readString();
       const fieldAppend = (flags0 & 1) !== 0;
+      const fieldPath = reader.readString();
       return new Output.File({
-        path: fieldPath,
-        append: fieldAppend
+        append: fieldAppend,
+        path: fieldPath
       });
     }
   }
@@ -791,7 +812,7 @@ export namespace Output {
     static readonly tags: ReadonlyArray<Tag> = [];
     static readonly fields: ReadonlyArray<FieldMetadata> = [];
     override write(writer: BinaryWriter): void {
-      writer.writeU32(2);
+      writer.writeU8(2);
     }
     static read(reader: BinaryReader): Output.Nothing {
       return new Output.Nothing();
@@ -802,7 +823,7 @@ export abstract class Change {
   static readonly tags: ReadonlyArray<Tag> = [{ name: "kebab_case" }];
   abstract write(writer: BinaryWriter): void;
   static read(reader: BinaryReader): Change {
-    const index = reader.readU32();
+    const index = reader.readU8();
     switch (index) {
       case 0: return Change.SetName.read(reader);
       case 1: return Change.ResetAll.read(reader);
@@ -828,7 +849,7 @@ export namespace Change {
       return this[BODY].value;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(0);
+      writer.writeU8(0);
       const body = this[BODY];
       writer.writeString(body.value);
     }
@@ -846,7 +867,7 @@ export namespace Change {
     static readonly tags: ReadonlyArray<Tag> = [];
     static readonly fields: ReadonlyArray<FieldMetadata> = [];
     override write(writer: BinaryWriter): void {
-      writer.writeU32(1);
+      writer.writeU8(1);
     }
     static read(reader: BinaryReader): Change.ResetAll {
       return new Change.ResetAll();
@@ -1220,7 +1241,7 @@ export class LineLimitsOverlay {
     writer.writeByte((body.textPerLine !== undefined ? 1 : 0) | (body.tagsPerLine !== undefined ? 2 : 0) | (body.tagsPerLine != null ? 4 : 0));
     writer.enter(0);
     if (body.textPerLine !== undefined) {
-      writer.writeU32(writer.validateRange(body.textPerLine, 1, Infinity));
+      writer.writeVaruint(writer.validateRange(body.textPerLine, 1, Infinity) - 1);
     }
     writer.exit();
     if (body.tagsPerLine != null) {
@@ -1228,9 +1249,9 @@ export class LineLimitsOverlay {
     }
   }
   static read(reader: BinaryReader): LineLimitsOverlay {
-    const flags0 = reader.readFlags(7);
+    const flags0 = reader.readFlagsChecked(7, 2);
     reader.enter(0);
-    const fieldTextPerLine = (flags0 & 1) !== 0 ? reader.validateRange(reader.readU32(), 1, Infinity) : undefined;
+    const fieldTextPerLine = (flags0 & 1) !== 0 ? reader.validateRange(reader.readVaruint() + 1, 1, Infinity) : undefined;
     reader.exit();
     const fieldTagsPerLine = (flags0 & 2) !== 0 ? (flags0 & 4) !== 0 ? reader.readU32() : null : undefined;
     return new LineLimitsOverlay({
@@ -1434,12 +1455,16 @@ export class SettingsOverlay {
     writer.writeByte((body.variables !== undefined ? 1 : 0) | (body.aliases !== undefined ? 2 : 0) | (body.lineLimits !== undefined ? 4 : 0) | (body.lineLimits != null ? 8 : 0) | (body.ratio !== undefined ? 16 : 0));
     writer.enter(0);
     if (body.name !== undefined) {
-      writer.writeValidatedString(body.name, 1, 16);
+      const bytes0 = writer.encodeUtf8Temp(body.name);
+      const len1 = bytes0.length;
+      writer.validateLength(len1, 1, 16);
+      writer.writeU8(len1 - 1);
+      writer.writeValidatedUtf8Bytes(bytes0, 1, 16);
     }
     writer.exit();
     writer.enter(1);
     if (body.maxChars !== undefined) {
-      writer.writeU32(writer.validateRange(body.maxChars, 1, 16e4));
+      writer.writeVaruint(writer.validateRange(body.maxChars, 1, 16e4) - 1);
     }
     writer.exit();
     if (body.greeting !== undefined) {
@@ -1452,54 +1477,58 @@ export class SettingsOverlay {
       Signal.write(writer, body.signal);
     }
     if (body.extensions !== undefined) {
-      const items0 = body.extensions;
-      writer.writeLength(items0.length);
-      for (const item1 of items0) {
-        writer.writeString(item1);
+      const items2 = body.extensions;
+      writer.writeLength(items2.length);
+      for (const item3 of items2) {
+        writer.writeString(item3);
       }
     }
     if (body.levels !== undefined) {
-      const record2 = body.levels;
-      writer.writeLength(record2.size);
-      for (const key3 of record2.keys()) {
-        Level.write(writer, key3);
-        const item4 = record2.get(key3)!;
-        Signal.write(writer, item4);
+      const record4 = body.levels;
+      writer.writeLength(record4.size);
+      for (const key5 of record4.keys()) {
+        Level.write(writer, key5);
+        const item6 = record4.get(key5)!;
+        Signal.write(writer, item6);
       }
     }
     if (body.features !== undefined) {
-      const record5 = body.features;
-      writer.writeLength(record5.size);
-      for (const key6 of record5.keys()) {
-        Feature.write(writer, key6);
-        const item7 = record5.get(key6)!;
-        writer.writeBool(item7);
+      const record7 = body.features;
+      writer.writeLength(record7.size);
+      for (const key8 of record7.keys()) {
+        Feature.write(writer, key8);
+        const item9 = record7.get(key8)!;
+        writer.writeBool(item9);
       }
     }
     if (body.variables !== undefined) {
-      const record8 = body.variables;
-      const keys9 = Object.keys(record8);
-      writer.writeLength(keys9.length);
-      for (const key10 of keys9) {
-        writer.writeString(key10);
-        const item11 = record8[key10]!;
-        writer.writeString(item11);
+      const record10 = body.variables;
+      const keys11 = Object.keys(record10);
+      writer.writeLength(keys11.length);
+      for (const key12 of keys11) {
+        writer.writeString(key12);
+        const item13 = record10[key12]!;
+        writer.writeString(item13);
       }
     }
     writer.enter(9);
     if (body.aliases !== undefined) {
-      const record12 = body.aliases;
-      const keys13 = Object.keys(record12);
-      writer.writeLength(keys13.length);
+      const record14 = body.aliases;
+      const keys15 = Object.keys(record14);
+      writer.writeLength(keys15.length);
       writer.enter(-1);
-      for (const key14 of keys13) {
+      for (const key16 of keys15) {
         writer.advance();
-        writer.writeValidatedString(key14, 1, 8);
-        const item15 = record12[key14]!;
-        const items16 = item15;
-        writer.writeLength(items16.length);
-        for (const item17 of items16) {
-          writer.writeString(item17);
+        const bytes18 = writer.encodeUtf8Temp(key16);
+        const len19 = bytes18.length;
+        writer.validateLength(len19, 1, 8);
+        writer.writeU8(len19 - 1);
+        writer.writeValidatedUtf8Bytes(bytes18, 1, 8);
+        const item17 = record14[key16]!;
+        const items20 = item17;
+        writer.writeLength(items20.length);
+        for (const item21 of items20) {
+          writer.writeString(item21);
         }
       }
       writer.exit();
@@ -1516,12 +1545,12 @@ export class SettingsOverlay {
   }
   static read(reader: BinaryReader): SettingsOverlay {
     const flags0 = reader.readFlags(255);
-    const flags1 = reader.readFlags(31);
+    const flags1 = reader.readFlagsChecked(31, 4);
     reader.enter(0);
-    const fieldName = (flags0 & 1) !== 0 ? reader.readValidatedString(1, 16) : undefined;
+    const fieldName = (flags0 & 1) !== 0 ? reader.readValidatedStringWithLength(reader.readU8() + 1, 1, 16) : undefined;
     reader.exit();
     reader.enter(1);
-    const fieldMaxChars = (flags0 & 2) !== 0 ? reader.validateRange(reader.readU32(), 1, 16e4) : undefined;
+    const fieldMaxChars = (flags0 & 2) !== 0 ? reader.validateRange(reader.readVaruint() + 1, 1, 16e4) : undefined;
     reader.exit();
     const fieldGreeting = (flags0 & 4) !== 0 ? reader.readString() : undefined;
     const fieldLevel = (flags0 & 8) !== 0 ? Level.read(reader) : undefined;
@@ -1571,7 +1600,7 @@ export class SettingsOverlay {
       reader.enter(-1);
       for (let count17 = reader.readLength(); count17 > 0; count17--) {
         reader.advance();
-        const key18 = reader.readValidatedString(1, 8);
+        const key18 = reader.readValidatedStringWithLength(reader.readU8() + 1, 1, 8);
         const item19: string[] = [];
         for (let count20 = reader.readLength(); count20 > 0; count20--) {
           item19.push(reader.readString());

@@ -151,7 +151,7 @@ impl ExchangeRef {
             .map(|channel| query(&*channel, self.id))
     }
 
-    pub(in crate::exchange::handles) fn wait_for_output(
+    pub(in crate::exchange::handles) fn await_output(
         &self,
         mut poll: impl FnMut(&dyn ExchangeOutput, EntryId, &mut Context<'_>) -> Poll<Result<(), Error>>,
     ) -> impl Future<Output = Result<(), Error>> {

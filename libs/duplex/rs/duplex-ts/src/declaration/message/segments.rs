@@ -67,11 +67,11 @@ impl<'p, 't, 'a> MessageClass<'p, 't, 'a> {
 
         self.codec.reset_locals();
 
-        let write = self.codec.write_value(shape, VALUE);
+        let write = self.codec.write_unspecialized_value(shape, VALUE);
 
         self.codec.reset_locals();
 
-        let mut read = self.codec.read_value(shape, VALUE);
+        let mut read = self.codec.read_unspecialized_value(shape, VALUE);
 
         read.push(ts.create_return(Some(ts.create_id(VALUE))));
 

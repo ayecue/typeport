@@ -2,7 +2,7 @@ import { Role } from '@typeport/duplex-core';
 import { Bundle } from '@typeport/duplex-transport';
 import { expect, test } from 'vitest';
 
-import { Egress } from '../../../../libs/duplex/ts/duplex-transport/src/output/batch/egress.js';
+import { Egress } from '../../../../libs/duplex/ts/duplex-transport/src/output/ordered/egress.js';
 
 const ROUTE = { from: Role.Client, channel: 1, connection: 5 } as const;
 

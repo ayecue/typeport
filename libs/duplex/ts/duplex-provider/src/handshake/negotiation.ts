@@ -43,7 +43,13 @@ export class Negotiation {
       id: open.id,
       core: VersionNumber.selectLowerMinor(CORE, open.core),
       protocol,
-      catalog: path === undefined ? undefined : new MigrationCatalog(path),
+      catalog:
+        path === undefined
+          ? undefined
+          : new MigrationCatalog(
+              path.oldestProtocol,
+              path.instantiate({ olderVersion: protocol, nativeVersion: this.#flavour.version })
+            ),
       fingerprint: flavour.getFingerprint(protocol.minor) ?? 0,
       deprecation: note === undefined ? undefined : { version: open.protocol, note }
     };

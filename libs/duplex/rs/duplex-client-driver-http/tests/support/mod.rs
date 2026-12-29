@@ -214,10 +214,7 @@ impl Fixture {
         next.write_all(headers.as_bytes()).await.unwrap();
         next.write_all(body).await.unwrap();
         drop(next);
-        assert_eq!(
-            Self::wait_for_end(&transport).await,
-            ErrorCode::ConnectionLoss
-        );
+        assert_eq!(Self::await_end(&transport).await, ErrorCode::ConnectionLoss);
     }
 
     pub async fn read_post(stream: impl AsyncRead + Unpin) {
@@ -260,9 +257,7 @@ impl Fixture {
         transport
     }
 
-    pub async fn wait_for_end<M: DownstreamMode>(
-        transport: &Transport<HttpDriver<M>>,
-    ) -> ErrorCode {
+    pub async fn await_end<M: DownstreamMode>(transport: &Transport<HttpDriver<M>>) -> ErrorCode {
         loop {
             if let Some(reason) = transport.end_reason() {
                 assert_eq!(transport.driver().queued_bytes(), 0);
@@ -310,13 +305,10 @@ impl Fixture {
                 .write_all(b"HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\n\r\n")
                 .await
                 .unwrap();
-            assert_eq!(Self::wait_for_end(&transport).await, ErrorCode::Overload);
+            assert_eq!(Self::await_end(&transport).await, ErrorCode::Overload);
         } else {
             assert!(tls.is_err());
-            assert_eq!(
-                Self::wait_for_end(&transport).await,
-                ErrorCode::ConnectionLoss
-            );
+            assert_eq!(Self::await_end(&transport).await, ErrorCode::ConnectionLoss);
         }
     }
 }

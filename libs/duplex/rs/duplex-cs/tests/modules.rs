@@ -58,7 +58,7 @@ fn should_generate_the_calculator() {
     assert!(client.contains("IUpload<long, global::Typeport.Duplex.Unit, long> Sum("));
     assert!(client.contains("HandleConfirm(Confirm message"));
     assert!(!client.contains(" ConfirmAsync("));
-    assert!(client.contains("maxItems: 1000, itemSize: 10"));
+    assert!(client.contains("maxItems: 1000, itemSize: 9"));
     assert!(client.contains("timeout: 1000"));
     assert!(client.contains("writer.Minor >= 1"));
     assert!(client.contains("reader.Minor >= 1"));

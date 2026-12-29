@@ -1,30 +1,41 @@
 use typecast_core::{Envelope, RecordSpan, StreamError};
 
-use crate::{CONTINUATION, PAYLOAD, Varuint};
+use crate::Varuint;
 
 const SHIFT: usize = 7;
 
-/// Frames each binary record with a header of its length as a varuint, and no footer.
+/// Frames each binary record with a header of its length as a prefix varuint, and no footer.
 pub struct LengthEnvelope;
 
 impl LengthEnvelope {
     fn read_length(bytes: &[u8]) -> Result<Option<(usize, usize)>, StreamError> {
-        let mut length = 0;
+        let Some(&first) = bytes.first() else {
+            return Ok(None);
+        };
+        let tail = first.leading_ones() as usize;
+        let header_len = 1 + tail;
 
-        for (index, &byte) in bytes.iter().take(Self::MAX_HEADER_BYTES).enumerate() {
-            length |= usize::from(byte & PAYLOAD) << (SHIFT * index);
-            if byte & CONTINUATION == 0 {
-                return Ok(Some((length, index + 1)));
-            }
-        }
-
-        if bytes.len() >= Self::MAX_HEADER_BYTES {
+        if header_len > Self::MAX_HEADER_BYTES {
             return Err(StreamError::HeaderSize {
                 maximum: Self::MAX_HEADER_BYTES,
             });
         }
 
-        Ok(None)
+        if bytes.len() < header_len {
+            return Ok(None);
+        }
+
+        let Some(length) = Varuint::decode_tail(first, &bytes[1..header_len]) else {
+            return Err(StreamError::HeaderSize {
+                maximum: Self::MAX_HEADER_BYTES,
+            });
+        };
+
+        let length = usize::try_from(length).map_err(|_| StreamError::HeaderSize {
+            maximum: Self::MAX_HEADER_BYTES,
+        })?;
+
+        Ok(Some((length, header_len)))
     }
 }
 

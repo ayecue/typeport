@@ -14,9 +14,19 @@ namespace Typeport.Typecast.Binary.Read;
 public sealed class BinaryReader
 {
     private const byte Continuation = 0x80;
-    private const byte Payload = 0x7f;
-    private const int Shift = 7;
-    private const int MaxVaruintBytes = 10;
+
+    private static readonly ulong[] MinCanonical =
+    {
+        0,
+        1UL << 7,
+        1UL << 14,
+        1UL << 21,
+        1UL << 28,
+        1UL << 35,
+        1UL << 42,
+        1UL << 49,
+        1UL << 56,
+    };
 
     private readonly byte[] buffer;
     private List<int>? path;
@@ -52,6 +62,14 @@ public sealed class BinaryReader
 
     public BinaryReader GetRemainder() => new BinaryReader(buffer, Offset, End) { Minor = Minor };
 
+    public void EnsureUnread(int length)
+    {
+        if (length < 0 || length > End - Offset)
+        {
+            throw new DecodeException("unexpected end of input");
+        }
+    }
+
     public void VerifyEnd()
     {
         if (Offset != End)
@@ -78,10 +96,12 @@ public sealed class BinaryReader
         return buffer[Offset++];
     }
 
-    public byte ReadFlags(byte mask)
+    public byte ReadFlags(byte mask) => ReadFlagsChecked(mask, 0);
+
+    public byte ReadFlagsChecked(byte mask, byte canonicalPairs)
     {
         var flags = ReadByte();
-        if ((flags & ~mask) != 0)
+        if ((flags & ~mask) != 0 || (((flags >> 1) & ~flags & canonicalPairs) != 0))
         {
             throw new DecodeException("invalid flags");
         }
@@ -98,6 +118,161 @@ public sealed class BinaryReader
         return value == 1;
     }
 
+    public List<bool> ReadBoolList(int count)
+    {
+        var byteLen = (count + 7) >> 3;
+        var start = Offset;
+        Skip(byteLen);
+        var rem = count & 7;
+        if (rem != 0 && (buffer[start + byteLen - 1] >> rem) != 0)
+        {
+            throw new DecodeException("invalid boolean");
+        }
+
+        var items = new List<bool>(count);
+        var full = count >> 3;
+        for (var index = 0; index < full; index++)
+        {
+            var current = buffer[start + index];
+            items.Add((current & 1) != 0);
+            items.Add((current & 2) != 0);
+            items.Add((current & 4) != 0);
+            items.Add((current & 8) != 0);
+            items.Add((current & 16) != 0);
+            items.Add((current & 32) != 0);
+            items.Add((current & 64) != 0);
+            items.Add((current & 128) != 0);
+        }
+        if (rem != 0)
+        {
+            var last = buffer[start + full];
+            for (var bit = 0; bit < rem; bit++)
+            {
+                items.Add((last & (1 << bit)) != 0);
+            }
+        }
+        return items;
+    }
+
+    public List<bool?> ReadNullableBoolList(int count)
+    {
+        var byteLen = (count + 3) >> 2;
+        var start = Offset;
+        Skip(byteLen);
+        var rem = count & 3;
+        if (rem != 0 && (buffer[start + byteLen - 1] >> (rem * 2)) != 0)
+        {
+            throw new DecodeException("invalid boolean");
+        }
+        for (var index = 0; index < byteLen; index++)
+        {
+            var current = buffer[start + index];
+            if (((current & 0x55) & ~(current >> 1)) != 0)
+            {
+                throw new DecodeException("invalid boolean");
+            }
+        }
+
+        var items = new List<bool?>(count);
+        for (var index = 0; index < count; index++)
+        {
+            var code = (buffer[start + (index >> 2)] >> ((index & 3) * 2)) & 3;
+            items.Add(code == 0 ? null : code == 3);
+        }
+        return items;
+    }
+
+    public ReadOnlySpan<byte> ReadPresenceBits(int count)
+    {
+        var byteLen = (count + 7) >> 3;
+        var start = Offset;
+        Skip(byteLen);
+        var rem = count & 7;
+        if (rem != 0 && (buffer[start + byteLen - 1] >> rem) != 0)
+        {
+            throw new DecodeException("invalid flags");
+        }
+        return buffer.AsSpan(start, byteLen);
+    }
+
+    public List<byte> ReadU8List(int count)
+    {
+        var start = Offset;
+        Skip(count);
+        var items = new List<byte>(count);
+        for (var index = 0; index < count; index++)
+        {
+            items.Add(buffer[start + index]);
+        }
+        return items;
+    }
+
+    public List<sbyte> ReadI8List(int count)
+    {
+        var start = Offset;
+        Skip(count);
+        var items = new List<sbyte>(count);
+        for (var index = 0; index < count; index++)
+        {
+            items.Add(unchecked((sbyte)buffer[start + index]));
+        }
+        return items;
+    }
+
+    public List<float> ReadF32List(int count)
+    {
+        var start = Offset;
+        Skip(checked(count * 4));
+        var items = new List<float>(count);
+        var span = buffer.AsSpan(start, count * 4);
+        for (var index = 0; index < count; index++)
+        {
+            var bits = BinaryPrimitives.ReadInt32LittleEndian(span.Slice(index * 4, 4));
+            items.Add(BitConverter.Int32BitsToSingle(bits));
+        }
+        return items;
+    }
+
+    public List<double> ReadF64List(int count)
+    {
+        var start = Offset;
+        Skip(checked(count * 8));
+        var items = new List<double>(count);
+        var span = buffer.AsSpan(start, count * 8);
+        for (var index = 0; index < count; index++)
+        {
+            var bits = BinaryPrimitives.ReadInt64LittleEndian(span.Slice(index * 8, 8));
+            items.Add(BitConverter.Int64BitsToDouble(bits));
+        }
+        return items;
+    }
+
+    public List<uint> ReadFixed32List(int count)
+    {
+        var start = Offset;
+        Skip(checked(count * 4));
+        var items = new List<uint>(count);
+        var span = buffer.AsSpan(start, count * 4);
+        for (var index = 0; index < count; index++)
+        {
+            items.Add(BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(index * 4, 4)));
+        }
+        return items;
+    }
+
+    public List<ulong> ReadFixed64List(int count)
+    {
+        var start = Offset;
+        Skip(checked(count * 8));
+        var items = new List<ulong>(count);
+        var span = buffer.AsSpan(start, count * 8);
+        for (var index = 0; index < count; index++)
+        {
+            items.Add(BinaryPrimitives.ReadUInt64LittleEndian(span.Slice(index * 8, 8)));
+        }
+        return items;
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong ReadVaruint()
     {
@@ -110,14 +285,15 @@ public sealed class BinaryReader
                 Offset = position + 1;
                 return first;
             }
-            if (position + 1 < End)
+            if (first < 0xc0 && position + 1 < End)
             {
-                var second = buffer[position + 1];
-                if ((second & Continuation) == 0)
+                var value = (uint)(first & 0x3f) | ((ulong)buffer[position + 1] << 6);
+                if (value < 128)
                 {
-                    Offset = position + 2;
-                    return (uint)(first & Payload) | ((ulong)second << Shift);
+                    throw new DecodeException("a non-canonical varuint");
                 }
+                Offset = position + 2;
+                return value;
             }
         }
         return ReadLongVaruint();
@@ -126,21 +302,60 @@ public sealed class BinaryReader
     [MethodImpl(MethodImplOptions.NoInlining)]
     private ulong ReadLongVaruint()
     {
-        ulong value = 0;
-        for (var index = 0; index < MaxVaruintBytes; index++)
+        var first = ReadByte();
+        var tail = CountLeadingOnes(first);
+        var start = Offset;
+        Skip(tail);
+
+        ulong value;
+        if (tail == 8)
         {
-            var current = ReadByte();
-            if (index == MaxVaruintBytes - 1 && current > 1)
-            {
-                throw new DecodeException("a varuint exceeding 64 bits");
-            }
-            value |= (ulong)(current & Payload) << (Shift * index);
-            if ((current & Continuation) == 0)
-            {
-                return value;
-            }
+            value = BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(start, 8));
         }
-        throw new DecodeException("a varuint exceeding 64 bits");
+        else if (tail == 7)
+        {
+            value =
+                (ulong)BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(start, 4))
+                | ((ulong)buffer[start + 4] << 32)
+                | ((ulong)buffer[start + 5] << 40)
+                | ((ulong)buffer[start + 6] << 48);
+        }
+        else
+        {
+            var payloadBits = 7 - tail;
+            ulong rest = 0;
+            for (var index = tail - 1; index >= 0; index--)
+            {
+                rest = (rest << 8) | buffer[start + index];
+            }
+            value = (uint)(first & ((1 << payloadBits) - 1)) | (rest << payloadBits);
+        }
+
+        if (value < MinCanonical[tail])
+        {
+            throw new DecodeException("a non-canonical varuint");
+        }
+        return value;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int CountLeadingOnes(byte value)
+    {
+        if (value < 0x80)
+            return 0;
+        if (value < 0xc0)
+            return 1;
+        if (value < 0xe0)
+            return 2;
+        if (value < 0xf0)
+            return 3;
+        if (value < 0xf8)
+            return 4;
+        if (value < 0xfc)
+            return 5;
+        if (value < 0xfe)
+            return 6;
+        return value == 0xfe ? 7 : 8;
     }
 
     private ulong ReadVaruint(ulong max)
@@ -155,14 +370,23 @@ public sealed class BinaryReader
 
     public int ReadLength() => (int)ReadVaruint(int.MaxValue);
 
-    public string ReadUtf16Le()
+    public int ValidateLength(int length, long min, long max)
     {
-        var length = ReadLength();
+        if (Validates)
+        {
+            FieldValidation.ValidateLength(path, length, min, max);
+        }
+        return length;
+    }
+
+    public string ReadUtf16LeWithUnits(int units)
+    {
+        var byteLength = checked(units * sizeof(char));
         var start = Offset;
-        Skip(length);
+        Skip(byteLength);
         try
         {
-            return BinaryWriter.Utf16Le.GetString(buffer, start, length);
+            return BinaryWriter.Utf16Le.GetString(buffer, start, byteLength);
         }
         catch (ArgumentException error)
         {
@@ -170,9 +394,11 @@ public sealed class BinaryReader
         }
     }
 
-    public string ReadValidatedUtf16Le(long min, long max, Pattern? pattern)
+    public string ReadUtf16Le() => ReadUtf16LeWithUnits(ReadLength());
+
+    public string ReadValidatedUtf16LeWithUnits(int units, long min, long max, Pattern? pattern)
     {
-        var value = ReadUtf16Le();
+        var value = ReadUtf16LeWithUnits(units);
         if (Validates)
         {
             FieldValidation.ValidateText(path, value, min, max, pattern);
@@ -180,13 +406,17 @@ public sealed class BinaryReader
         return value;
     }
 
-    public string ReadString()
+    public string ReadValidatedUtf16Le(long min, long max, Pattern? pattern) =>
+        ReadValidatedUtf16LeWithUnits(ReadLength(), min, max, pattern);
+
+    public string ReadStringWithLength(int length)
     {
-        var length = ReadLength();
         var start = Offset;
         Skip(length);
         return Decode(start, length);
     }
+
+    public string ReadString() => ReadStringWithLength(ReadLength());
 
     private string Decode(int start, int length)
     {
@@ -234,13 +464,12 @@ public sealed class BinaryReader
         return length;
     }
 
-    public string ReadValidatedString(long min, long max, Pattern? pattern)
+    public string ReadValidatedStringWithLength(int length, long min, long max, Pattern? pattern)
     {
         if (!Validates)
         {
-            return ReadString();
+            return ReadStringWithLength(length);
         }
-        var length = ReadLength();
         FieldValidation.ValidateLength(path, length, min, max);
         var start = Offset;
         Skip(length);
@@ -248,16 +477,20 @@ public sealed class BinaryReader
         return Decode(start, length);
     }
 
-    public byte[] ReadValidatedBytes(long min, long max)
+    public string ReadValidatedString(long min, long max, Pattern? pattern) =>
+        ReadValidatedStringWithLength(ReadLength(), min, max, pattern);
+
+    public byte[] ReadValidatedBytesWithLength(int length, long min, long max)
     {
-        if (!Validates)
+        if (Validates)
         {
-            return ReadBytes();
+            FieldValidation.ValidateLength(path, length, min, max);
         }
-        var length = ReadLength();
-        FieldValidation.ValidateLength(path, length, min, max);
         return Take(length);
     }
+
+    public byte[] ReadValidatedBytes(long min, long max) =>
+        ReadValidatedBytesWithLength(ReadLength(), min, max);
 
     public long ValidateRange(long value, long min, long max) =>
         Validates ? FieldValidation.ValidateRange(path, value, min, max) : value;
@@ -267,6 +500,8 @@ public sealed class BinaryReader
 
     public double ValidateRange(double value, double min, double max) =>
         Validates ? FieldValidation.ValidateRange(path, value, min, max) : value;
+
+    public byte[] ReadBytesWithLength(int length) => Take(length);
 
     public byte[] ReadBytes() => Take(ReadLength());
 
@@ -319,6 +554,13 @@ public sealed class BinaryReader
     public float ReadF32() => BitConverter.Int32BitsToSingle(unchecked((int)ReadFixed32()));
 
     public double ReadF64() => BitConverter.Int64BitsToDouble(unchecked((long)ReadFixed64()));
+
+    public ushort ReadFixed16()
+    {
+        var start = Offset;
+        Skip(2);
+        return BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(start, 2));
+    }
 
     public uint ReadFixed32()
     {

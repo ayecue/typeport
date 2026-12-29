@@ -12,7 +12,7 @@ internal sealed partial class Connection
         IStreamWindow,
         IRecordCapacity,
         IReadControl,
-        IWriteNotifications
+        IWriteNotification
 {
     [Flags]
     private enum State : byte
@@ -59,7 +59,7 @@ internal sealed partial class Connection
         get
         {
             lock (sync)
-                return backlog.OutstandingBytes;
+                return backlog.PendingHandoffBytes;
         }
     }
 
@@ -139,7 +139,7 @@ internal sealed partial class Connection
         return Submission.Fail(ErrorCode.Overload);
     }
 
-    bool IWriteNotifications.TryRequestNotification()
+    bool IWriteNotification.TryRequestNotification()
     {
         lock (sync)
         {

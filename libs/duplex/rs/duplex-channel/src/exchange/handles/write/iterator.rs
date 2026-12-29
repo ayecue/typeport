@@ -30,4 +30,17 @@ impl<I, T: Borrow<I>, J: Iterator<Item = T>> ItemSource for ItemIterator<I, J> {
 
         Some(write(&self.codec.encode_payload(item.borrow())))
     }
+
+    fn peek_write(
+        &mut self,
+        write: &mut dyn FnMut(&dyn Payload) -> Result<(), Error>,
+    ) -> Option<Result<(), Error>> {
+        let item = self.items.peek()?;
+
+        Some(write(&self.codec.encode_payload(item.borrow())))
+    }
+
+    fn advance(&mut self) {
+        let _ = self.items.next();
+    }
 }

@@ -26,7 +26,7 @@ internal abstract class WriteWork
 
     // A custom codec can consume the available capacity. Reuse its successful
     // conversion so a capacity retry cannot repeat the codec's side effects.
-    public bool TryEncode(FrameEncoder encoder, ChannelSettings settings)
+    public bool TryEncode(OutboxEncoder encoder, ChannelSettings settings)
     {
         if (prepared != null)
         {

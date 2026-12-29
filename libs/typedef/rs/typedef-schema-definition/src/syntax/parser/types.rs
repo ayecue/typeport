@@ -191,11 +191,14 @@ impl SchemaParser {
                             return Err(DefinitionError::new(span, "expected `utf8` or `utf16le`"));
                         }
                     };
+
                     self.expect('>')?;
+
                     encoding
                 } else {
                     StringEncoding::Utf8
                 };
+
                 TypeRef::String(encoding, self.parse_string_requirements()?)
             }
             BYTES => TypeRef::Bytes(self.parse_length_requirement(Self::parse_size_bound)?),

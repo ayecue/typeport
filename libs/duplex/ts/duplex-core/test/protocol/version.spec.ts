@@ -48,10 +48,10 @@ describe('VersionNumber', () => {
     expect(other).toEqual({ major: 1, minor: 3 });
   });
 
-  it('should describe core as major 1 minor 0 compatible with version helpers', () => {
-    expect(CORE).toEqual({ major: 1, minor: 0 });
+  it('should describe core as major 2 minor 0 compatible with version helpers', () => {
+    expect(CORE).toEqual({ major: 2, minor: 0 });
     expect(VersionNumber.isWithin({ major: CORE.major, minor: 0 }, CORE)).toBe(true);
     expect(VersionNumber.isWithin({ major: CORE.major, minor: 1 }, CORE)).toBe(false);
-    expect(VersionNumber.selectLowerMinor({ major: CORE.major, minor: 4 }, CORE)).toEqual({ major: 1, minor: 0 });
+    expect(VersionNumber.selectLowerMinor({ major: CORE.major, minor: 4 }, CORE)).toEqual({ major: 2, minor: 0 });
   });
 });

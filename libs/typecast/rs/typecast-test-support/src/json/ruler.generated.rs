@@ -89,7 +89,8 @@ impl Decode<Binary> for Ruler {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let field_length: u32 = Decode::<Binary>::decode(reader)?;
         let field_marks: u32 = if reader.minor() >= 1 {
-            Decode::<Binary>::decode(reader)?
+            let field_marks: u32 = Decode::<Binary>::decode(reader)?;
+            field_marks
         } else {
             5
         };
@@ -326,14 +327,20 @@ impl Encode<Binary> for Unit {
                 ),
             );
         }
-        writer.write_u32(u32::from(*self));
+        if writer.minor() < 1 {} else {
+            writer.write_byte(u32::to_le_bytes(u32::from(*self))[0]);
+        }
         Ok(())
     }
 }
 
 impl Decode<Binary> for Unit {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
+        let value = if reader.minor() < 1 {
+            0u32
+        } else {
+            u32::from(reader.read_byte()?)
+        };
         Self::try_from(value)
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
                 value,

@@ -122,6 +122,8 @@ A frame contains a one-byte `FrameKind`, a varuint payload length, and its paylo
 
 Message bodies extend to the end of their payload and use the negotiated protocol minor. Exchange ids are varuints allocated by the message sender and scoped to its receiver. An exchange id remains allocated until its response settles. Exact frame payloads are declared in [`core/`](core/).
 
+Core 2.0 adds `MessageItems` and `ResponseItems`. Each carries one exchange id, a nonzero two-byte little-endian item count, then that many items in order. Each item starts with its byte length as a varuint. Reject a zero count, truncated item or trailing bytes as a malformed frame. Each item consumes one credit, just as in `MessageItem` or `ResponseItem`.
+
 Apply malformed or unknown input as follows:
 
 - Drop slices with unknown routes or aliases.
@@ -132,6 +134,8 @@ Apply malformed or unknown input as follows:
 ## Sending and limits
 
 `send` uses ordered delivery. A prompt send follows the same admission and ordering rules and requests an earlier flush when connected. Repeated requests may share a flush. An immediate prompt flush serves ordered output before selecting snapshots. An earlier flush cannot bypass driver backpressure or a prior fragment.
+
+The default ordered strategy uses the following batch and channel budgets. A custom [ordered strategy](README.md#custom-delivery-strategies) can change grouping, budgets and flush thresholds. The transport still enforces per-channel order, fragment continuity and capacity.
 
 - Group frames written during one task into batches by bundle and route while preserving per-channel order. Flush a batch at 64 KiB.
 - Give each channel a 64 KiB share divided by the channels waiting in its bundle. Always admit its first frame; complete it when it fits the larger of its share and 16 KiB.

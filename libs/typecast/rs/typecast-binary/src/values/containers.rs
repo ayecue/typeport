@@ -22,6 +22,21 @@ impl<T: Encode<Binary>> Encode<Binary> for Option<T> {
         }
     }
 
+    fn encode_append_items(items: &[Self], mut output: Append<'_>) -> Result<(), Error> {
+        if T::encode_append_option_items(items, output.reborrow(output.minor(), output.layout()))? {
+            return Ok(());
+        }
+
+        BinaryWriter::start_append(output.reborrow(output.minor(), output.layout()))
+            .write_presence_bits(items.len(), |index| items[index].is_some());
+
+        for value in items.iter().flatten() {
+            value.encode_append(output.reborrow(output.minor(), output.layout()))?;
+        }
+
+        Ok(())
+    }
+
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), Error> {
         match self {
             None => {
@@ -36,6 +51,20 @@ impl<T: Encode<Binary>> Encode<Binary> for Option<T> {
             }
         }
     }
+
+    fn encode_items(items: &[Self], writer: &mut BinaryWriter) -> Result<(), Error> {
+        if T::encode_option_items(items, writer)? {
+            return Ok(());
+        }
+
+        writer.write_presence_bits(items.len(), |index| items[index].is_some());
+
+        for value in items.iter().flatten() {
+            value.encode(writer)?;
+        }
+
+        Ok(())
+    }
 }
 
 impl<T: Decode<Binary>> Decode<Binary> for Option<T> {
@@ -45,6 +74,29 @@ impl<T: Decode<Binary>> Decode<Binary> for Option<T> {
         } else {
             Ok(None)
         }
+    }
+
+    fn decode_items(
+        reader: &mut BinaryReader<'_>,
+        length: usize,
+        capacity: usize,
+    ) -> Result<Vec<Self>, Error> {
+        if let Some(items) = T::decode_option_items(reader, length, capacity)? {
+            return Ok(items);
+        }
+
+        let bits = reader.read_presence_bits(length)?;
+        let mut items = Vec::with_capacity(length);
+
+        for index in 0..length {
+            if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                items.push(Some(T::decode(reader)?));
+            } else {
+                items.push(None);
+            }
+        }
+
+        Ok(items)
     }
 }
 
@@ -99,6 +151,7 @@ impl<K: Encode<Binary>, V: Encode<Binary>> Encode<Binary> for BTreeMap<K, V> {
         writer.write_length(self.len())?;
 
         let (key_layout, value_layout) = writer.string_layout.record_layouts();
+
         self.iter().try_for_each(|(key, value)| {
             writer.with_string_layout(key_layout, |writer| key.encode(writer))?;
 

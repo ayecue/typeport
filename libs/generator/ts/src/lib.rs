@@ -173,12 +173,13 @@ impl DefinitionGenerator for TsGenerator {
         let [older_specifier, newer_specifier] = [older, newer]
             .map(|module| options.create_specifier(&options.create_role_stem(module)));
         let source = migration.describe();
-        let module = Module::generate_migration(
+        let module = Module::generate_migration_with_mode(
             older.versions,
             newer.versions,
             &older_specifier,
             &newer_specifier,
             &source,
+            migration.manual,
         )
         .with_core(options.resolve_package(DUPLEX_CORE))
         .with_transport(options.resolve_package(DUPLEX_TRANSPORT))

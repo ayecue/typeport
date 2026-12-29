@@ -62,15 +62,9 @@ export enum BinaryReader {
   Entry = 0
 }
 export namespace BinaryReader {
-  export function write(writer: DuplexBinaryWriter, value: BinaryReader): void {
-    writer.writeU32(value);
-  }
+  export function write(writer: DuplexBinaryWriter, value: BinaryReader): void {}
   export function read(reader: DuplexBinaryReader): BinaryReader {
-    const value = reader.readU32();
-    if (value >= 1) {
-      throw new RangeError(`no member ${value} of \`BinaryReader\``);
-    }
-    return value;
+    return BinaryReader.Entry;
   }
   export const tags: ReadonlyArray<DuplexTag> = [];
   export const members: ReadonlyArray<DuplexMemberMetadata> = [{
@@ -83,15 +77,9 @@ export enum BinaryWriter {
   Entry = 0
 }
 export namespace BinaryWriter {
-  export function write(writer: DuplexBinaryWriter, value: BinaryWriter): void {
-    writer.writeU32(value);
-  }
+  export function write(writer: DuplexBinaryWriter, value: BinaryWriter): void {}
   export function read(reader: DuplexBinaryReader): BinaryWriter {
-    const value = reader.readU32();
-    if (value >= 1) {
-      throw new RangeError(`no member ${value} of \`BinaryWriter\``);
-    }
-    return value;
+    return BinaryWriter.Entry;
   }
   export const tags: ReadonlyArray<DuplexTag> = [];
   export const members: ReadonlyArray<DuplexMemberMetadata> = [{
@@ -104,15 +92,9 @@ export enum Pattern {
   Entry = 0
 }
 export namespace Pattern {
-  export function write(writer: DuplexBinaryWriter, value: Pattern): void {
-    writer.writeU32(value);
-  }
+  export function write(writer: DuplexBinaryWriter, value: Pattern): void {}
   export function read(reader: DuplexBinaryReader): Pattern {
-    const value = reader.readU32();
-    if (value >= 1) {
-      throw new RangeError(`no member ${value} of \`Pattern\``);
-    }
-    return value;
+    return Pattern.Entry;
   }
   export const tags: ReadonlyArray<DuplexTag> = [];
   export const members: ReadonlyArray<DuplexMemberMetadata> = [{
@@ -125,15 +107,9 @@ export enum FieldMetadata {
   Entry = 0
 }
 export namespace FieldMetadata {
-  export function write(writer: DuplexBinaryWriter, value: FieldMetadata): void {
-    writer.writeU32(value);
-  }
+  export function write(writer: DuplexBinaryWriter, value: FieldMetadata): void {}
   export function read(reader: DuplexBinaryReader): FieldMetadata {
-    const value = reader.readU32();
-    if (value >= 1) {
-      throw new RangeError(`no member ${value} of \`FieldMetadata\``);
-    }
-    return value;
+    return FieldMetadata.Entry;
   }
   export const tags: ReadonlyArray<DuplexTag> = [];
   export const members: ReadonlyArray<DuplexMemberMetadata> = [{
@@ -146,15 +122,9 @@ export enum MemberMetadata {
   Entry = 0
 }
 export namespace MemberMetadata {
-  export function write(writer: DuplexBinaryWriter, value: MemberMetadata): void {
-    writer.writeU32(value);
-  }
+  export function write(writer: DuplexBinaryWriter, value: MemberMetadata): void {}
   export function read(reader: DuplexBinaryReader): MemberMetadata {
-    const value = reader.readU32();
-    if (value >= 1) {
-      throw new RangeError(`no member ${value} of \`MemberMetadata\``);
-    }
-    return value;
+    return MemberMetadata.Entry;
   }
   export const tags: ReadonlyArray<DuplexTag> = [];
   export const members: ReadonlyArray<DuplexMemberMetadata> = [{
@@ -167,15 +137,9 @@ export enum EncodeError {
   Entry = 0
 }
 export namespace EncodeError {
-  export function write(writer: DuplexBinaryWriter, value: EncodeError): void {
-    writer.writeU32(value);
-  }
+  export function write(writer: DuplexBinaryWriter, value: EncodeError): void {}
   export function read(reader: DuplexBinaryReader): EncodeError {
-    const value = reader.readU32();
-    if (value >= 1) {
-      throw new RangeError(`no member ${value} of \`EncodeError\``);
-    }
-    return value;
+    return EncodeError.Entry;
   }
   export const tags: ReadonlyArray<DuplexTag> = [];
   export const members: ReadonlyArray<DuplexMemberMetadata> = [{
@@ -188,15 +152,9 @@ export enum EncodeFailure {
   Entry = 0
 }
 export namespace EncodeFailure {
-  export function write(writer: DuplexBinaryWriter, value: EncodeFailure): void {
-    writer.writeU32(value);
-  }
+  export function write(writer: DuplexBinaryWriter, value: EncodeFailure): void {}
   export function read(reader: DuplexBinaryReader): EncodeFailure {
-    const value = reader.readU32();
-    if (value >= 1) {
-      throw new RangeError(`no member ${value} of \`EncodeFailure\``);
-    }
-    return value;
+    return EncodeFailure.Entry;
   }
   export const tags: ReadonlyArray<DuplexTag> = [];
   export const members: ReadonlyArray<DuplexMemberMetadata> = [{
@@ -209,15 +167,9 @@ export enum StreamResponse {
   Entry = 0
 }
 export namespace StreamResponse {
-  export function write(writer: DuplexBinaryWriter, value: StreamResponse): void {
-    writer.writeU32(value);
-  }
+  export function write(writer: DuplexBinaryWriter, value: StreamResponse): void {}
   export function read(reader: DuplexBinaryReader): StreamResponse {
-    const value = reader.readU32();
-    if (value >= 1) {
-      throw new RangeError(`no member ${value} of \`StreamResponse\``);
-    }
-    return value;
+    return StreamResponse.Entry;
   }
   export const tags: ReadonlyArray<DuplexTag> = [];
   export const members: ReadonlyArray<DuplexMemberMetadata> = [{
@@ -237,14 +189,17 @@ export namespace ValueResponse {
         throw new DuplexEncodeError(DuplexEncodeFailure.Unavailable);
       }
     }
-    writer.writeU32(value);
+    const tag0 = value;
+    if (writer.minor < 1) {} else {
+      writer.writeU8(tag0);
+    }
   }
   export function read(reader: DuplexBinaryReader): ValueResponse {
-    const value = reader.readU32();
-    if (value >= 2) {
-      throw new RangeError(`no member ${value} of \`ValueResponse\``);
+    const ordinal = reader.minor < 1 ? 0 : reader.readU8();
+    if (ordinal >= 2) {
+      throw new RangeError(`no member ${ordinal} of \`ValueResponse\``);
     }
-    return value;
+    return ordinal;
   }
   export const tags: ReadonlyArray<DuplexTag> = [];
   export const members: ReadonlyArray<DuplexMemberMetadata> = [{
@@ -402,10 +357,10 @@ export const Capabilities = {
     minor: 1
   },
   core: {
-    major: 1,
+    major: 2,
     minor: 0
   },
-  versions: [{ fingerprint: 745710145 }, { fingerprint: 2891240492 }],
+  versions: [{ fingerprint: 802330953 }, { fingerprint: 2440539044 }],
   peers: [CapabilitiesPeer.Client, CapabilitiesPeer.Provider],
   messages: [[DuplexMessage], [Message, StreamExchange]],
   handshake: CapabilitiesHandshake,

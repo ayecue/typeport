@@ -215,10 +215,10 @@ internal sealed class HubRunner
     private static Exception? CombineFailures(Exception? first, Exception? second) =>
         first == null ? second
         : second == null ? first
-        : new AggregateException(ListFailures(first).Concat(ListFailures(second)));
+        : new AggregateException(GetFailures(first).Concat(GetFailures(second)));
 
     // Flattening a nested aggregate would move its failures behind later ones.
-    private static IEnumerable<Exception> ListFailures(Exception error) =>
+    private static IEnumerable<Exception> GetFailures(Exception error) =>
         error is AggregateException aggregate
             ? aggregate.Flatten().InnerExceptions
             : new[] { error };

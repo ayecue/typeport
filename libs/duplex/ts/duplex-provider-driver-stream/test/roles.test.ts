@@ -128,7 +128,7 @@ describe('Stream permissions and ownership', () => {
       const owner = ClientStreamDriver.adoptTcp(socket, { owned });
 
       owner.start();
-      socket.emit('data', Buffer.alloc(10, 0x80));
+      socket.emit('data', Buffer.alloc(10, 0xf0));
       expect(owner.transport.endReason).toBe(ErrorCode.ConnectionLoss);
       expect(socket.destroyed).toBe(owned);
       socket.destroy();

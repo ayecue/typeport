@@ -15,14 +15,21 @@ internal abstract class Inbound : ExchangeEntry, IInboundRequest
     private bool returned;
     private ChannelException? overrun;
 
-    protected Inbound(ExchangeStore store, MessageType type, uint id)
+    protected Inbound(
+        ExchangeStore store,
+        MessageType type,
+        uint id,
+        MessageType? remoteType = null
+    )
         : base(store, type)
     {
         Id = id;
+        RemoteType = remoteType ?? type;
         Cancellation = cancellation.Token;
         terminal = new ResponseTerminal(this);
     }
 
+    public MessageType RemoteType { get; }
     public CancellationToken Cancellation { get; }
     public bool IsResponding { get; private set; }
     public override bool CanWrite => IsResponding && !IsEnded && Store.IsWritable;
@@ -45,7 +52,7 @@ internal abstract class Inbound : ExchangeEntry, IInboundRequest
     {
         if (IsEnded || !Store.IsWritable)
             return;
-        if (Type.Since > Store.Session!.Protocol.Minor)
+        if (RemoteType.Since > Store.Session!.Protocol.Minor)
         {
             Reject(ErrorCode.UnsupportedVersion);
             return;
@@ -60,7 +67,23 @@ internal abstract class Inbound : ExchangeEntry, IInboundRequest
         var depth = CallbackScope.Depth;
         try
         {
-            message = reader.Read(Type, body);
+            if (Store.Session.Migration is { } migration)
+            {
+                var raw = reader.Read(Store.Session.OlderCodec!, RemoteType, body);
+                var intercepted = migration.InterceptInbound(RemoteType, raw);
+                if (intercepted.Kind != InterceptOutcomeKind.Pass)
+                {
+                    if (!CanWrite)
+                        return;
+                    ApplyIntercept(intercepted);
+                    return;
+                }
+                message = migration.ConvertInboundMessage(RemoteType, raw);
+            }
+            else
+            {
+                message = reader.Read(Type, body);
+            }
         }
         catch (Exception error) when (CallbackScope.Depth == depth)
         {
@@ -104,6 +127,32 @@ internal abstract class Inbound : ExchangeEntry, IInboundRequest
         Respond(result);
     }
 
+    private void ApplyIntercept(InterceptResult intercepted)
+    {
+        switch (intercepted.Kind)
+        {
+            case InterceptOutcomeKind.Handled:
+                Complete();
+                break;
+            case InterceptOutcomeKind.Reject:
+                Reject(intercepted.ErrorCode);
+                break;
+            case InterceptOutcomeKind.RespondEnd:
+                terminal.SendIntercepted(intercepted.Value, failure: false);
+                break;
+            case InterceptOutcomeKind.RespondFailure:
+                terminal.SendIntercepted(intercepted.Value, failure: true);
+                break;
+            case InterceptOutcomeKind.RespondStream:
+                terminal.SendInterceptedStream(
+                    intercepted.Start,
+                    intercepted.Items,
+                    intercepted.Value
+                );
+                break;
+        }
+    }
+
     // Its posts complete an accepted request, so they may still run while the hub stops.
     private async Task AwaitHandler(ValueTask<object?> dispatch)
     {
@@ -138,6 +187,15 @@ internal abstract class Inbound : ExchangeEntry, IInboundRequest
             streamEnd = true;
             if (IsResponding)
                 Window.Close();
+        }
+        else if (frame.Kind == FrameKind.MessageItems)
+        {
+            var maxItem = ReceiveWindow.MeasureMaxPackedItem(frame.Body!, frame.Count);
+            if (!Window.TryReceiveItems(frame.Count, maxItem))
+            {
+                RejectOverrun(dispatch);
+                return;
+            }
         }
         else if (!Window.TryReceive((uint)frame.Body!.UnreadLength))
         {

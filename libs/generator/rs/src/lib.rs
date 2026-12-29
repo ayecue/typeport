@@ -294,7 +294,12 @@ impl DefinitionGenerator for RsGenerator {
         });
         let imports = options.create_imports(&newer.imports)?;
         let tokens = Self::create_generator(newer, &imports, options)?
-            .generate_migration(older.versions, &older_path?, &newer_path?)
+            .generate_migration_with_mode(
+                older.versions,
+                &older_path?,
+                &newer_path?,
+                migration.manual,
+            )
             .map_err(GenerationError::from_generator_error)?;
 
         files.push(OutputFile::new(

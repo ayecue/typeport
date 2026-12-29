@@ -2,6 +2,7 @@ use duplex_client_driver_worker::ClientWorker;
 use duplex_core::{ErrorCode, Role};
 use duplex_provider_driver_worker::ProviderWorker;
 use duplex_relay::Relay;
+use duplex_transport::frame::CORE_MAJOR;
 use duplex_transport::{ClientProviderPair, Driver, Transport, TransportOptions};
 #[cfg(feature = "security")]
 use duplex_transport::{Security, SecurityRole};
@@ -51,7 +52,7 @@ extern "C" {
 }
 
 impl Port {
-    pub const PING: &[u8] = &[1, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0x88];
+    pub const PING: &[u8] = &[CORE_MAJOR, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0x88];
 
     pub fn create(replay: &str, data: &JsValue, failure: &str) -> Self {
         // wasm32-unknown-unknown has no stderr for the default panic hook.

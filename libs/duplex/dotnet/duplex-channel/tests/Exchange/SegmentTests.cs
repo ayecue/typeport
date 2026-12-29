@@ -85,7 +85,14 @@ public class SegmentTests
             {
                 byte[] payload =
                     code == ErrorCode.Invalid
-                        ? [0, (byte)code, 0, (byte)Requirement.Limit, .. new byte[padding]]
+                        ?
+                        [
+                            0,
+                            (byte)code,
+                            (byte)((byte)Requirement.Limit - 1),
+                            0,
+                            .. new byte[padding],
+                        ]
                         : [0, (byte)code, .. new byte[padding]];
                 TestFrames.WriteRawFrame(writer, frames, (uint)FrameKind.Failure, payload);
                 SegmentSetup.WriteResult(frames, 1);

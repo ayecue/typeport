@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using Typeport.Duplex.Internal.Frames;
 using Typeport.Typecast.Binary.Envelope;
 using Typeport.Typecast.Stream.Read;
 
@@ -12,7 +13,9 @@ internal sealed class Connection : IAsyncDisposable
     private readonly RecordStream batches = new(LengthEnvelope.Instance);
     private readonly Queue<byte[]> receivedQueue = new();
     private readonly byte[] buffer = new byte[64 * 1024];
-    private readonly ISecureSession? session = ClientNoise.CreateClient()?.CreateSession(1);
+    private readonly ISecureSession? session = ClientNoise
+        .CreateClient()
+        ?.CreateSession(BatchWriter.CoreMajor);
     private System.IO.Stream stream = System.IO.Stream.Null;
     private uint connection;
     private byte[] request = [];

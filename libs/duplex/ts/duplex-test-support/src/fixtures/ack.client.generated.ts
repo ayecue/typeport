@@ -41,10 +41,10 @@ export const Access = {
     minor: 0
   },
   core: {
-    major: 1,
+    major: 2,
     minor: 0
   },
-  versions: [{ fingerprint: 2662528079 }],
+  versions: [{ fingerprint: 3214988919 }],
   peers: [AccessPeer.Member, AccessPeer.Service],
   messages: [[], []],
   handshake: AccessHandshake,

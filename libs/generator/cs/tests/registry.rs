@@ -30,9 +30,8 @@ fn should_register_cs_and_reject_unsupported_codecs_migrations_and_unknown_optio
     assert_eq!(
         registry
             .generate(&migration_target)
-            .expect_err("migrations unsupported")
-            .to_string(),
-        "the `cs` generator has no migrations"
+            .expect("cs supports migrations"),
+        []
     );
 
     let mut options_target = Target::new("cs", Vec::new(), PathBuf::from("out"));
@@ -48,7 +47,7 @@ fn should_register_cs_and_reject_unsupported_codecs_migrations_and_unknown_optio
 
     assert_eq!(
         options_error,
-        "the options of the `cs` target: unknown field `namespace_extra`, expected one of `namespace`, `file`, `protocol_file`"
+        "the options of the `cs` target: unknown field `namespace_extra`, expected one of `namespace`, `file`, `older_file`, `migration_file`, `protocol_file`, `older_protocol_file`, `protocol_migration_file`"
     );
 }
 

@@ -76,8 +76,9 @@ fn should_split_binary_records_at_every_byte() {
 
     assert_eq!(Records::decode(record).unwrap(), (u64::MAX, &[42; 130][..]));
     assert_eq!(input, &[] as &[u8]);
-    assert!(Records::take(&mut bytes.as_slice(), 139).is_err());
-    assert!(Records::decode(&[0xff; 11]).is_err());
+    assert!(Records::take(&mut bytes.as_slice(), 138).is_err());
+    assert!(Records::decode(&[0xff; 8]).is_err());
+    assert!(Records::decode(&[0x80, 0x00]).is_err());
 }
 
 #[test]

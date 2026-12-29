@@ -29,8 +29,8 @@ const _: () = typedef_core::GENERATED_CODE_0_1;
 const _: () = typecast_core::GENERATED_CODE_1_0;
 const _: () = typecast_binary::GENERATED_CODE_1_0;
 const _: () = assert!(
-    CORE.major == 1,
-    "`Legacy` builds on the core 1.0, which this duplex-core doesn't support"
+    CORE.major == 2,
+    "`Legacy` builds on the core 2.0, which this duplex-core doesn't support"
 );
 
 #[derive(Debug, Clone, Copy)]
@@ -46,11 +46,11 @@ impl Protocol for Legacy {
     const VERSION: Version = Version { major: 1, minor: 1 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 3_169_421_583,
+            fingerprint: 3_196_109_607,
             status: VersionStatus::Unavailable,
         },
         VersionInfo {
-            fingerprint: 3_169_421_583,
+            fingerprint: 3_196_109_607,
             status: VersionStatus::Current,
         },
     ];

@@ -48,10 +48,10 @@ describe('BinaryReader', () => {
 
   it('should locate varuint ends and reject truncated or overflowing 32-bit varuints', () => {
     expect(BinaryReader.findVaruintEnd(Uint8Array.of(0x7f), 0)).toBe(1);
-    expect(BinaryReader.findVaruintEnd(Uint8Array.of(0xff, 0xff, 0xff, 0xff, 0x0f), 0)).toBe(5);
+    expect(BinaryReader.findVaruintEnd(Uint8Array.of(0xf7, 0xff, 0xff, 0xff, 0x1f), 0)).toBe(5);
     expect(BinaryReader.findVaruintEnd(Uint8Array.of(0x80), 0)).toBeUndefined();
-    expect(BinaryReader.findVaruintEnd(Uint8Array.of(0xff, 0xff, 0xff, 0xff, 0x10), 0)).toBeUndefined();
-    expect(BinaryReader.findVaruintEnd(Uint8Array.of(0x80, 0x80, 0x80, 0x80, 0x80), 0)).toBeUndefined();
+    expect(BinaryReader.findVaruintEnd(Uint8Array.of(0xf8, 0x00, 0x00, 0x00, 0x00, 0x00), 0)).toBeUndefined();
+    expect(BinaryReader.findVaruintEnd(Uint8Array.of(0xf0, 0x00, 0x00, 0x00), 0)).toBeUndefined();
     expect(BinaryReader.findVaruintEnd(new Uint8Array(0), 0)).toBeUndefined();
   });
 
@@ -119,12 +119,11 @@ describe('BinaryReader', () => {
 
     expect(() => new BinaryReader(Uint8Array.of(0b1000)).readFlags(0b0111)).toThrow('invalid flags');
     expect(() => new BinaryReader(Uint8Array.of(2)).readBool()).toThrow('invalid boolean');
-    expect(() => new BinaryReader(Uint8Array.of(0xff, 0xff, 0xff, 0xff, 0x10)).readVaruint()).toThrow(RangeError);
+    expect(() => new BinaryReader(Uint8Array.of(0xf0, 0x00, 0x00, 0x00, 0x20)).readVaruint()).toThrow(RangeError);
+    expect(() => new BinaryReader(Uint8Array.of(0x80, 0x00)).readVaruint()).toThrow(RangeError);
+    expect(() => new BinaryReader(Uint8Array.of(0x80, 0x00)).readVaruint64()).toThrow(RangeError);
     expect(() =>
-      new BinaryReader(Uint8Array.of(0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x02)).readVaruint64()
-    ).toThrow(RangeError);
-    expect(() =>
-      new BinaryReader(Uint8Array.of(0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01)).readVaruint64()
+      new BinaryReader(Uint8Array.of(0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00)).readVaruint64()
     ).toThrow(RangeError);
 
     // U16/I16/I32 overflow checks
@@ -168,9 +167,9 @@ describe('BinaryReader', () => {
 
     // Invalid UTF-8
     expect(() => new BinaryReader(Uint8Array.of(2, 0xff, 0xfe)).readString()).toThrow(TypeError);
-    // Odd-length UTF-16LE and lone surrogate UTF-16LE
-    expect(() => new BinaryReader(Uint8Array.of(3, 0x41, 0x00, 0x42)).readUtf16Le()).toThrow(TypeError);
-    expect(() => new BinaryReader(Uint8Array.of(2, 0x00, 0xd8)).readUtf16Le()).toThrow(TypeError);
+    // Truncated UTF-16LE and lone surrogate UTF-16LE
+    expect(() => new BinaryReader(Uint8Array.of(2, 0x41, 0x00, 0x42)).readUtf16Le()).toThrow(RangeError);
+    expect(() => new BinaryReader(Uint8Array.of(1, 0x00, 0xd8)).readUtf16Le()).toThrow(TypeError);
   });
 
   it('should decode UTF-8 and UTF-16LE cleanly when global Buffer is unavailable (browser fallback)', async () => {
@@ -196,6 +195,6 @@ describe('BinaryReader', () => {
     expect(reader.readUtf16Le()).toBe(unicode);
     reader.verifyEnd();
 
-    expect(() => new BrowserReader(Uint8Array.of(2, 0x00, 0xd8)).readUtf16Le()).toThrow(TypeError);
+    expect(() => new BrowserReader(Uint8Array.of(1, 0x00, 0xd8)).readUtf16Le()).toThrow(TypeError);
   });
 });

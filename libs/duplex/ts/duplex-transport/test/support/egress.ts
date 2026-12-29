@@ -1,5 +1,5 @@
 import { FrameReader, type RawFrame } from '../../src/frame/reader.js';
-import { Egress } from '../../src/output/batch/egress.js';
+import { Egress } from '../../src/output/ordered/egress.js';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { Bundle } from '../../src/index.js';
 import { Role } from '@typeport/duplex-core';
@@ -82,4 +82,15 @@ export function collectPayloads(sentBatches: readonly Uint8Array[], channel?: nu
   }
 
   return payloads;
+}
+
+export function readPackedSingleBytes(count: number, body: { readLength(): number; readByte(): number }): number[] {
+  const values: number[] = [];
+
+  for (let i = 0; i < count; i++) {
+    if (body.readLength() !== 1) throw new Error('expected single-byte packed item');
+    values.push(body.readByte());
+  }
+
+  return values;
 }

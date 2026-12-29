@@ -58,14 +58,14 @@ public sealed class HandshakeInput
         return new DeferredInput(policy, Message.Control, generation);
     }
 
-    public DecisionAttempt Claim(Action cancel)
+    public DecisionAttempt Claim(Action cancel, ISessionMigration? migration = null)
     {
         if (
             !IsCurrent()
             || consumed
             || Message.Kind != FrameKind.Open
             || !policy.IsIdle
-            || !policy.CanNegotiate(Message)
+            || !policy.CanNegotiate(Message, migration?.OlderBinding.Definition ?? policy.Protocol)
         )
             throw new InvalidOperationException("No unclaimed Open");
         consumed = true;
@@ -89,7 +89,10 @@ public sealed class HandshakeInput
             || Message.Kind != FrameKind.Open
             || reply.Kind != FrameKind.Ack
             || reply.Id != Message.Id
-            || !policy.CanNegotiate(Message)
+            || !policy.CanNegotiate(
+                Message,
+                reply.Migration?.OlderBinding.Definition ?? policy.Protocol
+            )
             || policy.Lifecycle.GetSession()?.Identity != reply.Identity
         )
             return ControlResult.Stale;

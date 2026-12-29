@@ -271,7 +271,7 @@ impl<'a> StandaloneBinaryCodec<'a> {
     }
 
     pub(super) fn generate_bindings(fields: &FieldsPlan<'_>) -> TokenStream2 {
-        RustDeclarationBuilder::generate_bindings(fields.fields().map(|field| field.field))
+        RustDeclarationBuilder::generate_bindings(fields.direct_fields.iter().copied())
     }
 
     pub(super) fn generate_version_guard(&self, minor: u16) -> Option<TokenStream2> {

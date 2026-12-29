@@ -65,6 +65,14 @@ pub trait VersionedDefinition: HistoryDefinition + Sized {
 
     fn compute_fingerprint(&self, additions: &Self::AdditionTable) -> u32;
 
+    fn compute_fingerprint_at_revision(
+        &self,
+        additions: &Self::AdditionTable,
+        _encoding_revision: u32,
+    ) -> u32 {
+        self.compute_fingerprint(additions)
+    }
+
     fn name_fingerprint(&self) -> u32;
 
     fn apply_model(&mut self, _model: &Self, _version: Version) {}
@@ -460,7 +468,8 @@ impl<D: VersionedDefinition> VersionHistory<D> {
                 });
             }
 
-            let fingerprint = definition.compute_fingerprint(&additions);
+            let fingerprint =
+                definition.compute_fingerprint_at_revision(&additions, encoding_revision);
             let name_fingerprint = definition.name_fingerprint();
 
             ordered_versions.push(DefinitionVersion {
@@ -534,12 +543,14 @@ impl<D: VersionedDefinition> VersionHistory<D> {
                     ),
                 })?,
             };
-            let fingerprint = definition.compute_fingerprint(&additions);
+            let encoding_revision = crate::CURRENT_ENCODING_REVISION;
+            let fingerprint =
+                definition.compute_fingerprint_at_revision(&additions, encoding_revision);
             let name_fingerprint = definition.name_fingerprint();
 
             ordered_versions.push(DefinitionVersion {
                 version,
-                encoding_revision: 0,
+                encoding_revision,
                 definition,
                 additions,
                 fingerprint,
@@ -636,6 +647,14 @@ impl VersionedDefinition for crate::model::Schema {
 
     fn compute_fingerprint(&self, additions: &AdditionTable) -> u32 {
         TypeFingerprint::hash_schema(self, additions)
+    }
+
+    fn compute_fingerprint_at_revision(
+        &self,
+        additions: &AdditionTable,
+        encoding_revision: u32,
+    ) -> u32 {
+        TypeFingerprint::hash_schema_at_revision(self, additions, encoding_revision)
     }
 
     fn name_fingerprint(&self) -> u32 {

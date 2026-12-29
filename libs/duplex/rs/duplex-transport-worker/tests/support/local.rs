@@ -8,6 +8,7 @@ use duplex_test_support::fixtures::Adder;
 use duplex_test_support::fixtures::calculator_client::User;
 use duplex_test_support::fixtures::calculator_provider::{Calculator, CalculatorRouter};
 use duplex_test_support::{ManualScheduler, Memory, MemoryQueue};
+use duplex_transport::frame::CORE_MAJOR;
 use duplex_transport::{Driver, PreparedTransport, Transport, TransportOptions};
 use duplex_transport_worker::{MemoryDriver, MemoryPair};
 
@@ -21,7 +22,7 @@ pub struct LocalPair;
 
 impl LocalPair {
     pub const CHANNEL: u32 = 1;
-    pub const PING: &[u8] = &[1, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0x88];
+    pub const PING: &[u8] = &[CORE_MAJOR, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0x88];
 
     pub fn create_scheduler() -> (ManualScheduler, MemoryQueue) {
         let (host, _remote, queue) = Memory::create_transports();

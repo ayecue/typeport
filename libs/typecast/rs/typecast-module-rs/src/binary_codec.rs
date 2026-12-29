@@ -50,7 +50,7 @@ impl<'a> RustBinaryCodecModule<'a> {
         let layout = BinaryLayout::at_revision(
             self.schema,
             self.additions,
-            self.encoding_revision.unwrap_or_default(),
+            self.encoding_revision.unwrap_or(BinaryLayout::REVISION),
         )?;
         let mut types = BinaryTypeMapper::new(&Binary, &layout, Some(self.type_module), &runtime)
             .with_codec_structs();

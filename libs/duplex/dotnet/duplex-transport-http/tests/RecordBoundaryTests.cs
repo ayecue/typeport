@@ -18,7 +18,7 @@ public sealed class RecordBoundaryTests
     [InlineData(268435455UL, 4)]
     [InlineData(268435456UL, 5)]
     [InlineData(9223372036854775807UL, 9)]
-    [InlineData(ulong.MaxValue, 10)]
+    [InlineData(ulong.MaxValue, 9)]
     public void should_measure_varuint_prefix_length_at_bit_boundaries(ulong value, int size)
     {
         Assert.Equal(size, Records.Measure(value));
@@ -39,7 +39,7 @@ public sealed class RecordBoundaryTests
     [InlineData(3, 128UL, 0)]
     [InlineData(4, 128UL, 1)]
     [InlineData(int.MaxValue, null, Records.MaxLength)]
-    [InlineData(int.MaxValue, ulong.MaxValue, Records.MaxLength - 10)]
+    [InlineData(int.MaxValue, ulong.MaxValue, Records.MaxLength - 9)]
     public void should_compute_capacity_at_sequence_and_clamp_boundaries(
         int available,
         ulong? sequence,
@@ -79,7 +79,7 @@ public sealed class RecordBoundaryTests
         var payload = segment.ToArray();
 
         Assert.Equal(batch.Length + 2, payload.Length);
-        Assert.Equal(new byte[] { 0xac, 0x02 }, payload[..2]);
+        Assert.Equal(new byte[] { 0xac, 0x04 }, payload[..2]);
         Assert.Equal(batch, payload[2..]);
     }
 
@@ -130,7 +130,7 @@ public sealed class RecordBoundaryTests
     [Fact]
     public void should_wrap_unterminated_length_header_in_stream_exception_inner()
     {
-        byte[] header = [0x80, 0x80, 0x80, 0x80];
+        byte[] header = [0xf0, 0x00, 0x00, 0x00, 0x02];
 
         var error = Assert.Throws<InvalidDataException>(() =>
             Records.ReadBatch(header, 0, header.Length)

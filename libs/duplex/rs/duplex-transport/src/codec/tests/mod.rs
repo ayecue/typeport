@@ -62,7 +62,7 @@ fn should_encode_and_decode_controls_matching_captured_fixtures() {
     assert_eq!(
         open_bytes,
         [
-            0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x49, 0x86, 0xff, 0x31
+            0x00, 0x00, 0x00, 0x00, 0x49, 0x86, 0xff, 0x31, 0x01, 0x00, 0x01, 0x00
         ]
     );
     assert_eq!(
@@ -103,10 +103,7 @@ fn should_encode_and_decode_controls_matching_captured_fixtures() {
     let close = WireFixture::create_close();
     let close_bytes = WireFixture::encode_close(close);
 
-    assert_eq!(
-        close_bytes,
-        [u8::try_from(u32::from(ErrorCode::ClosedChannel)).unwrap()]
-    );
+    assert_eq!(close_bytes, [0]);
     assert_eq!(
         WireFixture::decode_with(&close_bytes, CloseCodec::decode),
         Ok(close)
@@ -130,9 +127,9 @@ fn should_reject_unknown_enum_codes_for_wire_enums() {
         }))
     );
     assert_eq!(
-        WireFixture::decode_with(&[0], ErrorCodeCodec::decode),
+        WireFixture::decode_with(&[16], ErrorCodeCodec::decode),
         Err(Error::Decode(DecodeFailure::UnknownMember {
-            value: 0,
+            value: 16,
             name: "ErrorCode",
         }))
     );
@@ -150,7 +147,7 @@ fn should_encode_and_decode_bounded_violations() {
     let violation = WireFixture::create_violation(vec![0, 2, 1], Requirement::MaxLength);
     let bytes = WireFixture::encode_violation(&violation);
 
-    assert_eq!(bytes, [3, 0, 2, 1, 2]);
+    assert_eq!(bytes, [1, 3, 0, 2, 1]);
     assert_eq!(
         WireFixture::decode_with(&bytes, ViolationCodec::decode),
         Ok(violation.clone())

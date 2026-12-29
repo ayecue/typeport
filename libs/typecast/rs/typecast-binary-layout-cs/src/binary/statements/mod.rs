@@ -5,10 +5,15 @@ mod range;
 use std::cell::Cell;
 
 pub use property::Property;
-use typecast_binary_layout::{BinaryLayout, Bit, BlockPlan, FieldPlan, FieldValue, FieldsPlan};
+use typecast_binary_layout::{
+    BinaryLayout, Bit, BlockPlan, FieldPlan, FieldValue, FieldsPlan, FlagWidth, IntEncoding,
+    LengthEncoding, ListEncoding, Presence,
+};
 use typecast_cs::CsRequirementBuilder;
 use typedef_cs::{CsCode, CsLiteral, CsNumber, CsOwner, CsText, CsType, PropertyForm};
-use typedef_schema::{FillSource, ImportMinorTable, StringEncoding, TypeRef, TypeShape};
+use typedef_schema::{
+    FillSource, ImportMinorTable, NumberKind, StringEncoding, TypeRef, TypeShape,
+};
 
 use crate::BinaryLayoutCodec;
 
@@ -21,6 +26,7 @@ pub struct BinaryStatementBuilder<'p, 'd> {
     requirements: CsRequirementBuilder<'p>,
     import_minors: ImportMinorTable<'d>,
     locals: Cell<usize>,
+    specialize_requirements: Cell<bool>,
 }
 
 impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
@@ -40,6 +46,45 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
             requirements: CsRequirementBuilder::new(layout.requirements()),
             import_minors: ImportMinorTable::new(layout.schema(), layout.additions()),
             locals: Cell::new(0),
+            specialize_requirements: Cell::new(true),
+        }
+    }
+
+    pub fn write_unspecialized_value(&self, code: &mut CsCode, shape: &TypeShape<'d>, value: &str) {
+        let prev = self.specialize_requirements.replace(false);
+
+        self.write_value(code, shape, value);
+        self.specialize_requirements.set(prev);
+    }
+
+    pub fn read_unspecialized_value(&self, code: &mut CsCode, shape: &TypeShape<'d>, target: &str) {
+        let prev = self.specialize_requirements.replace(false);
+
+        self.read_value(code, shape, target);
+        self.specialize_requirements.set(prev);
+    }
+
+    fn resolve_int(&self, kind: NumberKind, bounds: &typedef_schema::Range) -> IntEncoding {
+        if self.specialize_requirements.get() {
+            IntEncoding::resolve(kind, bounds)
+        } else {
+            IntEncoding::resolve(kind, &typedef_schema::Range::default())
+        }
+    }
+
+    fn resolve_length(&self, length: typedef_schema::Length) -> LengthEncoding {
+        if self.specialize_requirements.get() {
+            LengthEncoding::resolve(length)
+        } else {
+            LengthEncoding::Varuint
+        }
+    }
+
+    fn resolve_utf16_le_length(&self, length: typedef_schema::Length) -> LengthEncoding {
+        if self.specialize_requirements.get() {
+            LengthEncoding::resolve_utf16_le(length)
+        } else {
+            LengthEncoding::Varuint
         }
     }
 
@@ -104,11 +149,11 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
         code.write_line(format!("{object}.Minor = {importer_minor};"));
     }
 
-    fn write_in_field(
+    fn write_in_path(
         &self,
         code: &mut CsCode,
         side: &str,
-        position: usize,
+        path: &[usize],
         shape: &TypeShape<'_>,
         body: impl FnOnce(&mut CsCode),
     ) {
@@ -118,9 +163,14 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
             return;
         }
 
-        code.write_line(format!("{side}.Enter({position});"));
+        for &position in path {
+            code.write_line(format!("{side}.Enter({position});"));
+        }
+
         body(code);
-        code.write_line(format!("{side}.Exit();"));
+        for _ in path {
+            code.write_line(format!("{side}.Exit();"));
+        }
     }
 
     fn requires_entries(&self, key: &TypeShape<'_>, value: &TypeShape<'_>) -> bool {
@@ -169,15 +219,57 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
     }
 
     fn write_block(&self, code: &mut CsCode, block: &BlockPlan<'_>, owner: &CsOwner, source: &str) {
+        let errors = self.codec.error_path();
+        let mut packed_locals: Vec<(usize, String)> = Vec::new();
+
+        for (idx, field) in block.fields.iter().enumerate() {
+            if let FieldValue::PackedInt {
+                kind, min, span, ..
+            } = field.value
+            {
+                let property = Property::new(self.layout.schema(), field, owner);
+                let access = format!("{source}.{}", property.cs.name);
+                let local = self.create_local("packed");
+
+                code.write_line(format!("int {local} = 0;"));
+                self.write_in_path(code, WRITER, &field.validation_path(), &field.ty, |code| {
+                    let val = match CsRequirementBuilder::resolve_bounds(kind, &field.ty) {
+                        Some(bounds) => Self::generate_range_check(WRITER, kind, &access, &bounds),
+                        None => access.clone(),
+                    };
+                    let diff = Self::format_offset_diff(kind, &val, min);
+
+                    code.write_line(format!("var {local}Diff = {diff};"));
+                    code.write_block(
+                        format!("if ({local}Diff < 0 || {local}Diff > {span})"),
+                        |code| {
+                            code.write_line(format!(
+                                "throw new global::{errors}.EncodeException(global::{errors}.EncodeFailure.OutOfRange);"
+                            ));
+                        },
+                    );
+                    code.write_line(format!("{local} = (int){local}Diff;"));
+                });
+                packed_locals.push((idx, local));
+            }
+        }
+
         for unit in 0..block.flags.len() {
             let terms: Vec<String> = block
                 .fields
                 .iter()
-                .flat_map(|field| {
+                .enumerate()
+                .flat_map(|(idx, field)| {
+                    let packed = packed_locals
+                        .iter()
+                        .find(|(i, _)| *i == idx)
+                        .map(|(_, l)| l.as_str());
+
                     Self::create_flag_terms(
                         &Property::new(self.layout.schema(), field, owner),
                         source,
                         unit,
+                        packed,
                     )
                 })
                 .collect();
@@ -187,13 +279,75 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
             code.write_line(self.codec.format_flags_write(flags.as_deref()));
         }
 
-        for field in &block.fields {
-            self.write_field(code, field, owner, source);
+        if block.fixed_bytes > 0 && self.codec.flag_width() == FlagWidth::BYTE {
+            code.write_line(format!("{WRITER}.Reserve({});", block.fixed_bytes));
+        }
+
+        for fixed in &block.fixed_fields {
+            self.write_field(code, &block.fields[fixed.index], owner, source);
+        }
+
+        for &index in &block.tail_fields {
+            self.write_field(code, &block.fields[index], owner, source);
         }
     }
 
-    fn create_flag_terms(property: &Property<'_, '_>, source: &str, unit: usize) -> Vec<String> {
+    fn format_offset_diff(kind: NumberKind, value_expr: &str, min: i128) -> String {
+        if kind == NumberKind::U64 {
+            let min_u = u64::try_from(min).expect("u64 min >= 0");
+
+            if min_u == 0 {
+                format!("(decimal)({value_expr})")
+            } else {
+                format!("((decimal)({value_expr}) - {min_u}m)")
+            }
+        } else if min == 0 {
+            format!("(long)({value_expr})")
+        } else {
+            format!("((long)({value_expr}) - {min}L)")
+        }
+    }
+
+    fn create_flag_terms(
+        property: &Property<'_, '_>,
+        source: &str,
+        unit: usize,
+        packed_local: Option<&str>,
+    ) -> Vec<String> {
         let access = format!("{source}.{}", property.cs.name);
+
+        if let Presence::OptionalNullableBool(bits) = property.plan.presence {
+            if bits.unit != unit {
+                return Vec::new();
+            }
+
+            let code_expr = format!(
+                "(!{access}.HasValue ? 0 : {access}.Value == null ? 1 : ({access}.Value.Value ? 3 : 2))"
+            );
+            let shifted = if bits.shift == 0 {
+                code_expr
+            } else {
+                format!("({code_expr} << {})", bits.shift)
+            };
+
+            return vec![shifted];
+        }
+
+        if let FieldValue::PackedInt { bits, .. } = property.plan.value {
+            if bits.unit != unit {
+                return Vec::new();
+            }
+
+            let local = packed_local.expect("packed local created above");
+            let shifted = if bits.shift == 0 {
+                local.to_owned()
+            } else {
+                format!("({local} << {})", bits.shift)
+            };
+
+            return vec![shifted];
+        }
+
         let present = || match property.cs.form() {
             PropertyForm::OptionalNullable => format!("{access}.HasValue"),
             _ => format!("{access} != null"),
@@ -218,8 +372,8 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
         };
 
         [
-            presence.present.map(|bit| (bit, present())),
-            presence.non_null.map(|bit| (bit, non_null())),
+            presence.present_bit().map(|bit| (bit, present())),
+            presence.non_null_bit().map(|bit| (bit, non_null())),
             value_flag.map(|bit| (bit, flag())),
         ]
         .into_iter()
@@ -231,9 +385,11 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
 
     fn write_field(&self, code: &mut CsCode, field: &FieldPlan<'_>, owner: &CsOwner, source: &str) {
         let ty = match &field.value {
-            FieldValue::Flag(_) => return,
+            FieldValue::Flag(_)
+            | FieldValue::PackedOptionalNullableBool
+            | FieldValue::PackedInt { .. } => return,
             FieldValue::Flatten { fields, .. } => {
-                self.write_in_field(code, WRITER, field.position, &field.ty, |code| {
+                self.write_in_path(code, WRITER, &field.validation_path(), &field.ty, |code| {
                     self.write_fields(code, fields, owner, source);
                 });
 
@@ -264,7 +420,7 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
             ),
         };
 
-        self.write_in_field(code, WRITER, field.position, &field.ty, |code| {
+        self.write_in_path(code, WRITER, &field.validation_path(), &field.ty, |code| {
             self.write_at_import_minor(code, WRITER, &field.field.ty, |code| match condition {
                 None => self.write_value(code, ty, &value),
                 Some(condition) => code.write_block(format!("if ({condition})"), |code| {
@@ -274,36 +430,218 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
         });
     }
 
+    fn write_number_value(
+        &self,
+        code: &mut CsCode,
+        kind: NumberKind,
+        bounds: &typedef_schema::Range,
+        shape: &TypeShape<'_>,
+        value: &str,
+    ) {
+        let errors = self.codec.error_path();
+        let checked = match CsRequirementBuilder::resolve_bounds(kind, shape) {
+            Some(bounds) => Self::generate_range_check(WRITER, kind, value, &bounds),
+            None => value.to_owned(),
+        };
+        let encoding = self.resolve_int(kind, bounds);
+
+        match encoding {
+            IntEncoding::Constant(expected) => {
+                let cmp = if kind == NumberKind::U64 {
+                    format!("({checked}) != {}ul", u64::try_from(expected).expect("u64"))
+                } else {
+                    format!("(long)({checked}) != {expected}L")
+                };
+
+                code.write_block(format!("if ({cmp})"), |code| {
+                    code.write_line(format!(
+                        "throw new global::{errors}.EncodeException(global::{errors}.EncodeFailure.OutOfRange);"
+                    ));
+                });
+            }
+            IntEncoding::FixedU8 { min } if !(kind == NumberKind::U8 && min == 0) => {
+                let diff = self.create_local("diff");
+
+                code.write_line(format!(
+                    "var {diff} = {};",
+                    Self::format_offset_diff(kind, &checked, min)
+                ));
+                code.write_block(format!("if ({diff} < 0 || {diff} > 255)"), |code| {
+                    code.write_line(format!(
+                        "throw new global::{errors}.EncodeException(global::{errors}.EncodeFailure.OutOfRange);"
+                    ));
+                });
+                code.write_line(format!("{WRITER}.WriteU8((byte){diff});"));
+            }
+            IntEncoding::FixedU16 { min } => {
+                let diff = self.create_local("diff");
+
+                code.write_line(format!(
+                    "var {diff} = {};",
+                    Self::format_offset_diff(kind, &checked, min)
+                ));
+                code.write_block(format!("if ({diff} < 0 || {diff} > 65535)"), |code| {
+                    code.write_line(format!(
+                        "throw new global::{errors}.EncodeException(global::{errors}.EncodeFailure.OutOfRange);"
+                    ));
+                });
+                code.write_line(format!("{WRITER}.WriteFixed16((ushort){diff});"));
+            }
+            IntEncoding::UnsignedVarint { min }
+                if !(matches!(kind, NumberKind::U16 | NumberKind::U32 | NumberKind::U64)
+                    && min == 0) =>
+            {
+                let diff = self.create_local("diff");
+
+                if kind == NumberKind::U64 {
+                    let min_u = u64::try_from(min).expect("u64 min >= 0");
+                    let val_local = self.create_local("val");
+
+                    code.write_line(format!("var {val_local} = {checked};"));
+                    code.write_block(format!("if ({val_local} < {min_u}ul)"), |code| {
+                        code.write_line(format!(
+                            "throw new global::{errors}.EncodeException(global::{errors}.EncodeFailure.OutOfRange);"
+                        ));
+                    });
+                    code.write_line(format!("{WRITER}.WriteVaruint({val_local} - {min_u}ul);"));
+                } else {
+                    let val_local = self.create_local("val");
+
+                    code.write_line(format!("var {val_local} = (long)({checked});"));
+                    code.write_block(format!("if ({val_local} < {min}L)"), |code| {
+                        code.write_line(format!(
+                            "throw new global::{errors}.EncodeException(global::{errors}.EncodeFailure.OutOfRange);"
+                        ));
+                    });
+                    code.write_line(format!(
+                        "var {diff} = unchecked((ulong)({val_local} - {min}L));"
+                    ));
+                    code.write_line(format!("{WRITER}.WriteVaruint({diff});"));
+                }
+            }
+            IntEncoding::NegatedVarint { max } => {
+                let val_local = self.create_local("val");
+
+                code.write_line(format!("var {val_local} = (long)({checked});"));
+                code.write_block(format!("if ({val_local} > {max}L)"), |code| {
+                    code.write_line(format!(
+                        "throw new global::{errors}.EncodeException(global::{errors}.EncodeFailure.OutOfRange);"
+                    ));
+                });
+                code.write_line(format!(
+                    "{WRITER}.WriteVaruint(unchecked((ulong)({max}L - {val_local})));"
+                ));
+            }
+            _ => {
+                code.write_line(format!(
+                    "{WRITER}.Write{}({checked});",
+                    kind.to_method_suffix()
+                ));
+            }
+        }
+    }
+
     pub fn write_value(&self, code: &mut CsCode, shape: &TypeShape<'_>, value: &str) {
         match shape {
             TypeShape::Bool => code.write_line(format!("{WRITER}.WriteBool({value});")),
             TypeShape::Char => code.write_line(format!("{WRITER}.WriteChar({value});")),
-            TypeShape::String(encoding, requirements) => {
-                let suffix = Self::string_method_suffix(*encoding);
+            TypeShape::String(StringEncoding::Utf8, requirements) => {
+                let len_enc = self.resolve_length(requirements.length);
+
+                if matches!(len_enc, LengthEncoding::Varuint) {
+                    if requirements.is_any() {
+                        code.write_line(format!("{WRITER}.WriteString({value});"));
+                    } else {
+                        let arguments = self.requirements.create_string_arguments(requirements);
+
+                        code.write_line(format!(
+                            "{WRITER}.WriteValidatedString({value}, {arguments});"
+                        ));
+                    }
+
+                    return;
+                }
+
+                let text = self.create_local("text");
+                let size = self.create_local("size");
+
+                code.write_line(format!("var {text} = {value};"));
+                code.write_line(format!(
+                    "var {size} = global::Typeport.Typecast.Binary.Write.BinaryWriter.Utf8.GetByteCount({text});"
+                ));
+                self.write_length_encoded(code, len_enc, &size, requirements.length);
+
                 if requirements.is_any() {
-                    code.write_line(format!("{WRITER}.Write{suffix}({value});"));
+                    code.write_line(format!("{WRITER}.WriteStringBody({text}, {size});"));
                 } else {
                     let arguments = self.requirements.create_string_arguments(requirements);
+
                     code.write_line(format!(
-                        "{WRITER}.WriteValidated{suffix}({value}, {arguments});"
+                        "{WRITER}.WriteValidatedStringBody({text}, {size}, {arguments});"
                     ));
                 }
             }
-            TypeShape::Bytes(length) if !length.is_any() => code.write_line(format!(
-                "{WRITER}.WriteValidatedBytes({value}, {});",
-                CsRequirementBuilder::create_length_arguments(*length)
-            )),
-            TypeShape::Bytes(_) => code.write_line(format!("{WRITER}.WriteBytes({value});")),
-            TypeShape::Number(kind, _) => {
-                let value = match CsRequirementBuilder::resolve_bounds(*kind, shape) {
-                    Some(bounds) => Self::generate_range_check(WRITER, *kind, value, &bounds),
-                    None => value.to_owned(),
-                };
+            TypeShape::String(StringEncoding::Utf16Le, requirements) => {
+                let len_enc = self.resolve_utf16_le_length(requirements.length);
 
-                code.write_line(format!(
-                    "{WRITER}.Write{}({value});",
-                    kind.to_method_suffix()
-                ));
+                if matches!(len_enc, LengthEncoding::Varuint) {
+                    if requirements.is_any() {
+                        code.write_line(format!("{WRITER}.WriteUtf16Le({value});"));
+                    } else {
+                        let arguments = self.requirements.create_string_arguments(requirements);
+
+                        code.write_line(format!(
+                            "{WRITER}.WriteValidatedUtf16Le({value}, {arguments});"
+                        ));
+                    }
+
+                    return;
+                }
+
+                let text = self.create_local("text");
+
+                code.write_line(format!("var {text} = {value};"));
+                self.write_length_encoded(
+                    code,
+                    len_enc,
+                    &format!("{text}.Length"),
+                    typedef_schema::Length::ANY,
+                );
+
+                if requirements.is_any() {
+                    code.write_line(format!("{WRITER}.WriteUtf16LeBody({text});"));
+                } else {
+                    let arguments = self.requirements.create_string_arguments(requirements);
+
+                    code.write_line(format!(
+                        "{WRITER}.WriteValidatedUtf16LeBody({text}, {arguments});"
+                    ));
+                }
+            }
+            TypeShape::Bytes(length) => {
+                let len_enc = self.resolve_length(*length);
+
+                if matches!(len_enc, LengthEncoding::Varuint) {
+                    if length.is_any() {
+                        code.write_line(format!("{WRITER}.WriteBytes({value});"));
+                    } else {
+                        code.write_line(format!(
+                            "{WRITER}.WriteValidatedBytes({value}, {});",
+                            CsRequirementBuilder::create_length_arguments(*length)
+                        ));
+                    }
+
+                    return;
+                }
+
+                let bytes = self.create_local("bytes");
+
+                code.write_line(format!("var {bytes} = {value};"));
+                self.write_length_encoded(code, len_enc, &format!("{bytes}.Length"), *length);
+                code.write_line(format!("{WRITER}.WriteRaw({bytes});"));
+            }
+            TypeShape::Number(kind, bounds) => {
+                self.write_number_value(code, *kind, bounds, shape, value);
             }
             TypeShape::Enumeration(name) | TypeShape::Struct(name) | TypeShape::Union(name) => {
                 code.write_line(format!(
@@ -332,19 +670,67 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
             }
             TypeShape::List(item, length) => {
                 let items = self.create_local("items");
-                let local = self.create_local("item");
 
                 code.write_line(format!("var {items} = {value};"));
-                code.write_line(Self::write_length(&format!("{items}.Count"), *length));
-                Self::write_item_loop(
+                self.write_length_encoded(
                     code,
-                    WRITER,
-                    self.layout.requirements().requires(item),
-                    format!("foreach (var {local} in {items})"),
-                    |code| {
-                        self.write_value(code, item, &local);
-                    },
+                    self.resolve_length(*length),
+                    &format!("{items}.Count"),
+                    *length,
                 );
+
+                match ListEncoding::resolve(item) {
+                    ListEncoding::PackedBool => {
+                        code.write_line(format!("{WRITER}.WriteBoolList({items});"));
+                    }
+                    ListEncoding::PackedNullableBool => {
+                        code.write_line(format!("{WRITER}.WriteNullableBoolList({items});"));
+                    }
+                    ListEncoding::PresenceBitset => {
+                        let TypeShape::Nullable(inner) = item.as_ref() else {
+                            unreachable!("PresenceBitset is always Nullable");
+                        };
+                        let local = self.create_local("item");
+
+                        code.write_line(format!("{WRITER}.WritePresenceBits({items});"));
+                        Self::write_item_loop(
+                            code,
+                            WRITER,
+                            self.layout.requirements().requires(item),
+                            format!("foreach (var {local} in {items})"),
+                            |code| {
+                                code.write_block(format!("if ({local} != null)"), |code| {
+                                    let present = if inner.is_value_type() {
+                                        format!("{local}.Value")
+                                    } else {
+                                        local.clone()
+                                    };
+
+                                    self.write_value(code, inner, &present);
+                                });
+                            },
+                        );
+                    }
+                    ListEncoding::Items => {
+                        if !self.layout.requirements().requires(item)
+                            && let Some(bulk) = Self::bulk_list_write_method(item)
+                        {
+                            code.write_line(format!("{WRITER}.{bulk}({items});"));
+                        } else {
+                            let local = self.create_local("item");
+
+                            Self::write_item_loop(
+                                code,
+                                WRITER,
+                                self.layout.requirements().requires(item),
+                                format!("foreach (var {local} in {items})"),
+                                |code| {
+                                    self.write_value(code, item, &local);
+                                },
+                            );
+                        }
+                    }
+                }
             }
             TypeShape::Record {
                 key,
@@ -355,7 +741,12 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
                 let entry = self.create_local("entry");
 
                 code.write_line(format!("var {record} = {value};"));
-                code.write_line(Self::write_length(&format!("{record}.Count"), *length));
+                self.write_length_encoded(
+                    code,
+                    self.resolve_length(*length),
+                    &format!("{record}.Count"),
+                    *length,
+                );
                 Self::write_item_loop(
                     code,
                     WRITER,
@@ -367,6 +758,38 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
                     },
                 );
             }
+        }
+    }
+
+    fn bulk_list_write_method(item: &TypeShape<'_>) -> Option<&'static str> {
+        match item {
+            TypeShape::Number(NumberKind::U8, bounds) if bounds.is_any() => Some("WriteU8List"),
+            TypeShape::Number(NumberKind::I8, bounds) if bounds.is_any() => Some("WriteI8List"),
+            TypeShape::Number(NumberKind::F32, bounds) if bounds.is_any() => Some("WriteF32List"),
+            TypeShape::Number(NumberKind::F64, bounds) if bounds.is_any() => Some("WriteF64List"),
+            TypeShape::Number(NumberKind::Fixed32, bounds) if bounds.is_any() => {
+                Some("WriteFixed32List")
+            }
+            TypeShape::Number(NumberKind::Fixed64, bounds) if bounds.is_any() => {
+                Some("WriteFixed64List")
+            }
+            _ => None,
+        }
+    }
+
+    fn bulk_list_read_method(item: &TypeShape<'_>) -> Option<&'static str> {
+        match item {
+            TypeShape::Number(NumberKind::U8, bounds) if bounds.is_any() => Some("ReadU8List"),
+            TypeShape::Number(NumberKind::I8, bounds) if bounds.is_any() => Some("ReadI8List"),
+            TypeShape::Number(NumberKind::F32, bounds) if bounds.is_any() => Some("ReadF32List"),
+            TypeShape::Number(NumberKind::F64, bounds) if bounds.is_any() => Some("ReadF64List"),
+            TypeShape::Number(NumberKind::Fixed32, bounds) if bounds.is_any() => {
+                Some("ReadFixed32List")
+            }
+            TypeShape::Number(NumberKind::Fixed64, bounds) if bounds.is_any() => {
+                Some("ReadFixed64List")
+            }
+            _ => None,
         }
     }
 
@@ -495,34 +918,94 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
         owner: &CsOwner,
         declares: bool,
     ) -> Vec<String> {
+        let is_byte = self.codec.flag_width() == FlagWidth::BYTE;
         let flags: Vec<String> = block
             .flags
             .iter()
-            .map(|mask| {
+            .enumerate()
+            .map(|(unit, mask)| {
                 let local = self.create_local("flags");
+                let pair = block.canonical_pairs[unit];
 
-                code.write_line(format!("var {local} = {READER}.ReadFlags({mask});"));
+                if is_byte && pair != 0 {
+                    code.write_line(format!(
+                        "var {local} = {READER}.ReadFlagsChecked({mask}, {pair});"
+                    ));
+                } else {
+                    code.write_line(format!("var {local} = {READER}.ReadFlags({mask});"));
+                }
 
                 local
             })
             .collect();
-        let mut locals = Vec::new();
 
+        // Read in wire order: header-only fields, then fixed prefix (with single EnsureUnread),
+        // then tail fields. Return locals in declaration order (`block.fields`).
         for field in &block.fields {
-            if let FieldValue::Flatten { fields, .. } = &field.value {
-                self.write_in_field(code, READER, field.position, &field.ty, |code| {
-                    locals.extend(self.read_fields(code, fields, owner));
+            if matches!(
+                field.value,
+                FieldValue::Flag(_)
+                    | FieldValue::PackedOptionalNullableBool
+                    | FieldValue::PackedInt { .. }
+            ) {
+                let property = Property::new(self.layout.schema(), field, owner);
+                let local = Self::create_field_local(&property);
+
+                self.write_in_path(code, READER, &field.validation_path(), &field.ty, |code| {
+                    self.read_field(code, &property, &flags, &local, declares);
                 });
+            }
+        }
+
+        if block.fixed_bytes > 0 && is_byte {
+            code.write_line(format!("{READER}.EnsureUnread({});", block.fixed_bytes));
+        }
+
+        for fixed in &block.fixed_fields {
+            let field = &block.fields[fixed.index];
+            let property = Property::new(self.layout.schema(), field, owner);
+            let local = Self::create_field_local(&property);
+
+            self.write_in_path(code, READER, &field.validation_path(), &field.ty, |code| {
+                self.read_field(code, &property, &flags, &local, declares);
+            });
+        }
+
+        let mut flatten_locals: Vec<(usize, Vec<String>)> = Vec::new();
+
+        for &index in &block.tail_fields {
+            let field = &block.fields[index];
+
+            if let FieldValue::Flatten { fields, .. } = &field.value {
+                let mut inner_locals = Vec::new();
+
+                self.write_in_path(code, READER, &field.validation_path(), &field.ty, |code| {
+                    inner_locals = self.read_fields(code, fields, owner);
+                });
+                flatten_locals.push((index, inner_locals));
                 continue;
             }
 
             let property = Property::new(self.layout.schema(), field, owner);
             let local = Self::create_field_local(&property);
 
-            self.write_in_field(code, READER, field.position, &field.ty, |code| {
+            self.write_in_path(code, READER, &field.validation_path(), &field.ty, |code| {
                 self.read_field(code, &property, &flags, &local, declares);
             });
-            locals.push(local);
+        }
+
+        let mut locals = Vec::new();
+
+        for (index, field) in block.fields.iter().enumerate() {
+            if let FieldValue::Flatten { .. } = &field.value {
+                if let Some((_, inner)) = flatten_locals.iter().find(|(i, _)| *i == index) {
+                    locals.extend(inner.iter().cloned());
+                }
+            } else {
+                let property = Property::new(self.layout.schema(), field, owner);
+
+                locals.push(Self::create_field_local(&property));
+            }
         }
 
         locals
@@ -545,22 +1028,79 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
         };
         let presence = property.plan.presence;
 
+        if let Presence::OptionalNullableBool(bits) = presence {
+            let code_local = self.create_local("code");
+            let shifted = if bits.shift == 0 {
+                format!("({} & 3)", flags[bits.unit])
+            } else {
+                format!("(({} >> {}) & 3)", flags[bits.unit], bits.shift)
+            };
+
+            code.write_line(format!("var {code_local} = {shifted};"));
+
+            let value = format!(
+                "{code_local} == 0 ? default : new global::Typeport.Typedef.Core.Values.Optional<bool?>({code_local} == 1 ? (bool?)null : ({code_local} == 3))"
+            );
+
+            code.write_line(assign(value));
+
+            return;
+        }
+
+        if let FieldValue::PackedInt {
+            kind, bits, min, ..
+        } = property.plan.value
+        {
+            let shifted = if bits.shift == 0 {
+                format!("({} & {})", flags[bits.unit], bits.value_mask())
+            } else {
+                format!(
+                    "(({} >> {}) & {})",
+                    flags[bits.unit],
+                    bits.shift,
+                    bits.value_mask()
+                )
+            };
+            let cs_ty = kind.to_cs_type();
+            let raw_val = if kind == NumberKind::U64 {
+                let min_u = u64::try_from(min).expect("u64 min >= 0");
+
+                if min_u == 0 {
+                    format!("(ulong){shifted}")
+                } else {
+                    format!("checked((ulong){shifted} + {min_u}ul)")
+                }
+            } else if min == 0 {
+                format!("({cs_ty}){shifted}")
+            } else {
+                format!("checked(({cs_ty})((long){shifted} + {min}L))")
+            };
+            let validated = match CsRequirementBuilder::resolve_bounds(kind, &property.plan.ty) {
+                Some(bounds) => Self::generate_range_check(READER, kind, &raw_val, &bounds),
+                None => raw_val,
+            };
+
+            code.write_line(assign(validated));
+
+            return;
+        }
+
         if let FieldValue::Flag(bit) = property.plan.value {
             let flag = Self::create_flag_check(flags, bit);
             let value = match property.cs.form() {
                 PropertyForm::Mandatory => flag,
                 PropertyForm::Optional => format!(
                     "{} ? {flag} : (bool?)null",
-                    Self::create_flag_check(flags, presence.present.expect("present"))
+                    Self::create_flag_check(flags, presence.present_bit().expect("present"))
                 ),
                 PropertyForm::Nullable => format!(
                     "{} ? {flag} : (bool?)null",
-                    Self::create_flag_check(flags, presence.non_null.expect("non-null"))
+                    Self::create_flag_check(flags, presence.non_null_bit().expect("non-null"))
                 ),
                 PropertyForm::OptionalNullable => format!(
                     "{} ? new global::Typeport.Typedef.Core.Values.Optional<bool?>({} ? {flag} : (bool?)null) : default",
-                    Self::create_flag_check(flags, presence.present.expect("present")),
-                    Self::create_flag_check(flags, presence.non_null.expect("non-null"))
+                    Self::create_flag_check(flags, presence.present_bit().expect("present")),
+                    Self::create_flag_check(flags, presence.non_null_bit().expect("non-null"))
                 ),
             };
 
@@ -592,7 +1132,7 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
         let presence = property.plan.presence;
         let inner_type = property.cs.inner().to_cs_type();
         let FieldValue::Value(ty) = &property.plan.value else {
-            unreachable!("flattened fields are read in their place");
+            unreachable!("flattened and header fields are read in their place");
         };
 
         if property.cs.form() == PropertyForm::Mandatory {
@@ -630,7 +1170,7 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
             PropertyForm::Optional => code.write_block(
                 format!(
                     "if ({})",
-                    Self::create_flag_check(flags, presence.present.expect("present"))
+                    Self::create_flag_check(flags, presence.present_bit().expect("present"))
                 ),
                 |code| {
                     read_into(code, &|read| read);
@@ -639,7 +1179,7 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
             PropertyForm::Nullable => code.write_block(
                 format!(
                     "if ({})",
-                    Self::create_flag_check(flags, presence.non_null.expect("non-null"))
+                    Self::create_flag_check(flags, presence.non_null_bit().expect("non-null"))
                 ),
                 |code| {
                     read_into(code, &|read| read);
@@ -648,13 +1188,16 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
             PropertyForm::OptionalNullable => code.write_block(
                 format!(
                     "if ({})",
-                    Self::create_flag_check(flags, presence.present.expect("present"))
+                    Self::create_flag_check(flags, presence.present_bit().expect("present"))
                 ),
                 |code| {
                     code.write_block(
                         format!(
                             "if ({})",
-                            Self::create_flag_check(flags, presence.non_null.expect("non-null"))
+                            Self::create_flag_check(
+                                flags,
+                                presence.non_null_bit().expect("non-null")
+                            )
                         ),
                         |code| {
                             read_into(code, &|read| {
@@ -673,10 +1216,76 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
         }
     }
 
-    fn string_method_suffix(encoding: StringEncoding) -> &'static str {
-        match encoding {
-            StringEncoding::Utf8 => "String",
-            StringEncoding::Utf16Le => "Utf16Le",
+    fn read_number_expression(
+        &self,
+        kind: NumberKind,
+        bounds: &typedef_schema::Range,
+        shape: &TypeShape<'_>,
+    ) -> String {
+        let encoding = self.resolve_int(kind, bounds);
+        let cs_ty = kind.to_cs_type();
+
+        let value = match encoding {
+            IntEncoding::Constant(val) => {
+                return if kind == NumberKind::U64 {
+                    format!("{}ul", u64::try_from(val).expect("u64"))
+                } else {
+                    format!("({cs_ty})({val}L)")
+                };
+            }
+            IntEncoding::FixedU8 { min } if !(kind == NumberKind::U8 && min == 0) => {
+                if kind == NumberKind::U64 {
+                    let min_u = u64::try_from(min).expect("u64 min >= 0");
+
+                    if min_u == 0 {
+                        format!("(ulong){READER}.ReadU8()")
+                    } else {
+                        format!("checked((ulong){READER}.ReadU8() + {min_u}ul)")
+                    }
+                } else if min == 0 {
+                    format!("({cs_ty}){READER}.ReadU8()")
+                } else {
+                    format!("checked(({cs_ty})((long){READER}.ReadU8() + {min}L))")
+                }
+            }
+            IntEncoding::FixedU16 { min } => {
+                if kind == NumberKind::U64 {
+                    let min_u = u64::try_from(min).expect("u64 min >= 0");
+
+                    if min_u == 0 {
+                        format!("(ulong){READER}.ReadFixed16()")
+                    } else {
+                        format!("checked((ulong){READER}.ReadFixed16() + {min_u}ul)")
+                    }
+                } else if min == 0 {
+                    format!("({cs_ty}){READER}.ReadFixed16()")
+                } else {
+                    format!("checked(({cs_ty})((long){READER}.ReadFixed16() + {min}L))")
+                }
+            }
+            IntEncoding::UnsignedVarint { min }
+                if !(matches!(kind, NumberKind::U16 | NumberKind::U32 | NumberKind::U64)
+                    && min == 0) =>
+            {
+                if kind == NumberKind::U64 {
+                    let min_u = u64::try_from(min).expect("u64 min >= 0");
+
+                    format!("checked({READER}.ReadVaruint() + {min_u}ul)")
+                } else if min == 0 {
+                    format!("checked(({cs_ty}){READER}.ReadVaruint())")
+                } else {
+                    format!("checked(({cs_ty})(checked((long){READER}.ReadVaruint()) + {min}L))")
+                }
+            }
+            IntEncoding::NegatedVarint { max } => {
+                format!("checked(({cs_ty})({max}L - checked((long){READER}.ReadVaruint())))")
+            }
+            _ => format!("{READER}.Read{}()", kind.to_method_suffix()),
+        };
+
+        match CsRequirementBuilder::resolve_bounds(kind, shape) {
+            Some(bounds) => Self::generate_range_check(READER, kind, &value, &bounds),
+            None => value,
         }
     }
 
@@ -684,30 +1293,78 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
         Some(match shape {
             TypeShape::Bool => format!("{READER}.ReadBool()"),
             TypeShape::Char => format!("{READER}.ReadChar()"),
-            TypeShape::String(encoding, requirements) => {
-                let suffix = Self::string_method_suffix(*encoding);
-                if requirements.is_any() {
-                    format!("{READER}.Read{suffix}()")
-                } else {
-                    let arguments = self.requirements.create_string_arguments(requirements);
-                    format!("{READER}.ReadValidated{suffix}({arguments})")
-                }
-            }
-            TypeShape::Bytes(length) if !length.is_any() => {
-                format!(
-                    "{READER}.ReadValidatedBytes({})",
-                    CsRequirementBuilder::create_length_arguments(*length)
-                )
-            }
-            TypeShape::Bytes(_) => format!("{READER}.ReadBytes()"),
-            TypeShape::Number(kind, _) => {
-                let value = format!("{READER}.Read{}()", kind.to_method_suffix());
+            TypeShape::String(StringEncoding::Utf8, requirements) => {
+                let len_enc = self.resolve_length(requirements.length);
 
-                match CsRequirementBuilder::resolve_bounds(*kind, shape) {
-                    Some(bounds) => Self::generate_range_check(READER, *kind, &value, &bounds),
-                    None => value,
+                if matches!(len_enc, LengthEncoding::Varuint) {
+                    if requirements.is_any() {
+                        format!("{READER}.ReadString()")
+                    } else {
+                        let arguments = self.requirements.create_string_arguments(requirements);
+
+                        format!("{READER}.ReadValidatedString({arguments})")
+                    }
+                } else {
+                    let len = Self::read_length_encoded(len_enc, typedef_schema::Length::ANY);
+
+                    if requirements.is_any() {
+                        format!("{READER}.ReadStringWithLength({len})")
+                    } else {
+                        let arguments = self.requirements.create_string_arguments(requirements);
+
+                        format!("{READER}.ReadValidatedStringWithLength({len}, {arguments})")
+                    }
                 }
             }
+            TypeShape::String(StringEncoding::Utf16Le, requirements) => {
+                let len_enc = self.resolve_utf16_le_length(requirements.length);
+
+                if matches!(len_enc, LengthEncoding::Varuint) {
+                    if requirements.is_any() {
+                        format!("{READER}.ReadUtf16Le()")
+                    } else {
+                        let arguments = self.requirements.create_string_arguments(requirements);
+
+                        format!("{READER}.ReadValidatedUtf16Le({arguments})")
+                    }
+                } else {
+                    let units = Self::read_length_encoded(len_enc, typedef_schema::Length::ANY);
+
+                    if requirements.is_any() {
+                        format!("{READER}.ReadUtf16LeWithUnits({units})")
+                    } else {
+                        let arguments = self.requirements.create_string_arguments(requirements);
+
+                        format!("{READER}.ReadValidatedUtf16LeWithUnits({units}, {arguments})")
+                    }
+                }
+            }
+            TypeShape::Bytes(length) => {
+                let len_enc = self.resolve_length(*length);
+
+                if matches!(len_enc, LengthEncoding::Varuint) {
+                    if length.is_any() {
+                        format!("{READER}.ReadBytes()")
+                    } else {
+                        format!(
+                            "{READER}.ReadValidatedBytes({})",
+                            CsRequirementBuilder::create_length_arguments(*length)
+                        )
+                    }
+                } else {
+                    let len = Self::read_length_encoded(len_enc, typedef_schema::Length::ANY);
+
+                    if length.is_any() || matches!(len_enc, LengthEncoding::Exact(_)) {
+                        format!("{READER}.ReadBytesWithLength({len})")
+                    } else {
+                        format!(
+                            "{READER}.ReadValidatedBytesWithLength({len}, {})",
+                            CsRequirementBuilder::create_length_arguments(*length)
+                        )
+                    }
+                }
+            }
+            TypeShape::Number(kind, bounds) => self.read_number_expression(*kind, bounds, shape),
             TypeShape::Struct(name) | TypeShape::Union(name) | TypeShape::Enumeration(name) => {
                 format!("{}.Read({READER})", name.to_codec_class_name())
             }
@@ -733,28 +1390,95 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
         match shape {
             TypeShape::List(item, length) => {
                 let count = self.create_local("count");
-                let index = self.create_local("index");
 
                 code.write_line(format!(
-                    "var {target} = new global::System.Collections.Generic.List<{}>();",
-                    item.to_cs_type()
+                    "var {count} = {};",
+                    Self::read_length_encoded(self.resolve_length(*length), *length)
                 ));
-                code.write_line(format!("var {count} = {};", Self::read_length(*length)));
-                Self::write_item_loop(
-                    code,
-                    READER,
-                    self.layout.requirements().requires(item),
-                    format!("for (var {index} = 0; {index} < {count}; {index}++)"),
-                    |code| match self.read_expression(item) {
-                        Some(value) => code.write_line(format!("{target}.Add({value});")),
-                        None => {
-                            let local = self.create_local("item");
 
-                            self.read_value(code, item, &local);
-                            code.write_line(format!("{target}.Add({local});"));
+                match ListEncoding::resolve(item) {
+                    ListEncoding::PackedBool => {
+                        code.write_line(format!("var {target} = {READER}.ReadBoolList({count});"));
+                    }
+                    ListEncoding::PackedNullableBool => {
+                        code.write_line(format!(
+                            "var {target} = {READER}.ReadNullableBoolList({count});"
+                        ));
+                    }
+                    ListEncoding::PresenceBitset => {
+                        let TypeShape::Nullable(inner) = item.as_ref() else {
+                            unreachable!("PresenceBitset is always Nullable");
+                        };
+                        let bits = self.create_local("bits");
+                        let index = self.create_local("index");
+
+                        code.write_line(format!(
+                            "var {bits} = {READER}.ReadPresenceBits({count});"
+                        ));
+                        code.write_line(format!(
+                            "var {target} = new global::System.Collections.Generic.List<{}>({count});",
+                            item.to_cs_type()
+                        ));
+                        Self::write_item_loop(
+                            code,
+                            READER,
+                            self.layout.requirements().requires(item),
+                            format!("for (var {index} = 0; {index} < {count}; {index}++)"),
+                            |code| {
+                                code.write_block(
+                                    format!(
+                                        "if (({bits}[{index} >> 3] & (1 << ({index} & 7))) != 0)"
+                                    ),
+                                    |code| match self.read_expression(inner) {
+                                        Some(value) => {
+                                            code.write_line(format!("{target}.Add({value});"));
+                                        }
+                                        None => {
+                                            let local = self.create_local("item");
+
+                                            self.read_value(code, inner, &local);
+                                            code.write_line(format!("{target}.Add({local});"));
+                                        }
+                                    },
+                                );
+                                code.write_block("else", |code| {
+                                    code.write_line(format!("{target}.Add(null);"));
+                                });
+                            },
+                        );
+                    }
+                    ListEncoding::Items => {
+                        if !self.layout.requirements().requires(item)
+                            && let Some(bulk) = Self::bulk_list_read_method(item)
+                        {
+                            code.write_line(format!("var {target} = {READER}.{bulk}({count});"));
+
+                            return;
                         }
-                    },
-                );
+
+                        let index = self.create_local("index");
+
+                        code.write_line(format!(
+                            "var {target} = new global::System.Collections.Generic.List<{}>(global::System.Math.Min({count}, {READER}.UnreadLength));",
+                            item.to_cs_type()
+                        ));
+                        Self::write_item_loop(
+                            code,
+                            READER,
+                            self.layout.requirements().requires(item),
+                            format!("for (var {index} = 0; {index} < {count}; {index}++)"),
+                            |code| match self.read_expression(item) {
+                                Some(value) => code.write_line(format!("{target}.Add({value});")),
+                                None => {
+                                    let local = self.create_local("item");
+
+                                    self.read_value(code, item, &local);
+                                    code.write_line(format!("{target}.Add({local});"));
+                                }
+                            },
+                        );
+                    }
+                }
             }
             TypeShape::Record {
                 key: key_shape,
@@ -770,7 +1494,10 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
                     key_shape.to_cs_type(),
                     item.to_cs_type()
                 ));
-                code.write_line(format!("var {count} = {};", Self::read_length(*length)));
+                code.write_line(format!(
+                    "var {count} = {};",
+                    Self::read_length_encoded(self.resolve_length(*length), *length)
+                ));
                 Self::write_item_loop(
                     code,
                     READER,

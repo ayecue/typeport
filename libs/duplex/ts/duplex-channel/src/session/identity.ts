@@ -12,9 +12,11 @@ import { ChannelError } from '@typeport/duplex-transport';
 import { FrameEncoder } from '@typeport/duplex-transport/endpoint';
 import type { PayloadCodec } from '../codec/payload.js';
 
-import type { MessageCatalog } from './catalog.js';
+import type { InterceptResult, MessageCatalog } from './catalog.js';
 import { CodecErrorConverter } from './codec.js';
 import { NativeCatalog } from './native.js';
+
+const PASS_INTERCEPT: InterceptResult = Object.freeze({ kind: 'pass' });
 
 export class Session {
   readonly sendSession: SendSession;
@@ -36,6 +38,10 @@ export class Session {
 
   get minor(): number {
     return this.sendSession.minor;
+  }
+
+  get packsItems(): boolean {
+    return this.core.major >= 2 || this.core.minor >= 1;
   }
 
   writeMessage(
@@ -97,6 +103,17 @@ export class Session {
     }
   }
 
+  encodeSegmentBody(writer: BinaryWriter, segment: MessageSegment, type: IMessage, value: unknown): void {
+    const remoteType = this.#catalog.getRemoteType(type);
+    const remoteValue = this.#catalog.convertOutbound(segment, type, value);
+
+    try {
+      this.codec.encodeSegment(remoteType, segment, remoteValue, writer);
+    } catch (error) {
+      throw CodecErrorConverter.convertError(error);
+    }
+  }
+
   getRemoteType(inboundMessages: readonly (readonly IMessage[])[], role: Role, typeId: number): IMessage {
     const type = this.#catalog.selectMessages(inboundMessages)[role]?.[typeId];
 
@@ -105,11 +122,15 @@ export class Session {
     return type;
   }
 
+  get isNative(): boolean {
+    return this.#catalog.isNative;
+  }
+
   getLocalType(remoteType: IMessage): IMessage {
     return this.#catalog.getLocalType(remoteType);
   }
 
-  readMessage(remoteType: IMessage, body: BinaryReader): AnyMessage {
+  decodeRawMessage(remoteType: IMessage, body: BinaryReader): AnyMessage {
     let message: AnyMessage;
 
     try {
@@ -119,6 +140,20 @@ export class Session {
     }
 
     body.verifyEnd();
+
+    return message;
+  }
+
+  interceptInboundMessage(remoteType: IMessage, message: AnyMessage): InterceptResult {
+    return this.#catalog.interceptInboundMessage?.(remoteType, message) ?? PASS_INTERCEPT;
+  }
+
+  convertInboundMessage(remoteType: IMessage, message: AnyMessage): AnyMessage {
+    return this.#catalog.convertInboundMessage(remoteType, message);
+  }
+
+  readMessage(remoteType: IMessage, body: BinaryReader): AnyMessage {
+    const message = this.decodeRawMessage(remoteType, body);
 
     return this.#catalog.convertInboundMessage(remoteType, message);
   }

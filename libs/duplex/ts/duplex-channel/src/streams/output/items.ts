@@ -4,7 +4,7 @@ import { ErrorCode } from '@typeport/duplex-core';
 import { ChannelError } from '@typeport/duplex-transport';
 import { Fifo } from '@typeport/duplex-transport/endpoint';
 import type { ChannelObserver } from '../../monitoring/channel.js';
-import type { ItemTarget } from './sink.js';
+import type { ItemBatchCursor, ItemTarget } from './sink.js';
 
 const MAX_PENDING_ITEMS = 4096;
 
@@ -16,12 +16,17 @@ interface PendingItem {
 
 const RESOLVED_WRITE: Promise<void> = Promise.resolve();
 
+enum WriterState {
+  Pending,
+  Open,
+  Closed
+}
+
 export class ItemWriter {
   readonly #target: ItemTarget;
   readonly #metrics: ChannelObserver | undefined;
   #credit = 0;
-  #openState = false;
-  #closeState = false;
+  #state = WriterState.Pending;
   #error: ChannelError | undefined;
   #pendingItems: Fifo<PendingItem> | undefined;
   #drainWaiters: Emitter<() => void> | undefined;
@@ -31,8 +36,12 @@ export class ItemWriter {
     this.#metrics = metrics;
   }
 
+  get #isClosed(): boolean {
+    return this.#state === WriterState.Closed;
+  }
+
   get error(): ChannelError | undefined {
-    if (this.#error === undefined && this.#closeState)
+    if (this.#error === undefined && this.#isClosed)
       this.#error = ChannelError.createChannelEnd(ErrorCode.ClosedChannel);
 
     return this.#error;
@@ -55,9 +64,49 @@ export class ItemWriter {
   }
 
   async sendAll(items: Iterable<unknown>): Promise<void> {
-    if (this.#closeState || this.#error !== undefined) throw this.error;
-    for (const item of items) {
-      const writePromise = this.#writeOrQueue(item);
+    if (this.#isClosed || this.#error !== undefined) throw this.error;
+
+    const iterator = items[Symbol.iterator]();
+    let hasBuffered = false;
+    let bufferedValue: unknown;
+
+    const cursor: ItemBatchCursor = {
+      peek: () => {
+        if (!hasBuffered) {
+          const step = iterator.next();
+
+          if (step.done) return { hasItem: false, value: undefined };
+          bufferedValue = step.value;
+          hasBuffered = true;
+        }
+
+        return { hasItem: true, value: bufferedValue };
+      },
+      advance: () => {
+        hasBuffered = false;
+        bufferedValue = undefined;
+      }
+    };
+
+    for (;;) {
+      if (this.#isClosed || this.#error !== undefined) throw this.error;
+      if (this.#credit > 0 && this.isEmpty && this.#target.writeItems !== undefined) {
+        if (!cursor.peek().hasItem) return;
+
+        const written = this.#target.writeItems(cursor, this.#credit);
+
+        if (written !== undefined && written > 0) {
+          this.#credit -= written;
+          continue;
+        }
+      }
+
+      const next = cursor.peek();
+
+      if (!next.hasItem) return;
+      cursor.advance();
+
+      const writePromise = this.#writeOrQueue(next.value);
 
       if (writePromise === undefined) continue;
       await writePromise;
@@ -65,7 +114,7 @@ export class ItemWriter {
   }
 
   #writeOrQueue(item: unknown): Promise<void> | undefined {
-    if (this.#closeState || this.#error !== undefined) throw this.error;
+    if (this.#isClosed || this.#error !== undefined) throw this.error;
     if (this.#credit === 0 || !this.isEmpty) {
       const pendingItems = (this.#pendingItems ??= new Fifo());
 
@@ -84,14 +133,15 @@ export class ItemWriter {
   }
 
   end(): Promise<void> {
-    if (this.#closeState || this.#error !== undefined || (this.#openState && this.isEmpty)) return RESOLVED_WRITE;
+    if (this.#isClosed || this.#error !== undefined || (this.#state === WriterState.Open && this.isEmpty))
+      return RESOLVED_WRITE;
 
     return new Promise((resolve) => (this.#drainWaiters ??= new Emitter()).emitter.add(resolve));
   }
 
   grant(count: number): void {
     this.#credit += count;
-    if (count > 0) this.#openState = true;
+    if (count > 0 && this.#state === WriterState.Pending) this.#state = WriterState.Open;
 
     const pendingItems = this.#pendingItems;
 
@@ -115,7 +165,7 @@ export class ItemWriter {
 
   close(): void {
     if (!this.isEmpty) return this.fail(ChannelError.createChannelEnd(ErrorCode.ClosedChannel));
-    this.#closeState = true;
+    this.#state = WriterState.Closed;
     this.#wakeDrainWaiters();
   }
 

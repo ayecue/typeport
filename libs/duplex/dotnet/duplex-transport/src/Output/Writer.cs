@@ -11,7 +11,7 @@ internal sealed class TransportWriter
     private readonly Hub hub;
     private readonly BatchSender sender;
     private readonly Action<byte[]> send;
-    private readonly Egress egress = new();
+    private readonly Egress egress;
     private readonly FlushSchedule flushes;
     private readonly TransportCapacity capacity;
     private readonly DeliveryClock clock;
@@ -28,12 +28,14 @@ internal sealed class TransportWriter
         IDriver driver,
         BatchSender sender,
         FlushSchedule flushes,
-        TransportPublisher? metrics
+        TransportPublisher? metrics,
+        IOrderedStrategy? orderedStrategy = null
     )
     {
         this.hub = hub;
         this.sender = sender;
         this.flushes = flushes;
+        egress = new Egress(orderedStrategy);
         send = sender.SendApplication;
         capacity = new TransportCapacity(egress, driver, metrics);
         clock = new DeliveryClock(hub, () => ScheduleDelivery());
@@ -163,6 +165,25 @@ internal sealed class TransportWriter
     {
         if (number != FrameNumber || !egress.CommitFrame())
             throw ChannelException.CreateRejection(ErrorCode.Overload);
+        FinishCommit();
+    }
+
+    public void CommitFrame(long number, FrameEncoder scratch)
+    {
+        if (number != FrameNumber || !egress.CommitFrame(scratch))
+            throw ChannelException.CreateRejection(ErrorCode.Overload);
+        FinishCommit();
+    }
+
+    public void CommitStreamItem(long number, byte itemKind, uint id, byte[] body, int length)
+    {
+        if (number != FrameNumber || !egress.CommitStreamItem(itemKind, id, body, length))
+            throw ChannelException.CreateRejection(ErrorCode.Overload);
+        FinishCommit();
+    }
+
+    private void FinishCommit()
+    {
         if (delivery?.IsAdvancing == true)
             delivery.HandleWriteDuringAdvance();
         if (frameUsesTurn)

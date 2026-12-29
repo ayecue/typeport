@@ -18,7 +18,7 @@ public class SegmentTests
         );
         frames.WriteSegment(FrameKind.ResponseItem, 5, w => w.WriteU32(128));
 
-        byte[] item = [(byte)FrameKind.ResponseItem, 3, 5, 128, 1];
+        byte[] item = [(byte)FrameKind.ResponseItem, 3, 5, 128, 2];
         Assert.Equal<byte>([.. item, .. item], writer.ToArray());
         Assert.Equal(item.Length, frames.LastFrameStart);
     }

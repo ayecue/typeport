@@ -157,12 +157,12 @@ public static class TaskCodec
             {
                 throw reader.FailMissingField(scope.Offset, "level");
             }
-            fieldPriority = fieldLevel switch { Level.Low => 1, Level.High => 2, _ => throw new global::System.InvalidOperationException("the fill map is not exhaustive") };
+            fieldPriority = fieldLevel switch { Level.Low => (byte)(1), Level.High => (byte)(2), _ => throw new global::System.InvalidOperationException("the fill map is not exhaustive") };
             hasfieldPriority = true;
         }
         if (!hasfieldRetries)
         {
-            fieldRetries = 3;
+            fieldRetries = (byte)(3);
             hasfieldRetries = true;
         }
         if (!hasfieldClient)

@@ -1,8 +1,8 @@
-use duplex_strategy::{Bundle, OrderedPlanner};
-use duplex_strategy_batch::{BatchPlanner, MAX_BATCH_BYTES, MIN_FRAGMENT_BYTES};
+use duplex_strategy::{Bundle, OrderedStrategy};
+use duplex_strategy_batch::{BatchStrategy, MAX_BATCH_BYTES, MIN_FRAGMENT_BYTES};
 
 use crate::support::flush::Flush;
-use crate::support::outbox::MetadataOutbox;
+use crate::support::outbox::{MetadataOutbox, QueueSet};
 
 #[test]
 fn should_round_each_share_down() {
@@ -14,32 +14,42 @@ fn should_round_each_share_down() {
     );
 
     flush.begin();
-
-    assert_eq!(
-        flush.commit_next(),
-        Some(vec![(0, 0, share), (1, 0, share), (2, 0, share)])
+    assert!(
+        flush
+            .strategy
+            .plan(&QueueSet(&flush.outboxes), &mut flush.grants)
     );
+    assert_eq!(flush.grants.len(), 3);
+    assert!(flush.grants.iter().all(|grant| grant.byte_budget == share));
 }
 
 #[test]
-fn should_send_a_first_frame_that_exceeds_its_share() {
-    let size = MIN_FRAGMENT_BYTES - 1;
+fn should_clamp_fragment_size_to_min_fragment_bytes_for_small_shares() {
     let mut flush = Flush::new(
         (0..8)
-            .map(|_| MetadataOutbox::with_frames(&[(Bundle::Common, size), (Bundle::Common, 1)]))
+            .map(|_| MetadataOutbox::with_frames(&[(Bundle::Common, MAX_BATCH_BYTES)]))
             .collect(),
     );
 
     flush.begin();
-
-    let expected: Vec<_> = (0..8).map(|index| (index, 0, size)).collect();
-
-    assert!(size > MAX_BATCH_BYTES / 8);
-    assert_eq!(flush.commit_next(), Some(expected));
+    assert!(
+        flush
+            .strategy
+            .plan(&QueueSet(&flush.outboxes), &mut flush.grants)
+    );
+    assert_eq!(flush.grants.len(), 8);
+    assert!(
+        flush
+            .grants
+            .iter()
+            .all(|grant| grant.byte_budget == MAX_BATCH_BYTES / 8
+                && grant.fragment_size == MIN_FRAGMENT_BYTES
+                && grant.min_fragment == MIN_FRAGMENT_BYTES)
+    );
 }
 
 #[test]
-fn should_reuse_the_slices_of_earlier_batches() {
+fn should_reuse_the_grant_buffer_across_batches() {
     let frames = [(Bundle::Common, 10), (Bundle::Key(1), 10)];
     let mut flush = Flush::new(vec![
         MetadataOutbox::with_frames(&frames),
@@ -49,26 +59,28 @@ fn should_reuse_the_slices_of_earlier_batches() {
     flush.begin();
     flush.commit_next().unwrap();
 
-    let buffer = flush.slices.as_ptr();
-    let capacity = flush.slices.capacity();
+    let buffer = flush.grants.as_ptr();
+    let capacity = flush.grants.capacity();
 
     flush.commit_next().unwrap();
 
-    assert_eq!(flush.slices.len(), 2);
-    assert_eq!(flush.slices.as_ptr(), buffer);
-    assert_eq!(flush.slices.capacity(), capacity);
+    assert_eq!(flush.grants.len(), 2);
+    assert_eq!(flush.grants.as_ptr(), buffer);
+    assert_eq!(flush.grants.capacity(), capacity);
 }
 
 #[test]
-fn should_wait_for_another_batch_after_a_full_one() {
-    assert_eq!(BatchPlanner::TARGET_BYTES, MAX_BATCH_BYTES);
-    assert_eq!(BatchPlanner::flush_threshold(0), MAX_BATCH_BYTES);
+fn should_await_another_batch_after_a_full_one() {
+    let strategy = BatchStrategy::new();
+
+    assert_eq!(strategy.target_bytes(), MAX_BATCH_BYTES);
+    assert_eq!(strategy.flush_threshold(0), MAX_BATCH_BYTES);
     assert_eq!(
-        BatchPlanner::flush_threshold(MAX_BATCH_BYTES - 1),
+        strategy.flush_threshold(MAX_BATCH_BYTES - 1),
         MAX_BATCH_BYTES
     );
     assert_eq!(
-        BatchPlanner::flush_threshold(MAX_BATCH_BYTES),
+        strategy.flush_threshold(MAX_BATCH_BYTES),
         2 * MAX_BATCH_BYTES
     );
 }

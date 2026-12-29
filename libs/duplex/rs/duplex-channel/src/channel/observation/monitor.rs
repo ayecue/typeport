@@ -41,7 +41,7 @@ impl ChannelMonitor {
         self.phase.set(phase);
     }
 
-    pub(in crate::channel) fn wait_for_output(&self) {
+    pub(in crate::channel) fn await_output(&self) {
         if self.phase.get() == HandshakeState::Validating {
             self.phase.set(HandshakeState::Processing);
         }

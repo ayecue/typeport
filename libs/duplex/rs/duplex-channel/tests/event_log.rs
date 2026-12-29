@@ -131,7 +131,7 @@ fn should_classify_a_handshake_failure_by_transition_even_when_reasons_match() {
         vec![Frame::Refuse {
             id: 0,
             reason: ErrorCode::ClosedChannel.into(),
-            core: Version { major: 1, minor: 0 },
+            core: Version { major: 2, minor: 0 },
             protocol: Version { major: 1, minor: 1 },
             majors: vec![1],
             payload: vec![],

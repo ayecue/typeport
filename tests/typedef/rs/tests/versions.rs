@@ -57,6 +57,7 @@ fn should_restore_the_default_for_marks_before_minor_one() {
         assert_eq!(bytes, expected);
         if let Some(folder) = env::var_os("TYPEPORT_EXCHANGE") {
             let root = Path::new(&folder);
+
             fs::write(root.join(format!("ruler-1.{minor}.bin")), &bytes).unwrap();
 
             if env::var_os("TYPEPORT_EXCHANGE_VERIFY").is_some() {
@@ -64,6 +65,7 @@ fn should_restore_the_default_for_marks_before_minor_one() {
                     fs::read(root.join(format!("typescript/ruler-1.{minor}.bin"))).unwrap();
                 let mut ts_reader = Binary::create_reader(&ts_bytes, minor, false);
                 let ts_decoded: Ruler = Decode::<Binary>::decode(&mut ts_reader).unwrap();
+
                 ts_reader.verify_end().unwrap();
                 assert_eq!(
                     ts_decoded,
@@ -76,6 +78,7 @@ fn should_restore_the_default_for_marks_before_minor_one() {
                 let dotnet_bytes = fs::read(root.join(format!("upgraded-1.{minor}.bin"))).unwrap();
                 let mut dotnet_reader = Binary::create_reader(&dotnet_bytes, 1, false);
                 let dotnet_decoded: Ruler = Decode::<Binary>::decode(&mut dotnet_reader).unwrap();
+
                 dotnet_reader.verify_end().unwrap();
                 assert_eq!(
                     dotnet_decoded,

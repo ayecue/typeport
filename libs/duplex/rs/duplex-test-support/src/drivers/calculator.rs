@@ -138,18 +138,24 @@ pub fn attach_all_providers<D: Driver>(
     let calculator = attach_calculator_provider(transport, options.clone());
 
     let mut login_provider = Provider::<Service, _>::new(transport, options.clone());
+
     Directory.attach(&mut login_provider);
+
     let login = login_provider.listen().expect("login provider listens");
 
     let mut tracking_provider = Provider::<Tracker, _>::new(transport, options.clone());
+
     EchoTracker.attach(&mut tracking_provider);
+
     let tracking = tracking_provider
         .listen()
         .expect("tracking provider listens");
 
     let vault = if secure {
         let mut vault_provider = Provider::<Keeper, _>::new(transport, options);
+
         VaultKeeper.attach(&mut vault_provider);
+
         Some(vault_provider.listen().expect("vault provider listens"))
     } else {
         None
@@ -287,6 +293,7 @@ pub fn attach_calculator_v2_provider<D: Driver>(
     if with_migration {
         Upgrade.attach(&mut provider);
     }
+
     calc_v2::CalculatorRouter::attach(ConfirmedDivisionV2(provider.weak_channel()), &mut provider);
 
     provider.listen().expect("calculator v2 provider listens")

@@ -1,14 +1,16 @@
+mod builder;
 mod codec;
 mod conversion;
 mod failure;
 mod path;
 mod step;
 
-pub(crate) use codec::CodecMigration;
-pub use conversion::Migration;
+pub use builder::{BuiltMigration, MigrationBuilder};
+pub(crate) use codec::{CodecMigration, PerConnectionStepFactory};
+pub use conversion::{Migration, MigrationContext};
 pub use failure::MigrationFailure;
-pub(crate) use path::{MigrationPath, MigrationTable};
-pub(crate) use step::MigrationStep;
+pub(crate) use path::{MigrationPath, MigrationSession, MigrationTable};
+pub(crate) use step::{MigrationStep, MigrationStepFactory, SharedStepFactory};
 
 #[cfg(test)]
 #[path = "tests/support/shared.rs"]

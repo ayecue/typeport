@@ -9,7 +9,7 @@ internal sealed class PortDriver
     : IQueuedBytes,
         IReadControl,
         IRecordCapacity,
-        IWriteNotifications,
+        IWriteNotification,
         IFailureReports
 {
     // Both endpoints share the lock. Receiver callbacks run unlocked.

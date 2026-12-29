@@ -35,7 +35,7 @@ fn should_write_each_batch_as_a_record_of_its_number_and_bytes() {
     let (records, last_sequence) = backlog.collect_records(199).expect("it has records");
 
     assert_eq!(last_sequence, 201);
-    assert_eq!(records, [2, 0xc8, 0x01, 2, 0xc9, 0x01]);
+    assert_eq!(records, [2, 0x88, 0x03, 2, 0x89, 0x03]);
 
     let (first_records, _) = backlog.collect_records(0).expect("it has records");
 

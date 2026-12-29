@@ -3,6 +3,7 @@ import {
   type Bundle,
   type DeliveryStatus,
   type DeliveryStrategy,
+  type OrderedStrategy,
   type StrategyType
 } from '@typeport/duplex-strategy';
 import { BinaryWriter } from '@typeport/typecast-binary';
@@ -12,6 +13,7 @@ import type { Driver, RecordCapacity } from '../driver/contract.js';
 import { WriteCompletion } from '../driver/submission.js';
 import { ChannelError } from '../errors/channel.js';
 import { NO_LIMIT, type FrameEncoder } from '../frame/encoder.js';
+import type { StreamItemKind } from '../frame/packed.js';
 import type { Route } from '../frame/route.js';
 import type { Hub } from '../hub/runtime.js';
 import type { TransportObserver } from '../monitoring/transport.js';
@@ -21,7 +23,7 @@ import type { WorkQueue } from '../dispatch/queue.js';
 import type { Endpoint, EndpointTable } from '../endpoint/table.js';
 import type { TransportSecurity } from '../security/session.js';
 import { WriteCapacity } from './capacity/state.js';
-import { Egress } from './batch/egress.js';
+import { Egress } from './ordered/egress.js';
 import type { DeliveryRegistry } from './delivery/registry.js';
 import { DeliverySchedule } from './delivery/schedule.js';
 import { Drain } from './drain.js';
@@ -43,7 +45,7 @@ export class TransportWriter {
   readonly #disconnect: (reason: ErrorCode, failureCategory?: FailureCategory) => void;
   readonly #handleIdle: () => void;
   readonly #advanceStartup: () => void;
-  readonly #egress = new Egress();
+  readonly #egress: Egress;
   readonly #submission: RecordSubmission;
   readonly #capacity: WriteCapacity;
   readonly #schedule: FlushSchedule;
@@ -80,8 +82,10 @@ export class TransportWriter {
     handleIdle: () => void,
     advanceStartup: () => void,
     metrics?: TransportObserver,
-    reportsSubmissionFailures = false
+    reportsSubmissionFailures = false,
+    orderedStrategy?: OrderedStrategy
   ) {
+    this.#egress = new Egress(orderedStrategy);
     this.driver = driver;
     this.#scheduler = scheduler;
     this.#endpoints = endpoints;
@@ -337,6 +341,23 @@ export class TransportWriter {
   commit(isStream = false, listener?: CommitListener): void {
     if (!this.#commitFrame(listener)) return;
     if (isStream) this.#schedule.recordStreamWrite();
+    this.#handleWrite();
+  }
+
+  commitStreamItem(
+    itemKind: StreamItemKind,
+    id: number,
+    source: BinaryWriter,
+    bodyLength: number,
+    bytes?: Uint8Array
+  ): void {
+    try {
+      if (!this.#egress.commitStreamItem(itemKind, id, source, bodyLength, bytes)) return;
+    } finally {
+      this.#resumeWrites();
+    }
+
+    this.#schedule.recordStreamWrite();
     this.#handleWrite();
   }
 

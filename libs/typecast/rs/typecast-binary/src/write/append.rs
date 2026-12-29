@@ -1,7 +1,7 @@
 use typecast_core::{Append, Encode, StringLayout};
 use typedef_core::{Fixed32, Fixed64};
 
-use crate::encoding::varint::{CONTINUATION, SHIFT, Varuint, ZigZag};
+use crate::encoding::varint::{CONTINUATION, Varuint, ZigZag};
 use crate::{Binary, BinaryWriter, EncodeFailure, Error};
 
 const ERR_TOO_LONG: EncodeFailure = EncodeFailure::LengthOverflow;
@@ -39,11 +39,17 @@ impl BinaryOutput<'_> {
         write(&mut BinaryOutput(self.0.reborrow(self.minor(), layout)))
     }
 
+    pub fn reserve_fixed(&mut self, len: usize) -> Option<&mut [u8]> {
+        self.0.write_zeroes(len)
+    }
+
+    #[inline]
     pub fn write_raw(&mut self, value: &[u8]) {
         self.0.write_raw(value);
     }
 
-    pub(crate) fn write_byte(&mut self, byte: u8) {
+    #[inline]
+    pub fn write_byte(&mut self, byte: u8) {
         self.0.write_byte(byte);
     }
 
@@ -54,13 +60,55 @@ impl BinaryOutput<'_> {
         Ok(())
     }
 
+    #[inline]
     pub(crate) fn write_bool(&mut self, value: bool) {
         self.write_byte(u8::from(value));
     }
 
-    pub(crate) fn write_bool_slice(&mut self, items: &[bool]) {
-        self.0
-            .write_iter(items.len(), items.iter().copied().map(u8::from));
+    /// Writes `items` as `ceil(items.len() / 8)` LSB-first bit-packed bytes.
+    pub fn write_bool_bits(&mut self, items: &[bool]) {
+        let byte_len = items.len().div_ceil(8);
+        let Some(bytes) = self.0.write_zeroes(byte_len) else {
+            return;
+        };
+
+        for (index, &value) in items.iter().enumerate() {
+            if value {
+                bytes[index >> 3] |= 1 << (index & 7);
+            }
+        }
+    }
+
+    /// Writes `items` as `ceil(items.len() / 4)` 2-bit packed bytes (`00`=null, `10`=false, `11`=true).
+    pub fn write_nullable_bool_bits(&mut self, items: &[Option<bool>]) {
+        let byte_len = items.len().div_ceil(4);
+        let Some(bytes) = self.0.write_zeroes(byte_len) else {
+            return;
+        };
+
+        for (index, &value) in items.iter().enumerate() {
+            let code: u8 = match value {
+                None => 0b00,
+                Some(false) => 0b10,
+                Some(true) => 0b11,
+            };
+
+            bytes[index >> 2] |= code << ((index & 3) * 2);
+        }
+    }
+
+    /// Writes `ceil(count / 8)` presence bitset bytes for `list<T?>`.
+    pub fn write_presence_bits(&mut self, count: usize, is_present: impl Fn(usize) -> bool) {
+        let byte_len = count.div_ceil(8);
+        let Some(bytes) = self.0.write_zeroes(byte_len) else {
+            return;
+        };
+
+        for index in 0..count {
+            if is_present(index) {
+                bytes[index >> 3] |= 1 << (index & 7);
+            }
+        }
     }
 
     pub(crate) fn write_i8_slice(&mut self, items: &[i8]) {
@@ -93,37 +141,39 @@ impl BinaryOutput<'_> {
             return;
         };
         let (chunks, _) = bytes.as_chunks_mut::<N>();
+
         for (chunk, &item) in chunks.iter_mut().zip(items) {
             *chunk = encode(item);
         }
     }
 
     #[inline]
-    pub(crate) fn write_varuint(&mut self, value: u64) {
+    pub fn write_varuint(&mut self, value: u64) {
         if value < u64::from(CONTINUATION) {
             self.write_byte(value.to_le_bytes()[0]);
-        } else {
-            self.write_multibyte_varuint(value);
-        }
-    }
-
-    #[inline(never)]
-    fn write_multibyte_varuint(&mut self, value: u64) {
-        if value >> SHIFT < u64::from(CONTINUATION) {
+        } else if value < (1 << 14) {
             self.write_raw(&[
-                value.to_le_bytes()[0] | CONTINUATION,
-                (value >> SHIFT).to_le_bytes()[0],
+                0x80 | (value.to_le_bytes()[0] & 0x3f),
+                (value >> 6).to_le_bytes()[0],
             ]);
         } else {
-            self.write_raw(Varuint::new(value).as_bytes());
+            self.write_large_varuint(value);
         }
     }
 
-    pub(crate) fn write_varint(&mut self, value: i64) {
+    #[cold]
+    #[inline(never)]
+    fn write_large_varuint(&mut self, value: u64) {
+        self.write_raw(Varuint::new(value).as_bytes());
+    }
+
+    #[inline]
+    pub fn write_varint(&mut self, value: i64) {
         self.write_varuint(value.zigzag());
     }
 
-    pub(crate) fn write_length(&mut self, length: usize) -> Result<(), Error> {
+    #[inline]
+    pub fn write_length(&mut self, length: usize) -> Result<(), Error> {
         let length = BinaryWriter::validate_length(length)?;
 
         self.write_varuint(u64::from(length));
@@ -131,18 +181,24 @@ impl BinaryOutput<'_> {
         Ok(())
     }
 
-    pub(crate) fn write_utf16_le(&mut self, value: &str) -> Result<(), Error> {
-        let ascii = value.is_ascii();
-        let units = if ascii {
-            value.len()
+    /// Counts UTF-16 code units of `value` and returns `(units, is_ascii)`.
+    #[must_use]
+    pub fn count_utf16_units(value: &str) -> (usize, bool) {
+        if value.is_ascii() {
+            (value.len(), true)
         } else {
-            value.encode_utf16().count()
-        };
+            (value.encode_utf16().count(), false)
+        }
+    }
+
+    /// Writes `units * 2` UTF-16LE bytes without a length prefix.
+    pub fn write_utf16_le_body(
+        &mut self,
+        value: &str,
+        units: usize,
+        ascii: bool,
+    ) -> Result<(), Error> {
         let length = units.checked_mul(2).ok_or(Error::Encode(ERR_TOO_LONG))?;
-
-        self.write_length(length)?;
-
-        // As with UTF-8, the enclosing writer reports insufficient space separately from invalid lengths.
         let Some(bytes) = self.0.write_zeroes(length) else {
             return Ok(());
         };
@@ -161,10 +217,19 @@ impl BinaryOutput<'_> {
         Ok(())
     }
 
+    pub(crate) fn write_utf16_le(&mut self, value: &str) -> Result<(), Error> {
+        let (units, ascii) = Self::count_utf16_units(value);
+
+        self.write_length(units)?;
+
+        self.write_utf16_le_body(value, units, ascii)
+    }
+
     pub(crate) fn write_string(&mut self, value: &str) -> Result<(), Error> {
         if matches!(self.0.layout(), StringLayout::Utf16Le) {
             return self.write_utf16_le(value);
         }
+
         self.write_length(value.len())?;
         self.write_raw(value.as_bytes());
 
@@ -175,34 +240,42 @@ impl BinaryOutput<'_> {
         self.write_varuint(u64::from(u32::from(value)));
     }
 
-    pub(crate) fn write_u8(&mut self, value: u8) {
+    #[inline]
+    pub fn write_u8(&mut self, value: u8) {
         self.write_byte(value);
     }
 
+    #[inline]
     pub(crate) fn write_i8(&mut self, value: i8) {
         self.write_raw(&value.to_le_bytes());
     }
 
+    #[inline]
     pub(crate) fn write_u16(&mut self, value: u16) {
         self.write_varuint(u64::from(value));
     }
 
+    #[inline]
     pub fn write_u32(&mut self, value: u32) {
         self.write_varuint(u64::from(value));
     }
 
+    #[inline]
     pub(crate) fn write_u64(&mut self, value: u64) {
         self.write_varuint(value);
     }
 
+    #[inline]
     pub(crate) fn write_i16(&mut self, value: i16) {
         self.write_varint(i64::from(value));
     }
 
+    #[inline]
     pub(crate) fn write_i32(&mut self, value: i32) {
         self.write_varint(i64::from(value));
     }
 
+    #[inline]
     pub(crate) fn write_i64(&mut self, value: i64) {
         self.write_varint(value);
     }
@@ -215,7 +288,11 @@ impl BinaryOutput<'_> {
         self.write_raw(&value.to_le_bytes());
     }
 
-    pub(crate) fn write_fixed32(&mut self, value: u32) {
+    pub fn write_fixed16(&mut self, value: u16) {
+        self.write_raw(&value.to_le_bytes());
+    }
+
+    pub fn write_fixed32(&mut self, value: u32) {
         self.write_raw(&value.to_le_bytes());
     }
 

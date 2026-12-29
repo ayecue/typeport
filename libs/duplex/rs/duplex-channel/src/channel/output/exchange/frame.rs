@@ -1,7 +1,8 @@
 use duplex_core::ConnectionId;
 use duplex_transport::Error;
-use duplex_transport::frame::{FrameEncoder, Rejection};
+use duplex_transport::frame::{FrameEncoder, MessageSegment, Rejection};
 
+use crate::codec::{Payload, RawPayload};
 use crate::exchange::ExchangeStore;
 use crate::exchange::store::CreditTarget;
 use crate::keys::EntryId;
@@ -20,6 +21,11 @@ pub(in crate::channel) enum DeferrableFrame {
         exchange_id: u32,
         rejection: Rejection,
     },
+    RawSegment {
+        segment: MessageSegment,
+        exchange_id: u32,
+        payload: Vec<u8>,
+    },
 }
 
 impl DeferrableFrame {
@@ -35,7 +41,7 @@ impl DeferrableFrame {
             Self::Cancel { id, exchange_id } => {
                 store.find_response_target(*exchange_id) == Some(*id)
             }
-            Self::Rejection { .. } => true,
+            Self::Rejection { .. } | Self::RawSegment { .. } => true,
         }
     }
 
@@ -49,6 +55,13 @@ impl DeferrableFrame {
                 exchange_id,
                 rejection,
             } => frames.write_rejection(*exchange_id, rejection),
+            Self::RawSegment {
+                segment,
+                exchange_id,
+                payload,
+            } => frames.write_segment(*segment, *exchange_id, |writer| {
+                RawPayload(payload).encode_into(writer)
+            }),
         }
     }
 }

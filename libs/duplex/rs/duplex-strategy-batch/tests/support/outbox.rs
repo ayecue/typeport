@@ -1,100 +1,84 @@
 use std::collections::VecDeque;
 
-use duplex_strategy::{Bundle, OrderedFrames, PlannedSlice, Run, SliceContent};
+use duplex_strategy::{Bundle, OrderedQueues};
 
 pub const FIRST: Bundle = Bundle::Key(1);
 pub const SECOND: Bundle = Bundle::Key(2);
 
-struct FrameRange {
-    start: usize,
-    end: usize,
-}
-
-/// The ranges of frames whose bytes don't exist, each with a header of `HEADER_BYTES`.
-#[derive(Default)]
 pub struct MetadataOutbox {
-    runs: VecDeque<Run<u32>>,
-    frames: Vec<FrameRange>,
-    unsent_start: usize,
-    next_fragment_start: Option<usize>,
+    bundles: VecDeque<(Bundle, usize)>,
 }
 
 impl MetadataOutbox {
-    pub const CONNECTION: u32 = 7;
-    pub const HEADER_BYTES: usize = 4;
-
     pub fn with_frames(frames: &[(Bundle, usize)]) -> Self {
-        let mut outbox = Self::default();
-
-        for &(bundle, size) in frames {
-            outbox.add_frame(bundle, size);
-        }
-
-        outbox
-    }
-
-    pub fn add_frame(&mut self, bundle: Bundle, size: usize) {
-        let start = self.frames.last().map_or(0, |frame| frame.end);
-        let end = start + size;
-
-        self.frames.push(FrameRange { start, end });
-
-        match self.runs.back_mut() {
-            Some(run) if run.bundle == bundle => {
-                run.end = end;
-                run.last = start;
-            }
-            _ => self.runs.push_back(Run {
-                connection: Some(Self::CONNECTION),
-                bundle,
-                end,
-                last: start,
-            }),
+        Self {
+            bundles: frames.iter().copied().collect(),
         }
     }
 
-    pub fn commit(&mut self, slice: &PlannedSlice<u32>) {
-        if let SliceContent::Fragment {
-            ends_frame: false, ..
-        } = slice.content
+    pub fn is_empty(&self) -> bool {
+        self.bundles.is_empty()
+    }
+
+    pub fn consume_bundle(&mut self, bundle: Bundle) -> usize {
+        let mut consumed = 0;
+
+        while self
+            .bundles
+            .front()
+            .is_some_and(|&(head, _)| head == bundle)
         {
-            self.next_fragment_start = Some(slice.end);
-
-            return;
+            consumed += self.bundles.pop_front().unwrap().1;
         }
 
-        self.next_fragment_start = None;
-        self.unsent_start = slice.end;
-        while self.runs.front().is_some_and(|run| run.end <= slice.end) {
-            self.runs.pop_front();
-        }
+        consumed
     }
 }
 
-impl OrderedFrames for MetadataOutbox {
-    type Connection = u32;
+pub struct QueueSet<'a>(pub &'a [MetadataOutbox]);
 
-    fn runs(&self) -> &VecDeque<Run<u32>> {
-        &self.runs
+impl OrderedQueues for QueueSet<'_> {
+    fn len(&self) -> usize {
+        self.0.len()
     }
 
-    fn unsent_start(&self) -> usize {
-        self.unsent_start
+    fn front_bundle(&self, outbox: usize) -> Option<Bundle> {
+        self.0
+            .get(outbox)?
+            .bundles
+            .front()
+            .map(|&(bundle, _)| bundle)
     }
 
-    fn next_fragment_start(&self) -> Option<usize> {
-        self.next_fragment_start
-    }
+    fn single_bundle(&self, outbox: usize) -> Option<Bundle> {
+        let bundles = &self.0.get(outbox)?.bundles;
+        let first = bundles.front()?.0;
 
-    fn frame_end(&self, at: usize, end: usize) -> Option<usize> {
-        self.frames
+        bundles
             .iter()
-            .find(|frame| frame.start == at)
-            .map(|frame| frame.end)
-            .filter(|&frame_end| frame_end <= end)
+            .all(|&(bundle, _)| bundle == first)
+            .then_some(first)
     }
 
-    fn fragment_content(&self, at: usize) -> Option<(usize, bool)> {
-        Some((at + Self::HEADER_BYTES, true))
+    fn visit_bundles(&self, outbox: usize, visit: &mut dyn FnMut(Bundle) -> bool) {
+        let Some(outbox) = self.0.get(outbox) else {
+            return;
+        };
+
+        for &(bundle, _) in &outbox.bundles {
+            if !visit(bundle) {
+                break;
+            }
+        }
+    }
+
+    fn pending_bytes(&self, outbox: usize) -> usize {
+        self.0
+            .get(outbox)
+            .map_or(0, |outbox| outbox.bundles.iter().map(|&(_, len)| len).sum())
+    }
+
+    fn is_fragmenting(&self, _outbox: usize) -> bool {
+        false
     }
 }

@@ -142,26 +142,37 @@ public sealed class ContractShapeTests
     }
 
     [Fact]
-    public void should_declare_ordered_planner_and_frames_types()
+    public void should_declare_ordered_strategy_and_queue_types()
     {
-        var planner = typeof(IOrderedPlanner<string>);
-        Assert.Equal(typeof(int), planner.GetProperty("TargetBytes")!.PropertyType);
+        var strategy = typeof(IOrderedStrategy);
+        Assert.Equal(typeof(int), strategy.GetProperty("TargetBytes")!.PropertyType);
+        Assert.Equal(typeof(int), strategy.GetMethod("GetFlushThreshold")!.ReturnType);
         Assert.Equal(
-            typeof(List<PlannedSlice<string>>),
-            planner.GetProperty("Slices")!.PropertyType
+            new[] { typeof(IReadOnlyList<int>), typeof(IOrderedQueues) },
+            strategy.GetMethod("Begin")!.GetParameters().Select(item => item.ParameterType)
         );
-        Assert.Equal(typeof(bool), planner.GetMethod("CanWriteDirectly")!.ReturnType);
+        Assert.Equal(typeof(bool), strategy.GetMethod("Plan")!.ReturnType);
         Assert.Equal(
-            typeof(IReadOnlyList<IOrderedFrames<string>>),
-            planner.GetMethod("Plan")!.GetParameters()[0].ParameterType
+            new[] { typeof(IOrderedQueues), typeof(List<OutboxGrant>) },
+            strategy.GetMethod("Plan")!.GetParameters().Select(item => item.ParameterType)
         );
+        Assert.Equal(
+            new[] { typeof(int) },
+            strategy.GetMethod("Exclude")!.GetParameters().Select(item => item.ParameterType)
+        );
+        Assert.Equal(
+            new[] { typeof(IOrderedQueues) },
+            strategy.GetMethod("Commit")!.GetParameters().Select(item => item.ParameterType)
+        );
+        Assert.Empty(strategy.GetMethod("Reset")!.GetParameters());
 
-        var frames = typeof(IOrderedFrames<string>);
-        Assert.Equal(typeof(List<FrameRun<string>>), frames.GetProperty("Runs")!.PropertyType);
-        Assert.Equal(typeof(FrameRun<string>), frames.GetProperty("FrontRun")!.PropertyType);
-        Assert.Equal(typeof(int), frames.GetProperty("FirstRunIndex")!.PropertyType);
-        Assert.Equal(typeof(int), frames.GetProperty("UnsentStart")!.PropertyType);
-        Assert.Equal(typeof(int?), frames.GetProperty("NextPieceStart")!.PropertyType);
-        Assert.Equal(typeof(int), frames.GetMethod("GetFrameEnd")!.ReturnType);
+        var queues = typeof(IOrderedQueues);
+        Assert.Equal(typeof(int), queues.GetProperty("Count")!.PropertyType);
+        Assert.Equal(typeof(bool), queues.GetMethod("HasRuns")!.ReturnType);
+        Assert.Equal(typeof(int), queues.GetMethod("GetPendingBytes")!.ReturnType);
+        Assert.Equal(typeof(bool), queues.GetMethod("IsFragmenting")!.ReturnType);
+
+        var factory = typeof(IOrderedStrategyFactory);
+        Assert.Equal(typeof(IOrderedStrategy), factory.GetMethod("Create")!.ReturnType);
     }
 }

@@ -721,11 +721,7 @@ fn should_stop_message_items_before_dispatching_a_peer_close() {
         Executor::poll_ready_output(reply),
         Err(Error::ChannelEnd(ErrorCode::Denial))
     );
-    assert!(
-        matches!(&frames.borrow()[..], [(1, Frame::MessageItem { id: 0, body })] if *body == BinaryCodec::encode_bytes(&1_i64)),
-        "{:?}",
-        frames.borrow()
-    );
+    assert!(frames.borrow().is_empty(), "{:?}", frames.borrow());
 }
 
 #[test]
@@ -822,7 +818,7 @@ fn should_stop_message_items_when_the_iterator_completes_the_request() {
 }
 
 #[test]
-fn should_wait_for_credit_before_the_receiver_takes_more() {
+fn should_await_credit_before_the_receiver_takes_more() {
     let (user, calculator, queue) = StreamFixture::create_pair();
     let (tasks, _send_records) = StreamFixture::create_send_recorder(&calculator);
     let (mut terms, sum) = user
@@ -1190,4 +1186,111 @@ fn should_deliver_response_stream_items_after_earlier_notifications() {
     assert_eq!(records.borrow().len(), 1025);
     assert_eq!(Executor::poll_ready_output(stream.next()), Some(Ok(1)));
     assert_eq!(Executor::poll_ready_output(stream.end()), Ok(1));
+}
+
+#[test]
+fn should_reject_malformed_packed_item_frames() {
+    let cases: [&[u8]; 4] = [
+        &[0x12 | 0x80, 0, 0, 0],            // ResponseItems count == 0
+        &[0x12 | 0x80, 0, 1, 0, 5, 1, 2],   // truncated item payload
+        &[0x12 | 0x80, 0, 1, 0, 1, 42, 99], // trailing unread byte
+        &[0x13 | 0x80, 0, 0, 0],            // MessageItems count == 0
+    ];
+
+    for slice in cases {
+        let mut reader = duplex_transport::frame::FrameReader::new(slice, 0..slice.len());
+
+        assert!(
+            matches!(reader.next(), Some(Err(_))),
+            "malformed packed slice {slice:?} must fail to decode"
+        );
+    }
+}
+
+#[test]
+fn should_coalesce_consecutive_single_items_and_split_at_frame_limit() {
+    let options = duplex_channel::ChannelOptions {
+        max_message: Some(32),
+        ..duplex_channel::ChannelOptions::without_health_checks()
+    };
+    let (user, calculator, queue) =
+        Memory::create_connected_pair_with_options::<User, Calculator>(options);
+    let tasks = TaskQueue::default();
+
+    calculator.handle({
+        let tasks = tasks.clone();
+
+        move |count: Count, responder, _next| {
+            tasks.spawn(async move {
+                let mut items = responder.start(Phase::Active);
+
+                for value in 1..=count.to {
+                    if items.send(value).await.is_err() {
+                        return;
+                    }
+                }
+
+                items.end((1..=u64::from(count.to)).sum());
+            });
+        }
+    });
+
+    let mut stream = user
+        .send(&calculator_client::Count { to: 30 })
+        .expect("the stream request is sent");
+
+    tasks.run(&queue);
+
+    let mut received = Vec::new();
+
+    while let Poll::Ready(Some(item)) = Executor::poll(&mut pin!(stream.next())) {
+        received.push(item.expect("every item decodes"));
+    }
+
+    assert_eq!(received, (1..=30).collect::<Vec<_>>());
+    assert_eq!(Executor::poll_ready_output(stream.end()), Ok(465));
+}
+
+#[test]
+fn should_pack_across_multibyte_pack_boundary_without_corrupting_lengths() {
+    let options = duplex_channel::ChannelOptions {
+        max_message: Some(256),
+        ..duplex_channel::ChannelOptions::without_health_checks()
+    };
+    let (user, calculator, queue) =
+        Memory::create_connected_pair_with_options::<User, Calculator>(options);
+    let tasks = TaskQueue::default();
+
+    calculator.handle({
+        let tasks = tasks.clone();
+
+        move |count: Count, responder, _next| {
+            tasks.spawn(async move {
+                let mut items = responder.start(Phase::Active);
+
+                for value in 1..=count.to {
+                    if items.send(value).await.is_err() {
+                        return;
+                    }
+                }
+
+                items.end((1..=u64::from(count.to)).sum());
+            });
+        }
+    });
+
+    let mut stream = user
+        .send(&calculator_client::Count { to: 200 })
+        .expect("the stream request is sent");
+
+    tasks.run(&queue);
+
+    let mut received = Vec::new();
+
+    while let Poll::Ready(Some(item)) = Executor::poll(&mut pin!(stream.next())) {
+        received.push(item.expect("every item decodes"));
+    }
+
+    assert_eq!(received, (1..=200).collect::<Vec<_>>());
+    assert_eq!(Executor::poll_ready_output(stream.end()), Ok(20_100));
 }

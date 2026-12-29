@@ -37,7 +37,7 @@ impl Payload {
             |code| {
                 codec.reset_locals();
                 codec.write_at_import_minor(code, "writer", ty, |code| {
-                    codec.write_value(code, shape, "value");
+                    codec.write_unspecialized_value(code, shape, "value");
                 });
             },
         );
@@ -50,7 +50,7 @@ impl Payload {
             |code| {
                 codec.reset_locals();
                 codec.write_at_import_minor(code, "reader", ty, |code| {
-                    codec.read_value(code, shape, "value");
+                    codec.read_unspecialized_value(code, shape, "value");
                 });
                 code.write_line("return value;");
             },

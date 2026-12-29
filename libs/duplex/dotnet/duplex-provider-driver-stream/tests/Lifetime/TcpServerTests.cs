@@ -135,7 +135,7 @@ public class TcpServerTests
     }
 
     [Fact]
-    public void should_bound_the_clients_that_wait_for_the_hub()
+    public void should_bound_the_clients_that_await_the_hub()
     {
         var hub = new Hub();
         var drivers = new List<StreamDriver>();

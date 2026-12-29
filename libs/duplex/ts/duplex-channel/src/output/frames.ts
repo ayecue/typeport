@@ -1,11 +1,12 @@
 import type { Bundle } from '@typeport/duplex-strategy';
 import { BinaryWriter } from '@typeport/typecast-binary';
 
-import { ErrorCode, type Violation, type IMessage, type MessageSegment } from '@typeport/duplex-core';
+import { ErrorCode, type Violation, type IMessage, MessageSegment } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { ChannelError } from '@typeport/duplex-transport';
 import {
   type Control,
+  FrameEncoder,
   NO_LIMIT,
   type WritePermit,
   type EndpointRegistration,
@@ -30,7 +31,7 @@ const NO_TRANSITION: ControlTransition = { isCurrent: () => true, apply: () => u
 
 type OutputAccess = Pick<
   EndpointRegistration['writer'],
-  'tryBegin' | 'tryWriteSegment' | 'release' | 'requestCapacity'
+  'tryBegin' | 'tryWriteSegment' | 'tryWriteStreamItem' | 'release' | 'requestCapacity'
 >;
 
 /** Writes a channel's frames in order. Frames deferred by an overload precede any other. */
@@ -160,6 +161,33 @@ export class ChannelOutput {
     this.#writeSegment(session, exchangeId, type, segment, value, writeState);
   }
 
+  writeMessageItems(
+    exchangeId: number,
+    type: IMessage,
+    maxCount: number,
+    writeState: StreamWriteState,
+    peekItem: () => { hasItem: boolean; value: unknown },
+    validateItem: (offset: number) => void,
+    acceptItem: () => void
+  ): { count: number; deferredError: unknown } | undefined {
+    const { session } = this.#connection;
+
+    if (session === undefined) throw this.#connection.createSessionEnd();
+    if (!session.packsItems) return undefined;
+
+    return this.#writePackedItems(
+      session,
+      exchangeId,
+      type,
+      MessageSegment.MessageItem,
+      maxCount,
+      writeState,
+      peekItem,
+      validateItem,
+      acceptItem
+    );
+  }
+
   writeResponseSegment(
     session: Session,
     exchangeId: number,
@@ -170,6 +198,32 @@ export class ChannelOutput {
   ): void {
     this.requireSession(session);
     this.#writeSegment(session, exchangeId, type, segment, value, writeState);
+  }
+
+  writeResponseItems(
+    session: Session,
+    exchangeId: number,
+    type: IMessage,
+    maxCount: number,
+    writeState: StreamWriteState,
+    peekItem: () => { hasItem: boolean; value: unknown },
+    validateItem: (offset: number) => void,
+    acceptItem: () => void
+  ): { count: number; deferredError: unknown } | undefined {
+    this.requireSession(session);
+    if (!session.packsItems) return undefined;
+
+    return this.#writePackedItems(
+      session,
+      exchangeId,
+      type,
+      MessageSegment.ResponseItem,
+      maxCount,
+      writeState,
+      peekItem,
+      validateItem,
+      acceptItem
+    );
   }
 
   writeRejection(session: Session, exchangeId: number, code: ErrorCode, violation?: Violation): void {
@@ -316,22 +370,118 @@ export class ChannelOutput {
       this.requireSession(session);
     };
 
+    const itemKind = ChannelOutput.#mapStreamItemKind(segment);
+
+    const didWrite =
+      session.packsItems && itemKind !== undefined
+        ? this.#transport.tryWriteStreamItem(
+            this.#connection.activeId!,
+            bundle,
+            session.minor,
+            this.#settings.maxMessage,
+            itemKind,
+            exchangeId,
+            (writer) => {
+              verify();
+              writer.validate(validates);
+              session.encodeSegmentBody(writer, segment, type, value);
+              FrameEncoder.enforceLimit(writer, 0, limit);
+            },
+            verify
+          )
+        : this.#transport.tryWriteSegment(
+            this.#connection.activeId!,
+            bundle,
+            session.minor,
+            this.#settings.maxMessage,
+            (writer) => {
+              verify();
+              writer.validate(validates);
+              session.writeSegment(writer, limit, segment, exchangeId, type, value);
+
+              return type.hasMessageStream || type.hasResponseStream;
+            },
+            verify
+          );
+
+    if (didWrite) return;
+    verify();
+    throw ChannelError.reject(ErrorCode.Overload);
+  }
+
+  static #mapStreamItemKind(segment: MessageSegment): FrameKind.MessageItem | FrameKind.ResponseItem | undefined {
+    if (segment === MessageSegment.MessageItem) return FrameKind.MessageItem;
+    if (segment === MessageSegment.ResponseItem) return FrameKind.ResponseItem;
+
+    return undefined;
+  }
+
+  #writePackedItems(
+    session: Session,
+    exchangeId: number,
+    type: IMessage,
+    segment: MessageSegment.MessageItem | MessageSegment.ResponseItem,
+    maxCount: number,
+    writeState: StreamWriteState,
+    peekItem: () => { hasItem: boolean; value: unknown },
+    validateItem: (offset: number) => void,
+    acceptItem: () => void
+  ): { count: number; deferredError: unknown } {
+    const { bundle, validates, maxMessage } = this.#settings;
+    const limit = this.#settings.getBodyLimit(type);
+    const itemKind = segment === MessageSegment.MessageItem ? FrameKind.MessageItem : FrameKind.ResponseItem;
+
+    this.#prepareFrame(session);
+
+    const verify = () => {
+      const error = writeState.writeError;
+
+      if (error !== undefined) throw error;
+      this.requireSession(session);
+    };
+
+    let result: { count: number; deferredError: unknown } = { count: 0, deferredError: undefined };
+
     const didWrite = this.#transport.tryWriteSegment(
       this.#connection.activeId!,
       bundle,
       session.minor,
-      this.#settings.maxMessage,
+      maxMessage,
       (writer) => {
         verify();
         writer.validate(validates);
-        session.writeSegment(writer, limit, segment, exchangeId, type, value);
 
-        return type.hasMessageStream || type.hasResponseStream;
+        let offset = 0;
+
+        result = FrameEncoder.writePackedItemsTo(
+          writer,
+          limit,
+          maxMessage,
+          itemKind,
+          exchangeId,
+          maxCount,
+          (bodyWriter) => {
+            const next = peekItem();
+
+            if (!next.hasItem) return false;
+            validateItem(offset);
+            session.encodeSegmentBody(bodyWriter, segment, type, next.value);
+
+            return true;
+          },
+          () => {
+            acceptItem();
+            offset++;
+          }
+        );
+
+        return true;
       },
       verify
     );
 
-    if (didWrite) return;
+    if (didWrite) return result;
+
     verify();
     throw ChannelError.reject(ErrorCode.Overload);
   }

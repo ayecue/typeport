@@ -37,6 +37,9 @@ pub struct VersionLock {
     pub hash: u32,
 }
 
+/// The binary encoding revision assigned to newly created major versions.
+pub const CURRENT_ENCODING_REVISION: u32 = 1;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct VersionRecord {
     pub version: Version,
@@ -44,7 +47,7 @@ pub struct VersionRecord {
     pub entries: Vec<Entry>,
     /// Of a major's first version: how the previous major's values convert.
     pub migration: Option<VersionMigration>,
-    /// Reserved for codec revisions; revision 0 is the current binary layout.
+    /// Binary encoding revision; revision 1 is the current binary layout.
     pub encoding_revision: u32,
 }
 
@@ -56,7 +59,7 @@ impl VersionRecord {
             lock: None,
             entries,
             migration,
-            encoding_revision: 0,
+            encoding_revision: CURRENT_ENCODING_REVISION,
         }
     }
 

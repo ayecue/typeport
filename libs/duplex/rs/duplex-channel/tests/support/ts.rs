@@ -85,7 +85,7 @@ impl TsFixture {
     ) -> VersionHistory<Definition> {
         let source = format!(
             r#"
-            use core 1.0;
+            use core 2.0;
             use units 1.0 as {units};
             use layouts 1.0 as {layouts};
             use releases as {releases};

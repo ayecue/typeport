@@ -1,16 +1,22 @@
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use duplex_core::{Peer, Protocol};
 
 use super::MigrationPath;
 use crate::ListenError;
-use crate::migration::MigrationStep;
+use crate::migration::{MigrationStep, MigrationStepFactory, SharedStepFactory};
 
 #[derive(Default)]
-pub(crate) struct MigrationTable(Vec<Rc<dyn MigrationStep>>);
+pub(crate) struct MigrationTable(Vec<Rc<dyn MigrationStepFactory>>);
+
 impl MigrationTable {
     pub(crate) fn add(&mut self, step: Rc<dyn MigrationStep>) {
-        self.0.push(step);
+        self.0.push(Rc::new(SharedStepFactory::new(step)));
+    }
+
+    pub(crate) fn add_factory(&mut self, factory: Rc<dyn MigrationStepFactory>) {
+        self.0.push(factory);
     }
 
     pub(crate) fn validate<P: Peer>(&mut self) -> Result<(), ListenError> {
@@ -24,42 +30,98 @@ impl MigrationTable {
             return Err(ListenError::InvalidMigration("duplicate older major"));
         }
 
-        let mut major = P::Protocol::VERSION.major;
-        let mut peer = std::any::TypeId::of::<P>();
+        let native_major = P::Protocol::VERSION.major;
+        let native_peer = std::any::TypeId::of::<P>();
+        let channel = P::Protocol::CHANNEL_ID;
+        let by_older: HashMap<u16, &Rc<dyn MigrationStepFactory>> = self
+            .0
+            .iter()
+            .map(|step| (step.older_version().major, step))
+            .collect();
 
-        for step in self.0.iter().rev() {
-            let older = step.older_version().major;
-
-            if step.channel() != P::Protocol::CHANNEL_ID
-                || step.newer_channel() != P::Protocol::CHANNEL_ID
-            {
+        for step in &self.0 {
+            if step.channel() != channel || step.newer_channel() != channel {
                 return Err(ListenError::InvalidMigration("channel mismatch"));
             }
 
-            if older.checked_add(1) != Some(major) || step.newer_major() != major {
+            let older = step.older_version().major;
+            let newer = step.newer_major();
+
+            if older >= newer || newer > native_major {
                 return Err(ListenError::InvalidMigration(
                     "missing or non-adjacent major",
                 ));
             }
+        }
 
-            if peer != step.newer_peer() {
-                return Err(ListenError::InvalidMigration("provider mismatch"));
+        // Verify every registered older major has an acyclic chain reaching the native major & peer.
+        for start in &self.0 {
+            let mut visited = HashSet::new();
+            let mut current = start;
+
+            loop {
+                let older = current.older_version().major;
+
+                if !visited.insert(older) {
+                    return Err(ListenError::InvalidMigration(
+                        "missing or non-adjacent major",
+                    ));
+                }
+
+                let next_major = current.newer_major();
+
+                if next_major == native_major {
+                    if current.newer_peer() != native_peer {
+                        return Err(ListenError::InvalidMigration("provider mismatch"));
+                    }
+
+                    break;
+                }
+
+                let Some(&next) = by_older.get(&next_major) else {
+                    return Err(ListenError::InvalidMigration(
+                        "missing or non-adjacent major",
+                    ));
+                };
+
+                if current.newer_peer() != next.older_peer() {
+                    return Err(ListenError::InvalidMigration("provider mismatch"));
+                }
+
+                current = next;
             }
-
-            peer = step.older_peer();
-            major = older;
         }
 
         Ok(())
     }
 
     pub(crate) fn find_path(&self, major: u16) -> Option<MigrationPath> {
-        let index = self
-            .0
-            .iter()
-            .position(|step| step.older_version().major == major)?;
+        let mut steps = Vec::new();
+        let mut visited = HashSet::new();
+        let mut current_major = major;
 
-        MigrationPath::new(self.0[index..].to_vec())
+        loop {
+            if !visited.insert(current_major) {
+                return None;
+            }
+
+            let step = self
+                .0
+                .iter()
+                .find(|s| s.older_version().major == current_major)?;
+
+            steps.push(Rc::clone(step));
+            current_major = step.newer_major();
+            if !self
+                .0
+                .iter()
+                .any(|s| s.older_version().major == current_major)
+            {
+                break;
+            }
+        }
+
+        MigrationPath::new(steps)
     }
 
     pub(crate) fn collect_majors(&self, native: u16) -> Vec<u16> {

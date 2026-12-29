@@ -1,12 +1,13 @@
 import type { Deprecation } from '@typeport/duplex-channel';
 import type { VersionNumber } from '@typeport/duplex-core';
-import type { AckControl, MessageCatalog, SessionDefinition } from '@typeport/duplex-channel/endpoint';
+import type { AckControl, SessionDefinition } from '@typeport/duplex-channel/endpoint';
+import type { MigrationCatalog } from '../migration/catalog.js';
 
 export interface HandshakeCandidate {
   readonly id: number;
   readonly core: VersionNumber;
   readonly protocol: VersionNumber;
-  readonly catalog: MessageCatalog | undefined;
+  readonly catalog: MigrationCatalog | undefined;
   readonly fingerprint: number;
   readonly deprecation: Deprecation | undefined;
 }

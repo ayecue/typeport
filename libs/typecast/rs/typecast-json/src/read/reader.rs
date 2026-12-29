@@ -188,6 +188,7 @@ impl<'de> JsonReader<'de> {
         let value = match bytes.get(index).copied() {
             Some(b'0') => {
                 index += 1;
+
                 0_i64
             }
             Some(digit @ b'1'..=b'9') => {
@@ -199,10 +200,12 @@ impl<'de> JsonReader<'de> {
                     if !byte.is_ascii_digit() {
                         break;
                     }
+
                     digits += 1;
                     if digits > 18 {
                         return Ok(None);
                     }
+
                     acc = acc * 10 + i64::from(byte - b'0');
                     index += 1;
                 }

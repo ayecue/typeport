@@ -73,7 +73,9 @@ A matching `Close` blocks new traffic, cancels unstarted requests and discards i
 
 ## Strategy contract
 
-Only explicit [keyed submissions](../libs/duplex/README.md#delivery) use a strategy. Implement the [Rust](../libs/duplex/rs/duplex-strategy/src/delivery/policy.rs), [TypeScript](../libs/duplex/ts/duplex-strategy/src/delivery/strategy.ts) or [.NET](../libs/duplex/dotnet/duplex-strategy/src/Delivery/IDeliveryStrategy.cs) contract:
+Each transport uses one [ordered strategy](../libs/duplex/README.md#custom-delivery-strategies) to choose flush thresholds, group routes and divide the byte budget. The default is `BatchStrategy`. The transport owns committed frames, preserves order through fragmentation and enforces capacity.
+
+Explicit [keyed submissions](../libs/duplex/README.md#delivery) use a separate delivery strategy. Implement the [Rust](../libs/duplex/rs/duplex-strategy/src/delivery/policy.rs), [TypeScript](../libs/duplex/ts/duplex-strategy/src/delivery/strategy.ts) or [.NET](../libs/duplex/dotnet/duplex-strategy/src/Delivery/IDeliveryStrategy.cs) contract:
 
 1. **Bind** once per outgoing type and connection. Return the largest acceptable encoded frame.
 2. **Submit** one frame or refuse it. A replacement must identify a live handle for the same binding and key. In Rust publish the new handle after storage succeeds. In TypeScript and .NET use `submission.store(commit, previous?)` or `submission.Store(commit, previous)`; omit `previous` for insertion. Publish the handle, readiness and deadline together in the successful commit callback.

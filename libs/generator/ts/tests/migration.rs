@@ -4,8 +4,8 @@ use duplex_protocol::{Definition, Status};
 use typedef_schema::{TypeMigration, Version, VersionHistory, VersionMigration};
 use typedef_test_support::{SchemaFixture, TempRoot};
 use typeport_generator_core::{
-    DefinitionGenerator, GenerationError, ModuleName, ProtocolMigrationModule, ProtocolModule,
-    Role, SchemaMigrationModule, SchemaModule,
+    DefinitionGenerator, ModuleName, ProtocolMigrationModule, ProtocolModule, Role,
+    SchemaMigrationModule, SchemaModule,
 };
 use typeport_generator_ts::{DUPLEX_CORE, DUPLEX_PROVIDER, TsGenerator, TsOptions};
 
@@ -98,6 +98,7 @@ fn should_generate_protocol_migration_files_only_for_provider_role() {
                 older: client_older,
                 newer: client_newer,
                 source: "link 1 to 2".to_owned(),
+                manual: false,
             },
             &TsOptions::default(),
         )
@@ -127,6 +128,7 @@ fn should_generate_protocol_migration_files_only_for_provider_role() {
                 older: provider_older,
                 newer: provider_newer,
                 source: "link 1 to 2".to_owned(),
+                manual: false,
             },
             &options,
         )
@@ -234,6 +236,7 @@ fn should_verify_newer_protocol_before_older_one_in_migration() {
                 older,
                 newer,
                 source: "link 1 to 2".to_owned(),
+                manual: false,
             },
             &TsOptions::default(),
         )
@@ -243,7 +246,7 @@ fn should_verify_newer_protocol_before_older_one_in_migration() {
 }
 
 #[test]
-fn should_report_migration_plan_errors_as_definition_errors() {
+fn should_plan_protocol_migration_when_handshake_open_payload_evolves() {
     let history = VersionHistory::<Definition>::from_sources(
         "link",
         &[
@@ -251,7 +254,7 @@ fn should_report_migration_plan_errors_as_definition_errors() {
             (Version::new(2, 0), PROTO_OPEN_V2),
         ],
     )
-    .expect("incompatible source parses");
+    .expect("evolving handshake source parses");
     let older = ProtocolModule::new(
         ModuleName::new("link").with_major(1),
         history.find_major(1).expect("major 1"),
@@ -265,20 +268,17 @@ fn should_report_migration_plan_errors_as_definition_errors() {
         "link 2.0",
     );
 
-    let result = TsGenerator.generate_protocol_migration(
-        &ProtocolMigrationModule {
-            older,
-            newer,
-            source: "link 1 to 2".to_owned(),
-        },
-        &TsOptions::default(),
-    );
+    let files = TsGenerator
+        .generate_protocol_migration(
+            &ProtocolMigrationModule {
+                older,
+                newer,
+                source: "link 1 to 2".to_owned(),
+                manual: false,
+            },
+            &TsOptions::default(),
+        )
+        .expect("handshake open payload evolution now plans cleanly");
 
-    let error = result.expect_err("handshake open payload change fails migration plan");
-
-    assert!(matches!(error, GenerationError::Definition(_)));
-    assert_eq!(
-        error.to_string(),
-        "the handshake's `open` payload differs between the majors; providers read and write it in their own major's format, so it can't change between majors a migration connects"
-    );
+    assert_eq!(files.len(), 2);
 }

@@ -4,6 +4,30 @@ use duplex_protocol::Role;
 
 use crate::{CodecSet, GenerationError};
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum MigrationMode {
+    /// Generate older majors and automatic/hybrid migration adapters from `.history` rules.
+    #[default]
+    Automatic,
+    /// Generate older majors and manual-only adapter skeletons (ignoring `.history` auto-fill rules).
+    Manual,
+    /// Generate older-major bindings only (for hand-written migrations using `MigrationBuilder`).
+    TypesOnly,
+}
+
+impl MigrationMode {
+    pub fn parse(keyword: &str) -> Result<Self, String> {
+        match keyword {
+            "automatic" => Ok(Self::Automatic),
+            "manual" => Ok(Self::Manual),
+            "types" => Ok(Self::TypesOnly),
+            _ => Err(format!(
+                "unknown migration mode `{keyword}`; expected `automatic`, `manual`, or `types`"
+            )),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Target {
     pub language: String,
@@ -17,6 +41,11 @@ pub struct Target {
     pub role: Option<Role>,
     /// Also the older majors and the migrations between them.
     pub migrations: bool,
+    /// Controls how migration files are generated when `migrations` is enabled.
+    pub migration_mode: MigrationMode,
+    /// Explicit `(older_major, newer_major)` pairs to generate (supports direct `v1 -> vN` jumps).
+    /// When empty, generates all adjacent pairs `(1, 2), ..., (major - 1, major)`.
+    pub migration_pairs: Vec<(u16, u16)>,
     /// The language's options, which its generator deserialises.
     pub options: toml::Table,
 }
@@ -33,6 +62,8 @@ impl Target {
             major: None,
             role: None,
             migrations: false,
+            migration_mode: MigrationMode::Automatic,
+            migration_pairs: Vec::new(),
             options: toml::Table::new(),
         }
     }

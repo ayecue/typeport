@@ -34,6 +34,7 @@ struct Migration<'a> {
     older_versions: MinorVersionTable<'a, Definition>,
     older_module: &'a str,
     newer_module: &'a str,
+    manual: bool,
 }
 
 pub struct Module<'a> {
@@ -104,7 +105,7 @@ impl<'a> Module<'a> {
     }
 
     /// # Panics
-    /// The majors must be consecutive, use supported encoding revisions and allow a migration plan.
+    /// The older major must precede the newer major, use supported encoding revisions and allow a migration plan.
     #[must_use]
     pub fn generate_migration(
         older_versions: MinorVersionTable<'a, Definition>,
@@ -113,16 +114,41 @@ impl<'a> Module<'a> {
         newer_module: &'a str,
         source: &'a str,
     ) -> Self {
-        assert_eq!(
-            older_versions.major() + 1,
-            newer_versions.major(),
-            "the majors are consecutive"
+        Self::generate_migration_with_mode(
+            older_versions,
+            newer_versions,
+            older_module,
+            newer_module,
+            source,
+            false,
+        )
+    }
+
+    /// # Panics
+    /// The older major must precede the newer major, use supported encoding revisions and allow a migration plan.
+    #[must_use]
+    pub fn generate_migration_with_mode(
+        older_versions: MinorVersionTable<'a, Definition>,
+        newer_versions: MinorVersionTable<'a, Definition>,
+        older_module: &'a str,
+        newer_module: &'a str,
+        source: &'a str,
+        manual: bool,
+    ) -> Self {
+        assert!(
+            older_versions.major() < newer_versions.major(),
+            "the older major precedes the newer major"
         );
-        if let Err(error) = MigrationPlan::new(
-            &Plan::new(older_versions),
-            &Plan::new(newer_versions),
-            newer_versions.migration(),
-        ) {
+
+        let older_plan = Plan::new(older_versions);
+        let newer_plan = Plan::new(newer_versions);
+        let plan_result = if manual {
+            MigrationPlan::new_manual(&older_plan, &newer_plan, newer_versions.migration())
+        } else {
+            MigrationPlan::new(&older_plan, &newer_plan, newer_versions.migration())
+        };
+
+        if let Err(error) = plan_result {
             panic!("{error}");
         }
 
@@ -131,6 +157,7 @@ impl<'a> Module<'a> {
                 older_versions,
                 older_module,
                 newer_module,
+                manual,
             }),
             ..Self::with_protocol(newer_versions, Content::Migration, source)
         }
@@ -247,8 +274,12 @@ impl Display for Module<'_> {
 
         if let Some(migration) = self.migration {
             let older = Plan::new(migration.older_versions);
-            let migration = MigrationPlan::new(&older, &plan, self.major.migration())
-                .expect("`Module::migration` checked the majors can be migrated between");
+            let migration = if migration.manual {
+                MigrationPlan::new_manual(&older, &plan, self.major.migration())
+            } else {
+                MigrationPlan::new(&older, &plan, self.major.migration())
+            }
+            .expect("`Module::migration` checked the majors can be migrated between");
 
             body.push(MigrationClass::new(&ts, &migration).generate_declaration());
         }

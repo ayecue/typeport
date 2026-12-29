@@ -1,76 +1,52 @@
 import { describe, expect, it } from 'vitest';
-import { BATCH_BYTES, Flush, MIN_FRAGMENT_BYTES } from './support/flush.js';
-import { MetadataOutbox } from './support/outbox.js';
+import { Bundle } from '@typeport/duplex-strategy';
 
-describe('shares', () => {
+import { BatchStrategy, MAX_BATCH_BYTES, MIN_FRAGMENT_BYTES } from '../src/index.js';
+import { Flush } from './support/flush.js';
+import { MetadataOutbox, QueueSet } from './support/outbox.js';
+
+const COMMON = Bundle.getId(Bundle.COMMON);
+
+describe('budget shares and thresholds in BatchStrategy', () => {
   it('should round each share down', () => {
-    const share = Math.floor(BATCH_BYTES / 3);
-    const names = ['a', 'b', 'c'];
+    const share = Math.floor(MAX_BATCH_BYTES / 3);
     const flush = new Flush(
-      ...names.map((name) =>
-        MetadataOutbox.withFrames(name, [
-          [1, share],
-          [1, 1]
+      Array.from({ length: 3 }, () =>
+        MetadataOutbox.withFrames([
+          [COMMON, share],
+          [COMMON, 1]
         ])
       )
     );
 
-    flush.start();
-
-    expect(flush.commitNext()).toEqual(names.map((name) => [name, 0, share]));
+    flush.begin();
+    expect(flush.strategy.plan(new QueueSet(flush.outboxes), flush.grants)).toBe(true);
+    expect(flush.grants).toHaveLength(3);
+    expect(flush.grants.every((grant) => grant.byteBudget === share)).toBe(true);
   });
 
-  it('should send a first frame that exceeds its share', () => {
-    const size = MIN_FRAGMENT_BYTES - 1;
-    const names = [...'abcdefgh'];
-    const flush = new Flush(
-      ...names.map((name) =>
-        MetadataOutbox.withFrames(name, [
-          [1, size],
-          [1, 1]
-        ])
-      )
-    );
+  it('should clamp fragment size to MIN_FRAGMENT_BYTES for small shares', () => {
+    const flush = new Flush(Array.from({ length: 8 }, () => MetadataOutbox.withFrames([[COMMON, MAX_BATCH_BYTES]])));
 
-    flush.start();
-
-    expect(size).toBeGreaterThan(BATCH_BYTES / names.length);
-    expect(flush.commitNext()).toEqual(names.map((name) => [name, 0, size]));
-  });
-
-  it('should reuse the slices of earlier batches', () => {
-    const flush = new Flush(MetadataOutbox.withFrames('a', [[1, 10]]));
-    const { slices } = flush.planner;
-
-    flush.start();
-    flush.commitNext();
-
-    expect(flush.planned).toHaveLength(1);
-    expect(flush.planner.slices).toBe(slices);
-    expect(slices).toHaveLength(0);
-  });
-
-  it('should write a single run of up to a batch directly', () => {
-    const { planner } = new Flush();
-
-    expect(planner.canWriteDirectly(MetadataOutbox.withFrames('a', [[1, BATCH_BYTES]]))).toBe(true);
-    expect(planner.canWriteDirectly(MetadataOutbox.withFrames('a', [[1, BATCH_BYTES + 1]]))).toBe(false);
+    flush.begin();
+    expect(flush.strategy.plan(new QueueSet(flush.outboxes), flush.grants)).toBe(true);
+    expect(flush.grants).toHaveLength(8);
     expect(
-      planner.canWriteDirectly(
-        MetadataOutbox.withFrames('a', [
-          [1, 10],
-          [2, 10]
-        ])
+      flush.grants.every(
+        (grant) =>
+          grant.byteBudget === MAX_BATCH_BYTES / 8 &&
+          grant.fragmentSize === MIN_FRAGMENT_BYTES &&
+          grant.minFragment === MIN_FRAGMENT_BYTES
       )
-    ).toBe(false);
+    ).toBe(true);
   });
 
-  it('should wait for another batch after a full one', () => {
-    const { planner } = new Flush();
+  it('should await another batch after a full one', () => {
+    const strategy = new BatchStrategy();
 
-    expect(planner.targetBytes).toBe(BATCH_BYTES);
-    expect(planner.getFlushThreshold(0)).toBe(BATCH_BYTES);
-    expect(planner.getFlushThreshold(BATCH_BYTES - 1)).toBe(BATCH_BYTES);
-    expect(planner.getFlushThreshold(BATCH_BYTES)).toBe(2 * BATCH_BYTES);
+    expect(strategy.targetBytes).toBe(MAX_BATCH_BYTES);
+    expect(strategy.getFlushThreshold(0)).toBe(MAX_BATCH_BYTES);
+    expect(strategy.getFlushThreshold(MAX_BATCH_BYTES - 1)).toBe(MAX_BATCH_BYTES);
+    expect(strategy.getFlushThreshold(MAX_BATCH_BYTES)).toBe(2 * MAX_BATCH_BYTES);
   });
 });

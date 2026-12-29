@@ -19,8 +19,40 @@ impl<Pr: Protocol> Listener<Pr> {
                 }
 
                 match Acceptance::encode_outcome(outcome, &self.codec) {
-                    Ok(payload) => candidate.prepare(payload, transition.random_bytes()?),
+                    Ok(payload) => {
+                        let payload = if let Some(session) = candidate.session() {
+                            match session.migrate_ack(&payload, candidate.protocol().minor) {
+                                Ok(bytes) => bytes,
+                                Err(code) => {
+                                    self.refuse(
+                                        transition,
+                                        self.claim.open_id(),
+                                        EncodedRefusal::new(code),
+                                    );
+
+                                    return None;
+                                }
+                            }
+                        } else {
+                            payload
+                        };
+
+                        candidate.prepare(payload, transition.random_bytes()?)
+                    }
                     Err(refusal) => {
+                        let refusal = if refusal.is_denial()
+                            && let Some(session) = candidate.session()
+                        {
+                            match session
+                                .migrate_refusal(refusal.payload(), candidate.protocol().minor)
+                            {
+                                Ok(bytes) => refusal.with_payload(bytes),
+                                Err(code) => EncodedRefusal::new(code),
+                            }
+                        } else {
+                            refusal
+                        };
+
                         self.refuse(transition, self.claim.open_id(), refusal);
 
                         return None;

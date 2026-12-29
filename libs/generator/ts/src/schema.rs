@@ -97,7 +97,9 @@ impl TsSchemaModule<'_, '_> {
         BinaryLayout::at_revision(
             self.module.schema,
             self.module.additions,
-            self.module.encoding_revision.unwrap_or_default(),
+            self.module
+                .encoding_revision
+                .unwrap_or(BinaryLayout::REVISION),
         )
         .map_err(|error| GenerationError::Definition(error.to_string()))
     }

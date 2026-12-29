@@ -28,7 +28,7 @@ For a provider, replace `duplex-client` with `duplex-provider` in both role pack
 
 ### Channels and streams
 
-Prepare one transport per driver, attach all initial channels, then call `start()`. Use `TransportOptions.scheduler` to replace the clock and task scheduler. Channel options include `limits`, `streamWindow`, `maxMessage`, `healthCheck`, `skipValidation` and `codec`. Configure the same payload codec on both peers. For example, with the [calculator major 1 client](duplex-channel/test/calculator.client.generated.ts):
+Prepare one transport per driver, attach all initial channels, then call `start()`. Use `TransportOptions.scheduler` to replace the clock and task scheduler. Channel options include `limits`, `streamWindow`, `maxMessage`, `healthCheck`, `skipValidation` and `codec`. Configure the same payload codec on both peers. For example, with the [calculator major 1 client](duplex-test-support/src/fixtures/calculator.client.generated.ts):
 
 ```ts
 import { ClientStreamDriver } from '@typeport/duplex-client-driver-stream';
@@ -81,7 +81,9 @@ Catch `ChannelError` from `@typeport/duplex-transport`. Its `kind` distinguishes
 
 ### Migrations
 
-With `migrations = true`, [generation](../../../docs/generation.md) includes older major modules and provider adapters. Extend the [generated migration](duplex-channel/test/calculator.provider.migration.generated.ts) and implement its abstract rewrites. Pass `{ migrations: [new Upgrade()] }` when constructing the provider channel. Steps can arrive in any order; each must connect consecutive majors with matching intermediate descriptors and form one unbroken path to the listener. Handshake handlers and migrations stay fixed for the channel's lifetime.
+Set [`migrations`](../../../docs/generation.md#typeporttoml) to `true`, `"automatic"` or `"manual"` to generate older major modules and provider adapters. Use `"types"` for the modules alone. Extend the [generated migration](duplex-test-support/src/fixtures/calculator.provider.migration.generated.ts) and implement its abstract rewrites, or write a custom migration with `MigrationBuilder` from `@typeport/duplex-provider`.
+
+Pass `{ migrations: [new Upgrade()] }` when constructing the provider channel. For per-connection state, use `Migration.perConnection(older, newer, context => new StatefulUpgrade(context))`. Register steps in any order, including direct jumps such as `1 → 3`. Every path must reach the listener's major without cycles. Migrations can convert handshake payloads (`migrateOpen`, `migrateAck`, `migrateRefusal`) and intercept legacy messages (`isIntercepted`, `intercept`). Handshake handlers and migrations stay fixed for the channel's lifetime.
 
 ### Tags
 
@@ -89,7 +91,7 @@ Read static `tags` and `fields` on generated classes. Union variants have their 
 
 ## Connecting and listening
 
-For a Node TCP provider, supply a router derived from the [generated provider router](duplex-channel/test/calculator.provider.generated.ts). The listener calls `configure` before starting each connection and disposes its result on disconnect.
+For a Node TCP provider, supply a router derived from the [generated provider router](duplex-test-support/src/fixtures/calculator.provider.generated.ts). The listener calls `configure` before starting each connection and disposes its result on disconnect.
 
 ```ts
 import { ProviderStreamDriver } from '@typeport/duplex-provider-driver-stream';

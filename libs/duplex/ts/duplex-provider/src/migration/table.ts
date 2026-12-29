@@ -1,13 +1,13 @@
 import { Role, type Protocol } from '@typeport/duplex-core';
-import type { Migration } from './step.js';
+import type { MigrationEntry } from './step.js';
 import { MigrationPath } from './path.js';
 
 export class MigrationTable {
   readonly #protocol: Protocol;
   readonly #role: Role;
-  readonly #migrations = new Map<number, Migration>();
+  readonly #migrations = new Map<number, MigrationEntry>();
 
-  constructor(protocol: Protocol, role: Role, migrations: readonly Migration[] = []) {
+  constructor(protocol: Protocol, role: Role, migrations: readonly MigrationEntry[] = []) {
     this.#protocol = protocol;
     this.#role = role;
     if (migrations.length === 0) return;
@@ -17,17 +17,23 @@ export class MigrationTable {
   }
 
   findPath(major: number, native: number): MigrationPath | undefined {
-    const steps: Migration[] = [];
+    const steps: MigrationEntry[] = [];
+    const visited = new Set<number>();
+    let current = major;
 
-    for (let from = major; from < native; from++) {
-      const migration = this.#migrations.get(from);
+    while (current < native) {
+      if (visited.has(current)) return undefined;
+      visited.add(current);
+
+      const migration = this.#migrations.get(current);
 
       if (migration === undefined) return undefined;
       if (steps.length > 0 && steps[steps.length - 1]!.newer !== migration.older) return undefined;
       steps.push(migration);
+      current = migration.newer.version.major;
     }
 
-    if (steps.length === 0 || steps[steps.length - 1]!.newer !== this.#protocol) return undefined;
+    if (steps.length === 0 || current !== native || steps[steps.length - 1]!.newer !== this.#protocol) return undefined;
 
     return new MigrationPath(steps);
   }
@@ -35,13 +41,14 @@ export class MigrationTable {
   getReachableMajors(native: number): number[] {
     const majors: number[] = [];
 
-    for (let major = 0; major < native; major++) if (this.findPath(major, native) !== undefined) majors.push(major);
+    for (const major of [...this.#migrations.keys()].sort((a, b) => a - b))
+      if (this.findPath(major, native) !== undefined) majors.push(major);
     majors.push(native);
 
     return majors;
   }
 
-  #insert(migration: Migration): void {
+  #insert(migration: MigrationEntry): void {
     const { older, newer } = migration;
     const target = this.#protocol;
 
@@ -51,9 +58,9 @@ export class MigrationTable {
       throw new TypeError(`migration target "${newer.channel}" does not match protocol "${target.channel}"`);
     if (!older.peers.includes(this.#role) || !newer.peers.includes(this.#role))
       throw new TypeError(`migration for "${target.channel}" does not include the provider role`);
-    if (older.version.major + 1 !== newer.version.major)
+    if (older.version.major >= newer.version.major)
       throw new TypeError(
-        `migration for "${target.channel}" must connect consecutive majors, got ${older.version.major} to ${newer.version.major}`
+        `migration for "${target.channel}" must target a newer major, got ${older.version.major} to ${newer.version.major}`
       );
     if (newer.version.major > target.version.major)
       throw new TypeError(
@@ -66,44 +73,48 @@ export class MigrationTable {
 
     if (this.#migrations.has(major)) throw new TypeError(`duplicate migration for "${target.channel}" major ${major}`);
 
-    const previous = this.#migrations.get(major - 1);
-
-    if (previous !== undefined && previous.newer !== older)
-      throw new TypeError(`mismatched intermediate protocol descriptor for "${target.channel}" major ${major}`);
-
-    const next = this.#migrations.get(major + 1);
-
-    if (next !== undefined && newer !== next.older)
-      throw new TypeError(
-        `mismatched intermediate protocol descriptor for "${target.channel}" major ${newer.version.major}`
-      );
-
     this.#migrations.set(major, migration);
   }
 
   #validateChain(): void {
     const native = this.#protocol.version.major;
-    const minMajor = Math.min(...this.#migrations.keys());
 
-    for (let major = minMajor; major < native; major++) {
-      const step = this.#migrations.get(major);
+    for (const start of this.#migrations.values()) {
+      this.#validateStart(start, native);
+    }
+  }
 
-      if (step === undefined)
-        throw new TypeError(`missing migration for "${this.#protocol.channel}" major ${major} to ${major + 1}`);
-      if (major + 1 < native) {
-        const next = this.#migrations.get(major + 1);
+  #validateStart(start: MigrationEntry, native: number): void {
+    const visited = new Set<number>();
+    let step: MigrationEntry = start;
 
-        if (next === undefined)
-          throw new TypeError(`missing migration for "${this.#protocol.channel}" major ${major + 1} to ${major + 2}`);
-        if (step.newer !== next.older)
+    while (true) {
+      const major = step.older.version.major;
+
+      if (visited.has(major)) throw new TypeError(`cyclic migration for "${this.#protocol.channel}" at major ${major}`);
+      visited.add(major);
+
+      const nextMajor = step.newer.version.major;
+
+      if (nextMajor === native) {
+        if (step.newer !== this.#protocol)
           throw new TypeError(
-            `mismatched intermediate protocol descriptor for "${this.#protocol.channel}" major ${major + 1}`
+            `final migration for "${this.#protocol.channel}" must target the listener's protocol descriptor`
           );
-      } else if (step.newer !== this.#protocol) {
-        throw new TypeError(
-          `final migration for "${this.#protocol.channel}" must target the listener's protocol descriptor`
-        );
+
+        return;
       }
+
+      const next = this.#migrations.get(nextMajor);
+
+      if (next === undefined)
+        throw new TypeError(`missing migration for "${this.#protocol.channel}" major ${nextMajor} to ${native}`);
+      if (step.newer !== next.older)
+        throw new TypeError(
+          `mismatched intermediate protocol descriptor for "${this.#protocol.channel}" major ${nextMajor}`
+        );
+
+      step = next;
     }
   }
 }

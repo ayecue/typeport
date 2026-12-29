@@ -25,7 +25,7 @@ export abstract class HookChange {
   static readonly tags: ReadonlyArray<Tag> = [];
   abstract write(writer: BinaryWriter): void;
   static read(reader: BinaryReader): HookChange {
-    const index = reader.readU32();
+    const index = reader.readU8();
     switch (index) {
       case 0: return HookChange.Install.read(reader);
       case 1: return HookChange.Pin.read(reader);
@@ -67,7 +67,7 @@ export namespace HookChange {
       return this[BODY].channel;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(0);
+      writer.writeU8(0);
       const body = this[BODY];
       writer.writeByte((body.tag !== undefined ? 1 : 0) | (body.channel !== undefined ? 2 : 0));
       if (body.tag !== undefined) {
@@ -113,7 +113,7 @@ export namespace HookChange {
       return this[BODY].value;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(1);
+      writer.writeU8(1);
       const body = this[BODY];
       body.value.write(writer);
     }
@@ -150,7 +150,7 @@ export namespace HookChange {
       return this[BODY].releases;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(2);
+      writer.writeU8(2);
       const body = this[BODY];
       const items0 = body.releases;
       writer.writeLength(items0.length);
@@ -175,7 +175,7 @@ export namespace HookChange {
     static readonly tags: ReadonlyArray<Tag> = [];
     static readonly fields: ReadonlyArray<FieldMetadata> = [];
     override write(writer: BinaryWriter): void {
-      writer.writeU32(3);
+      writer.writeU8(3);
     }
     static read(reader: BinaryReader): HookChange.Remove {
       return new HookChange.Remove();
@@ -247,11 +247,12 @@ export class Installation {
   write(writer: BinaryWriter): void {
     const body = this[BODY];
     writer.writeByte(body.previous !== undefined ? 1 : 0);
+    writer.reserve(1);
+    DuplexSetup.Channel.write(writer, body.channel);
     body.tag.write(writer);
     if (body.previous !== undefined) {
       body.previous.write(writer);
     }
-    DuplexSetup.Channel.write(writer, body.channel);
     const items0 = body.releases;
     writer.writeLength(items0.length);
     for (const item1 of items0) {
@@ -260,17 +261,18 @@ export class Installation {
   }
   static read(reader: BinaryReader): Installation {
     const flags0 = reader.readFlags(1);
+    reader.ensureUnread(1);
+    const fieldChannel = DuplexSetup.Channel.read(reader);
     const fieldTag = DuplexSetup.ReleaseTag.read(reader);
     const fieldPrevious = (flags0 & 1) !== 0 ? DuplexSetup.ReleaseTag.read(reader) : undefined;
-    const fieldChannel = DuplexSetup.Channel.read(reader);
     const fieldReleases: DuplexSetup.Release[] = [];
     for (let count1 = reader.readLength(); count1 > 0; count1--) {
       fieldReleases.push(DuplexSetup.Release.read(reader));
     }
     return new Installation({
+      channel: fieldChannel,
       tag: fieldTag,
       previous: fieldPrevious,
-      channel: fieldChannel,
       releases: fieldReleases
     });
   }
@@ -556,10 +558,10 @@ export const Hooks = {
     minor: 0
   },
   core: {
-    major: 1,
+    major: 2,
     minor: 0
   },
-  versions: [{ fingerprint: 97369851 }],
+  versions: [{ fingerprint: 868146291 }],
   peers: [HooksPeer.User, HooksPeer.Installer],
   messages: [[InstallationStatus], [Install, Change]],
   tags: [],

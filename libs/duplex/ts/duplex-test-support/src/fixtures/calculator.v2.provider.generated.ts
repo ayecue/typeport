@@ -24,7 +24,7 @@ export abstract class Quotient {
   static readonly tags: ReadonlyArray<Tag> = [];
   abstract write(writer: BinaryWriter): void;
   static read(reader: BinaryReader): Quotient {
-    const index = reader.readU32();
+    const index = reader.readU8();
     switch (index) {
       case 0: return Quotient.Exact.read(reader);
       case 1: return Quotient.WithRemainder.read(reader);
@@ -50,7 +50,7 @@ export namespace Quotient {
       return this[BODY].value;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(0);
+      writer.writeU8(0);
       const body = this[BODY];
       writer.writeI64(body.value);
     }
@@ -89,7 +89,7 @@ export namespace Quotient {
       return this[BODY].remainder;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(1);
+      writer.writeU8(1);
       const body = this[BODY];
       writer.writeI64(body.value);
       writer.writeI64(body.remainder);
@@ -116,14 +116,14 @@ export enum DivisionFailure {
 }
 export namespace DivisionFailure {
   export function write(writer: BinaryWriter, value: DivisionFailure): void {
-    writer.writeU32(value);
+    writer.writeU8(value);
   }
   export function read(reader: BinaryReader): DivisionFailure {
-    const value = reader.readU32();
-    if (value >= 2) {
-      throw new RangeError(`no member ${value} of \`DivisionFailure\``);
+    const ordinal = reader.readU8();
+    if (ordinal >= 2) {
+      throw new RangeError(`no member ${ordinal} of \`DivisionFailure\``);
     }
-    return value;
+    return ordinal;
   }
   export const tags: ReadonlyArray<Tag> = [];
   export const members: ReadonlyArray<MemberMetadata> = [{
@@ -143,14 +143,14 @@ export enum Phase {
 }
 export namespace Phase {
   export function write(writer: BinaryWriter, value: Phase): void {
-    writer.writeU32(value);
+    writer.writeU8(value);
   }
   export function read(reader: BinaryReader): Phase {
-    const value = reader.readU32();
-    if (value >= 3) {
-      throw new RangeError(`no member ${value} of \`Phase\``);
+    const ordinal = reader.readU8();
+    if (ordinal >= 3) {
+      throw new RangeError(`no member ${ordinal} of \`Phase\``);
     }
-    return value;
+    return ordinal;
   }
   export const tags: ReadonlyArray<Tag> = [];
   export const members: ReadonlyArray<MemberMetadata> = [
@@ -216,7 +216,11 @@ export class Step {
     const body = this[BODY];
     writer.writeByte((body.result !== null ? 1 : 0) | (body.duration !== undefined ? 2 : 0));
     writer.enter(0);
-    writer.writeValidatedString(body.name, 1, 32, PATTERN_0);
+    const bytes0 = writer.encodeUtf8Temp(body.name);
+    const len1 = bytes0.length;
+    writer.validateLength(len1, 1, 32);
+    writer.writeU8(len1 - 1);
+    writer.writeValidatedUtf8Bytes(bytes0, 1, 32, PATTERN_0);
     writer.exit();
     if (body.result !== null) {
       body.result.write(writer);
@@ -228,7 +232,7 @@ export class Step {
   static read(reader: BinaryReader): Step {
     const flags0 = reader.readFlags(3);
     reader.enter(0);
-    const fieldName = reader.readValidatedString(1, 32, PATTERN_0);
+    const fieldName = reader.readValidatedStringWithLength(reader.readU8() + 1, 1, 32, PATTERN_0);
     reader.exit();
     const fieldResult = (flags0 & 1) !== 0 ? Quotient.read(reader) : null;
     const fieldDuration = (flags0 & 2) !== 0 ? reader.readU32() : undefined;
@@ -499,7 +503,7 @@ export class Sum extends Message<CalculationPeer.User, object, StreamExchange<vo
   }
   static readonly timeout = 1e3;
   static override readonly messageItemRange = [0, 1e3] as const;
-  static override readonly messageItemSize = 10;
+  static override readonly messageItemSize = 9;
   static override readonly tags: ReadonlyArray<Tag> = [];
   static override readonly fields: ReadonlyArray<FieldMetadata> = [];
   write(writer: BinaryWriter): void {}
@@ -648,6 +652,7 @@ export class Progress extends Message<CalculationPeer.Calculator, Progress.Field
   write(writer: BinaryWriter): void {
     const body = this[BODY];
     writer.writeByte((body.doneShare !== null ? 1 : 0) | (body.note !== undefined ? 2 : 0) | (body.note != null ? 4 : 0) | (body.eta !== undefined ? 8 : 0));
+    writer.reserve(1);
     Phase.write(writer, body.phase);
     if (body.doneShare !== null) {
       writer.writeF64(body.doneShare);
@@ -678,7 +683,8 @@ export class Progress extends Message<CalculationPeer.Calculator, Progress.Field
     }
   }
   static read(reader: BinaryReader): Progress {
-    const flags0 = reader.readFlags(15);
+    const flags0 = reader.readFlagsChecked(15, 2);
+    reader.ensureUnread(1);
     const fieldPhase = Phase.read(reader);
     const fieldDoneShare = (flags0 & 1) !== 0 ? reader.readF64() : null;
     reader.enter(2);
@@ -726,10 +732,10 @@ export const Calculation = {
     minor: 0
   },
   core: {
-    major: 1,
+    major: 2,
     minor: 0
   },
-  versions: [{ fingerprint: 1851120538 }],
+  versions: [{ fingerprint: 1671199267 }],
   peers: [CalculationPeer.User, CalculationPeer.Calculator],
   messages: [[Confirm, Progress], [
     Log,

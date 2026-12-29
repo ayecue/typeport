@@ -94,11 +94,16 @@ impl Encode<Binary> for TextSample {
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
         writer.write_value(&self.title)?;
-        writer
-            .with_string_layout(
-                &StringLayout::Utf16Le,
-                |writer| writer.write_value(&self.body),
-            )?;
+        {
+            let text: &str = AsRef::<str>::as_ref(&self.body);
+            let (units, ascii) = typecast_binary::BinaryOutput::count_utf16_units(text);
+            let encoded_len = u8::try_from(units)
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            writer.write_utf16_le_body(text, units, ascii)?;
+        }
         writer
             .with_string_layout(
                 &StringLayout::Record {
@@ -107,11 +112,18 @@ impl Encode<Binary> for TextSample {
                 },
                 |writer| writer.write_value(&self.labels),
             )?;
-        writer
-            .with_string_layout(
-                &StringLayout::Utf16Le,
-                |writer| writer.write_value(&self.lines),
-            )?;
+        {
+            let items: &[_] = AsRef::<[_]>::as_ref(&self.lines);
+            writer.write_length(items.len())?;
+            writer.write_presence_bits(items.len(), |index| items[index].is_some());
+            for inner in items.iter().flatten() {
+                writer
+                    .with_string_layout(
+                        &StringLayout::Utf16Le,
+                        |writer| writer.write_value(inner),
+                    )?;
+            }
+        }
         writer.write_value(&self.suffix)?;
         Ok(())
     }
@@ -125,18 +137,21 @@ impl Decode<Binary> for TextSample {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let field_title: String = Decode::<Binary>::decode(reader)?;
         let field_body: String = {
-            const VALIDATION: Validation = Validation::Length {
+            const VALIDATION: &Validation = &Validation::Length {
                 min: 1,
                 max: 8,
                 pattern: Some(&__TYPEDEF_PATTERN_0),
             };
-            reader
-                .with_string_layout(
-                    &StringLayout::Utf16Le,
-                    |reader| ValidatedDecode::<
-                        Binary,
-                    >::decode_with_validation(reader, &VALIDATION),
-                )
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let units = usize::from(reader.read_byte()?);
+                    let value = reader.read_utf16_le_with_units(units)?;
+                    if reader.validates() {
+                        Validatable::validate(&value, VALIDATION)?;
+                    }
+                    value
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(1))?
         };
         let field_labels: BTreeMap<String, Vec<String>> = reader
@@ -147,8 +162,30 @@ impl Decode<Binary> for TextSample {
                 },
                 Decode::<Binary>::decode,
             )?;
-        let field_lines: Vec<Option<String>> = reader
-            .with_string_layout(&StringLayout::Utf16Le, Decode::<Binary>::decode)?;
+        let field_lines: Vec<Option<String>> = {
+            {
+                let length = reader.read_length()?;
+                let bits = reader.read_presence_bits(length)?;
+                let mut items = Vec::with_capacity(length);
+                for index in 0..length {
+                    if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                        items
+                            .push(
+                                Some(
+                                    reader
+                                        .with_string_layout(
+                                            &StringLayout::Utf16Le,
+                                            Decode::<Binary>::decode,
+                                        )?,
+                                ),
+                            );
+                    } else {
+                        items.push(None);
+                    }
+                }
+                items
+            }
+        };
         let field_suffix: String = Decode::<Binary>::decode(reader)?;
         Ok(Self {
             title: field_title,
@@ -188,18 +225,21 @@ impl<'a> BorrowDecode<'a, Binary> for TextSampleRef<'a> {
     ) -> Result<Self, typecast_binary::Error> {
         let field_title: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
         let field_body: Cow<'a, str> = {
-            const VALIDATION: Validation = Validation::Length {
+            const VALIDATION: &Validation = &Validation::Length {
                 min: 1,
                 max: 8,
                 pattern: Some(&__TYPEDEF_PATTERN_0),
             };
-            reader
-                .with_string_layout(
-                    &StringLayout::Utf16Le,
-                    |reader| BorrowDecode::<
-                        Binary,
-                    >::decode_ref_with_validation(reader, &VALIDATION),
-                )
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let units = usize::from(reader.read_byte()?);
+                    let value = reader.read_utf16_le_with_units(units)?;
+                    if reader.validates() {
+                        Validatable::validate(&value, VALIDATION)?;
+                    }
+                    Cow::Owned(value)
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(1))?
         };
         let field_labels: BTreeMap<Cow<'a, str>, Vec<&'a str>> = reader
@@ -210,11 +250,30 @@ impl<'a> BorrowDecode<'a, Binary> for TextSampleRef<'a> {
                 },
                 BorrowDecode::<Binary>::decode_ref,
             )?;
-        let field_lines: Vec<Option<Cow<'a, str>>> = reader
-            .with_string_layout(
-                &StringLayout::Utf16Le,
-                BorrowDecode::<Binary>::decode_ref,
-            )?;
+        let field_lines: Vec<Option<Cow<'a, str>>> = {
+            {
+                let length = reader.read_length()?;
+                let bits = reader.read_presence_bits(length)?;
+                let mut items = Vec::with_capacity(length);
+                for index in 0..length {
+                    if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                        items
+                            .push(
+                                Some(
+                                    reader
+                                        .with_string_layout(
+                                            &StringLayout::Utf16Le,
+                                            BorrowDecode::<Binary>::decode_ref,
+                                        )?,
+                                ),
+                            );
+                    } else {
+                        items.push(None);
+                    }
+                }
+                items
+            }
+        };
         let field_suffix: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
         Ok(Self {
             title: field_title,
@@ -299,7 +358,7 @@ impl Encode<Binary> for TextValue {
         let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Utf16Le(value) => {
-                writer.write_u32(0);
+                writer.write_byte(u32::to_le_bytes(0)[0]);
                 writer
                     .with_string_layout(
                         &StringLayout::Utf16Le,
@@ -307,7 +366,7 @@ impl Encode<Binary> for TextValue {
                     )?;
             }
             Self::Utf8(value) => {
-                writer.write_u32(1);
+                writer.write_byte(u32::to_le_bytes(1)[0]);
                 writer.write_value(value)?;
             }
         }
@@ -318,7 +377,7 @@ impl Encode<Binary> for TextValue {
 impl Decode<Binary> for TextValue {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => {
                     Self::Utf16Le(
                         reader
@@ -362,7 +421,7 @@ impl<'a> BorrowDecode<'a, Binary> for TextValueRef<'a> {
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => {
                     Self::Utf16Le(
                         reader

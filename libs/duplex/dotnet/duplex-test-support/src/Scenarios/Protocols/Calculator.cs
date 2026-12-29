@@ -4,6 +4,7 @@ using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 
 namespace Typeport.Duplex.TestSupport;
 
+using CalcV2 = Typeport.Duplex.TestSupport.Calculator.V2.Provider;
 using Client = Typeport.Duplex.TestSupport.Calculator.Client;
 
 internal sealed class CalculatorProtocol : ScenarioProtocol
@@ -15,22 +16,38 @@ internal sealed class CalculatorProtocol : ScenarioProtocol
         Transport transport,
         ScenarioSettings settings,
         JsonArray receivedMessages
-    ) =>
-        role == Role.Client
-            ? new UserPeer(
+    )
+    {
+        if (role == Role.Client)
+            return new UserPeer(
                 new Client.UserChannel(
                     transport,
                     new UserHandlers(settings, receivedMessages),
                     settings.CreateOptions()
                 )
-            )
-            : new CalculatorPeer(
-                new CalculatorChannel(
+            );
+        if (settings.Major == 2)
+        {
+            var options = new ProviderOptions(
+                settings.CreateOptions(),
+                settings.Migrates ? [new CalculatorMigration1Impl()] : null
+            );
+            return new CalculatorV2Peer(
+                new CalcV2.CalculatorChannel(
                     transport,
-                    new CalculatorScenarioRouter(settings, receivedMessages),
-                    settings.CreateOptions()
+                    new CalculatorV2ScenarioRouter(settings, receivedMessages),
+                    options
                 )
             );
+        }
+        return new CalculatorPeer(
+            new CalculatorChannel(
+                transport,
+                new CalculatorScenarioRouter(settings, receivedMessages),
+                settings.CreateOptions()
+            )
+        );
+    }
 
     public override Message CreateMessage(string name, JsonNode? fields) =>
         name switch

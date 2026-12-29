@@ -20,6 +20,7 @@ impl CsCode {
     ) {
         for namespace in namespaces {
             let attribute = marker_for(namespace).replacen("GENERATED_CODE", "GeneratedCode", 1);
+
             self.write_line(format!("[assembly: global::{namespace}.{attribute}]"));
         }
 
@@ -48,13 +49,22 @@ impl CsCode {
     }
 
     pub fn write_block(&mut self, head: impl AsRef<str>, body: impl FnOnce(&mut Self)) {
+        self.write_block_with_suffix(head, "", body);
+    }
+
+    pub fn write_block_with_suffix(
+        &mut self,
+        head: impl AsRef<str>,
+        suffix: &str,
+        body: impl FnOnce(&mut Self),
+    ) {
         self.write_line(head);
         self.write_line("{");
         self.is_block_start = true;
         self.depth += 1;
         body(self);
         self.depth -= 1;
-        self.write_line("}");
+        self.write_line(format!("}}{suffix}"));
     }
 
     pub fn write_docs(&mut self, lines: &[String]) {

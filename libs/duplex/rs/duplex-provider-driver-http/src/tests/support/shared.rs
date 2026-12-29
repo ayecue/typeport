@@ -13,7 +13,7 @@ impl CalculatorFixture {
             connection: 0,
             frames: vec![Frame::Open {
                 id: 7,
-                core: Version { major: 1, minor: 0 },
+                core: Version { major: 2, minor: 0 },
                 protocol: Version { major: 1, minor: 1 },
                 fingerprint: Calculation::VERSIONS[1].fingerprint,
                 payload: Vec::new(),

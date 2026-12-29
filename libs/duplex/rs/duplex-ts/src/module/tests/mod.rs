@@ -98,8 +98,7 @@ fn should_generate_consecutive_major_migration_with_custom_module_paths() {
 }
 
 #[test]
-#[should_panic(expected = "the majors are consecutive")]
-fn should_reject_non_consecutive_migration_majors_with_documented_panic() {
+fn should_generate_direct_multi_major_migration() {
     let mut lib_one = SchemaLibrary::new(Vec::new());
     let older = lib_one
         .build_versions::<Definition>("ts_gap_a", &[(Version::new(1, 0), SOURCE)])
@@ -111,7 +110,29 @@ fn should_reject_non_consecutive_migration_majors_with_documented_panic() {
     let older_major = older.find_major(1).expect("major 1");
     let newer_major = newer.find_major(3).expect("major 3");
 
-    let _ = Module::generate_migration(older_major, newer_major, "@gen/one", "@gen/three", "unit");
+    let text =
+        Module::generate_migration(older_major, newer_major, "@gen/one", "@gen/three", "unit")
+            .to_string();
+
+    assert!(text.contains("@gen/one"));
+    assert!(text.contains("@gen/three"));
+}
+
+#[test]
+#[should_panic(expected = "the older major precedes the newer major")]
+fn should_reject_reversed_migration_majors_with_documented_panic() {
+    let mut lib_one = SchemaLibrary::new(Vec::new());
+    let older = lib_one
+        .build_versions::<Definition>("ts_gap_a", &[(Version::new(1, 0), SOURCE)])
+        .expect("major 1 history");
+    let mut lib_three = SchemaLibrary::new(Vec::new());
+    let newer = lib_three
+        .build_versions::<Definition>("ts_gap_b", &[(Version::new(3, 0), SOURCE)])
+        .expect("major 3 history");
+    let major_one = older.find_major(1).expect("major 1");
+    let major_three = newer.find_major(3).expect("major 3");
+
+    let _ = Module::generate_migration(major_three, major_one, "@gen/three", "@gen/one", "unit");
 }
 
 #[test]

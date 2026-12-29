@@ -21,7 +21,7 @@ public class HandshakeTests
         var fingerprint = Login.Definition.GetVersion(0)!.Fingerprint;
         Assert.Equal(
             [
-                $"Open(id 5, core 1.0, protocol 1.0, fingerprint {fingerprint}, payload 036164610374306b)",
+                $"Open(id 5, core {EndpointRegistration.CoreVersion}, protocol 1.0, fingerprint {fingerprint}, payload 036164610374306b)",
             ],
             fixture.driver.ReadFrames()
         );

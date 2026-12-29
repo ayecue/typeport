@@ -52,7 +52,7 @@ impl ResponseState {
         codec: &ValueCodec<T>,
         value: &T,
     ) -> impl Future<Output = Result<(), Error>> {
-        self.message.wait_for_output(move |channel, id, context| {
+        self.message.await_output(move |channel, id, context| {
             if self.is_final {
                 return Poll::Ready(Err(Error::ChannelEnd(ErrorCode::ClosedChannel)));
             }
@@ -61,7 +61,7 @@ impl ResponseState {
         })
     }
 
-    pub(super) async fn wait_for_capacity(&self) -> Result<(), Error> {
+    pub(super) async fn await_capacity(&self) -> Result<(), Error> {
         poll_fn(|context| {
             self.message.poll_response(
                 |channel, id| channel.poll_response_capacity(id, context),

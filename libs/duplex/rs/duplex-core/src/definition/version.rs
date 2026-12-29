@@ -1,6 +1,6 @@
 use super::Version;
 
-pub const CORE: Version = Version { major: 1, minor: 0 };
+pub const CORE: Version = Version { major: 2, minor: 0 };
 
 impl Version {
     pub fn is_within(self, newer: Self) -> bool {

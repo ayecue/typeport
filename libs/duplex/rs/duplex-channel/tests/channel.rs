@@ -46,7 +46,7 @@ fn should_settle_an_invalid_rejection_without_a_violation() {
 }
 
 #[test]
-fn should_wait_for_the_task_to_end_before_posting() {
+fn should_await_the_task_to_end_before_posting() {
     let (user, _calculator, queue) = Memory::create_connected_pair::<User, Calculator>();
 
     user.send(&CalculatorFixture::create_log("adding"))

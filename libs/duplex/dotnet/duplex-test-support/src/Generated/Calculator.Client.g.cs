@@ -61,7 +61,7 @@ public static class QuotientCodec
 
     public static Quotient Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var index = reader.ReadU32();
+        var index = (uint)reader.ReadU8();
         switch (index)
         {
             case 0: return ExactCodec.Read(reader);
@@ -74,7 +74,7 @@ public static class QuotientCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Quotient.Exact value)
         {
-            writer.WriteU32(0);
+            writer.WriteU8((byte)(0u));
             writer.WriteI64(value.Value);
         }
 
@@ -89,7 +89,7 @@ public static class QuotientCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Quotient.WithRemainder value)
         {
-            writer.WriteU32(1);
+            writer.WriteU8((byte)(1u));
             writer.WriteI64(value.Value);
             writer.WriteI64(value.Remainder);
         }
@@ -118,17 +118,17 @@ public static class DivisionFailureCodec
 
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, DivisionFailure value)
     {
-        writer.WriteU32((uint)value);
+        writer.WriteU8((byte)((uint)value));
     }
 
     public static DivisionFailure Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (uint)reader.ReadU8();
+        if (ordinal >= 2u)
         {
-            case 0: case 1: return (DivisionFailure)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `DivisionFailure`");
+            throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `DivisionFailure`");
         }
+        return (DivisionFailure)ordinal;
     }
 }
 
@@ -152,17 +152,17 @@ public static class PhaseCodec
         {
             throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.Unavailable);
         }
-        writer.WriteU32((uint)value);
+        writer.WriteU8((byte)((uint)value));
     }
 
     public static Phase Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (uint)reader.ReadU8();
+        if (ordinal >= 3u)
         {
-            case 0: case 1: case 2: return (Phase)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `Phase`");
+            throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `Phase`");
         }
+        return (Phase)ordinal;
     }
 }
 
@@ -194,7 +194,16 @@ public static class StepCodec
     {
         writer.WriteByte((byte)((value.Result != null ? 1 : 0)));
         writer.Enter(0);
-        writer.WriteValidatedString(value.Name, 1L, 32L, Patterns.Pattern0);
+        var text0 = value.Name;
+        var size1 = global::Typeport.Typecast.Binary.Write.BinaryWriter.Utf8.GetByteCount(text0);
+        var len2 = size1;
+        writer.ValidateLength(len2, 1L, 32L);
+        if ((uint)(len2 - 1) > 255u)
+        {
+            throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange);
+        }
+        writer.WriteU8((byte)(len2 - 1));
+        writer.WriteValidatedStringBody(text0, size1, 1L, 32L, Patterns.Pattern0);
         writer.Exit();
         if (value.Result != null)
         {
@@ -214,7 +223,7 @@ public static class StepCodec
     {
         var flags0 = reader.ReadFlags(1);
         reader.Enter(0);
-        string fieldName = reader.ReadValidatedString(1L, 32L, Patterns.Pattern0);
+        string fieldName = reader.ReadValidatedStringWithLength(((int)reader.ReadU8() + 1), 1L, 32L, Patterns.Pattern0);
         reader.Exit();
         Quotient? fieldResult = null;
         if ((flags0 & 1) != 0)
@@ -584,7 +593,7 @@ public sealed class Sum : global::Typeport.Duplex.Message
         since: 1,
         sender: global::Typeport.Duplex.Role.Client,
         limit: 65536,
-        exchange: new global::Typeport.Duplex.ExchangeType(timeout: 1000, requestStream: new global::Typeport.Duplex.StreamType(start: null, item: SumCodec.MessageItemPayload, end: null, minItems: 0, maxItems: 1000, itemSize: 10), responseStream: null, responseEnd: SumCodec.ResponseEndPayload, failure: null),
+        exchange: new global::Typeport.Duplex.ExchangeType(timeout: 1000, requestStream: new global::Typeport.Duplex.StreamType(start: null, item: SumCodec.MessageItemPayload, end: null, minItems: 0, maxItems: 1000, itemSize: 9), responseStream: null, responseEnd: SumCodec.ResponseEndPayload, failure: null),
         tags: global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(),
         fields: new global::Typeport.Duplex.MessageField[] {  });
 
@@ -755,6 +764,7 @@ public static class ProgressCodec
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Progress value)
     {
         writer.WriteByte((byte)((value.DoneShare != null ? 1 : 0) | (value.Note.HasValue ? 2 : 0) | ((value.Note.HasValue && value.Note.Value != null) ? 4 : 0)));
+        writer.Reserve(1);
         PhaseCodec.Write(writer, value.Phase);
         if (value.DoneShare != null)
         {
@@ -794,7 +804,8 @@ public static class ProgressCodec
 
     public static Progress Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var flags0 = reader.ReadFlags(7);
+        var flags0 = reader.ReadFlagsChecked(7, 2);
+        reader.EnsureUnread(1);
         Phase fieldPhase = PhaseCodec.Read(reader);
         double? fieldDoneShare = null;
         if ((flags0 & 1) != 0)
@@ -803,8 +814,8 @@ public static class ProgressCodec
             fieldDoneShare = value1;
         }
         reader.Enter(2);
-        var value2 = new global::System.Collections.Generic.List<Step>();
         var count3 = reader.ReadLength();
+        var value2 = new global::System.Collections.Generic.List<Step>(global::System.Math.Min(count3, reader.UnreadLength));
         reader.Enter(-1);
         for (var index4 = 0; index4 < count3; index4++)
         {
@@ -856,8 +867,8 @@ public static class Calculation
         channel: "calculator",
         channelId: 3311066957u,
         version: new global::Typeport.Duplex.VersionNumber(1, 1),
-        core: new global::Typeport.Duplex.VersionNumber(1, 0),
-        versions: new[] { new global::Typeport.Duplex.VersionInfo(182843871u, "1.1 tells how long a calculation takes", false), new global::Typeport.Duplex.VersionInfo(2475695100u, null, false) },
+        core: new global::Typeport.Duplex.VersionNumber(2, 0),
+        versions: new[] { new global::Typeport.Duplex.VersionInfo(981614549u, "1.1 tells how long a calculation takes", false), new global::Typeport.Duplex.VersionInfo(2973156263u, null, false) },
         messages: new[] { new[] { Confirm.MessageType, Progress.MessageType }, new[] { Log.MessageType, Add.MessageType, Divide.MessageType, Reset.MessageType, Count.MessageType, Sum.MessageType } },
         security: null,
         requiredCapabilities: global::Typeport.Duplex.Capabilities.Persistent,

@@ -9,7 +9,6 @@ rs/duplex-provider: none
 rs/duplex-rs: none
 rs/duplex-ts: none
 rs/duplex-cs: none
-rs/duplex-test-support: none
 rs/typeport-generator-rs: none
 rs/typeport-generator-ts: none
 rs/typeport-generator-cs: none

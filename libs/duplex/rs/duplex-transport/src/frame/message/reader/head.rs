@@ -34,8 +34,10 @@ impl FrameHead {
             | FrameKind::Cancel
             | FrameKind::ResponseStart
             | FrameKind::ResponseItem
+            | FrameKind::ResponseItems
             | FrameKind::ResponseCredit
             | FrameKind::MessageItem
+            | FrameKind::MessageItems
             | FrameKind::MessageEnd
             | FrameKind::MessageCredit => reader.read_u32().ok(),
             _ => None,

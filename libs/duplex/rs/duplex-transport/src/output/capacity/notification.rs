@@ -6,12 +6,12 @@ use crate::driver::Driver;
 use crate::endpoint::EndpointTable;
 use crate::lifecycle::Teardown;
 use crate::output::CapacitySchedule;
-use crate::output::batch::BatchStorage;
+use crate::output::ordered::OrderedStorage;
 
 impl<D: Driver> WriteCapacity<D> {
     pub(in crate::output) fn notify_capacity(
         &self,
-        storage: &RefCell<BatchStorage>,
+        storage: &RefCell<OrderedStorage>,
         endpoints: &EndpointTable,
         schedule: &impl CapacitySchedule,
     ) {

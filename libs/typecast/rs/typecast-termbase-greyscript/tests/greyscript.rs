@@ -69,14 +69,17 @@ fn should_reject_unsupported_types_duplicate_variants_and_empty_unions() {
 
     let empty = AdditionTable::EMPTY;
     let bytes_schema = Schema::parse("union U { A { data: bytes } }").unwrap();
+
     assert!(TermbaseLayout::new(&bytes_schema, &empty).is_err());
 
     let record_schema = Schema::parse("union U { A { items: record<string, u32> } }").unwrap();
+
     assert!(TermbaseLayout::new(&record_schema, &empty).is_err());
 
     let nested_union =
         Schema::parse("union Inner { X }\nunion Outer { A { inner: Inner } }").unwrap();
     let nested_layout = TermbaseLayout::new(&nested_union, &empty).unwrap();
+
     assert!(
         GreyScriptCodec::new(&nested_layout, 0)
             .generate(&["Outer"], &[])
@@ -88,6 +91,7 @@ fn should_reject_unsupported_types_duplicate_variants_and_empty_unions() {
     let disambiguated = GreyScriptCodec::new(&dup_layout, 0)
         .generate(&["First", "Second"], &[])
         .expect("shared variant names across unions are prefixed with union names");
+
     assert!(
         disambiguated.contains("encode_first_ping"),
         "{disambiguated}"
@@ -100,6 +104,7 @@ fn should_reject_unsupported_types_duplicate_variants_and_empty_unions() {
     let reserved_field =
         Schema::parse("struct S { end: u32, for: string }\nunion U { A { s: S } }").unwrap();
     let reserved_layout = TermbaseLayout::new(&reserved_field, &empty).unwrap();
+
     assert_eq!(
         GreyScriptCodec::new(&reserved_layout, 0).generate(&["U"], &["U"]),
         Err(UnsupportedItem(

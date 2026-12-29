@@ -28,7 +28,7 @@ public abstract class RouteSetup : TransportSetup
     }
 
     private protected static bool TryBegin(EndpointRoute route, out FrameTransaction frame) =>
-        route.TryBegin(Connection, 0, 100, true, new FrameEncoder(new BinaryWriter()), out frame);
+        route.TryBegin(Connection, 0, 100, true, new OutboxEncoder(new BinaryWriter()), out frame);
 
     private protected static bool TryWrite(EndpointRoute route, byte value)
     {

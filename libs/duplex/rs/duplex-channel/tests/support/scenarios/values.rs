@@ -17,7 +17,7 @@ use typecast_binary::{Binary, BinaryWriter};
 use typecast_core::Encode;
 
 const DECLARED_FAILURE: u32 = 0;
-const CORE: Version = Version { major: 1, minor: 0 };
+const CORE: Version = Version { major: 2, minor: 0 };
 
 pub type Result<T> = std::result::Result<T, String>;
 
@@ -468,6 +468,36 @@ impl ScenarioCodec {
                     "ResponseItem" => Frame::ResponseItem { id, body },
                     "MessageItem" => Frame::MessageItem { id, body },
                     _ => Frame::MessageEnd { id, body },
+                }
+            }
+            "ResponseItems" | "MessageItems" => {
+                let id = Self::parse_id(fields, "id")?;
+                let (name, values) = Self::find_message(fields)?;
+                let item_kind = if kind == "ResponseItems" {
+                    "ResponseItem"
+                } else {
+                    "MessageItem"
+                };
+                let items = values.as_array().ok_or("no item array")?;
+                let count = u16::try_from(items.len()).map_err(|_| "too many packed items")?;
+                let mut writer = BinaryWriter::new();
+
+                writer.set_minor(minor);
+                for item in items {
+                    let bytes = Self::encode_segment(item_kind, name, item, minor)?;
+
+                    writer
+                        .write_length(bytes.len())
+                        .map_err(|error| error.to_string())?;
+                    writer.write_raw(&bytes);
+                }
+
+                let body = writer.into_bytes();
+
+                if kind == "ResponseItems" {
+                    Frame::ResponseItems { id, count, body }
+                } else {
+                    Frame::MessageItems { id, count, body }
                 }
             }
             "ResponseCredit" => Frame::ResponseCredit {

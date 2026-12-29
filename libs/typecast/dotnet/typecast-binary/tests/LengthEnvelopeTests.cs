@@ -25,7 +25,7 @@ public class LengthEnvelopeTests
         // Incomplete payload returns null
         Assert.Null(envelope.FindRecord(framed, 0, 3, 16));
         // Incomplete multi-byte header returns null
-        Assert.Null(envelope.FindRecord([0x80, 0x80], 0, 2, 1024));
+        Assert.Null(envelope.FindRecord([0xc0, 0x00], 0, 2, 1024));
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class LengthEnvelopeTests
 
         Assert.Throws<StreamException>(() => envelope.FindRecord(bytes, 0, bytes.Length, 199));
         Assert.Throws<StreamException>(() =>
-            envelope.FindRecord([0x80, 0x80, 0x80, 0x80, 0x01], 0, 5, 1024)
+            envelope.FindRecord([0xf0, 0x00, 0x00, 0x00, 0x02], 0, 5, 1024)
         );
     }
 }

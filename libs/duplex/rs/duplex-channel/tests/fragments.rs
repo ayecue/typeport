@@ -183,7 +183,7 @@ fn should_handle_a_notification_of_another_channel_after_one_in_fragments_sent_b
 }
 
 #[test]
-fn should_keep_reading_while_responses_wait_for_a_notification_in_fragments() {
+fn should_keep_reading_while_responses_await_a_notification_in_fragments() {
     const REQUEST_COUNT: i64 = 5000;
     let channels = CrossedChannelContainer::create(ChannelOptions::default());
     let logs = CalculatorFixture::create_log_recorder(&channels.log_calculator);
@@ -235,7 +235,7 @@ fn should_keep_reading_while_responses_wait_for_a_notification_in_fragments() {
 }
 
 #[test]
-fn should_finish_a_stream_whose_items_wait_for_a_notification_in_fragments() {
+fn should_finish_a_stream_whose_items_await_a_notification_in_fragments() {
     let options = ChannelOptions {
         stream_window: Some(WINDOW),
         ..ChannelOptions::default()

@@ -16,6 +16,15 @@ interface RequestOutput {
     value: unknown,
     writeState: StreamWriteState
   ): void;
+  writeMessageItems(
+    exchangeId: number,
+    type: IMessage,
+    maxCount: number,
+    writeState: StreamWriteState,
+    peekItem: () => { hasItem: boolean; value: unknown },
+    validateItem: (offset: number) => void,
+    acceptItem: () => void
+  ): { count: number; deferredError: unknown } | undefined;
   writeCancel(exchangeId: number, lifetime: FrameLifetime): boolean;
   writeResponseCredit(exchangeId: number, count: number, lifetime: FrameLifetime): void;
   discardDeferredCredit(kind: FrameKind.ResponseCredit, exchangeId: number): void;

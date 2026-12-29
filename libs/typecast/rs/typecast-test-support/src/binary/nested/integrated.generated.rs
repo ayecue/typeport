@@ -129,19 +129,37 @@ impl Encode<Binary> for Tag {
                 ),
             );
         }
-        writer.write_u32(u32::from(*self));
+        writer
+            .write_byte(
+                u32::to_le_bytes(
+                    match self {
+                        Self::Alpha => 0,
+                        Self::Beta => 1,
+                        Self::Gamma => 2,
+                    },
+                )[0],
+            );
         Ok(())
     }
 }
 
 impl Decode<Binary> for Tag {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
-        Self::try_from(value)
-            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
-                value,
-                name: "Tag",
-            }))
+        Ok(
+            match u32::from(reader.read_byte()?) {
+                0 => Self::Alpha,
+                1 => Self::Beta,
+                2 => Self::Gamma,
+                value => {
+                    return Err(
+                        typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                            value,
+                            name: "Tag",
+                        }),
+                    );
+                }
+            },
+        )
     }
 }
 
@@ -234,8 +252,20 @@ impl Encode<Binary> for Entry {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_value(&self.label)?;
         writer.write_value(&self.tag)?;
+        {
+            let text: &str = AsRef::<str>::as_ref(&self.label);
+            let encoded_len = (text.len())
+                .checked_sub(1usize)
+                .and_then(|diff| u8::try_from(diff).ok())
+                .ok_or(
+                    typecast_binary::Error::Encode(
+                        typecast_binary::EncodeFailure::OutOfRange,
+                    ),
+                )?;
+            writer.write_byte(encoded_len);
+            writer.write_raw(text.as_bytes());
+        }
         if writer.minor() >= 1 {
             let mut flags = [0; 1];
             if self.note.is_some() {
@@ -260,19 +290,44 @@ impl Decode<Binary> for Entry {
         reason = "bindings preserve the schema's field names"
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
+        let fixed = reader.take(1)?;
+        let field_tag: Tag = match u32::from(fixed[0]) {
+            0 => Tag::Alpha,
+            1 => Tag::Beta,
+            2 => Tag::Gamma,
+            value => {
+                return Err(
+                    typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                        value,
+                        name: "Tag",
+                    }),
+                );
+            }
+        };
         let field_label: String = {
-            const VALIDATION: Validation = Validation::Length {
+            const VALIDATION: &Validation = &Validation::Length {
                 min: 1,
                 max: 16,
                 pattern: None,
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?) + 1usize;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let bytes = reader.take(length)?;
+                    if reader.validates() {
+                        VALIDATION.verify_pattern(bytes)?;
+                    }
+                    BinaryReader::decode_utf8(bytes)?.to_owned()
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let field_tag: Tag = Decode::<Binary>::decode(reader)?;
         let field_note: Option<String> = if reader.minor() >= 1 {
             let flags = [reader.read_flags(1)?];
-            if flags[0] & 1 != 0 {
+            let field_note: Option<String> = if flags[0] & 1 != 0 {
                 Some(
                     reader
                         .with_string_layout(
@@ -282,7 +337,8 @@ impl Decode<Binary> for Entry {
                 )
             } else {
                 None
-            }
+            };
+            field_note
         } else {
             None
         };
@@ -318,19 +374,44 @@ impl<'a> BorrowDecode<'a, Binary> for EntryRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
+        let fixed = reader.take(1)?;
+        let field_tag: Tag = match u32::from(fixed[0]) {
+            0 => Tag::Alpha,
+            1 => Tag::Beta,
+            2 => Tag::Gamma,
+            value => {
+                return Err(
+                    typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                        value,
+                        name: "Tag",
+                    }),
+                );
+            }
+        };
         let field_label: &'a str = {
-            const VALIDATION: Validation = Validation::Length {
+            const VALIDATION: &Validation = &Validation::Length {
                 min: 1,
                 max: 16,
                 pattern: None,
             };
-            BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?) + 1usize;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let bytes = reader.take(length)?;
+                    if reader.validates() {
+                        VALIDATION.verify_pattern(bytes)?;
+                    }
+                    BinaryReader::decode_utf8(bytes)?
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let field_tag: Tag = BorrowDecode::<Binary>::decode_ref(reader)?;
         let field_note: Option<Cow<'a, str>> = if reader.minor() >= 1 {
             let flags = [reader.read_flags(1)?];
-            if flags[0] & 1 != 0 {
+            let field_note: Option<Cow<'a, str>> = if flags[0] & 1 != 0 {
                 Some(
                     reader
                         .with_string_layout(
@@ -340,7 +421,8 @@ impl<'a> BorrowDecode<'a, Binary> for EntryRef<'a> {
                 )
             } else {
                 None
-            }
+            };
+            field_note
         } else {
             None
         };
@@ -422,20 +504,39 @@ impl Encode<Binary> for Marker {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_value(&self.level)?;
+        let mut flags = [0; 1];
+        let packed = u8::try_from(i128::from(self.level) - 1i128)
+            .ok()
+            .filter(|&value| value <= 8u8)
+            .ok_or(
+                typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ),
+            )?;
+        flags[0] |= packed;
+        writer.write_raw(&flags);
         Ok(())
     }
 }
 
 impl Decode<Binary> for Marker {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
+        let flags = [reader.read_flags(15)?];
         let field_level: u8 = {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
                 max: 9,
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
-                .map_err(|error| error.prepend_field_position(0))?
+            let value = u8::try_from(i128::from(flags[0] & 15) + 1i128)
+                .map_err(|_| typecast_binary::Error::Decode(
+                    typecast_binary::DecodeFailure::IntegerOverflow,
+                ))?;
+            if reader.validates() {
+                Validatable::validate(&value, &VALIDATION)
+                    .map_err(typecast_binary::Error::from)
+                    .map_err(|error| error.prepend_field_position(0))?;
+            }
+            value
         };
         Ok(Self { level: field_level })
     }
@@ -671,7 +772,17 @@ impl Encode<Binary> for Node {
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
         writer.write_value(&self.name)?;
-        writer.write_value(&self.children)?;
+        {
+            let items: &[_] = AsRef::<[_]>::as_ref(&self.children);
+            let encoded_len = u8::try_from(items.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            for item in items {
+                writer.write_value(item)?;
+            }
+        }
         writer
             .with_string_layout(
                 &StringLayout::Record {
@@ -692,12 +803,36 @@ impl Decode<Binary> for Node {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let field_name: String = Decode::<Binary>::decode(reader)?;
         let field_children: Vec<Node> = {
-            const VALIDATION: Validation = Validation::Items {
+            const VALIDATION: &Validation = &Validation::Items {
                 min: 0,
                 max: 2,
                 item: &Validation::Any,
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let item_validation = VALIDATION.item();
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
+                    for index in 0..length {
+                        items
+                            .push(
+                                (|
+                                    reader: &mut BinaryReader<'_>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = ValidatedDecode::<
+                                        Binary,
+                                    >::decode_with_validation(reader, item_validation)?;
+                                    Ok(item)
+                                })(reader)
+                                    .map_err(|error| error.prepend_field_position(index))?,
+                            );
+                    }
+                    items
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(1))?
         };
         let field_links: BTreeMap<String, Node> = {
@@ -757,12 +892,36 @@ impl<'a> BorrowDecode<'a, Binary> for NodeRef<'a> {
     ) -> Result<Self, typecast_binary::Error> {
         let field_name: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
         let field_children: Vec<NodeRef<'a>> = {
-            const VALIDATION: Validation = Validation::Items {
+            const VALIDATION: &Validation = &Validation::Items {
                 min: 0,
                 max: 2,
                 item: &Validation::Any,
             };
-            BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let item_validation = VALIDATION.item();
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
+                    for index in 0..length {
+                        items
+                            .push(
+                                (|
+                                    reader: &mut BinaryReader<'a>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = BorrowDecode::<
+                                        Binary,
+                                    >::decode_ref_with_validation(reader, item_validation)?;
+                                    Ok(item)
+                                })(reader)
+                                    .map_err(|error| error.prepend_field_position(index))?,
+                            );
+                    }
+                    items
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(1))?
         };
         let field_links: BTreeMap<Cow<'a, str>, NodeRef<'a>> = {
@@ -1102,6 +1261,7 @@ impl Encode<Binary> for Containers {
     fn encode(&self, writer: &mut BinaryWriter) -> Result<(), typecast_binary::Error> {
         writer.append(self)
     }
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
         let mut flags = [0; 1];
@@ -1115,27 +1275,102 @@ impl Encode<Binary> for Containers {
             }
         }
         writer.write_raw(&flags);
-        writer.write_value(&self.entries)?;
+        {
+            let items: &[_] = AsRef::<[_]>::as_ref(&self.entries);
+            let encoded_len = (items.len())
+                .checked_sub(1usize)
+                .and_then(|diff| u8::try_from(diff).ok())
+                .ok_or(
+                    typecast_binary::Error::Encode(
+                        typecast_binary::EncodeFailure::OutOfRange,
+                    ),
+                )?;
+            writer.write_byte(encoded_len);
+            for item in items {
+                writer.write_value(item)?;
+            }
+        }
         writer.write_value(&self.unbounded)?;
-        writer.write_value(&self.optional_entries)?;
-        writer.write_value(&self.tags)?;
-        writer.write_value(&self.markers)?;
-        writer
-            .with_string_layout(
-                &StringLayout::Record {
-                    key: &StringLayout::Utf16Le,
-                    value: &StringLayout::Utf8,
-                },
-                |writer| writer.write_value(&self.by_name),
-            )?;
-        writer
-            .with_string_layout(
-                &StringLayout::Record {
-                    key: &StringLayout::Utf8,
-                    value: &StringLayout::Utf16Le,
-                },
-                |writer| writer.write_value(&self.by_tag),
-            )?;
+        {
+            let items: &[_] = AsRef::<[_]>::as_ref(&self.optional_entries);
+            let encoded_len = u8::try_from(items.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            writer.write_presence_bits(items.len(), |index| items[index].is_some());
+            for inner in items.iter().flatten() {
+                writer.write_value(inner)?;
+            }
+        }
+        {
+            let items: &[_] = AsRef::<[_]>::as_ref(&self.tags);
+            let encoded_len = u8::try_from(items.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            for item in items {
+                writer.write_value(item)?;
+            }
+        }
+        {
+            let items: &[_] = AsRef::<[_]>::as_ref(&self.markers);
+            let encoded_len = u8::try_from(items.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            for item in items {
+                writer.write_value(item)?;
+            }
+        }
+        {
+            let entries = &self.by_name;
+            let encoded_len = u8::try_from(entries.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            for (key, entry_value) in entries {
+                {
+                    let text: &str = AsRef::<str>::as_ref(key);
+                    let (units, ascii) = typecast_binary::BinaryOutput::count_utf16_units(
+                        text,
+                    );
+                    let encoded_len = u8::try_from(units)
+                        .map_err(|_| typecast_binary::Error::Encode(
+                            typecast_binary::EncodeFailure::OutOfRange,
+                        ))?;
+                    writer.write_byte(encoded_len);
+                    writer.write_utf16_le_body(text, units, ascii)?;
+                }
+                writer.write_value(entry_value)?;
+            }
+        }
+        {
+            let entries = &self.by_tag;
+            let encoded_len = u8::try_from(entries.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            for (key, entry_value) in entries {
+                writer.write_value(key)?;
+                {
+                    let text: &str = AsRef::<str>::as_ref(entry_value);
+                    let (units, ascii) = typecast_binary::BinaryOutput::count_utf16_units(
+                        text,
+                    );
+                    let encoded_len = u8::try_from(units)
+                        .map_err(|_| typecast_binary::Error::Encode(
+                            typecast_binary::EncodeFailure::OutOfRange,
+                        ))?;
+                    writer.write_byte(encoded_len);
+                    writer.write_utf16_le_body(text, units, ascii)?;
+                }
+            }
+        }
         writer.write_value(&self.marked_tags)?;
         writer
             .with_string_layout(
@@ -1145,15 +1380,62 @@ impl Encode<Binary> for Containers {
                 },
                 |writer| writer.write_value(&self.catalogs),
             )?;
-        writer
-            .with_string_layout(
-                &StringLayout::Record {
-                    key: &StringLayout::Utf16Le,
-                    value: &StringLayout::Utf8,
-                },
-                |writer| writer.write_value(&self.groups),
-            )?;
-        writer.write_value(&self.matrix)?;
+        {
+            let entries = &self.groups;
+            let encoded_len = u8::try_from(entries.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            for (key, entry_value) in entries {
+                writer
+                    .with_string_layout(
+                        &StringLayout::Utf16Le,
+                        |writer| writer.write_value(key),
+                    )?;
+                {
+                    let items: &[_] = AsRef::<[_]>::as_ref(entry_value);
+                    let encoded_len = (items.len())
+                        .checked_sub(1usize)
+                        .and_then(|diff| u8::try_from(diff).ok())
+                        .ok_or(
+                            typecast_binary::Error::Encode(
+                                typecast_binary::EncodeFailure::OutOfRange,
+                            ),
+                        )?;
+                    writer.write_byte(encoded_len);
+                    writer
+                        .write_presence_bits(
+                            items.len(),
+                            |index| items[index].is_some(),
+                        );
+                    for inner in items.iter().flatten() {
+                        writer.write_value(inner)?;
+                    }
+                }
+            }
+        }
+        {
+            let items: &[_] = AsRef::<[_]>::as_ref(&self.matrix);
+            let encoded_len = u8::try_from(items.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            for item in items {
+                {
+                    let items: &[_] = AsRef::<[_]>::as_ref(item);
+                    let encoded_len = u8::try_from(items.len())
+                        .map_err(|_| typecast_binary::Error::Encode(
+                            typecast_binary::EncodeFailure::OutOfRange,
+                        ))?;
+                    writer.write_byte(encoded_len);
+                    for item in items {
+                        writer.write_value(item)?;
+                    }
+                }
+            }
+        }
         writer
             .with_string_layout(
                 &StringLayout::Record {
@@ -1163,7 +1445,17 @@ impl Encode<Binary> for Containers {
                 |writer| writer.write_value(&self.layers),
             )?;
         if let Some(value) = &self.nullable {
-            writer.write_value(value)?;
+            {
+                let items: &[_] = AsRef::<[_]>::as_ref(value);
+                let encoded_len = u8::try_from(items.len())
+                    .map_err(|_| typecast_binary::Error::Encode(
+                        typecast_binary::EncodeFailure::OutOfRange,
+                    ))?;
+                writer.write_byte(encoded_len);
+                for item in items {
+                    writer.write_value(item)?;
+                }
+            }
         }
         if let Some(Some(value)) = &self.omitted {
             writer.write_value(value)?;
@@ -1180,14 +1472,38 @@ impl Decode<Binary> for Containers {
     )]
     #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let flags = [reader.read_flags(7)?];
+        let flags = [reader.read_flags_checked(7, 2)?];
         let field_entries: Vec<Entry> = {
-            const VALIDATION: Validation = Validation::Items {
+            const VALIDATION: &Validation = &Validation::Items {
                 min: 1,
                 max: 4,
                 item: &Validation::Any,
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?) + 1usize;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let item_validation = VALIDATION.item();
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
+                    for index in 0..length {
+                        items
+                            .push(
+                                (|
+                                    reader: &mut BinaryReader<'_>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = ValidatedDecode::<
+                                        Binary,
+                                    >::decode_with_validation(reader, item_validation)?;
+                                    Ok(item)
+                                })(reader)
+                                    .map_err(|error| error.prepend_field_position(index))?,
+                            );
+                    }
+                    items
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(0))?
         };
         let field_unbounded: Vec<Entry> = {
@@ -1200,34 +1516,113 @@ impl Decode<Binary> for Containers {
                 .map_err(|error| error.prepend_field_position(1))?
         };
         let field_optional_entries: Vec<Option<Entry>> = {
-            const VALIDATION: Validation = Validation::Items {
+            const VALIDATION: &Validation = &Validation::Items {
                 min: 0,
                 max: 4,
                 item: &Validation::Any,
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let item_validation = VALIDATION.item();
+                    let bits = reader.read_presence_bits(length)?;
+                    let mut items = Vec::with_capacity(length);
+                    for index in 0..length {
+                        if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                            items
+                                .push(
+                                    Some(
+                                        (|
+                                            reader: &mut BinaryReader<'_>,
+                                        | -> Result<_, typecast_binary::Error> {
+                                            let item = ValidatedDecode::<
+                                                Binary,
+                                            >::decode_with_validation(reader, item_validation)?;
+                                            Ok(item)
+                                        })(reader)
+                                            .map_err(|error| error.prepend_field_position(index))?,
+                                    ),
+                                );
+                        } else {
+                            items.push(None);
+                        }
+                    }
+                    items
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(2))?
         };
         let field_tags: Vec<Tag> = {
-            const VALIDATION: Validation = Validation::Items {
+            const VALIDATION: &Validation = &Validation::Items {
                 min: 0,
                 max: 4,
                 item: &Validation::Any,
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let item_validation = VALIDATION.item();
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
+                    for index in 0..length {
+                        items
+                            .push(
+                                (|
+                                    reader: &mut BinaryReader<'_>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = ValidatedDecode::<
+                                        Binary,
+                                    >::decode_with_validation(reader, item_validation)?;
+                                    Ok(item)
+                                })(reader)
+                                    .map_err(|error| error.prepend_field_position(index))?,
+                            );
+                    }
+                    items
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(3))?
         };
         let field_markers: Vec<Marker> = {
-            const VALIDATION: Validation = Validation::Items {
+            const VALIDATION: &Validation = &Validation::Items {
                 min: 0,
                 max: 4,
                 item: &Validation::Any,
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let item_validation = VALIDATION.item();
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
+                    for index in 0..length {
+                        items
+                            .push(
+                                (|
+                                    reader: &mut BinaryReader<'_>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = ValidatedDecode::<
+                                        Binary,
+                                    >::decode_with_validation(reader, item_validation)?;
+                                    Ok(item)
+                                })(reader)
+                                    .map_err(|error| error.prepend_field_position(index))?,
+                            );
+                    }
+                    items
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(4))?
         };
         let field_by_name: BTreeMap<String, Entry> = {
-            const VALIDATION: Validation = Validation::Entries {
+            const VALIDATION: &Validation = &Validation::Entries {
                 min: 0,
                 max: 2,
                 key: &Validation::Length {
@@ -1237,20 +1632,50 @@ impl Decode<Binary> for Containers {
                 },
                 value: &Validation::Any,
             };
-            reader
-                .with_string_layout(
-                    &StringLayout::Record {
-                        key: &StringLayout::Utf16Le,
-                        value: &StringLayout::Utf8,
-                    },
-                    |reader| ValidatedDecode::<
-                        Binary,
-                    >::decode_with_validation(reader, &VALIDATION),
-                )
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let (key_validation, value_validation) = (
+                        VALIDATION.key(),
+                        VALIDATION.value(),
+                    );
+                    let mut entries = BTreeMap::new();
+                    for index in 0..length {
+                        let key = (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = {
+                                let units = usize::from(reader.read_byte()?);
+                                let value = reader.read_utf16_le_with_units(units)?;
+                                if reader.validates() {
+                                    Validatable::validate(&value, key_validation)?;
+                                }
+                                value
+                            };
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        let value = (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = ValidatedDecode::<
+                                Binary,
+                            >::decode_with_validation(reader, value_validation)?;
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        entries.insert(key, value);
+                    }
+                    entries
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(5))?
         };
         let field_by_tag: BTreeMap<Tag, String> = {
-            const VALIDATION: Validation = Validation::Entries {
+            const VALIDATION: &Validation = &Validation::Entries {
                 min: 0,
                 max: 2,
                 key: &Validation::Any,
@@ -1260,16 +1685,46 @@ impl Decode<Binary> for Containers {
                     pattern: None,
                 },
             };
-            reader
-                .with_string_layout(
-                    &StringLayout::Record {
-                        key: &StringLayout::Utf8,
-                        value: &StringLayout::Utf16Le,
-                    },
-                    |reader| ValidatedDecode::<
-                        Binary,
-                    >::decode_with_validation(reader, &VALIDATION),
-                )
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let (key_validation, value_validation) = (
+                        VALIDATION.key(),
+                        VALIDATION.value(),
+                    );
+                    let mut entries = BTreeMap::new();
+                    for index in 0..length {
+                        let key = (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = ValidatedDecode::<
+                                Binary,
+                            >::decode_with_validation(reader, key_validation)?;
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        let value = (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = {
+                                let units = usize::from(reader.read_byte()?);
+                                let value = reader.read_utf16_le_with_units(units)?;
+                                if reader.validates() {
+                                    Validatable::validate(&value, value_validation)?;
+                                }
+                                value
+                            };
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        entries.insert(key, value);
+                    }
+                    entries
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(6))?
         };
         let field_marked_tags: BTreeMap<Tag, Marker> = {
@@ -1291,7 +1746,7 @@ impl Decode<Binary> for Containers {
                 Decode::<Binary>::decode,
             )?;
         let field_groups: BTreeMap<String, Vec<Option<Entry>>> = {
-            const VALIDATION: Validation = Validation::Entries {
+            const VALIDATION: &Validation = &Validation::Entries {
                 min: 0,
                 max: 2,
                 key: &Validation::Length {
@@ -1305,20 +1760,76 @@ impl Decode<Binary> for Containers {
                     item: &Validation::Any,
                 },
             };
-            reader
-                .with_string_layout(
-                    &StringLayout::Record {
-                        key: &StringLayout::Utf16Le,
-                        value: &StringLayout::Utf8,
-                    },
-                    |reader| ValidatedDecode::<
-                        Binary,
-                    >::decode_with_validation(reader, &VALIDATION),
-                )
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let (key_validation, value_validation) = (
+                        VALIDATION.key(),
+                        VALIDATION.value(),
+                    );
+                    let mut entries = BTreeMap::new();
+                    for index in 0..length {
+                        let key = (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = reader
+                                .with_string_layout(
+                                    &StringLayout::Utf16Le,
+                                    |reader| ValidatedDecode::<
+                                        Binary,
+                                    >::decode_with_validation(reader, key_validation),
+                                )?;
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        let value = (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = {
+                                let length = usize::from(reader.read_byte()?) + 1usize;
+                                if reader.validates() {
+                                    value_validation.verify_length(length)?;
+                                }
+                                let item_validation = value_validation.item();
+                                let bits = reader.read_presence_bits(length)?;
+                                let mut items = Vec::with_capacity(length);
+                                for index in 0..length {
+                                    if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                                        items
+                                            .push(
+                                                Some(
+                                                    (|
+                                                        reader: &mut BinaryReader<'_>,
+                                                    | -> Result<_, typecast_binary::Error> {
+                                                        let item = ValidatedDecode::<
+                                                            Binary,
+                                                        >::decode_with_validation(reader, item_validation)?;
+                                                        Ok(item)
+                                                    })(reader)
+                                                        .map_err(|error| error.prepend_field_position(index))?,
+                                                ),
+                                            );
+                                    } else {
+                                        items.push(None);
+                                    }
+                                }
+                                items
+                            };
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        entries.insert(key, value);
+                    }
+                    entries
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(9))?
         };
         let field_matrix: Vec<Vec<Entry>> = {
-            const VALIDATION: Validation = Validation::Items {
+            const VALIDATION: &Validation = &Validation::Items {
                 min: 0,
                 max: 2,
                 item: &Validation::Items {
@@ -1327,7 +1838,53 @@ impl Decode<Binary> for Containers {
                     item: &Validation::Any,
                 },
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let item_validation = VALIDATION.item();
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
+                    for index in 0..length {
+                        items
+                            .push(
+                                (|
+                                    reader: &mut BinaryReader<'_>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = {
+                                        let length = usize::from(reader.read_byte()?);
+                                        if reader.validates() {
+                                            item_validation.verify_length(length)?;
+                                        }
+                                        let item_validation = item_validation.item();
+                                        let mut items = Vec::with_capacity(
+                                            length.min(reader.unread_len()),
+                                        );
+                                        for index in 0..length {
+                                            items
+                                                .push(
+                                                    (|
+                                                        reader: &mut BinaryReader<'_>,
+                                                    | -> Result<_, typecast_binary::Error> {
+                                                        let item = ValidatedDecode::<
+                                                            Binary,
+                                                        >::decode_with_validation(reader, item_validation)?;
+                                                        Ok(item)
+                                                    })(reader)
+                                                        .map_err(|error| error.prepend_field_position(index))?,
+                                                );
+                                        }
+                                        items
+                                    };
+                                    Ok(item)
+                                })(reader)
+                                    .map_err(|error| error.prepend_field_position(index))?,
+                            );
+                    }
+                    items
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(10))?
         };
         let field_layers: Vec<BTreeMap<String, Option<Entry>>> = {
@@ -1359,12 +1916,38 @@ impl Decode<Binary> for Containers {
         };
         let field_nullable: Option<Vec<Entry>> = if flags[0] & 1 != 0 {
             Some({
-                const VALIDATION: Validation = Validation::Items {
+                const VALIDATION: &Validation = &Validation::Items {
                     min: 0,
                     max: 2,
                     item: &Validation::Any,
                 };
-                ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
+                (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                    Ok({
+                        let length = usize::from(reader.read_byte()?);
+                        if reader.validates() {
+                            VALIDATION.verify_length(length)?;
+                        }
+                        let item_validation = VALIDATION.item();
+                        let mut items = Vec::with_capacity(
+                            length.min(reader.unread_len()),
+                        );
+                        for index in 0..length {
+                            items
+                                .push(
+                                    (|
+                                        reader: &mut BinaryReader<'_>,
+                                    | -> Result<_, typecast_binary::Error> {
+                                        let item = ValidatedDecode::<
+                                            Binary,
+                                        >::decode_with_validation(reader, item_validation)?;
+                                        Ok(item)
+                                    })(reader)
+                                        .map_err(|error| error.prepend_field_position(index))?,
+                                );
+                        }
+                        items
+                    })
+                })(reader)
                     .map_err(|error| error.prepend_field_position(12))?
             })
         } else {
@@ -1457,14 +2040,38 @@ impl<'a> BorrowDecode<'a, Binary> for ContainersRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let flags = [reader.read_flags(7)?];
+        let flags = [reader.read_flags_checked(7, 2)?];
         let field_entries: Vec<EntryRef<'a>> = {
-            const VALIDATION: Validation = Validation::Items {
+            const VALIDATION: &Validation = &Validation::Items {
                 min: 1,
                 max: 4,
                 item: &Validation::Any,
             };
-            BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?) + 1usize;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let item_validation = VALIDATION.item();
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
+                    for index in 0..length {
+                        items
+                            .push(
+                                (|
+                                    reader: &mut BinaryReader<'a>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = BorrowDecode::<
+                                        Binary,
+                                    >::decode_ref_with_validation(reader, item_validation)?;
+                                    Ok(item)
+                                })(reader)
+                                    .map_err(|error| error.prepend_field_position(index))?,
+                            );
+                    }
+                    items
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(0))?
         };
         let field_unbounded: Vec<EntryRef<'a>> = {
@@ -1477,34 +2084,113 @@ impl<'a> BorrowDecode<'a, Binary> for ContainersRef<'a> {
                 .map_err(|error| error.prepend_field_position(1))?
         };
         let field_optional_entries: Vec<Option<EntryRef<'a>>> = {
-            const VALIDATION: Validation = Validation::Items {
+            const VALIDATION: &Validation = &Validation::Items {
                 min: 0,
                 max: 4,
                 item: &Validation::Any,
             };
-            BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let item_validation = VALIDATION.item();
+                    let bits = reader.read_presence_bits(length)?;
+                    let mut items = Vec::with_capacity(length);
+                    for index in 0..length {
+                        if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                            items
+                                .push(
+                                    Some(
+                                        (|
+                                            reader: &mut BinaryReader<'a>,
+                                        | -> Result<_, typecast_binary::Error> {
+                                            let item = BorrowDecode::<
+                                                Binary,
+                                            >::decode_ref_with_validation(reader, item_validation)?;
+                                            Ok(item)
+                                        })(reader)
+                                            .map_err(|error| error.prepend_field_position(index))?,
+                                    ),
+                                );
+                        } else {
+                            items.push(None);
+                        }
+                    }
+                    items
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(2))?
         };
         let field_tags: Vec<Tag> = {
-            const VALIDATION: Validation = Validation::Items {
+            const VALIDATION: &Validation = &Validation::Items {
                 min: 0,
                 max: 4,
                 item: &Validation::Any,
             };
-            BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let item_validation = VALIDATION.item();
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
+                    for index in 0..length {
+                        items
+                            .push(
+                                (|
+                                    reader: &mut BinaryReader<'a>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = BorrowDecode::<
+                                        Binary,
+                                    >::decode_ref_with_validation(reader, item_validation)?;
+                                    Ok(item)
+                                })(reader)
+                                    .map_err(|error| error.prepend_field_position(index))?,
+                            );
+                    }
+                    items
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(3))?
         };
         let field_markers: Vec<Marker> = {
-            const VALIDATION: Validation = Validation::Items {
+            const VALIDATION: &Validation = &Validation::Items {
                 min: 0,
                 max: 4,
                 item: &Validation::Any,
             };
-            BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let item_validation = VALIDATION.item();
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
+                    for index in 0..length {
+                        items
+                            .push(
+                                (|
+                                    reader: &mut BinaryReader<'a>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = BorrowDecode::<
+                                        Binary,
+                                    >::decode_ref_with_validation(reader, item_validation)?;
+                                    Ok(item)
+                                })(reader)
+                                    .map_err(|error| error.prepend_field_position(index))?,
+                            );
+                    }
+                    items
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(4))?
         };
         let field_by_name: BTreeMap<Cow<'a, str>, EntryRef<'a>> = {
-            const VALIDATION: Validation = Validation::Entries {
+            const VALIDATION: &Validation = &Validation::Entries {
                 min: 0,
                 max: 2,
                 key: &Validation::Length {
@@ -1514,20 +2200,50 @@ impl<'a> BorrowDecode<'a, Binary> for ContainersRef<'a> {
                 },
                 value: &Validation::Any,
             };
-            reader
-                .with_string_layout(
-                    &StringLayout::Record {
-                        key: &StringLayout::Utf16Le,
-                        value: &StringLayout::Utf8,
-                    },
-                    |reader| BorrowDecode::<
-                        Binary,
-                    >::decode_ref_with_validation(reader, &VALIDATION),
-                )
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let (key_validation, value_validation) = (
+                        VALIDATION.key(),
+                        VALIDATION.value(),
+                    );
+                    let mut entries = BTreeMap::new();
+                    for index in 0..length {
+                        let key = (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = {
+                                let units = usize::from(reader.read_byte()?);
+                                let value = reader.read_utf16_le_with_units(units)?;
+                                if reader.validates() {
+                                    Validatable::validate(&value, key_validation)?;
+                                }
+                                Cow::Owned(value)
+                            };
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        let value = (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = BorrowDecode::<
+                                Binary,
+                            >::decode_ref_with_validation(reader, value_validation)?;
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        entries.insert(key, value);
+                    }
+                    entries
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(5))?
         };
         let field_by_tag: BTreeMap<Tag, Cow<'a, str>> = {
-            const VALIDATION: Validation = Validation::Entries {
+            const VALIDATION: &Validation = &Validation::Entries {
                 min: 0,
                 max: 2,
                 key: &Validation::Any,
@@ -1537,16 +2253,46 @@ impl<'a> BorrowDecode<'a, Binary> for ContainersRef<'a> {
                     pattern: None,
                 },
             };
-            reader
-                .with_string_layout(
-                    &StringLayout::Record {
-                        key: &StringLayout::Utf8,
-                        value: &StringLayout::Utf16Le,
-                    },
-                    |reader| BorrowDecode::<
-                        Binary,
-                    >::decode_ref_with_validation(reader, &VALIDATION),
-                )
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let (key_validation, value_validation) = (
+                        VALIDATION.key(),
+                        VALIDATION.value(),
+                    );
+                    let mut entries = BTreeMap::new();
+                    for index in 0..length {
+                        let key = (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = BorrowDecode::<
+                                Binary,
+                            >::decode_ref_with_validation(reader, key_validation)?;
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        let value = (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = {
+                                let units = usize::from(reader.read_byte()?);
+                                let value = reader.read_utf16_le_with_units(units)?;
+                                if reader.validates() {
+                                    Validatable::validate(&value, value_validation)?;
+                                }
+                                Cow::Owned(value)
+                            };
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        entries.insert(key, value);
+                    }
+                    entries
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(6))?
         };
         let field_marked_tags: BTreeMap<Tag, Marker> = {
@@ -1568,7 +2314,7 @@ impl<'a> BorrowDecode<'a, Binary> for ContainersRef<'a> {
                 BorrowDecode::<Binary>::decode_ref,
             )?;
         let field_groups: BTreeMap<Cow<'a, str>, Vec<Option<EntryRef<'a>>>> = {
-            const VALIDATION: Validation = Validation::Entries {
+            const VALIDATION: &Validation = &Validation::Entries {
                 min: 0,
                 max: 2,
                 key: &Validation::Length {
@@ -1582,20 +2328,76 @@ impl<'a> BorrowDecode<'a, Binary> for ContainersRef<'a> {
                     item: &Validation::Any,
                 },
             };
-            reader
-                .with_string_layout(
-                    &StringLayout::Record {
-                        key: &StringLayout::Utf16Le,
-                        value: &StringLayout::Utf8,
-                    },
-                    |reader| BorrowDecode::<
-                        Binary,
-                    >::decode_ref_with_validation(reader, &VALIDATION),
-                )
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let (key_validation, value_validation) = (
+                        VALIDATION.key(),
+                        VALIDATION.value(),
+                    );
+                    let mut entries = BTreeMap::new();
+                    for index in 0..length {
+                        let key = (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = reader
+                                .with_string_layout(
+                                    &StringLayout::Utf16Le,
+                                    |reader| BorrowDecode::<
+                                        Binary,
+                                    >::decode_ref_with_validation(reader, key_validation),
+                                )?;
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        let value = (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = {
+                                let length = usize::from(reader.read_byte()?) + 1usize;
+                                if reader.validates() {
+                                    value_validation.verify_length(length)?;
+                                }
+                                let item_validation = value_validation.item();
+                                let bits = reader.read_presence_bits(length)?;
+                                let mut items = Vec::with_capacity(length);
+                                for index in 0..length {
+                                    if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                                        items
+                                            .push(
+                                                Some(
+                                                    (|
+                                                        reader: &mut BinaryReader<'a>,
+                                                    | -> Result<_, typecast_binary::Error> {
+                                                        let item = BorrowDecode::<
+                                                            Binary,
+                                                        >::decode_ref_with_validation(reader, item_validation)?;
+                                                        Ok(item)
+                                                    })(reader)
+                                                        .map_err(|error| error.prepend_field_position(index))?,
+                                                ),
+                                            );
+                                    } else {
+                                        items.push(None);
+                                    }
+                                }
+                                items
+                            };
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        entries.insert(key, value);
+                    }
+                    entries
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(9))?
         };
         let field_matrix: Vec<Vec<EntryRef<'a>>> = {
-            const VALIDATION: Validation = Validation::Items {
+            const VALIDATION: &Validation = &Validation::Items {
                 min: 0,
                 max: 2,
                 item: &Validation::Items {
@@ -1604,7 +2406,53 @@ impl<'a> BorrowDecode<'a, Binary> for ContainersRef<'a> {
                     item: &Validation::Any,
                 },
             };
-            BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?);
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let item_validation = VALIDATION.item();
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
+                    for index in 0..length {
+                        items
+                            .push(
+                                (|
+                                    reader: &mut BinaryReader<'a>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = {
+                                        let length = usize::from(reader.read_byte()?);
+                                        if reader.validates() {
+                                            item_validation.verify_length(length)?;
+                                        }
+                                        let item_validation = item_validation.item();
+                                        let mut items = Vec::with_capacity(
+                                            length.min(reader.unread_len()),
+                                        );
+                                        for index in 0..length {
+                                            items
+                                                .push(
+                                                    (|
+                                                        reader: &mut BinaryReader<'a>,
+                                                    | -> Result<_, typecast_binary::Error> {
+                                                        let item = BorrowDecode::<
+                                                            Binary,
+                                                        >::decode_ref_with_validation(reader, item_validation)?;
+                                                        Ok(item)
+                                                    })(reader)
+                                                        .map_err(|error| error.prepend_field_position(index))?,
+                                                );
+                                        }
+                                        items
+                                    };
+                                    Ok(item)
+                                })(reader)
+                                    .map_err(|error| error.prepend_field_position(index))?,
+                            );
+                    }
+                    items
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(10))?
         };
         let field_layers: Vec<BTreeMap<Cow<'a, str>, Option<EntryRef<'a>>>> = {
@@ -1636,12 +2484,38 @@ impl<'a> BorrowDecode<'a, Binary> for ContainersRef<'a> {
         };
         let field_nullable: Option<Vec<EntryRef<'a>>> = if flags[0] & 1 != 0 {
             Some({
-                const VALIDATION: Validation = Validation::Items {
+                const VALIDATION: &Validation = &Validation::Items {
                     min: 0,
                     max: 2,
                     item: &Validation::Any,
                 };
-                BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
+                (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                    Ok({
+                        let length = usize::from(reader.read_byte()?);
+                        if reader.validates() {
+                            VALIDATION.verify_length(length)?;
+                        }
+                        let item_validation = VALIDATION.item();
+                        let mut items = Vec::with_capacity(
+                            length.min(reader.unread_len()),
+                        );
+                        for index in 0..length {
+                            items
+                                .push(
+                                    (|
+                                        reader: &mut BinaryReader<'a>,
+                                    | -> Result<_, typecast_binary::Error> {
+                                        let item = BorrowDecode::<
+                                            Binary,
+                                        >::decode_ref_with_validation(reader, item_validation)?;
+                                        Ok(item)
+                                    })(reader)
+                                        .map_err(|error| error.prepend_field_position(index))?,
+                                );
+                        }
+                        items
+                    })
+                })(reader)
                     .map_err(|error| error.prepend_field_position(12))?
             })
         } else {
@@ -1970,54 +2844,102 @@ impl Encode<Binary> for Payload {
         clippy::similar_names,
         reason = "bindings preserve the schema's field names"
     )]
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Empty => {
-                writer.write_u32(0);
+                writer.write_byte(u32::to_le_bytes(0)[0]);
             }
             Self::One(value) => {
-                writer.write_u32(1);
+                writer.write_byte(u32::to_le_bytes(1)[0]);
                 writer.write_value(value)?;
             }
             Self::Optional(value) => {
-                writer.write_u32(2);
+                writer.write_byte(u32::to_le_bytes(2)[0]);
                 writer.write_value(value)?;
             }
             Self::Listed(value) => {
-                writer.write_u32(3);
-                writer.write_value(value)?;
+                writer.write_byte(u32::to_le_bytes(3)[0]);
+                {
+                    let items: &[_] = AsRef::<[_]>::as_ref(value);
+                    let encoded_len = u8::try_from(items.len())
+                        .map_err(|_| typecast_binary::Error::Encode(
+                            typecast_binary::EncodeFailure::OutOfRange,
+                        ))?;
+                    writer.write_byte(encoded_len);
+                    writer
+                        .write_presence_bits(
+                            items.len(),
+                            |index| items[index].is_some(),
+                        );
+                    for inner in items.iter().flatten() {
+                        writer.write_value(inner)?;
+                    }
+                }
             }
             Self::Indexed(value) => {
-                writer.write_u32(4);
-                writer
-                    .with_string_layout(
-                        &StringLayout::Record {
-                            key: &StringLayout::Utf16Le,
-                            value: &StringLayout::Utf8,
-                        },
-                        |writer| writer.write_value(value),
-                    )?;
+                writer.write_byte(u32::to_le_bytes(4)[0]);
+                {
+                    let entries = value;
+                    writer.write_length(entries.len())?;
+                    for (key, entry_value) in entries {
+                        {
+                            let text: &str = AsRef::<str>::as_ref(key);
+                            let (units, ascii) = typecast_binary::BinaryOutput::count_utf16_units(
+                                text,
+                            );
+                            let encoded_len = u8::try_from(units)
+                                .map_err(|_| typecast_binary::Error::Encode(
+                                    typecast_binary::EncodeFailure::OutOfRange,
+                                ))?;
+                            writer.write_byte(encoded_len);
+                            writer.write_utf16_le_body(text, units, ascii)?;
+                        }
+                        writer.write_value(entry_value)?;
+                    }
+                }
             }
             Self::Many {
                 entries: field_entries,
                 lookup: field_lookup,
                 optional: field_optional,
             } => {
-                writer.write_u32(5);
+                writer.write_byte(u32::to_le_bytes(5)[0]);
                 let mut flags = [0; 1];
                 if field_optional.is_some() {
                     flags[0] |= 1;
                 }
                 writer.write_raw(&flags);
-                writer.write_value(field_entries)?;
-                writer.write_value(field_lookup)?;
+                {
+                    let items: &[_] = AsRef::<[_]>::as_ref(field_entries);
+                    let encoded_len = u8::try_from(items.len())
+                        .map_err(|_| typecast_binary::Error::Encode(
+                            typecast_binary::EncodeFailure::OutOfRange,
+                        ))?;
+                    writer.write_byte(encoded_len);
+                    for item in items {
+                        writer.write_value(item)?;
+                    }
+                }
+                {
+                    let entries = field_lookup;
+                    let encoded_len = u8::try_from(entries.len())
+                        .map_err(|_| typecast_binary::Error::Encode(
+                            typecast_binary::EncodeFailure::OutOfRange,
+                        ))?;
+                    writer.write_byte(encoded_len);
+                    for (key, entry_value) in entries {
+                        writer.write_value(key)?;
+                        writer.write_value(entry_value)?;
+                    }
+                }
                 if let Some(value) = field_optional {
                     writer.write_value(value)?;
                 }
             }
             Self::Nested(value) => {
-                writer.write_u32(6);
+                writer.write_byte(u32::to_le_bytes(6)[0]);
                 writer.write_value(value)?;
             }
         }
@@ -2033,7 +2955,7 @@ impl Decode<Binary> for Payload {
     #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => Self::Empty,
                 1 => {
                     Self::One({
@@ -2053,19 +2975,46 @@ impl Decode<Binary> for Payload {
                 }
                 3 => {
                     Self::Listed({
-                        const VALIDATION: Validation = Validation::Items {
+                        const VALIDATION: &Validation = &Validation::Items {
                             min: 0,
                             max: 2,
                             item: &Validation::Any,
                         };
-                        ValidatedDecode::<
-                            Binary,
-                        >::decode_with_validation(reader, &VALIDATION)?
+                        {
+                            let length = usize::from(reader.read_byte()?);
+                            if reader.validates() {
+                                VALIDATION.verify_length(length)?;
+                            }
+                            let item_validation = VALIDATION.item();
+                            let bits = reader.read_presence_bits(length)?;
+                            let mut items = Vec::with_capacity(length);
+                            for index in 0..length {
+                                if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                                    items
+                                        .push(
+                                            Some(
+                                                (|
+                                                    reader: &mut BinaryReader<'_>,
+                                                | -> Result<_, typecast_binary::Error> {
+                                                    let item = ValidatedDecode::<
+                                                        Binary,
+                                                    >::decode_with_validation(reader, item_validation)?;
+                                                    Ok(item)
+                                                })(reader)
+                                                    .map_err(|error| error.prepend_field_position(index))?,
+                                            ),
+                                        );
+                                } else {
+                                    items.push(None);
+                                }
+                            }
+                            items
+                        }
                     })
                 }
                 4 => {
                     Self::Indexed({
-                        const VALIDATION: Validation = Validation::Entries {
+                        const VALIDATION: &Validation = &Validation::Entries {
                             min: 0,
                             max: 4_294_967_295,
                             key: &Validation::Length {
@@ -2075,41 +3024,129 @@ impl Decode<Binary> for Payload {
                             },
                             value: &Validation::Any,
                         };
-                        reader
-                            .with_string_layout(
-                                &StringLayout::Record {
-                                    key: &StringLayout::Utf16Le,
-                                    value: &StringLayout::Utf8,
-                                },
-                                |reader| ValidatedDecode::<
-                                    Binary,
-                                >::decode_with_validation(reader, &VALIDATION),
-                            )?
+                        {
+                            let length = reader.read_length()?;
+                            if reader.validates() {
+                                VALIDATION.verify_length(length)?;
+                            }
+                            let (key_validation, value_validation) = (
+                                VALIDATION.key(),
+                                VALIDATION.value(),
+                            );
+                            let mut entries = BTreeMap::new();
+                            for index in 0..length {
+                                let key = (|
+                                    reader: &mut BinaryReader<'_>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = {
+                                        let units = usize::from(reader.read_byte()?);
+                                        let value = reader.read_utf16_le_with_units(units)?;
+                                        if reader.validates() {
+                                            Validatable::validate(&value, key_validation)?;
+                                        }
+                                        value
+                                    };
+                                    Ok(item)
+                                })(reader)
+                                    .map_err(|error| error.prepend_field_position(index))?;
+                                let value = (|
+                                    reader: &mut BinaryReader<'_>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = ValidatedDecode::<
+                                        Binary,
+                                    >::decode_with_validation(reader, value_validation)?;
+                                    Ok(item)
+                                })(reader)
+                                    .map_err(|error| error.prepend_field_position(index))?;
+                                entries.insert(key, value);
+                            }
+                            entries
+                        }
                     })
                 }
                 5 => {
                     let flags = [reader.read_flags(1)?];
                     let field_entries: Vec<Entry> = {
-                        const VALIDATION: Validation = Validation::Items {
+                        const VALIDATION: &Validation = &Validation::Items {
                             min: 0,
                             max: 8,
                             item: &Validation::Any,
                         };
-                        ValidatedDecode::<
-                            Binary,
-                        >::decode_with_validation(reader, &VALIDATION)
+                        (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            Ok({
+                                let length = usize::from(reader.read_byte()?);
+                                if reader.validates() {
+                                    VALIDATION.verify_length(length)?;
+                                }
+                                let item_validation = VALIDATION.item();
+                                let mut items = Vec::with_capacity(
+                                    length.min(reader.unread_len()),
+                                );
+                                for index in 0..length {
+                                    items
+                                        .push(
+                                            (|
+                                                reader: &mut BinaryReader<'_>,
+                                            | -> Result<_, typecast_binary::Error> {
+                                                let item = ValidatedDecode::<
+                                                    Binary,
+                                                >::decode_with_validation(reader, item_validation)?;
+                                                Ok(item)
+                                            })(reader)
+                                                .map_err(|error| error.prepend_field_position(index))?,
+                                        );
+                                }
+                                items
+                            })
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(0))?
                     };
                     let field_lookup: BTreeMap<Tag, Entry> = {
-                        const VALIDATION: Validation = Validation::Entries {
+                        const VALIDATION: &Validation = &Validation::Entries {
                             min: 0,
                             max: 4,
                             key: &Validation::Any,
                             value: &Validation::Any,
                         };
-                        ValidatedDecode::<
-                            Binary,
-                        >::decode_with_validation(reader, &VALIDATION)
+                        (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            Ok({
+                                let length = usize::from(reader.read_byte()?);
+                                if reader.validates() {
+                                    VALIDATION.verify_length(length)?;
+                                }
+                                let (key_validation, value_validation) = (
+                                    VALIDATION.key(),
+                                    VALIDATION.value(),
+                                );
+                                let mut entries = BTreeMap::new();
+                                for index in 0..length {
+                                    let key = (|
+                                        reader: &mut BinaryReader<'_>,
+                                    | -> Result<_, typecast_binary::Error> {
+                                        let item = ValidatedDecode::<
+                                            Binary,
+                                        >::decode_with_validation(reader, key_validation)?;
+                                        Ok(item)
+                                    })(reader)
+                                        .map_err(|error| error.prepend_field_position(index))?;
+                                    let value = (|
+                                        reader: &mut BinaryReader<'_>,
+                                    | -> Result<_, typecast_binary::Error> {
+                                        let item = ValidatedDecode::<
+                                            Binary,
+                                        >::decode_with_validation(reader, value_validation)?;
+                                        Ok(item)
+                                    })(reader)
+                                        .map_err(|error| error.prepend_field_position(index))?;
+                                    entries.insert(key, value);
+                                }
+                                entries
+                            })
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(1))?
                     };
                     let field_optional: Option<Entry> = if flags[0] & 1 != 0 {
@@ -2188,7 +3225,7 @@ impl<'a> BorrowDecode<'a, Binary> for PayloadRef<'a> {
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => Self::Empty,
                 1 => {
                     Self::One({
@@ -2208,19 +3245,46 @@ impl<'a> BorrowDecode<'a, Binary> for PayloadRef<'a> {
                 }
                 3 => {
                     Self::Listed({
-                        const VALIDATION: Validation = Validation::Items {
+                        const VALIDATION: &Validation = &Validation::Items {
                             min: 0,
                             max: 2,
                             item: &Validation::Any,
                         };
-                        BorrowDecode::<
-                            Binary,
-                        >::decode_ref_with_validation(reader, &VALIDATION)?
+                        {
+                            let length = usize::from(reader.read_byte()?);
+                            if reader.validates() {
+                                VALIDATION.verify_length(length)?;
+                            }
+                            let item_validation = VALIDATION.item();
+                            let bits = reader.read_presence_bits(length)?;
+                            let mut items = Vec::with_capacity(length);
+                            for index in 0..length {
+                                if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                                    items
+                                        .push(
+                                            Some(
+                                                (|
+                                                    reader: &mut BinaryReader<'a>,
+                                                | -> Result<_, typecast_binary::Error> {
+                                                    let item = BorrowDecode::<
+                                                        Binary,
+                                                    >::decode_ref_with_validation(reader, item_validation)?;
+                                                    Ok(item)
+                                                })(reader)
+                                                    .map_err(|error| error.prepend_field_position(index))?,
+                                            ),
+                                        );
+                                } else {
+                                    items.push(None);
+                                }
+                            }
+                            items
+                        }
                     })
                 }
                 4 => {
                     Self::Indexed({
-                        const VALIDATION: Validation = Validation::Entries {
+                        const VALIDATION: &Validation = &Validation::Entries {
                             min: 0,
                             max: 4_294_967_295,
                             key: &Validation::Length {
@@ -2230,41 +3294,129 @@ impl<'a> BorrowDecode<'a, Binary> for PayloadRef<'a> {
                             },
                             value: &Validation::Any,
                         };
-                        reader
-                            .with_string_layout(
-                                &StringLayout::Record {
-                                    key: &StringLayout::Utf16Le,
-                                    value: &StringLayout::Utf8,
-                                },
-                                |reader| BorrowDecode::<
-                                    Binary,
-                                >::decode_ref_with_validation(reader, &VALIDATION),
-                            )?
+                        {
+                            let length = reader.read_length()?;
+                            if reader.validates() {
+                                VALIDATION.verify_length(length)?;
+                            }
+                            let (key_validation, value_validation) = (
+                                VALIDATION.key(),
+                                VALIDATION.value(),
+                            );
+                            let mut entries = BTreeMap::new();
+                            for index in 0..length {
+                                let key = (|
+                                    reader: &mut BinaryReader<'a>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = {
+                                        let units = usize::from(reader.read_byte()?);
+                                        let value = reader.read_utf16_le_with_units(units)?;
+                                        if reader.validates() {
+                                            Validatable::validate(&value, key_validation)?;
+                                        }
+                                        Cow::Owned(value)
+                                    };
+                                    Ok(item)
+                                })(reader)
+                                    .map_err(|error| error.prepend_field_position(index))?;
+                                let value = (|
+                                    reader: &mut BinaryReader<'a>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = BorrowDecode::<
+                                        Binary,
+                                    >::decode_ref_with_validation(reader, value_validation)?;
+                                    Ok(item)
+                                })(reader)
+                                    .map_err(|error| error.prepend_field_position(index))?;
+                                entries.insert(key, value);
+                            }
+                            entries
+                        }
                     })
                 }
                 5 => {
                     let flags = [reader.read_flags(1)?];
                     let field_entries: Vec<EntryRef<'a>> = {
-                        const VALIDATION: Validation = Validation::Items {
+                        const VALIDATION: &Validation = &Validation::Items {
                             min: 0,
                             max: 8,
                             item: &Validation::Any,
                         };
-                        BorrowDecode::<
-                            Binary,
-                        >::decode_ref_with_validation(reader, &VALIDATION)
+                        (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            Ok({
+                                let length = usize::from(reader.read_byte()?);
+                                if reader.validates() {
+                                    VALIDATION.verify_length(length)?;
+                                }
+                                let item_validation = VALIDATION.item();
+                                let mut items = Vec::with_capacity(
+                                    length.min(reader.unread_len()),
+                                );
+                                for index in 0..length {
+                                    items
+                                        .push(
+                                            (|
+                                                reader: &mut BinaryReader<'a>,
+                                            | -> Result<_, typecast_binary::Error> {
+                                                let item = BorrowDecode::<
+                                                    Binary,
+                                                >::decode_ref_with_validation(reader, item_validation)?;
+                                                Ok(item)
+                                            })(reader)
+                                                .map_err(|error| error.prepend_field_position(index))?,
+                                        );
+                                }
+                                items
+                            })
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(0))?
                     };
                     let field_lookup: BTreeMap<Tag, EntryRef<'a>> = {
-                        const VALIDATION: Validation = Validation::Entries {
+                        const VALIDATION: &Validation = &Validation::Entries {
                             min: 0,
                             max: 4,
                             key: &Validation::Any,
                             value: &Validation::Any,
                         };
-                        BorrowDecode::<
-                            Binary,
-                        >::decode_ref_with_validation(reader, &VALIDATION)
+                        (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            Ok({
+                                let length = usize::from(reader.read_byte()?);
+                                if reader.validates() {
+                                    VALIDATION.verify_length(length)?;
+                                }
+                                let (key_validation, value_validation) = (
+                                    VALIDATION.key(),
+                                    VALIDATION.value(),
+                                );
+                                let mut entries = BTreeMap::new();
+                                for index in 0..length {
+                                    let key = (|
+                                        reader: &mut BinaryReader<'a>,
+                                    | -> Result<_, typecast_binary::Error> {
+                                        let item = BorrowDecode::<
+                                            Binary,
+                                        >::decode_ref_with_validation(reader, key_validation)?;
+                                        Ok(item)
+                                    })(reader)
+                                        .map_err(|error| error.prepend_field_position(index))?;
+                                    let value = (|
+                                        reader: &mut BinaryReader<'a>,
+                                    | -> Result<_, typecast_binary::Error> {
+                                        let item = BorrowDecode::<
+                                            Binary,
+                                        >::decode_ref_with_validation(reader, value_validation)?;
+                                        Ok(item)
+                                    })(reader)
+                                        .map_err(|error| error.prepend_field_position(index))?;
+                                    entries.insert(key, value);
+                                }
+                                entries
+                            })
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(1))?
                     };
                     let field_optional: Option<EntryRef<'a>> = if flags[0] & 1 != 0 {

@@ -1,4 +1,4 @@
-import type { BinaryReader } from '@typeport/typecast-binary';
+import { BinaryReader } from '@typeport/typecast-binary';
 
 import { ErrorCode, type Violation, MessageSegment, type AnyMessage, type IMessage } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-core/wire';
@@ -11,7 +11,7 @@ import { FinalEventKind, Inbox } from '../../streams/input/inbox.js';
 import type { ItemSource } from '../../streams/input/source.js';
 import { INITIAL_CREDIT, ReceiveWindow } from '../../streams/input/window.js';
 import { ItemWriter } from '../../streams/output/items.js';
-import type { ItemSink, ItemTarget } from '../../streams/output/sink.js';
+import type { ItemBatchCursor, ItemSink, ItemTarget } from '../../streams/output/sink.js';
 import { RequestStreamReader } from '../../streams/request/reader.js';
 import { ResponseStreamWriter } from '../../streams/response/writer.js';
 import { Validation } from '../validation.js';
@@ -199,10 +199,17 @@ export class IncomingFlow implements ItemSource, ItemSink, ItemTarget, Work {
 
     let message: AnyMessage;
 
-    try {
-      message = RequestBody.readMessage(session, this.remoteType, body, this.#host.settings.validatesInput);
-    } catch (error) {
-      return this.#rejectBusy(error);
+    if (session.isNative) {
+      try {
+        message = RequestBody.readMessage(session, this.remoteType, body, this.#host.settings.validatesInput);
+      } catch (error) {
+        return this.#rejectBusy(error);
+      }
+    } else {
+      const migrated = this.#readMigratedMessage(session, body);
+
+      if (migrated === undefined) return;
+      message = migrated;
     }
 
     // The codec can run user code that ends the flow.
@@ -217,6 +224,52 @@ export class IncomingFlow implements ItemSource, ItemSink, ItemTarget, Work {
     this.#earlySegments = undefined;
     for (const [segment, body] of earlySegments)
       if (this.#state === INCOMING_STATES.busy) this.readSegment(segment, body, session);
+  }
+
+  #readMigratedMessage(session: Session, body: BinaryReader): AnyMessage | undefined {
+    let rawMessage: AnyMessage;
+
+    try {
+      rawMessage = RequestBody.decodeRawMessage(session, this.remoteType, body, this.#host.settings.validatesInput);
+    } catch (error) {
+      this.#rejectBusy(error);
+
+      return undefined;
+    }
+
+    if (this.#state !== INCOMING_STATES.busy) return undefined;
+
+    const intercepted = session.interceptInboundMessage(this.remoteType, rawMessage);
+
+    if (intercepted.kind !== 'pass') {
+      if (this.#state !== INCOMING_STATES.busy) return undefined;
+      this.#applyIntercepted(intercepted);
+
+      return undefined;
+    }
+
+    try {
+      return session.convertInboundMessage(this.remoteType, rawMessage);
+    } catch (error) {
+      this.#rejectBusy(error);
+
+      return undefined;
+    }
+  }
+
+  #applyIntercepted(intercepted: Exclude<ReturnType<Session['interceptInboundMessage']>, { kind: 'pass' }>): void {
+    switch (intercepted.kind) {
+      case 'handled':
+        return this.complete();
+      case 'reject':
+        return this.handleReject(intercepted.code);
+      case 'respondEnd':
+        return this.handleReturn(MessageSegment.ResponseEnd, intercepted.value);
+      case 'respondFailure':
+        return this.handleReturn(MessageSegment.Failure, intercepted.value);
+      case 'respondStream':
+        return this.#deliverInterceptedStream(intercepted.start, intercepted.items, intercepted.end);
+    }
   }
 
   readSegment(segment: MessageSegment, body: BinaryReader, session: Session): void {
@@ -268,6 +321,26 @@ export class IncomingFlow implements ItemSource, ItemSink, ItemTarget, Work {
 
   handleSegment(segment: MessageSegment, body: BinaryReader, session: Session): void {
     this.#state.handleSegment(this, segment, body, session);
+  }
+
+  handleMessageItems(count: number, body: BinaryReader, session: Session): void {
+    const buffer = body.buffer;
+    const minor = body.minor;
+
+    for (let index = 0; index < count; index++) {
+      if (this.#state !== INCOMING_STATES.ready && this.#state !== INCOMING_STATES.busy) return;
+
+      const length = body.readLength();
+      const start = body.offset;
+      const end = start + length;
+
+      body.offset = end;
+
+      const itemReader = new BinaryReader(buffer, start, end);
+
+      itemReader.minor = minor;
+      this.#state.handleSegment(this, MessageSegment.MessageItem, itemReader, session);
+    }
   }
 
   handleCredit(count: number): void {
@@ -342,6 +415,56 @@ export class IncomingFlow implements ItemSource, ItemSink, ItemTarget, Work {
 
   writeItem(value: unknown): void {
     this.writeSegment(MessageSegment.ResponseItem, value);
+  }
+
+  writeItems(cursor: ItemBatchCursor, maxCount: number): number | undefined {
+    const error = this.writeError;
+
+    if (error !== undefined) throw error;
+    this.refreshDeadline();
+
+    const validates = this.#host.settings.validatesOutput;
+    let outcome: { count: number; deferredError: unknown } | undefined;
+
+    try {
+      outcome = this.#host.responses.writeResponseItems(
+        this.session,
+        this.exchangeId,
+        this.type,
+        maxCount,
+        this,
+        () => {
+          const next = cursor.peek();
+
+          if (next.hasItem) {
+            const writeError = this.writeError;
+
+            if (writeError !== undefined) throw writeError;
+            this.refreshDeadline();
+          }
+
+          return next;
+        },
+        (offset) => Validation.validateItem(validates, this.type.responseItemRange, this.#sentItemCount + offset + 1),
+        () => cursor.advance()
+      );
+    } catch (error) {
+      if (ChannelError.isOverloadRejection(error)) this.#host.metrics?.recordOverloadReturn();
+      this.#rejectBusy(error);
+      throw error;
+    }
+
+    if (outcome === undefined) return undefined;
+    this.#sentItemCount += outcome.count;
+    if (outcome.deferredError !== undefined) {
+      const deferred = outcome.deferredError;
+
+      if (ChannelError.isOverloadRejection(deferred)) this.#host.metrics?.recordOverloadReturn();
+      this.#rejectBusy(deferred);
+      throw deferred;
+    }
+
+    return outcome.count;
   }
 
   get writeError(): ChannelError | undefined {
@@ -436,5 +559,16 @@ export class IncomingFlow implements ItemSource, ItemSink, ItemTarget, Work {
 
   reject(code: ErrorCode, violation?: Violation): void {
     this.#host.responses.writeRejection(this.session, this.exchangeId, code, violation);
+  }
+
+  #deliverInterceptedStream(start: unknown, items: readonly unknown[], end: unknown): void {
+    if (start !== undefined) this.writeSegment(MessageSegment.ResponseStart, start);
+    for (const item of items) {
+      if (this.#state !== INCOMING_STATES.busy) return;
+      this.writeSegment(MessageSegment.ResponseItem, item);
+    }
+
+    if (this.#state !== INCOMING_STATES.busy) return;
+    this.handleReturn(MessageSegment.ResponseEnd, end);
   }
 }

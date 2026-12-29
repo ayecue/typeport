@@ -13,7 +13,7 @@ use crate::StreamOptions;
 #[cfg(feature = "stdio")]
 use crate::stdio::Stdio;
 
-pub(super) struct Parts {
+pub(super) struct StreamIo {
     pub(super) reader: Box<dyn AsyncRead + Unpin>,
     pub(super) writer: Box<dyn AsyncWrite + Unpin>,
 }
@@ -35,7 +35,7 @@ impl<R: DriverCapabilities<TransportKind = StreamFamily>> StreamDriver<R> {
         writer: impl AsyncWrite + Unpin + 'static,
         options: impl Into<StreamOptions>,
     ) -> PreparedTransport<Self> {
-        let parts = Parts {
+        let parts = StreamIo {
             reader: Box::new(reader),
             writer: Box::new(writer),
         };
@@ -82,7 +82,7 @@ impl<R: DriverCapabilities<TransportKind = StreamFamily>> StreamDriver<R> {
         stdio: Stdio,
         options: StreamOptions,
     ) -> PreparedTransport<Self> {
-        let parts = Parts {
+        let parts = StreamIo {
             reader: stdio.reader,
             writer: stdio.writer,
         };
@@ -94,7 +94,7 @@ impl<R: DriverCapabilities<TransportKind = StreamFamily>> StreamDriver<R> {
         options.prepare(driver)
     }
 
-    fn new(_roles: R, name: &'static str, parts: Parts) -> Self {
+    fn new(_roles: R, name: &'static str, parts: StreamIo) -> Self {
         Self {
             roles: PhantomData,
             name,

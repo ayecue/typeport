@@ -33,7 +33,7 @@ public abstract class ScopeSetup : TransportSetup
 
     private protected static HandshakeMessage PrepareAck(DecisionAttempt attempt) =>
         attempt.PrepareAck(
-            EndpointRegistration.CoreVersion,
+            Protocol.Core,
             Protocol.Version,
             Protocol.GetVersion(Protocol.Version.Minor)!.Fingerprint,
             null,

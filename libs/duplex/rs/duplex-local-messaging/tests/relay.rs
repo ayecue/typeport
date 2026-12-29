@@ -65,7 +65,7 @@ fn should_discard_the_close_batch_on_drop_without_acknowledgement() {
 }
 
 #[test]
-fn should_wait_for_driver_completion_before_releasing_the_sender() {
+fn should_await_driver_completion_before_releasing_the_sender() {
     let (mut relay, task) = RelayPort::create_pair();
     let (mut sender, _) = task.split();
     let receipt = relay.receiver.control();

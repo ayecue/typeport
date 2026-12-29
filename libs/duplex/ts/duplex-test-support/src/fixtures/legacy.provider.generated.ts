@@ -62,13 +62,13 @@ export const Legacy = {
     minor: 1
   },
   core: {
-    major: 1,
+    major: 2,
     minor: 0
   },
   versions: [{
-    fingerprint: 3169421583,
+    fingerprint: 3196109607,
     unsupported: true
-  }, { fingerprint: 3169421583 }],
+  }, { fingerprint: 3196109607 }],
   peers: [LegacyPeer.Caller, LegacyPeer.Server],
   messages: [[], [Note]],
   tags: []

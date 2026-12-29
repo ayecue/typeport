@@ -11,14 +11,14 @@ export enum Level {
 }
 export namespace Level {
   export function write(writer: BinaryWriter, value: Level): void {
-    writer.writeU32(value);
+    writer.writeU8(value);
   }
   export function read(reader: BinaryReader): Level {
-    const value = reader.readU32();
-    if (value >= 2) {
-      throw new RangeError(`no member ${value} of \`Level\``);
+    const ordinal = reader.readU8();
+    if (ordinal >= 2) {
+      throw new RangeError(`no member ${ordinal} of \`Level\``);
     }
-    return value;
+    return ordinal;
   }
   export const tags: ReadonlyArray<Tag> = [];
   export const members: ReadonlyArray<MemberMetadata> = [{
@@ -89,34 +89,38 @@ export class Task {
   }
   write(writer: BinaryWriter): void {
     const body = this[BODY];
-    writer.writeString(body.client);
+    writer.reserve(1);
     Level.write(writer, body.level);
+    writer.writeString(body.client);
     if (writer.minor >= 1) {
-      writer.writeString(body.owner);
+      writer.reserve(2);
       writer.writeU8(body.priority);
       writer.writeU8(body.retries);
+      writer.writeString(body.owner);
     }
   }
   static read(reader: BinaryReader): Task {
-    const fieldClient = reader.readString();
+    reader.ensureUnread(1);
     const fieldLevel = Level.read(reader);
+    const fieldClient = reader.readString();
     let fieldOwner: string = fieldClient;
     let fieldPriority: number = fieldLevel === Level.Low ? 1 : 2;
     let fieldRetries: number = 3;
     if (reader.minor >= 1) {
-      const value0 = reader.readString();
-      fieldOwner = value0;
+      reader.ensureUnread(2);
+      const value0 = reader.readU8();
+      fieldPriority = value0;
       const value1 = reader.readU8();
-      fieldPriority = value1;
-      const value2 = reader.readU8();
-      fieldRetries = value2;
+      fieldRetries = value1;
+      const value2 = reader.readString();
+      fieldOwner = value2;
     }
     return new Task({
-      client: fieldClient,
       level: fieldLevel,
-      owner: fieldOwner,
+      client: fieldClient,
       priority: fieldPriority,
-      retries: fieldRetries
+      retries: fieldRetries,
+      owner: fieldOwner
     });
   }
 }

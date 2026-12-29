@@ -54,13 +54,43 @@ fn benchmark_documents(criterion: &mut Criterion) {
     benchmark_value(criterion, "settings x1000", &vec![settings; 1000]);
 }
 
-fn benchmark_list<T: Encode<Binary> + Decode<Binary> + Copy>(
+fn benchmark_list<T: Encode<Binary> + Decode<Binary> + Copy + PartialEq + Debug>(
     criterion: &mut Criterion,
     name: &str,
     value: T,
 ) {
+    let write_scalars = |writer: &mut BinaryWriter, values: &[T]| {
+        writer.write_length(values.len()).unwrap();
+        for item in values {
+            item.encode(writer).unwrap();
+        }
+    };
+    let read_scalars = |reader: &mut BinaryReader<'_>| {
+        let (length, capacity) = reader.read_length_and_capacity().unwrap();
+        let mut values = Vec::with_capacity(capacity);
+
+        for _ in 0..length {
+            values.push(T::decode(reader).unwrap());
+        }
+
+        values
+    };
+
     for count in [16, 4096] {
         let items = vec![value; count];
+        let mut scalar_writer = BinaryWriter::new();
+
+        // Lists can pack items together, as booleans do with one bit per item.
+        write_scalars(&mut scalar_writer, &items);
+
+        let scalar_bytes = scalar_writer.as_slice();
+        let list_bytes = Binary::to_bytes(&items).unwrap();
+        let mut reader = BinaryReader::new(scalar_bytes);
+
+        assert_eq!(read_scalars(&mut reader), items);
+        reader.verify_end().unwrap();
+        assert_eq!(Binary::from_bytes::<Vec<T>>(&list_bytes).unwrap(), items);
+
         let mut writer = BinaryWriter::new();
         let mut group = criterion.benchmark_group(format!("{name}/{count}"));
 
@@ -68,14 +98,7 @@ fn benchmark_list<T: Encode<Binary> + Decode<Binary> + Copy>(
         group.bench_function("scalar", |bench| {
             bench.iter(|| {
                 writer.clear();
-
-                let values = black_box(&items);
-
-                writer.write_length(values.len()).unwrap();
-                for item in values {
-                    item.encode(&mut writer).unwrap();
-                }
-
+                write_scalars(&mut writer, black_box(&items));
                 black_box(writer.as_slice());
             });
         });
@@ -86,27 +109,16 @@ fn benchmark_list<T: Encode<Binary> + Decode<Binary> + Copy>(
                 black_box(writer.as_slice());
             });
         });
-        writer.clear();
-        Encode::<Binary>::encode(&items, &mut writer).unwrap();
-
-        let bytes = writer.as_slice();
-
         group.bench_function("decode scalar", |bench| {
             bench.iter(|| {
-                let mut reader = BinaryReader::new(black_box(bytes));
-                let (length, capacity) = reader.read_length_and_capacity().unwrap();
-                let mut values = Vec::with_capacity(capacity);
+                let mut reader = BinaryReader::new(black_box(scalar_bytes));
 
-                for _ in 0..length {
-                    values.push(T::decode(&mut reader).unwrap());
-                }
-
-                black_box(values)
+                black_box(read_scalars(&mut reader))
             });
         });
         group.bench_function("decode list", |bench| {
             bench.iter(|| {
-                let mut reader = BinaryReader::new(black_box(bytes));
+                let mut reader = BinaryReader::new(black_box(list_bytes.as_slice()));
 
                 black_box(<Vec<T> as Decode<Binary>>::decode(&mut reader).unwrap())
             });
@@ -192,4 +204,5 @@ criterion_group!(
     benchmark_strings,
     benchmark_bytes
 );
+
 criterion_main!(binary);

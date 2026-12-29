@@ -1,6 +1,6 @@
 # @typeport/duplex-local-messaging
 
-TypeScript and Rust Wasm [workers](https://github.com/ayecue/typeport/blob/main/libs/duplex/ts/README.md#workers) share these port controls. Keep `BATCH_RECEIVED` and `PORT_DISCONNECTED` local to the port.
+TypeScript and Rust Wasm [workers](https://github.com/ayecue/typeport/blob/main/libs/duplex/ts/README.md#workers) share these port controls. Keep `BATCH_RECEIVE_TAG` and `PORT_DISCONNECT_TAG` local to the port.
 
 `PortRecordCodec` replaces two helpers from `@typeport/duplex-core/port`:
 

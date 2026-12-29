@@ -90,17 +90,17 @@ public static class DenialCodec
 
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Denial value)
     {
-        writer.WriteU32((uint)value);
+        writer.WriteU8((byte)((uint)value));
     }
 
     public static Denial Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (uint)reader.ReadU8();
+        if (ordinal >= 2u)
         {
-            case 0: case 1: return (Denial)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `Denial`");
+            throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `Denial`");
         }
+        return (Denial)ordinal;
     }
 }
 
@@ -204,8 +204,8 @@ public static class Login
         channel: "login",
         channelId: 3380555570u,
         version: new global::Typeport.Duplex.VersionNumber(1, 0),
-        core: new global::Typeport.Duplex.VersionNumber(1, 0),
-        versions: new[] { new global::Typeport.Duplex.VersionInfo(838829641u, null, false) },
+        core: new global::Typeport.Duplex.VersionNumber(2, 0),
+        versions: new[] { new global::Typeport.Duplex.VersionInfo(261140625u, null, false) },
         messages: new[] { global::System.Array.Empty<global::Typeport.Duplex.MessageType>(), new[] { Whoami.MessageType } },
         security: null,
         requiredCapabilities: global::Typeport.Duplex.Capabilities.None,

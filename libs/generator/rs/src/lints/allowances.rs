@@ -204,6 +204,7 @@ impl AllowanceSet {
         let Some(syn::Item::Fn(function)) = file.items.pop() else {
             unreachable!("the file contains one function")
         };
+
         block.stmts = function.block.stmts;
 
         if text
@@ -340,6 +341,7 @@ impl VisitMut for AllowanceSet {
         if pattern.ident.to_string().starts_with("field_") {
             self.field_binding_count += 1;
         }
+
         visit_mut::visit_pat_ident_mut(self, pattern);
     }
 

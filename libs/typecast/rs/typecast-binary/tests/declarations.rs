@@ -39,7 +39,7 @@ fn should_write_the_fields_a_struct_extends_before_its_own() {
 
     assert_eq!(
         data,
-        [b"\x06backup\x01\x02-q\x05guest".as_slice(), &[0xac, 0x02]].concat()
+        [b"\x06backup\x01\x02-q\x05guest".as_slice(), &[0xac, 0x04]].concat()
     );
     assert_eq!(decode::<ScheduledProgram>(&data), Ok(program));
 }

@@ -1,8 +1,10 @@
 #nullable enable
 using System;
+using System.Buffers;
 using System.Threading;
 using System.Threading.Tasks;
 using Typeport.Duplex.Integration;
+using BinaryReader = Typeport.Typecast.Binary.Read.BinaryReader;
 
 namespace Typeport.Duplex.Internal.Channel;
 
@@ -65,11 +67,16 @@ internal sealed class Outbound<I, E, S, O, R>
     protected override void Deliver(Frame frame)
     {
         var stream = Descriptor.ResponseStream;
+        if (frame.Kind == FrameKind.ResponseItems && stream != null && started)
+        {
+            DeliverPacked(stream, frame.Body!, (int)frame.Count);
+            return;
+        }
         var body = new SegmentReader(this, frame.Body!);
         switch (frame.Kind)
         {
             case FrameKind.ResponseStart when stream != null && !started:
-                var header = body.Read<S>(stream.Start);
+                var header = body.ReadMigrated<S>(FrameKind.ResponseStart, stream.Start);
                 if (!IsEnded)
                 {
                     started = true;
@@ -77,19 +84,101 @@ internal sealed class Outbound<I, E, S, O, R>
                 }
                 return;
             case FrameKind.ResponseItem when started:
-                var item = body.ReadItem<O>(stream!, ++count);
+                var item = body.ReadMigratedItem<O>(FrameKind.ResponseItem, stream!, ++count);
                 if (!IsEnded)
                     reader!.Push(item);
                 return;
             case FrameKind.ResponseEnd when stream == null || started:
                 body.ValidateEnd(stream, count);
-                Finish(body.Read(Descriptor.ResponseEnd), false);
+                Finish(
+                    body.ReadMigratedObject(FrameKind.ResponseEnd, Descriptor.ResponseEnd),
+                    false
+                );
                 return;
             case FrameKind.Failure when Descriptor.Failure != null:
-                Finish(body.Read(Descriptor.Failure), true);
+                Finish(body.ReadMigratedObject(FrameKind.Failure, Descriptor.Failure), true);
                 return;
             default:
                 throw ChannelException.CreateRejection(ErrorCode.MalformedMessage);
+        }
+    }
+
+    private void DeliverPacked(StreamType stream, BinaryReader source, int itemCount)
+    {
+        var settings = Store.Settings;
+        var migration = Store.Session?.Migration;
+        var validates = settings.ValidatesInput;
+        var limit = Type.Limit;
+        var maxItems = stream.MaxItems;
+        var payload =
+            migration == null ? (PayloadOperations<O>)settings.Codec.GetPayload(stream.Item) : null;
+        var olderType = migration?.ResolveOlderType(Type);
+        var olderPayloadType = olderType?.Exchange?.ResponseStream?.Item;
+        var isBinary = settings.Codec.IsBinary;
+        var rented = ArrayPool<O>.Shared.Rent(itemCount);
+        var decoded = 0;
+        try
+        {
+            for (var index = 0; index < itemCount; index++)
+            {
+                var length = source.ReadLength();
+                var itemStart = source.Offset;
+                var itemEnd = itemStart + length;
+                source.Offset = itemEnd;
+
+                if (validates)
+                {
+                    if (length > limit)
+                        throw ChannelException.CreateInvalid(
+                            new Violation(Array.Empty<uint>(), Requirement.Limit)
+                        );
+                    if (maxItems is uint maximum && count + 1 > maximum)
+                        throw ChannelException.CreateInvalid(
+                            new Violation(Array.Empty<uint>(), Requirement.MaxLength)
+                        );
+                }
+
+                var itemReader = new BinaryReader(source.Buffer, itemStart, itemEnd)
+                {
+                    Minor = source.Minor,
+                    Validates = validates,
+                };
+                O value;
+                if (migration != null)
+                {
+                    var raw =
+                        olderPayloadType == null
+                            ? default(Unit)
+                            : Store.Session!.OlderCodec!.DecodePayload(
+                                olderPayloadType,
+                                itemReader
+                            );
+                    itemReader.VerifyEnd();
+                    var converted = migration.ConvertInboundSegment(
+                        FrameKind.ResponseItem,
+                        olderType!,
+                        raw
+                    );
+                    value = converted == null ? default! : (O)converted;
+                }
+                else
+                {
+                    value = isBinary
+                        ? payload!.ReadValue(itemReader)
+                        : settings.Codec.DecodePayload<O>(stream.Item, itemReader);
+                    itemReader.VerifyEnd();
+                }
+                count++;
+                rented[decoded++] = value;
+                if (IsEnded)
+                    return;
+            }
+            if (!IsEnded)
+                reader!.PushRange(rented, decoded);
+        }
+        finally
+        {
+            ArrayPool<O>.Shared.Return(rented, clearArray: true);
         }
     }
 

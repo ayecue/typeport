@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use typeport_generator_core::{CodecSet, GenerationConfig, Role, Target};
+use typeport_generator_core::{CodecSet, GenerationConfig, MigrationMode, Role, Target};
 
 #[test]
 fn should_read_the_targets_of_typeport_toml_relative_to_the_file() {
@@ -72,4 +72,43 @@ fn should_set_options_from_assignments_as_toml_values_or_strings() {
         target.options.to_string(),
         "count = 3\nprefix = \"x-\"\n\n[packages]\n\"@a/b\" = \"./b.js\"\n"
     );
+}
+
+#[test]
+fn should_parse_migration_modes_and_explicit_migration_pairs() {
+    let targets = GenerationConfig::parse(
+        r#"
+        [[target]]
+        language = "listing"
+        folders = ["a"]
+        output = "out"
+        migrations = "manual"
+        migration_pairs = [[1, 3], [2, 3]]
+
+        [[target]]
+        language = "listing"
+        folders = ["b"]
+        output = "out"
+        migrations = "types"
+
+        [[target]]
+        language = "listing"
+        folders = ["c"]
+        output = "out"
+        migrations = "none"
+        "#,
+        Path::new("/project"),
+    )
+    .expect("migration modes parse");
+
+    assert!(targets[0].migrations);
+    assert_eq!(targets[0].migration_mode, MigrationMode::Manual);
+    assert_eq!(targets[0].migration_pairs, vec![(1, 3), (2, 3)]);
+
+    assert!(targets[1].migrations);
+    assert_eq!(targets[1].migration_mode, MigrationMode::TypesOnly);
+    assert_eq!(targets[1].migration_pairs, Vec::new());
+
+    assert!(!targets[2].migrations);
+    assert_eq!(targets[2].migration_mode, MigrationMode::Automatic);
 }

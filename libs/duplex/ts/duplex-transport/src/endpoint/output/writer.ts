@@ -4,6 +4,7 @@ import { ErrorCode, type Role } from '@typeport/duplex-core';
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { ChannelError } from '../../errors/channel.js';
 import type { FrameEncoder } from '../../frame/encoder.js';
+import type { StreamItemKind } from '../../frame/packed.js';
 import { FrameReader } from '../../frame/reader.js';
 import type { Route } from '../../frame/route.js';
 import type { TransportWriter } from '../../output/writer.js';
@@ -107,6 +108,25 @@ export class EndpointWriter {
 
     if (target === undefined) return false;
     this.#slot.writeSegment(target, encode, verify);
+
+    return true;
+  }
+
+  /** Synchronously encode one packable stream item body, coalescing in place with the previous frame. */
+  tryWriteStreamItem(
+    connection: number,
+    bundle: Bundle,
+    minor: number,
+    maxFrame: number,
+    itemKind: StreamItemKind,
+    id: number,
+    encodeBody: (source: BinaryWriter) => void,
+    verify?: () => void
+  ): boolean {
+    const target = this.#tryBeginFrame(connection, bundle, minor, maxFrame, false);
+
+    if (target === undefined) return false;
+    this.#slot.writeStreamItem(target, itemKind, id, encodeBody, verify);
 
     return true;
   }

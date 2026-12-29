@@ -70,8 +70,10 @@ internal static class PayloadReader
         {
             reader.ReadU32();
         }
+        var sliceEnd = reader.End;
         reader.End = end;
         var body = reader.GetRemainder().TakeAll();
+        reader.End = sliceEnd;
         reader.Offset = end;
         return body;
     }

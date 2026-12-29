@@ -14,9 +14,11 @@ import {
 
 import type { Control } from './control.js';
 import { MessageKey } from './key.js';
+import { MAX_PACKED_FRAME_BYTES, StreamPack, type StreamItemKind } from './packed.js';
 
 export const DECLARED_FAILURE = 0;
 export const NO_LIMIT = Number.POSITIVE_INFINITY;
+export { MAX_PACKED_FRAME_BYTES };
 
 const LENGTH_PLACEHOLDER = 0;
 
@@ -136,6 +138,23 @@ export class FrameEncoder {
     writer.finishLength(start + 1);
 
     return start;
+  }
+
+  static writePackedItemsTo(
+    writer: BinaryWriter,
+    limit: number,
+    maxFrame: number,
+    itemKind: StreamItemKind,
+    id: number,
+    maxCount: number,
+    writeNext: (writer: BinaryWriter) => boolean,
+    acceptItem: () => void
+  ): { count: number; deferredError: unknown } {
+    return StreamPack.writeBulk(writer, limit, maxFrame, itemKind, id, maxCount, writeNext, acceptItem);
+  }
+
+  static enforceLimit(writer: BinaryWriter, bodyStart: number, limit: number): void {
+    FrameEncoder.#enforceLimit(writer, bodyStart, limit);
   }
 
   writeCredit(kind: FrameKind.ResponseCredit | FrameKind.MessageCredit, id: number, count: number): void {

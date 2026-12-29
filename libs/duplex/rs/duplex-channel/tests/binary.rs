@@ -31,7 +31,7 @@ fn should_lay_out_fields_after_their_flags_in_their_order() {
     let value = BinaryCheck::create_example();
     let bytes = BinaryCodec::encode_bytes(&value);
 
-    assert_eq!(bytes, [1, 4, b't', b'e', b's', b't', 0xac, 0x02]);
+    assert_eq!(bytes, [1, 4, b't', b'e', b's', b't', 0xac, 0x04]);
     BinaryCheck::verify_round_trip(&value);
 }
 
@@ -51,8 +51,9 @@ fn should_write_integers_as_varints() {
     };
     let bytes = BinaryCodec::encode_bytes(&numbers);
 
-    assert_eq!(&bytes[..5], [255, 1, 0x80, 1, 0xff]);
-    assert_eq!(bytes.len(), 1 + 1 + 2 + 10 + 1 + 1 + 1 + 10 + 4 + 8);
+    assert_eq!(&bytes[..2], [255, 255]);
+    assert_eq!(&bytes[14..18], [1, 0x80, 2, 0xff]);
+    assert_eq!(bytes.len(), 1 + 1 + 4 + 8 + 1 + 2 + 9 + 1 + 1 + 9);
     BinaryCheck::verify_round_trip(&numbers);
 }
 
@@ -92,7 +93,7 @@ fn should_write_characters_as_their_code_points() {
     };
     let bytes = BinaryCodec::encode_bytes(&characters);
 
-    assert_eq!(bytes, [0xe9, 1, 2, 1, b'a', 0]);
+    assert_eq!(bytes, [0xa9, 3, 2, 1, b'a']);
     BinaryCheck::verify_round_trip(&characters);
 }
 
@@ -101,7 +102,7 @@ fn should_write_a_flattened_struct_where_its_field_is() {
     let print_layout = BinaryCheck::create_print_layout();
     let bytes = BinaryCodec::encode_bytes(&print_layout);
 
-    assert_eq!(bytes, [1, b'a', 1]);
+    assert_eq!(bytes, [1, 1, b'a']);
     BinaryCheck::verify_round_trip(&print_layout);
 }
 
@@ -183,7 +184,7 @@ fn should_round_trip_nested_layouts_with_every_optional_state() {
 fn should_write_members_as_their_given_values() {
     let bytes = BinaryCodec::encode_bytes(&BinaryCheck::create_signals());
 
-    assert_eq!(bytes, [9, 2, 1, 9]);
+    assert_eq!(bytes, [2, 2, 0, 2]);
     assert_eq!(u32::from(Signal::Kill), 9);
     assert_eq!(Signal::try_from(2), Ok(Signal::Interrupt));
     assert_eq!(Signal::try_from(3), Err(3));
@@ -484,7 +485,7 @@ fn should_write_record_keys_as_their_type_does() {
     assert_eq!(
         bytes,
         [
-            2, 1, 4, b'h', b'a', b'n', b'g', 9, 4, b'k', b'i', b'l', b'l', 1, 2, b'a', b'b', 3
+            2, 0, 4, b'h', b'a', b'n', b'g', 2, 4, b'k', b'i', b'l', b'l', 1, 1, b'a', b'b', 3
         ]
     );
     BinaryCheck::verify_round_trip(&BinaryCheck::create_entries());

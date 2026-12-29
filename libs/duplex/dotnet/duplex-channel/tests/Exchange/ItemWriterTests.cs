@@ -1,3 +1,4 @@
+using Typeport.Duplex.Integration;
 using Typeport.Duplex.TestSupport.Calculator.Client;
 using static Typeport.Duplex.Tests.Exchange.RequestSetup;
 
@@ -253,6 +254,67 @@ public class ItemWriterTests
             if (!stopHub)
                 await hub.StopAsync(() => { }).WaitAsync(ShutdownSetup.WaitLimit, Token);
         }
+    }
+
+    [Fact]
+    public async Task should_write_all_items_packed_across_credit_windows()
+    {
+        var hub = new Hub();
+        var handlers = new Handlers
+        {
+            OnCount = async writer =>
+            {
+                await writer.StartAsync(Provider.Phase.Active);
+                var values = Enumerable.Range(1, 40).Select(static value => (uint)value);
+                await writer.WriteAllAsync(values);
+                return 820UL;
+            },
+        };
+        try
+        {
+            var peers = await ConnectWindowedAsync(hub, handlers, streamWindow: 8);
+            IDownload<Phase, uint, ulong> download = null!;
+            await ShutdownSetup.RunAsync(
+                hub,
+                isDedicated: true,
+                () => download = peers.UserChannel.Count(new Count(40))
+            );
+            Assert.Equal(
+                Phase.Active,
+                await download.Start.WaitAsync(ShutdownSetup.WaitLimit, Token)
+            );
+            var received = new List<uint>();
+            while (true)
+            {
+                var item = await download
+                    .ReadAsync()
+                    .AsTask()
+                    .WaitAsync(ShutdownSetup.WaitLimit, Token);
+                if (!item.HasValue)
+                    break;
+                received.Add(item.Value);
+            }
+            Assert.Equal(Enumerable.Range(1, 40).Select(static value => (uint)value), received);
+            Assert.Equal(820UL, await download.Result.WaitAsync(ShutdownSetup.WaitLimit, Token));
+        }
+        finally
+        {
+            await hub.StopAsync(() => { }).WaitAsync(ShutdownSetup.WaitLimit, Token);
+        }
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 18 | 0x80, 0, 0, 0 })] // count = 0
+    [InlineData(new byte[] { 18 | 0x80, 0, 1, 0, 5, 1, 2 })] // truncated item body
+    [InlineData(new byte[] { 18 | 0x80, 0, 1, 0, 1, 42, 99 })] // trailing byte
+    [InlineData(new byte[] { 19 | 0x80, 0, 0, 0 })] // MessageItems count = 0
+    public void should_reject_malformed_packed_item_frames(byte[] slice)
+    {
+        Assert.Throws<Typeport.Typecast.Binary.Errors.DecodeException>(() =>
+        {
+            var reader = new FrameReader(slice, 0, slice.Length);
+            _ = reader.ReadNext();
+        });
     }
 
     private static async Task<Peers> ConnectWindowedAsync(

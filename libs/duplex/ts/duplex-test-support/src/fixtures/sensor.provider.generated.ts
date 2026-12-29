@@ -53,10 +53,12 @@ export class Position {
   }
   write(writer: BinaryWriter): void {
     const body = this[BODY];
+    writer.reserve(8);
     writer.writeF32(body.across);
     writer.writeF32(body.down);
   }
   static read(reader: BinaryReader): Position {
+    reader.ensureUnread(8);
     const fieldAcross = reader.readF32();
     const fieldDown = reader.readF32();
     return new Position({
@@ -78,7 +80,7 @@ export abstract class Shape {
   }];
   abstract write(writer: BinaryWriter): void;
   static read(reader: BinaryReader): Shape {
-    const index = reader.readU32();
+    const index = reader.readU8();
     switch (index) {
       case 0: return Shape.Point.read(reader);
       case 1: return Shape.Circle.read(reader);
@@ -95,7 +97,7 @@ export namespace Shape {
     }];
     static readonly fields: ReadonlyArray<FieldMetadata> = [];
     override write(writer: BinaryWriter): void {
-      writer.writeU32(0);
+      writer.writeU8(0);
     }
     static read(reader: BinaryReader): Shape.Point {
       return new Shape.Point();
@@ -118,7 +120,7 @@ export namespace Shape {
       return this[BODY].value;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(1);
+      writer.writeU8(1);
       const body = this[BODY];
       writer.writeF64(body.value);
     }
@@ -157,7 +159,7 @@ export namespace Shape {
       return this[BODY].height;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(2);
+      writer.writeU8(2);
       const body = this[BODY];
       writer.writeU32(body.width);
       writer.writeU32(body.height);
@@ -184,14 +186,23 @@ export enum Unit {
 }
 export namespace Unit {
   export function write(writer: BinaryWriter, value: Unit): void {
-    writer.writeU32(value);
+    switch (value) {
+      case Unit.Celsius:
+        writer.writeU8(0);
+        return;
+      case Unit.Kelvin:
+        writer.writeU8(1);
+        return;
+      default: throw new RangeError(`no member ${value} of \`Unit\``);
+    }
   }
   export function read(reader: BinaryReader): Unit {
-    const value = reader.readU32();
-    if (Unit[value] === undefined) {
-      throw new RangeError(`no member ${value} of \`Unit\``);
+    const ordinal = reader.readU8();
+    switch (ordinal) {
+      case 0: return Unit.Celsius;
+      case 1: return Unit.Kelvin;
+      default: throw new RangeError(`no member ${ordinal} of \`Unit\``);
     }
-    return value;
   }
   export const tags: ReadonlyArray<Tag> = [{
     name: "kind",
@@ -219,14 +230,14 @@ export enum Kind {
 }
 export namespace Kind {
   export function write(writer: BinaryWriter, value: Kind): void {
-    writer.writeU32(value);
+    writer.writeU8(value);
   }
   export function read(reader: BinaryReader): Kind {
-    const value = reader.readU32();
-    if (value >= 2) {
-      throw new RangeError(`no member ${value} of \`Kind\``);
+    const ordinal = reader.readU8();
+    if (ordinal >= 2) {
+      throw new RangeError(`no member ${ordinal} of \`Kind\``);
     }
-    return value;
+    return ordinal;
   }
   export const tags: ReadonlyArray<Tag> = [];
   export const members: ReadonlyArray<MemberMetadata> = [{
@@ -356,7 +367,9 @@ export class Reading extends Message<SensorPeer.Probe, Reading.Fields> {
   write(writer: BinaryWriter): void {
     const body = this[BODY];
     writer.writeByte(body.note !== undefined ? 1 : 0);
+    writer.reserve(9);
     writer.writeF64(body.value);
+    Unit.write(writer, body.unit);
     writer.writeU32(body.station);
     const items0 = body.labels;
     writer.writeLength(items0.length);
@@ -365,14 +378,15 @@ export class Reading extends Message<SensorPeer.Probe, Reading.Fields> {
     }
     body.position.write(writer);
     body.shape.write(writer);
-    Unit.write(writer, body.unit);
     if (body.note !== undefined) {
       writer.writeString(body.note);
     }
   }
   static read(reader: BinaryReader): Reading {
     const flags0 = reader.readFlags(1);
+    reader.ensureUnread(9);
     const fieldValue = reader.readF64();
+    const fieldUnit = Unit.read(reader);
     const fieldStation = reader.readU32();
     const fieldLabels: string[] = [];
     for (let count1 = reader.readLength(); count1 > 0; count1--) {
@@ -380,15 +394,14 @@ export class Reading extends Message<SensorPeer.Probe, Reading.Fields> {
     }
     const fieldPosition = Position.read(reader);
     const fieldShape = Shape.read(reader);
-    const fieldUnit = Unit.read(reader);
     const fieldNote = (flags0 & 1) !== 0 ? reader.readString() : undefined;
     return new Reading({
       value: fieldValue,
+      unit: fieldUnit,
       station: fieldStation,
       labels: fieldLabels,
       position: fieldPosition,
       shape: fieldShape,
-      unit: fieldUnit,
       note: fieldNote
     });
   }
@@ -460,10 +473,10 @@ export const Sensor = {
     minor: 0
   },
   core: {
-    major: 1,
+    major: 2,
     minor: 0
   },
-  versions: [{ fingerprint: 893621639 }],
+  versions: [{ fingerprint: 1970531119 }],
   peers: [SensorPeer.Probe, SensorPeer.Station],
   messages: [[Calibrate], [Reading, Silence]],
   tags: [{

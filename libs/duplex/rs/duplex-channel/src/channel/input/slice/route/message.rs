@@ -2,13 +2,15 @@ use duplex_core::definition::ErrorCode;
 use duplex_core::{ConnectionId, Peer};
 use duplex_transport::Driver;
 use duplex_transport::endpoint::FragmentMark;
+use duplex_transport::frame::MessageSegment;
 
 use crate::channel::dispatch::DeadlineTimer;
 use crate::channel::input::slice::SliceInput;
-use crate::channel::output::ResponseSender;
+use crate::channel::output::{DeferrableFrame, ResponseSender};
 use crate::channel::router::StreamMode;
 use crate::channel::session::Session;
 use crate::codec::Body;
+use crate::endpoint::InterceptOutcome;
 use crate::exchange::{
     Arrival, Entry, Flow, INITIAL_CREDIT, InboundState, Notification, ReceiveWindow, StreamPair,
 };
@@ -24,6 +26,12 @@ impl<P: Peer, D: Driver> SliceInput<'_, P, D> {
         body: Body,
         mark: Option<FragmentMark>,
     ) {
+        if session.has_codec()
+            && self.try_intercept_message(connection, session, remote_type_id, exchange_id, &body)
+        {
+            return;
+        }
+
         let (type_id, body) = match session.read_message(remote_type_id, body) {
             Ok(message) => message,
             Err(code) => {
@@ -114,5 +122,109 @@ impl<P: Peer, D: Driver> SliceInput<'_, P, D> {
         }
 
         self.transport.enqueue(Work::Message(id).into_token());
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn try_intercept_message(
+        &self,
+        connection: ConnectionId,
+        session: &Session,
+        remote_type_id: u32,
+        exchange_id: Option<u32>,
+        body: &Body,
+    ) -> bool {
+        match session.intercept_message(remote_type_id, body) {
+            InterceptOutcome::Pass => false,
+            InterceptOutcome::Handled => true,
+            InterceptOutcome::Reject(code) => {
+                if let Some(exchange_id) = exchange_id
+                    && self.exchange.store.find_inbound_id(exchange_id).is_none()
+                {
+                    self.rejection_sender()
+                        .write_rejection(connection, exchange_id, code);
+                }
+
+                true
+            }
+            InterceptOutcome::RespondEnd(payload) => {
+                if let Some(exchange_id) = exchange_id {
+                    self.write_intercepted_segment(
+                        connection,
+                        MessageSegment::ResponseEnd,
+                        exchange_id,
+                        payload,
+                    );
+                }
+
+                true
+            }
+            InterceptOutcome::RespondFailure(payload) => {
+                if let Some(exchange_id) = exchange_id {
+                    self.write_intercepted_segment(
+                        connection,
+                        MessageSegment::Failure,
+                        exchange_id,
+                        payload,
+                    );
+                }
+
+                true
+            }
+            InterceptOutcome::RespondStream { start, items, end } => {
+                if let Some(exchange_id) = exchange_id {
+                    if let Some(start) = start {
+                        self.write_intercepted_segment(
+                            connection,
+                            MessageSegment::ResponseStart,
+                            exchange_id,
+                            start,
+                        );
+                    }
+
+                    for item in items {
+                        self.write_intercepted_segment(
+                            connection,
+                            MessageSegment::ResponseItem,
+                            exchange_id,
+                            item,
+                        );
+                    }
+
+                    self.write_intercepted_segment(
+                        connection,
+                        MessageSegment::ResponseEnd,
+                        exchange_id,
+                        end.unwrap_or_default(),
+                    );
+                }
+
+                true
+            }
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn write_intercepted_segment(
+        &self,
+        connection: ConnectionId,
+        segment: MessageSegment,
+        exchange_id: u32,
+        payload: Vec<u8>,
+    ) {
+        let within_limit = self.exchange.output.write_or_defer(
+            &self.exchange,
+            connection,
+            DeferrableFrame::RawSegment {
+                segment,
+                exchange_id,
+                payload,
+            },
+        );
+
+        if !within_limit {
+            (self.callbacks.close)(ErrorCode::Overload);
+        }
     }
 }

@@ -18,7 +18,7 @@ fn should_panic_on_flag_width_mismatch_and_check_codec_struct_toggles() {
     let wide_layout = BinaryLayout::with_flag_width(
         &schema,
         &ADDITIONS,
-        0,
+        BinaryLayout::REVISION,
         typecast_binary_layout::FlagWidth::new(16),
     )
     .expect("a wide layout");

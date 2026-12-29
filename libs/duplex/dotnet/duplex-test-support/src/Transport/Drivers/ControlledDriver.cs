@@ -1,6 +1,6 @@
 namespace Typeport.Duplex.TestSupport;
 
-internal sealed class ControlledDriver : TestDriver, IQueuedBytes, IReadControl, IWriteNotifications
+internal sealed class ControlledDriver : TestDriver, IQueuedBytes, IReadControl, IWriteNotification
 {
     public override string Name => "controlled";
 

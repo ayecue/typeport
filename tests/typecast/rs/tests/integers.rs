@@ -43,16 +43,19 @@ fn should_preserve_an_integer_beyond_javascript_number_precision() {
     assert_eq!(bytes, vector.binary_bytes);
     if let Some(folder) = env::var_os("TYPEPORT_EXCHANGE") {
         let root = Path::new(&folder);
+
         fs::write(root.join("integer.bin"), &bytes).unwrap();
 
         if env::var_os("TYPEPORT_EXCHANGE_VERIFY").is_some() {
             let dotnet_json = fs::read(root.join("integer.json")).unwrap();
+
             assert_eq!(
                 Json::from_bytes::<i64>(&dotnet_json).unwrap(),
                 expected_value
             );
 
             let ts_bin = fs::read(root.join("typescript/integer.bin")).unwrap();
+
             assert_eq!(Binary::from_bytes::<i64>(&ts_bin).unwrap(), expected_value);
         }
     }
@@ -66,7 +69,9 @@ fn should_reject_a_truncated_varint_and_an_overflowing_integer() {
         Binary::from_bytes::<i64>(&vector.truncated_varint),
         Err(Error::Decode(DecodeFailure::InputEnd))
     );
+
     let overflow = format!("\"{}\"", vector.overflow_json);
+
     assert!(matches!(
         Json::from_bytes::<i64>(overflow.as_bytes()),
         Err(typecast_json::Error::Decode {

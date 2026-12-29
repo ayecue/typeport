@@ -1,4 +1,4 @@
-import type { DeliveryStrategy, StrategyType } from '@typeport/duplex-strategy';
+import type { DeliveryStrategy, OrderedStrategyFactory, StrategyType } from '@typeport/duplex-strategy';
 import { handleError } from '@typeport/handle-error';
 
 import { ErrorCode, Role, Capabilities } from '@typeport/duplex-core';
@@ -52,6 +52,7 @@ export interface TransportOptions {
   readonly scheduler?: Scheduler;
   readonly metrics?: TransportMetricsFactory;
   readonly logger?: EventLogFactory;
+  readonly orderedStrategy?: OrderedStrategyFactory;
 }
 
 export class Transport {
@@ -145,7 +146,8 @@ export class Transport {
         () => this.#detachIfIdle(),
         advanceStartup,
         metrics,
-        reportsSubmissionFailures
+        reportsSubmissionFailures,
+        options.orderedStrategy?.()
       );
       this.#dispatch = new TransportDispatch(workQueue, this.#writer);
       this.#receiver = new TransportReceiver(

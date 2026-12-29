@@ -38,7 +38,7 @@ public sealed partial class HttpProvider : IDisposable
         this.transportOptions = transportOptions;
         this.security = security;
         var interval = Math.Min(1000, options.IdleMilliseconds);
-        timer = new Timer(_ => Expire(), null, interval, interval);
+        timer = new Timer(_ => CloseIdleSessions(), null, interval, interval);
         registration = hub.StopToken.Register(Dispose);
     }
 
@@ -83,7 +83,7 @@ public sealed partial class HttpProvider : IDisposable
             sessions.Remove(session.Id);
     }
 
-    private void Expire()
+    private void CloseIdleSessions()
     {
         Connection[] idleConnections;
         lock (sync)

@@ -5,6 +5,7 @@ use std::rc::Rc;
 use std::task::Poll;
 
 use duplex_core::{ErrorCode, Role};
+use duplex_transport::frame::CORE_MAJOR;
 use duplex_transport::{Driver, Error, FailureCategory, Submission, TransportEnd};
 use support::{PortPair, StubSink, WireEvent};
 
@@ -890,7 +891,7 @@ fn should_disconnect_peer_when_forged_secure_batch_ends_transport_during_receive
     pair.scheduler.run_deferred();
     assert!(!pair.peer.driver().is_writable());
 
-    let mut forged = vec![1, 1];
+    let mut forged = vec![CORE_MAJOR, 1];
 
     forged.extend_from_slice(&[0xff; 30]);
     pair.local

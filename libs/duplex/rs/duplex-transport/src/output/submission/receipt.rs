@@ -5,7 +5,7 @@ use crate::definition::Role;
 use crate::endpoint::EndpointTable;
 use crate::keys::EndpointId;
 use crate::lifecycle::Teardown;
-use crate::output::batch::BatchStorage;
+use crate::output::ordered::OrderedStorage;
 
 pub(super) struct Receipt {
     role: Role,
@@ -19,7 +19,7 @@ impl RecordSubmission {
 
     pub(in crate::output) fn complete(
         &self,
-        storage: &RefCell<BatchStorage>,
+        storage: &RefCell<OrderedStorage>,
         endpoints: &EndpointTable,
         teardown: &mut Teardown,
     ) {

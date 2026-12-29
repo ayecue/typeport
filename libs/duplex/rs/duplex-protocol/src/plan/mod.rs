@@ -1,7 +1,10 @@
 mod migration;
 mod protocol;
 
-pub use migration::{MessageMigration, MigrationPlan, MigrationPlanError};
+pub use migration::{
+    HandshakeMigration, HandshakePayloadMigration, MessageMigration, MigrationPlan,
+    MigrationPlanError,
+};
 pub use protocol::{
     MessagePlan, ProtocolPlan, ResponseBodyPlan, ResponsePlan, RolePlan, StreamPlan, VersionPlan,
 };
@@ -25,6 +28,7 @@ pub struct ImportMinorError {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plan<'d> {
     pub definition: &'d Definition,
+    pub encoding_revision: u32,
     pub layout: BinaryLayout<'d>,
     pub protocol: Option<ProtocolPlan<'d>>,
 }
@@ -34,21 +38,24 @@ impl<'d> Plan<'d> {
     pub fn new(major: MinorVersionTable<'d, Definition>) -> Self {
         let latest_minor = major.latest();
         let definition = &latest_minor.definition;
+        let encoding_revision = latest_minor.encoding_revision;
         let mut layout = BinaryLayout::at_revision(
             &definition.schema,
             latest_minor.additions.types(),
-            latest_minor.encoding_revision,
+            encoding_revision,
         )
         .expect("the history's encoding revision is supported");
 
         if let Some(protocol) = definition.protocol() {
             let handshake = &protocol.handshake;
+
             for ty in [&handshake.open, &handshake.ack, &handshake.refusal]
                 .into_iter()
                 .flatten()
             {
                 layout.add_payload(ty);
             }
+
             for message in protocol.messages() {
                 for ty in message.types() {
                     layout.add_payload(ty);
@@ -58,6 +65,7 @@ impl<'d> Plan<'d> {
 
         Self {
             definition,
+            encoding_revision,
             protocol: definition
                 .protocol()
                 .map(|protocol| ProtocolPlan::new(major, &layout, protocol)),

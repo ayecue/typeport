@@ -8,7 +8,7 @@ use crate::endpoint::EndpointTable;
 use crate::error::Error;
 use crate::frame::Route;
 use crate::lifecycle::Teardown;
-use crate::output::{FlushScheduleTarget, batch};
+use crate::output::{FlushScheduleTarget, ordered};
 
 impl<D: Driver> TransportWriter<D> {
     pub(crate) fn release_route(&self, route: Route) -> bool {
@@ -125,7 +125,7 @@ impl<D: Driver> TransportWriter<D> {
             let blocked = can_flush
                 && (self.capacity.is_record_waiting()
                     || !driver.is_writable()
-                    || self.driver_bytes(driver) >= batch::MAX_BUFFERED_BYTES);
+                    || self.driver_bytes(driver) >= ordered::MAX_BUFFERED_BYTES);
 
             if !clock.is_current(revision) {
                 return;

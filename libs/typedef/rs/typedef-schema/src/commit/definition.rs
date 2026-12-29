@@ -109,16 +109,30 @@ impl<D: VersionedDefinition> DefinitionHistory<D> {
 
                 release_definition = Some(latest.definition.clone());
 
-                VersionClassification::new(
-                    (
-                        &release.entries,
-                        &latest.definition,
-                        &latest.additions,
-                        release.version,
-                    ),
-                    (&model_entries, &model),
-                )
-                .resolve()
+                if release.encoding_revision == crate::CURRENT_ENCODING_REVISION {
+                    VersionClassification::new(
+                        (
+                            &release.entries,
+                            &latest.definition,
+                            &latest.additions,
+                            release.version,
+                        ),
+                        (&model_entries, &model),
+                    )
+                    .resolve()
+                } else {
+                    Some(VersionDraft {
+                        version: Version::new(release.version.major + 1, 0),
+                        entries: model_entries,
+                        reason: Some(format!(
+                            "uses encoding revision {} instead of {}",
+                            crate::CURRENT_ENCODING_REVISION,
+                            release.encoding_revision
+                        )),
+                        fills: Vec::new(),
+                        major: None,
+                    })
+                }
             }
             None => Some(VersionDraft {
                 version: history
@@ -362,12 +376,17 @@ impl<D: VersionedDefinition> DefinitionHistory<D> {
                 }
 
                 let draft = draft.as_ref().expect("a draft version");
+                let mut record =
+                    VersionRecord::new(draft.version, draft.entries.clone(), migration);
 
-                self.history.write_file(VersionRecord::new(
-                    draft.version,
-                    draft.entries.clone(),
-                    migration,
-                ))?;
+                if draft.version.minor > 0
+                    && let Some(release) = self.history.newest_release()
+                    && release.version.major == draft.version.major
+                {
+                    record.encoding_revision = release.encoding_revision;
+                }
+
+                self.history.write_file(record)?;
             }
         }
 

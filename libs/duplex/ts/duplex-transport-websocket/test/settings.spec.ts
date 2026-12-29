@@ -1,43 +1,49 @@
-import { describe, expect, it } from 'vitest';
+import type { TransportOptions } from '@typeport/duplex-transport';
+import { describe, expect, it, vi } from 'vitest';
 
 import { TransportSettings } from '../src/index.js';
 
 describe('TransportSettings', () => {
-  it('should return fresh frozen transport options with only the four transport keys', () => {
+  const defaults = {
+    security: undefined,
+    scheduler: undefined,
+    metrics: undefined,
+    logger: undefined,
+    orderedStrategy: undefined
+  } satisfies Record<keyof TransportOptions, undefined>;
+
+  it('should return fresh frozen transport options with every transport key', () => {
     const settings = TransportSettings.read({});
 
     expect(Object.isFrozen(settings)).toBe(true);
-    expect(Object.keys(settings).sort()).toEqual(['logger', 'metrics', 'scheduler', 'security']);
-    expect(settings.security).toBeUndefined();
-    expect(settings.metrics).toBeUndefined();
-    expect(settings.logger).toBeUndefined();
-    expect(settings.scheduler).toBeUndefined();
+    expect(settings).not.toBe(TransportSettings.read({}));
+    expect(settings).toStrictEqual(defaults);
   });
 
   it('should copy transport references without aliasing input objects or ignoring undefined keys', () => {
     const security = { sign: true };
     const metrics = { marker: 'metrics' };
-    const transport = { security, metrics };
+    const orderedStrategy = vi.fn();
+    const transport = { security, metrics, orderedStrategy };
     const settings = TransportSettings.read({ transport, maxPayload: 1024 } as never);
 
     expect(settings).not.toBe(transport);
     expect(Object.isFrozen(settings)).toBe(true);
     expect(settings.security).toBe(security);
     expect(settings.metrics).toBe(metrics);
+    expect(settings.orderedStrategy).toBe(orderedStrategy);
+    expect(orderedStrategy).not.toHaveBeenCalled();
     expect(settings.scheduler).toBeUndefined();
     expect(settings.logger).toBeUndefined();
 
     expect(() => TransportSettings.read({ security: undefined } as never)).not.toThrow();
   });
 
-  it.each(['security', 'scheduler', 'metrics', 'logger'] as const)(
-    'should reject misplaced %s at the connection options level',
-    (key) => {
-      expect(() => TransportSettings.read({ [key]: {} } as never)).toThrowError(
-        new TypeError(`Unexpected ${key} in options`)
-      );
-    }
-  );
+  it.each(Object.keys(defaults))('should reject misplaced %s at the connection options level', (key) => {
+    expect(() => TransportSettings.read({ [key]: {} } as never)).toThrowError(
+      new TypeError(`Unexpected ${key} in options`)
+    );
+  });
 
   it('should reject misplaced connection keys inside transport options', () => {
     for (const key of ['maxPayload', 'maxPendingBytes', 'transport']) {

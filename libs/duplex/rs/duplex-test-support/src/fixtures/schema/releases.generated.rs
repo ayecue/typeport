@@ -76,14 +76,14 @@ impl Encode<Binary> for ReleaseTag {
         let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Latest => {
-                writer.write_u32(0);
+                writer.write_byte(u32::to_le_bytes(0)[0]);
             }
             Self::Label(value) => {
-                writer.write_u32(1);
+                writer.write_byte(u32::to_le_bytes(1)[0]);
                 writer.write_value(value)?;
             }
             Self::Exact { name: field_name } => {
-                writer.write_u32(2);
+                writer.write_byte(u32::to_le_bytes(2)[0]);
                 writer.write_value(field_name)?;
             }
         }
@@ -94,7 +94,7 @@ impl Encode<Binary> for ReleaseTag {
 impl Decode<Binary> for ReleaseTag {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => Self::Latest,
                 1 => Self::Label(Decode::<Binary>::decode(reader)?),
                 2 => {
@@ -135,7 +135,7 @@ impl<'a> BorrowDecode<'a, Binary> for ReleaseTagRef<'a> {
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => Self::Latest,
                 1 => Self::Label(BorrowDecode::<Binary>::decode_ref(reader)?),
                 2 => {
@@ -263,14 +263,14 @@ impl Encode<Binary> for Channel {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_u32(u32::from(*self));
+        writer.write_byte(u32::to_le_bytes(u32::from(*self))[0]);
         Ok(())
     }
 }
 
 impl Decode<Binary> for Channel {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
+        let value = u32::from(reader.read_byte()?);
         Self::try_from(value)
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
                 value,
@@ -353,8 +353,8 @@ impl Encode<Binary> for Release {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_value(&self.tag)?;
         writer.write_value(&self.channel)?;
+        writer.write_value(&self.tag)?;
         Ok(())
     }
 }
@@ -365,8 +365,13 @@ impl Decode<Binary> for Release {
         reason = "bindings preserve the schema's field names"
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
+        let fixed = reader.take(1)?;
+        let field_channel: Channel = Channel::try_from(u32::from(fixed[0]))
+            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                value,
+                name: "Channel",
+            }))?;
         let field_tag: ReleaseTag = Decode::<Binary>::decode(reader)?;
-        let field_channel: Channel = Decode::<Binary>::decode(reader)?;
         Ok(Self {
             tag: field_tag,
             channel: field_channel,
@@ -397,8 +402,13 @@ impl<'a> BorrowDecode<'a, Binary> for ReleaseRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
+        let fixed = reader.take(1)?;
+        let field_channel: Channel = Channel::try_from(u32::from(fixed[0]))
+            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                value,
+                name: "Channel",
+            }))?;
         let field_tag: ReleaseTagRef<'a> = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_channel: Channel = BorrowDecode::<Binary>::decode_ref(reader)?;
         Ok(Self {
             tag: field_tag,
             channel: field_channel,

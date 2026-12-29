@@ -38,10 +38,10 @@ fn should_resolve_versioned_fields_and_fills_against_the_definition_module() {
 fn should_reject_an_unsupported_wire_encoding_revision() {
     let schema = Schema::parse("struct Header { length: u32 }").expect("the schema parses");
     let module = SchemaModule::from_schema(ModuleName::new("header"), &schema, "header")
-        .with_encoding_revision(1);
+        .with_encoding_revision(0);
     let error = TsGenerator
         .generate_binary_codec(&module, "./values.js", &TsOptions::default())
         .expect_err("the wire revision must be supported");
 
-    assert!(error.to_string().contains("encoding revision 1"));
+    assert!(error.to_string().contains("encoding revision 0"));
 }

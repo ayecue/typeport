@@ -186,4 +186,5 @@ criterion_group!(
     benchmark_numbers,
     benchmark_bytes
 );
+
 criterion_main!(json);

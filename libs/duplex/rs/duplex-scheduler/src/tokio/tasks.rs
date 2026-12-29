@@ -53,6 +53,7 @@ impl TaskQueue {
                 if ready_tasks.is_empty() {
                     break;
                 }
+
                 for task in ready_tasks.drain(..) {
                     let _ = panic::catch_unwind(AssertUnwindSafe(task));
                 }

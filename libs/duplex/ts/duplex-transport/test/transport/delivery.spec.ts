@@ -2,7 +2,7 @@ import { DeliveryStatus } from '@typeport/duplex-strategy';
 import { describe, afterEach, expect, it, vi } from 'vitest';
 
 import { Bundle, ChannelError } from '../../src/index.js';
-import { Outbox } from '../../src/output/batch/outbox.js';
+import { Outbox } from '../../src/output/ordered/outbox.js';
 import { DeliveryRegistry } from '../../src/output/delivery/registry.js';
 import { AdvanceQueue } from '@typeport/duplex-test-support/harness/deadlines';
 import { FirstValue } from '@typeport/duplex-test-support/harness/first-value';

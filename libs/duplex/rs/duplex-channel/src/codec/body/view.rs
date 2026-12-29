@@ -60,6 +60,19 @@ impl Body {
         }
     }
 
+    pub(crate) fn slice(&self, range: Range<usize>) -> Self {
+        let base = self.start as usize;
+
+        Self {
+            buffer: self.buffer.clone(),
+            start: u32::try_from(base + range.start).unwrap_or(u32::MAX),
+            end: u32::try_from(base + range.end).unwrap_or(u32::MAX),
+            minor: self.minor,
+            validates: false,
+            validation: &Validation::Any,
+        }
+    }
+
     pub(crate) fn validate(
         &mut self,
         validation: &'static Validation,

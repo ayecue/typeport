@@ -7,4 +7,11 @@ pub(crate) trait ItemSource {
         &mut self,
         write: &mut dyn FnMut(&dyn Payload) -> Result<(), Error>,
     ) -> Option<Result<(), Error>>;
+
+    fn peek_write(
+        &mut self,
+        write: &mut dyn FnMut(&dyn Payload) -> Result<(), Error>,
+    ) -> Option<Result<(), Error>>;
+
+    fn advance(&mut self);
 }

@@ -63,13 +63,48 @@ internal sealed class FrameDispatcher
             DispatchExchange(store, frame, lease);
             return;
         }
-        var type = catalog.FindInbound(frame.TypeId);
+        MessageType? type;
+        MessageType? remoteType = null;
+        if (current.Migration is { } migration)
+        {
+            var olderType = migration.FindOlderInbound(frame.TypeId);
+            if (olderType == null)
+            {
+                if (frame.Id != null && store.FindRequest(frame.Id.Value) == null)
+                    sender.Reject(lifecycle, current, frame.Id.Value, ErrorCode.UnhandledMessage);
+                return;
+            }
+            remoteType = olderType;
+            if (migration.IsIntercepted(olderType))
+            {
+                type = olderType;
+            }
+            else
+            {
+                type = migration.ResolveLocalType(olderType);
+                if (type == null)
+                {
+                    if (frame.Id != null && store.FindRequest(frame.Id.Value) == null)
+                        sender.Reject(
+                            lifecycle,
+                            current,
+                            frame.Id.Value,
+                            ErrorCode.UnsupportedVersion
+                        );
+                    return;
+                }
+            }
+        }
+        else
+        {
+            type = catalog.FindInbound(frame.TypeId);
+        }
         if (frame.Id == null)
         {
             if (type != null && !type.HasResponse)
             {
                 if (store.TryReserveInput())
-                    notifications.Enqueue(dispatch, current, type, frame, mark, lease);
+                    notifications.Enqueue(dispatch, current, type, frame, mark, lease, remoteType);
                 else
                     lifecycle.Close(ErrorCode.Overload, true);
             }
@@ -90,7 +125,7 @@ internal sealed class FrameDispatcher
             sender.Reject(lifecycle, current, exchangeId, ErrorCode.Overload);
             return;
         }
-        requests.Enqueue(dispatch, current, type, frame, lease);
+        requests.Enqueue(dispatch, current, type, frame, lease, remoteType);
     }
 
     private void DispatchExchange(ExchangeStore store, Frame frame, PooledBuffer? lease)
@@ -108,6 +143,7 @@ internal sealed class FrameDispatcher
                 store.FindRequest(id)?.Reject(ErrorCode.Cancellation);
                 break;
             case FrameKind.MessageItem:
+            case FrameKind.MessageItems:
             case FrameKind.MessageEnd:
                 store.FindRequest(id)?.Receive(dispatch, frame, lease);
                 break;

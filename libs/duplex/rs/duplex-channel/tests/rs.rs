@@ -82,6 +82,7 @@ fn should_generate_the_calculator_migration_for_the_rust_tests() {
             older.latest().version,
             newer.latest().version
         ),
+        manual: false,
     };
     let files = RsGenerator
         .generate_protocol_migration(&migration, &RsOptions::default())
@@ -226,7 +227,7 @@ fn should_select_string_layouts_for_standalone_protocol_payloads() {
             &[(
                 Version::new(1, 0),
                 r#"
-            use core 1.0;
+            use core 2.0;
             protocol Text = "text" {
                 open string<utf16le>;
                 ack string<utf16le>;
@@ -296,7 +297,7 @@ fn should_keep_request_views_distinct_from_declared_types() {
             &[(
                 Version::new(1, 0),
                 r#"
-                use core 1.0;
+                use core 2.0;
                 protocol Search = "search" {
                     provider Index {
                         message Lookup { key: string } -> LookupRef
@@ -332,7 +333,7 @@ fn should_report_the_typed_error_of_a_role_of_a_major_without_a_protocol() {
             "shapes",
             &[(
                 Version::new(1, 0),
-                "use core 1.0;\nstruct Shape { sides: u8 }",
+                "use core 2.0;\nstruct Shape { sides: u8 }",
             )],
         )
         .expect("the protocol parses");
@@ -363,7 +364,7 @@ fn should_generate_adjacent_provider_migrations_for_a_common_listener() {
     use duplex_test_support::generation::OutputFolder;
 
     let source = r#"
-        use core 1.0;
+        use core 2.0;
         protocol Inquiry = "inquiry" {
             provider Provider { message Ask { value: u32 } -> u32 }
             client Client { message Confirm { value: u32 } -> bool }
@@ -398,6 +399,7 @@ fn should_generate_adjacent_provider_migrations_for_a_common_listener() {
             older: module(major, Role::Provider),
             newer: module(major + 1, Role::Provider),
             source: format!("inquiry {major} and {}", major + 1),
+            manual: false,
         };
 
         files.extend(
@@ -422,7 +424,7 @@ fn should_generate_the_job_modules_for_the_handler_tests() {
             &[(
                 Version::new(1, 0),
                 r#"
-                use core 1.0;
+                use core 2.0;
                 protocol Jobs = "jobs" {
                     provider Worker {
                         message Run { number: u32 } -> Result<u32, JobFailure>

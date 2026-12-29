@@ -131,6 +131,7 @@ impl<'p, 't, 'a> MessageClass<'p, 't, 'a> {
 
         if let Some(key) = message.snapshot_key() {
             let value = ts.create_member(ts.create_id("message"), &key.name.to_property_name());
+
             elements.push(ts.create_method(
                 SPAN,
                 "getSnapshotKey",

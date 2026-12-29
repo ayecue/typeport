@@ -98,23 +98,29 @@ export function createEchoHost(worker: FakeWorker) {
 const ROUTE_LENGTH = 9;
 const UNALIASED_KEY = 0;
 const LAST_FRAME = 0x80;
-const CONTINUATION = 0x80;
-const PAYLOAD = 0x7f;
-const SHIFT = 7;
 
 export const CLOSE = 10;
 
 export function parseFrames(batch: Uint8Array): { kind: number; payload: Uint8Array }[] {
   let offset = 0;
   const readVaruint = () => {
-    let value = 0;
+    const first = batch[offset++]!;
 
-    for (let shift = 0; ; shift += SHIFT) {
-      const byte = batch[offset++]!;
+    if (first < 0x80) return first;
 
-      value |= (byte & PAYLOAD) << shift;
-      if ((byte & CONTINUATION) === 0) return value;
+    const tail = Math.clz32(~first & 0xff) - 24;
+    let tailVal = 0;
+
+    for (let i = 0; i < tail; i++) {
+      tailVal += batch[offset++]! * 2 ** (8 * i);
     }
+
+    if (tail >= 7) return tailVal;
+
+    const payloadBits = 7 - tail;
+    const low = first & ((1 << payloadBits) - 1);
+
+    return low + tailVal * 2 ** payloadBits;
   };
 
   offset++;

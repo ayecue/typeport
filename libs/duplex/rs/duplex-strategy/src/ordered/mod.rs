@@ -1,9 +1,9 @@
-mod frames;
-mod planner;
-mod run;
-mod slice;
+mod bundle;
+mod grant;
+mod queues;
+mod strategy;
 
-pub use frames::OrderedFrames;
-pub use planner::OrderedPlanner;
-pub use run::{Bundle, Run};
-pub use slice::{PlannedSlice, SliceContent};
+pub use bundle::Bundle;
+pub use grant::OutboxGrant;
+pub use queues::OrderedQueues;
+pub use strategy::OrderedStrategy;

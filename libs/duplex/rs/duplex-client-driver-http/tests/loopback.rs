@@ -126,7 +126,7 @@ fn should_fail_without_retrying_an_interrupted_post() {
         socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\nContent-Type: application/octet-stream\r\nduplex-transport: 0123456789abcdef0123456789abcdef\r\n\r\n\x02\x01").await.unwrap();
         drop(socket);
         assert_eq!(
-            Fixture::wait_for_end(&transport).await,
+            Fixture::await_end(&transport).await,
             ErrorCode::ConnectionLoss
         );
         assert!(
@@ -144,7 +144,7 @@ fn should_fail_on_a_partial_record_even_when_http_ends_cleanly() {
 
         socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\nContent-Type: application/octet-stream\r\n\r\n\x00\x02\x01").await.unwrap();
         assert_eq!(
-            Fixture::wait_for_end(&transport).await,
+            Fixture::await_end(&transport).await,
             ErrorCode::MalformedMessage
         );
     });
@@ -157,7 +157,7 @@ fn should_fail_when_a_stream_delivers_only_heartbeats() {
 
         socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 17\r\nContent-Type: text/event-stream\r\n\r\n: open\n\n: alive\n\n").await.unwrap();
         assert_eq!(
-            Fixture::wait_for_end(&transport).await,
+            Fixture::await_end(&transport).await,
             ErrorCode::ConnectionLoss
         );
     });
@@ -173,7 +173,7 @@ fn should_fail_when_a_binary_stream_has_no_content() {
             .await
             .unwrap();
         assert_eq!(
-            Fixture::wait_for_end(&transport).await,
+            Fixture::await_end(&transport).await,
             ErrorCode::ConnectionLoss
         );
     });

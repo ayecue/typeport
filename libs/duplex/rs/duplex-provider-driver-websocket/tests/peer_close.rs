@@ -44,7 +44,7 @@ fn should_deliver_everything_before_a_peer_close_when_the_socket_closes() {
         let transport = prepared.start().unwrap();
         let open = Frame::Open {
             id: 7,
-            core: Version { major: 1, minor: 0 },
+            core: Version { major: 2, minor: 0 },
             protocol: Version { major: 1, minor: 1 },
             fingerprint: Calculation::VERSIONS[1].fingerprint,
             payload: Vec::new(),

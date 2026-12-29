@@ -38,7 +38,7 @@ fn should_refuse_a_client_of_an_unsupported_version() {
         [Frame::Refuse {
             id: 9,
             reason: u32::from(ErrorCode::UnsupportedVersion),
-            core: Version { major: 1, minor: 0 },
+            core: Version { major: 2, minor: 0 },
             protocol: Version { major: 1, minor: 1 },
             majors: vec![1],
             payload: Vec::new(),

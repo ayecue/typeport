@@ -53,6 +53,7 @@ impl<'s> SchemaAdditionRecorder<'s> {
                 .path
                 .rsplit_once('.')
                 .ok_or_else(create_missing_item_error)?;
+
             if new_types.contains(parent) {
                 continue;
             }
@@ -60,11 +61,13 @@ impl<'s> SchemaAdditionRecorder<'s> {
             match entry.kind {
                 EntryKind::FIELD => {
                     let parent = SchemaItemIndex::split_parent(parent);
+
                     if let (owner, Some(variant)) = parent
                         && (new_types.contains(owner) || new_variants.contains(&(owner, variant)))
                     {
                         continue;
                     }
+
                     let field = items
                         .fields
                         .get(&(parent, name))
@@ -178,11 +181,14 @@ impl<'s> SchemaItemIndex<'s> {
 
     fn new(schema: &'s Schema) -> Self {
         let mut items = Self::default();
+
         for declaration in schema.types() {
             let owner = declaration.name.as_str();
+
             match &declaration.kind {
                 TypeKind::Struct { fields, .. } => {
                     let parent = Self::split_parent(owner);
+
                     for field in fields {
                         items
                             .fields
@@ -193,6 +199,7 @@ impl<'s> SchemaItemIndex<'s> {
                 TypeKind::Union(variants) => {
                     for variant in variants {
                         let name = variant.name.as_str();
+
                         items.variants.entry((owner, name)).or_insert(variant.id);
                         if let Payload::Fields(fields) = &variant.payload {
                             for field in fields {
@@ -214,6 +221,7 @@ impl<'s> SchemaItemIndex<'s> {
                 }
             }
         }
+
         items
     }
 }

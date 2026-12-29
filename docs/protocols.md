@@ -13,7 +13,7 @@ The [TypeScript](../libs/duplex/ts/README.md#generated-modules) and [.NET](../li
 ## Syntax
 
 ```text
-use core 1.0;
+use core 2.0;
 
 protocol Io = "example-io" {
     open Credentials;
@@ -48,7 +48,7 @@ struct Digest { sha: bytes(32..=32) }
 struct Receipt { size: u64 }
 ```
 
-- `use core 1.0;` is required. `use` lines come first, then version statuses, then other items.
+- `use core 2.0;` is required. `use` lines come first, then version statuses, then other items.
 - A model contains one protocol with one client and one provider. The string names the channel.
 - Each peer block lists the messages that peer receives.
 - `Result` and `Stream` are reserved names.
@@ -164,7 +164,7 @@ Peers communicate at the client's major and the older of their minors. Messages,
 
 ## Migrations
 
-A provider can serve clients of older majors by converting their messages. Set `migrations = true` in a Rust or TypeScript target:
+A provider can serve clients of older majors by converting their messages. Enable `migrations` in a Rust, TypeScript or C# target (`true` / `"automatic"`, `"manual"`, or `"types"`):
 
 ```toml
 [[target]]
@@ -183,11 +183,19 @@ mod generated {
 }
 ```
 
-The migration converts messages, fields, variants and members that match by name, or have a rename or rule in the [commit responses](history.md#questions). Implement the remaining methods, such as `up_daemon` (Rust) or `downPhase` (TypeScript). Return a `MigrationError` in Rust if a value can't be converted; the request fails as `UnsupportedVersion`. So do messages that exist in only one major.
+Automatic migrations convert messages, fields, variants, members and handshake payloads (`open`, `ack`, `refuse`) that match by name or have a rename or rule in the [commit responses](history.md#questions), including numeric widening/narrowing, optional/nullable changes, union payload evolution and local `flatten` alignment. Implement any remaining type-level or field-level hook methods, such as `up_daemon` (Rust), `downPhase` (TypeScript) or `UpDaemon` (C#). Return a migration error if a value can't be converted; the request fails as `UnsupportedVersion`. So do unmapped messages that exist in only one major.
 
-Handshake payloads must be identical in all connected majors. Both majors must import the same major of a shared schema.
+You can also customize protocol migrations at runtime across Rust, TypeScript and C#:
 
-In Rust, attach each step to the `Provider` with `migration.attach(&mut provider)` before `listen()`. Steps can be attached in any order; `listen()` verifies that they form a complete chain. TypeScript channels accept [`migrations`](../libs/duplex/ts/README.md#migrations) in their constructor.
+- **Direct multi-major jumps**: Register a step directly from `v1` to `v3` (generated via `migration_pairs = [[1, 3]]` or built by hand) instead of chaining every intermediate major. The runtime validates that steps form an acyclic graph reaching the provider's major.
+- **Handshake payload migration**: Override `migrate_open` / `migrate_ack` / `migrate_refusal` (`migrateOpen` / `migrateAck` / `migrateRefusal` in TypeScript; `MigrateOpen` / `MigrateAck` / `MigrateRefusal` in C#) when handshake payloads change across majors.
+- **Per-connection state**: Register a factory (`Provider::migrate_per_connection` in Rust, `Migration.perConnection` in TypeScript, `Migration.CreatePerConnection` in C#) that receives a `MigrationContext` with the negotiated versions and creates a stateful migration instance per connection.
+- **Legacy message interception**: Intercept messages that no longer exist in the current major (returning `InterceptOutcome` in Rust or `InterceptResult` in TypeScript and C#) to reply directly, fail, stream, or reject without routing to the current provider.
+- **Standalone custom migrations**: Use `migrations = "types"` (which generates older major types without adapter scaffolding) together with `MigrationBuilder` to compose hand-written migrations directly in code.
+
+Both majors must import the same major of a shared schema.
+
+In Rust, attach each step to the `Provider` with `migration.attach(&mut provider)` or `provider.migrate_per_connection(...)` before `listen()`. TypeScript channels accept [`migrations`](../libs/duplex/ts/README.md#migrations) in their options, and .NET channels accept [`Migrations`](../libs/duplex/dotnet/README.md#migrations) on `ProviderOptions`. Steps can be supplied in any order; listening verifies that every path reaches the provider's major without cycles.
 
 The [`calculator`](../tests/duplex/fixtures/calculator/) fixture contains 1.0, 1.1 and 2.0.
 

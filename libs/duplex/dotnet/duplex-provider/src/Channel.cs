@@ -24,7 +24,7 @@ public abstract class ProviderChannel : DuplexChannel, IProviderSender
             binding,
             router,
             options,
-            new ProviderListener(binding.Definition, handler),
+            new ProviderListener(binding.Definition, handler, options?.Migrations),
             new ProviderBatchPolicy(binding.Definition)
         ) { }
 

@@ -24,29 +24,29 @@ describe('transport codecs', () => {
     const open = { id, core, protocol, fingerprint };
     const ack = { ...open, connection: 0x10203040 };
 
-    assertRoundTrip(codecs.BatchHeaderCodec, new wire.BatchHeader({ core: 1, slices: 128 }), '018001');
+    assertRoundTrip(codecs.BatchHeaderCodec, new wire.BatchHeader({ core: 1, slices: 128 }), '018002');
     assertRoundTrip(
       codecs.RouteCodec,
       new wire.Route({ from: wire.Role.Provider, channel: id, connection: fingerprint }),
       '0178563412efcdab89'
     );
     assertRoundTrip(codecs.FrameKindCodec, wire.FrameKind.Fragment, '11');
-    assertRoundTrip(codecs.OpenCodec, new wire.Open(open), '785634120180018202ffff03efcdab89');
+    assertRoundTrip(codecs.OpenCodec, new wire.Open(open), '78563412efcdab890180028204dfff07');
     assertRoundTrip(
       codecs.AckCodec,
       new wire.Ack({ ...ack, deprecation: null }),
-      '0078563412403020100180018202ffff03efcdab89'
+      '007856341240302010efcdab890180028204dfff07'
     );
     assertRoundTrip(
       codecs.AckCodec,
       new wire.Ack({ ...ack, deprecation: 'é' }),
-      '0178563412403020100180018202ffff03efcdab8902c3a9'
+      '017856341240302010efcdab890180028204dfff0702c3a9'
     );
-    assertRoundTrip(codecs.CloseCodec, new wire.Close({ reason: wire.ErrorCode.Overload }), '0f');
+    assertRoundTrip(codecs.CloseCodec, new wire.Close({ reason: wire.ErrorCode.Overload }), '0e');
   });
 
   it('should preserve an unknown refusal code until frame decoding', () => {
-    const hex = '7856341280080180018202ffff0303018001ffff03';
+    const hex = '7856341280100180028204dfff0703018002dfff07';
     const refusal = new wire.Refuse({
       id: 0x12345678,
       reason: 1024,
@@ -62,12 +62,12 @@ describe('transport codecs', () => {
       kind: wire.FrameKind.Refuse,
       reason: wire.ErrorCode.VersionMismatch
     });
-    expect(() => codecs.CloseCodec.read(new BinaryReader(decodeHex('8008')))).toThrow(RangeError);
+    expect(() => codecs.CloseCodec.read(new BinaryReader(decodeHex('10')))).toThrow(RangeError);
     expect(() => codecs.RoleCodec.read(new BinaryReader(decodeHex('02')))).toThrow(RangeError);
   });
 
   it('should decode the relay connection within the ack frame', () => {
-    const ack = '0078563412403020100180018202ffff03efcdab89';
+    const ack = '007856341240302010efcdab890180028204dfff07';
     const bytes = decodeHex(`0614${ack.slice(0, -2)}86${ack}`);
     const reader = new FrameReader(bytes, 0, bytes.length);
 
@@ -76,7 +76,7 @@ describe('transport codecs', () => {
   });
 
   it('should bound a violation to its frame', () => {
-    const hex = '0400018001ffffffff0f06';
+    const hex = '050400018002f7ffffff1f';
     const violation = new wire.Violation({ path: [0, 1, 128, 0xffffffff], requirement: wire.Requirement.Limit });
 
     const bytes = decodeHex(hex);
@@ -84,6 +84,6 @@ describe('transport codecs', () => {
 
     assertRoundTrip(codecs.ViolationCodec, violation, hex);
     expect(() => codecs.ViolationCodec.read(reader)).toThrow(RangeError);
-    expect(() => codecs.ViolationCodec.read(new BinaryReader(decodeHex('0000')))).toThrow(RangeError);
+    expect(() => codecs.ViolationCodec.read(new BinaryReader(decodeHex('0600')))).toThrow(RangeError);
   });
 });

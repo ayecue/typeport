@@ -99,7 +99,8 @@ internal sealed class EventLog : IEventSink
         return length;
     }
 
-    public IRouteEvents CreateRoute(uint channel, Role role) => new EventRoute(this, channel, role);
+    public IRouteEventSink CreateRoute(uint channel, Role role) =>
+        new EventRoute(this, channel, role);
 
     public void BeginEnd(ErrorCode reason, FailureCategory? cause)
     {

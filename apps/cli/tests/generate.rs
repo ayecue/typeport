@@ -105,17 +105,21 @@ fn should_generate_the_targets_of_typeport_toml_and_check_them() {
 fn should_support_help_version_and_report_missing_config() {
     let empty = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("typeport-cli/empty");
     let _ = std::fs::remove_dir_all(&empty);
+
     std::fs::create_dir_all(&empty).unwrap();
 
     let help = Typeport::run_in(&empty, &["--help"]);
+
     assert!(help.status.success());
     assert!(String::from_utf8_lossy(&help.stdout).contains("Usage:"));
 
     let version = Typeport::run_in(&empty, &["--version"]);
+
     assert!(version.status.success());
     assert!(String::from_utf8_lossy(&version.stdout).contains("typeport"));
 
     let missing = Typeport::run_in(&empty, &["generate"]);
+
     assert!(!missing.status.success());
     assert!(
         !Typeport::read_errors(&missing).is_empty(),
@@ -163,10 +167,24 @@ fn should_generate_both_roles_together_and_check_before_writing() {
             .success()
     );
 
-    let migration = Typeport::run_in(&project, &["generate", "--migrations"]);
+    let migration = Typeport::run_in(&project, &["generate", "--major", "2", "--migrations"]);
 
-    assert!(!migration.status.success());
-    assert!(Typeport::read_errors(&migration).contains("has no migrations"));
+    assert!(
+        migration.status.success(),
+        "{}",
+        Typeport::read_errors(&migration)
+    );
+    assert!(project.join("generated/Calculator.V1.Client.g.cs").exists());
+    assert!(
+        project
+            .join("generated/Calculator.V1.Provider.g.cs")
+            .exists()
+    );
+    assert!(
+        project
+            .join("generated/Calculator.V1.Provider.Migration.g.cs")
+            .exists()
+    );
 
     let conflict = Typeport::run_in(
         &project,

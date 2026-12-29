@@ -1,7 +1,8 @@
 use std::panic::catch_unwind;
 
 use typecast_binary_layout::{
-    BinaryLayout, Bit, FieldValue, FlagWidth, PayloadPlan, Presence, TypeContent, TypePlan,
+    BinaryLayout, Bit, BitField, FieldValue, FlagWidth, PayloadPlan, Presence, TagWidth,
+    TypeContent, TypePlan,
 };
 use typedef_schema::{
     AdditionTable, NumberKind, Schema, TypeShape, Value, Version, VersionHistory,
@@ -30,20 +31,26 @@ fn should_accept_flag_widths_from_one_to_sixteen_and_reject_outside_bounds() {
 #[test]
 fn should_pack_flags_into_units_of_an_arbitrary_bit_width() {
     let schema = SchemaFixture::parse("struct B { a?: bool, b?: bool }");
-    let layout = BinaryLayout::with_flag_width(&schema, &ADDITIONS, 0, FlagWidth::new(3))
-        .expect("revision 0 is supported");
+    let layout = BinaryLayout::with_flag_width(&schema, &ADDITIONS, 1, FlagWidth::new(3))
+        .expect("revision 1 is supported");
 
     let fields = PlanSupport::struct_fields(&layout, "B");
 
-    assert_eq!(fields.blocks[0].flags, [0b111, 0b1]);
+    // Each `x?: bool` is a consecutive 2-bit pair kept within one unit:
+    // unit 0 gets `a` (bits 0..2 = 0b011), unit 1 gets `b` (bits 0..2 = 0b011).
+    assert_eq!(fields.blocks[0].flags, [0b011, 0b011]);
+    assert_eq!(fields.blocks[0].canonical_pairs, [0b001, 0b001]);
     assert_eq!(
         fields.blocks[0].fields[1].value,
-        FieldValue::Flag(Bit { unit: 1, mask: 1 })
+        FieldValue::Flag(Bit {
+            unit: 1,
+            mask: 0b10
+        })
     );
 }
 
 #[test]
-fn should_distinguish_required_presence_from_omittable_fields_with_defaults() {
+fn should_distinguish_required_presence_and_pack_optional_nullable_bool_into_two_bits() {
     let schema = SchemaFixture::parse(
         "struct S { a: bool, b?: bool, c: bool?, d?: bool?, e: u32, f?: u32, g: u32 = 7, h: string(1..) }",
     );
@@ -75,22 +82,25 @@ fn should_distinguish_required_presence_from_omittable_fields_with_defaults() {
         ]
     );
 
-    assert_eq!(fields.blocks[0].flags, [0xff, 1]);
+    // a (1b: bit 0), b?: bool (2b: bits 1..3), c: bool? (2b: bits 3..5),
+    // d?: bool? (2b packed: bits 5..7), f?: u32 (1b: bit 7) -> all 8 bits fit in ONE byte!
+    assert_eq!(fields.blocks[0].flags, [0xff]);
+    assert_eq!(fields.blocks[0].canonical_pairs, [0b0000_1010]);
     assert_eq!(
-        fields.blocks[0].fields[3].presence.present,
-        Some(Bit { unit: 0, mask: 32 })
-    );
-    assert_eq!(
-        fields.blocks[0].fields[3].presence.non_null,
-        Some(Bit { unit: 0, mask: 64 })
+        fields.blocks[0].fields[3].presence,
+        Presence::OptionalNullableBool(BitField {
+            unit: 0,
+            shift: 5,
+            width: 2,
+        })
     );
     assert_eq!(
         fields.blocks[0].fields[3].value,
-        FieldValue::Flag(Bit { unit: 0, mask: 128 })
+        FieldValue::PackedOptionalNullableBool
     );
     assert_eq!(
-        fields.blocks[0].fields[5].presence.present,
-        Some(Bit { unit: 1, mask: 1 })
+        fields.blocks[0].fields[5].presence,
+        Presence::Optional(Bit { unit: 0, mask: 128 })
     );
     assert_eq!(fields.blocks[0].fields[6].default, Some(Value::Integer(7)));
     assert_eq!(fields.blocks[0].fields[7].default, None);
@@ -101,7 +111,7 @@ fn should_distinguish_required_presence_from_omittable_fields_with_defaults() {
 }
 
 #[test]
-fn should_sort_fields_by_order_and_start_a_block_per_consecutive_minor_run() {
+fn should_stably_group_fields_by_minor_ascending() {
     let schema = SchemaFixture::parse("struct S { a: u32, b: u32, c: u32 }");
     let mut additions = AdditionTable::default();
     let a = SchemaFixture::field(&schema, "S", "a");
@@ -119,7 +129,7 @@ fn should_sort_fields_by_order_and_start_a_block_per_consecutive_minor_run() {
             .iter()
             .map(|block| block.since)
             .collect::<Vec<_>>(),
-        [0, 1, 0]
+        [0, 1]
     );
 
     let fields_in_order: Vec<(&str, usize)> = plan
@@ -127,23 +137,7 @@ fn should_sort_fields_by_order_and_start_a_block_per_consecutive_minor_run() {
         .map(|field| (field.field.name.as_str(), field.position))
         .collect();
 
-    assert_eq!(fields_in_order, [("a", 0), ("b", 1), ("c", 2)]);
-
-    let subset = layout.plan_fields(&[c, b]);
-    let subset_fields: Vec<(&str, usize)> = subset
-        .fields()
-        .map(|field| (field.field.name.as_str(), field.position))
-        .collect();
-
-    assert_eq!(subset_fields, [("b", 0), ("c", 1)]);
-    assert_eq!(
-        subset
-            .blocks
-            .iter()
-            .map(|block| (block.since, block.fields.len()))
-            .collect::<Vec<_>>(),
-        [(1, 1), (0, 1)]
-    );
+    assert_eq!(fields_in_order, [("a", 0), ("c", 2), ("b", 1)]);
 }
 
 #[test]
@@ -165,15 +159,14 @@ fn should_report_an_empty_fields_plan_for_no_fields() {
 }
 
 #[test]
-fn should_expand_nested_flatten_fields_in_properties_while_keeping_inner_flag_units() {
+fn should_merge_nested_local_flatten_fields_into_one_flag_unit() {
     let schema = SchemaFixture::parse(
-        "struct Leaf { x: bool }\nstruct Mid { a: u32, flatten leaf: Leaf, b?: string }\nstruct Outer { first: bool, flatten mid: Mid, last?: bool }",
+        "struct Leaf { x: bool }\nstruct Mid { a: fixed32, flatten leaf: Leaf, b?: string }\nstruct Outer { first: bool, flatten mid: Mid, last?: bool }",
     );
     let layout = BinaryLayout::new(&schema, &ADDITIONS);
-
     let outer = PlanSupport::struct_fields(&layout, "Outer");
 
-    assert_eq!(outer.fields().count(), 3);
+    assert_eq!(outer.fields().count(), 5);
 
     let properties: Vec<&str> = outer
         .properties()
@@ -182,28 +175,14 @@ fn should_expand_nested_flatten_fields_in_properties_while_keeping_inner_flag_un
         .collect();
 
     assert_eq!(properties, ["first", "a", "x", "b", "last"]);
-    assert_eq!(outer.blocks[0].flags, [0b111]);
-
-    let FieldValue::Flatten { name, fields: mid } = &outer.blocks[0].fields[1].value else {
-        panic!("a flattened field");
-    };
-
-    assert_eq!(*name, "Mid");
-    assert_eq!(mid.fields().count(), 3);
-    assert!(outer.blocks[0].fields[1].presence.is_required());
-    assert_eq!(mid.blocks[0].flags, [1]);
-
-    let inner_positions: Vec<usize> = mid
-        .properties()
-        .iter()
-        .map(|field| field.position)
-        .collect();
-
-    assert_eq!(inner_positions, [0, 0, 2]);
+    // first (1b) + x (1b) + b present (1b) + last?: bool (2b) = 5 bits in ONE flag byte!
+    assert_eq!(outer.blocks[0].flags, [0b11111]);
+    assert_eq!(outer.blocks[0].fixed_bytes, 4);
+    assert_eq!(outer.blocks[0].fields[2].validation_path(), [1, 1, 0]);
 }
 
 #[test]
-fn should_find_types_by_name_and_plan_variant_payloads_and_member_values() {
+fn should_find_types_by_name_and_plan_variant_payloads_and_member_ordinals() {
     let schema = SchemaFixture::parse(
         "enum Color { Red = 2, Green = 5, Blue = 9 }\nunion U { Empty, Num(u32), Pair { x: u32, flag: bool } }",
     );
@@ -212,38 +191,48 @@ fn should_find_types_by_name_and_plan_variant_payloads_and_member_values() {
     assert!(layout.find_type("Missing").is_none());
     assert_eq!(layout.find_type("U").map(TypePlan::name), Some("U"));
 
-    let Some(TypeContent::Enumeration(members)) =
-        layout.find_type("Color").map(|plan| &plan.content)
+    let Some(TypeContent::Enumeration(color)) = layout.find_type("Color").map(|plan| &plan.content)
     else {
         panic!("an enumeration plan");
     };
 
+    assert_eq!(color.tag.constant_width(), Some(TagWidth::U8));
+    assert!(!color.is_positional());
     assert_eq!(
-        members
+        color
+            .members
             .iter()
-            .map(|member| (member.member.name.as_str(), member.value, member.since))
+            .map(|member| (
+                member.member.name.as_str(),
+                member.ordinal,
+                member.value,
+                member.since
+            ))
             .collect::<Vec<_>>(),
-        [("Red", 2, 0), ("Green", 5, 0), ("Blue", 9, 0)]
+        [("Red", 0, 2, 0), ("Green", 1, 5, 0), ("Blue", 2, 9, 0)]
     );
 
-    let Some(TypeContent::Union(variants)) = layout.find_type("U").map(|plan| &plan.content) else {
+    let Some(TypeContent::Union(union_plan)) = layout.find_type("U").map(|plan| &plan.content)
+    else {
         panic!("a union plan");
     };
 
+    assert_eq!(union_plan.tag.constant_width(), Some(TagWidth::U8));
     assert_eq!(
-        variants
+        union_plan
+            .variants
             .iter()
             .map(|plan| (plan.variant.name.as_str(), plan.index, plan.since))
             .collect::<Vec<_>>(),
         [("Empty", 0, 0), ("Num", 1, 0), ("Pair", 2, 0)]
     );
-    assert!(matches!(variants[0].payload, PayloadPlan::Unit));
+    assert!(matches!(union_plan.variants[0].payload, PayloadPlan::Unit));
     assert!(matches!(
-        variants[1].payload,
+        union_plan.variants[1].payload,
         PayloadPlan::Value(TypeShape::Number(NumberKind::U32, _))
     ));
 
-    let PayloadPlan::Fields(pair) = &variants[2].payload else {
+    let PayloadPlan::Fields(pair) = &union_plan.variants[2].payload else {
         panic!("fields payload");
     };
 
@@ -272,30 +261,34 @@ fn should_assign_since_minors_to_variants_and_enumeration_members_from_additions
     let latest = versions.latest().expect("a latest version");
     let layout = BinaryLayout::new(&latest.definition, &latest.additions);
 
-    let Some(TypeContent::Enumeration(members)) = layout.find_type("E").map(|plan| &plan.content)
+    let Some(TypeContent::Enumeration(enumeration)) =
+        layout.find_type("E").map(|plan| &plan.content)
     else {
         panic!("an enumeration");
     };
-    let Some(TypeContent::Union(variants)) = layout.find_type("U").map(|plan| &plan.content) else {
+    let Some(TypeContent::Union(union_plan)) = layout.find_type("U").map(|plan| &plan.content)
+    else {
         panic!("a union");
     };
 
     assert_eq!(
-        members
+        enumeration
+            .members
             .iter()
             .map(|member| member.since)
             .collect::<Vec<_>>(),
         [0, 1]
     );
     assert_eq!(
-        variants
+        union_plan
+            .variants
             .iter()
             .map(|variant| variant.since)
             .collect::<Vec<_>>(),
         [0, 1]
     );
 
-    let PayloadPlan::Fields(two) = &variants[1].payload else {
+    let PayloadPlan::Fields(two) = &union_plan.variants[1].payload else {
         panic!("a fields payload");
     };
 
@@ -354,6 +347,6 @@ fn should_report_the_unsupported_revision_with_its_number_and_display_message() 
     assert_eq!(error.revision, u32::MAX);
     assert_eq!(
         error.to_string(),
-        "binary encoding revision 4294967295 is not supported; only revision 0 is available"
+        "binary encoding revision 4294967295 is not supported; only revision 1 is available"
     );
 }

@@ -4,7 +4,7 @@ import type { TransportObserver } from '../../monitoring/transport.js';
 import type { Scheduler } from '../../scheduler/contract.js';
 import type { WorkQueue } from '../../dispatch/queue.js';
 import type { Endpoint, EndpointTable } from '../../endpoint/table.js';
-import type { Egress } from '../batch/egress.js';
+import type { Egress } from '../ordered/egress.js';
 import type { Drain } from '../drain.js';
 import type { RecordSubmission } from '../submission/record.js';
 import { WriteTurnTracker } from './grant.js';

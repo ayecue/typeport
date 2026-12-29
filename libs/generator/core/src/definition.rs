@@ -165,6 +165,8 @@ pub struct ProtocolMigrationModule<'a> {
     pub older: ProtocolModule<'a>,
     pub newer: ProtocolModule<'a>,
     pub source: String,
+    /// When true, all conversions default to manual stubs rather than `.history` auto-fill rules.
+    pub manual: bool,
 }
 
 impl ProtocolMigrationModule<'_> {

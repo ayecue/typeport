@@ -13,11 +13,7 @@ export abstract class Tag {
   static readonly tags: ReadonlyArray<TypeportTag> = [];
   abstract write(writer: BinaryWriter): void;
   static read(reader: TypeportBinaryReader): Tag {
-    const index = reader.readU32();
-    switch (index) {
-      case 0: return Tag.BinaryReader.read(reader);
-      default: throw new RangeError(`no variant ${index} of \`Tag\``);
-    }
+    return Tag.BinaryReader.read(reader);
   }
 }
 export namespace Tag {
@@ -42,7 +38,6 @@ export namespace Tag {
       return this[TypeportBODY].labels;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(0);
       const body = this[TypeportBODY];
       writer.enter(0);
       const record0 = body.labels;

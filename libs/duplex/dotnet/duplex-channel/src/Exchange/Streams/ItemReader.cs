@@ -30,7 +30,7 @@ internal sealed class ItemReader<T, E> : IStreamReader<T, E>
         Window = new ReceiveWindow(entry, stream, result != null);
         this.result = result ?? Operation<E>.CreateSource();
         runBeginRead = BeginRead;
-        runConsume = ConsumePending;
+        runConsume = FlushWindowConsumption;
     }
 
     public ReceiveWindow Window { get; }
@@ -86,7 +86,7 @@ internal sealed class ItemReader<T, E> : IStreamReader<T, E>
         return read.GetResult(hub);
     }
 
-    private void ConsumePending()
+    private void FlushWindowConsumption()
     {
         int count;
         lock (gate)
@@ -148,6 +148,20 @@ internal sealed class ItemReader<T, E> : IStreamReader<T, E>
             if (ended)
                 return;
             items.Enqueue(item);
+        }
+        Deliver();
+    }
+
+    public void PushRange(T[] batch, int count)
+    {
+        if (count <= 0)
+            return;
+        lock (gate)
+        {
+            if (ended)
+                return;
+            for (var index = 0; index < count; index++)
+                items.Enqueue(batch[index]);
         }
         Deliver();
     }

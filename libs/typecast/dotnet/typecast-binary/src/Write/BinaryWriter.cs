@@ -16,8 +16,6 @@ public sealed class BinaryWriter
 
     private const int GrowthFactor = 2;
     private const byte Continuation = 0x80;
-    private const byte Payload = 0x7f;
-    private const int Shift = 7;
 
     public static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
     internal static readonly UnicodeEncoding Utf16Le = new UnicodeEncoding(false, false, true);
@@ -38,8 +36,8 @@ public sealed class BinaryWriter
     {
         if (limit < 0)
             throw new ArgumentOutOfRangeException(nameof(limit));
-        // A varuint reserves ten bytes even when its encoded length is one.
-        var capacity = (int)Math.Min(int.MaxValue, (long)limit + 10);
+        // A prefix varuint reserves at most nine bytes even when its encoded length is one.
+        var capacity = (int)Math.Min(int.MaxValue, (long)limit + 9);
         var writer = new BinaryWriter(Math.Min(capacity, 256)) { maxCapacity = capacity };
         try
         {
@@ -68,7 +66,7 @@ public sealed class BinaryWriter
     public byte[] Buffer => buffer;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void Reserve(int length)
+    public void Reserve(int length)
     {
         if ((uint)(buffer.Length - offset) < (uint)length)
         {
@@ -136,6 +134,14 @@ public sealed class BinaryWriter
         }
     }
 
+    public void ValidateLength(int length, long min, long max)
+    {
+        if (Validates)
+        {
+            FieldValidation.ValidateLength(path, length, min, max);
+        }
+    }
+
     public void WriteValidatedLength(int length, long min, long max)
     {
         if (Validates)
@@ -160,6 +166,38 @@ public sealed class BinaryWriter
         if (Validates)
             FieldValidation.ValidateLength(path, size, min, max);
         WriteUtf8(value, size, Validates ? pattern : null);
+    }
+
+    public void WriteValidatedStringBody(
+        string value,
+        int size,
+        long min,
+        long max,
+        Pattern? pattern
+    )
+    {
+        if (maxCapacity == int.MaxValue && Validates && pattern != null)
+        {
+            var bytes = Utf8.GetBytes(value);
+            FieldValidation.ValidateLength(path, bytes.Length, min, max);
+            FieldValidation.ValidateMatch(path, pattern, bytes, 0, bytes.Length);
+            WriteRaw(bytes);
+            return;
+        }
+        if (Validates)
+            FieldValidation.ValidateLength(path, size, min, max);
+        Reserve(size);
+        Utf8.GetBytes(value, 0, value.Length, buffer, offset);
+        if (Validates && pattern != null)
+            FieldValidation.ValidateMatch(path, pattern, buffer, offset, offset + size);
+        offset += size;
+    }
+
+    public void WriteStringBody(string value, int size)
+    {
+        Reserve(size);
+        Utf8.GetBytes(value, 0, value.Length, buffer, offset);
+        offset += size;
     }
 
     public void WriteValidatedBytes(byte[] value, long min, long max)
@@ -188,15 +226,219 @@ public sealed class BinaryWriter
 
     public void WriteBool(bool value) => WriteByte(value ? (byte)1 : (byte)0);
 
+    public void WriteBoolList(IReadOnlyList<bool> items)
+    {
+        var count = items.Count;
+        var byteLen = (count + 7) >> 3;
+        Reserve(byteLen);
+        var start = offset;
+        Array.Clear(buffer, start, byteLen);
+        for (var index = 0; index < count; index++)
+        {
+            if (items[index])
+            {
+                buffer[start + (index >> 3)] |= (byte)(1 << (index & 7));
+            }
+        }
+        offset = start + byteLen;
+    }
+
+    public void WriteNullableBoolList(IReadOnlyList<bool?> items)
+    {
+        var count = items.Count;
+        var byteLen = (count + 3) >> 2;
+        Reserve(byteLen);
+        var start = offset;
+        Array.Clear(buffer, start, byteLen);
+        for (var index = 0; index < count; index++)
+        {
+            var value = items[index];
+            if (value.HasValue)
+            {
+                var code = value.Value ? 3 : 2;
+                buffer[start + (index >> 2)] |= (byte)(code << ((index & 3) * 2));
+            }
+        }
+        offset = start + byteLen;
+    }
+
+    public void WritePresenceBits<T>(IReadOnlyList<T?> items)
+        where T : struct
+    {
+        var count = items.Count;
+        var byteLen = (count + 7) >> 3;
+        Reserve(byteLen);
+        var start = offset;
+        Array.Clear(buffer, start, byteLen);
+        for (var index = 0; index < count; index++)
+        {
+            if (items[index].HasValue)
+            {
+                buffer[start + (index >> 3)] |= (byte)(1 << (index & 7));
+            }
+        }
+        offset = start + byteLen;
+    }
+
+    public void WritePresenceBits<T>(IReadOnlyList<T?> items)
+        where T : class
+    {
+        var count = items.Count;
+        var byteLen = (count + 7) >> 3;
+        Reserve(byteLen);
+        var start = offset;
+        Array.Clear(buffer, start, byteLen);
+        for (var index = 0; index < count; index++)
+        {
+            if (items[index] != null)
+            {
+                buffer[start + (index >> 3)] |= (byte)(1 << (index & 7));
+            }
+        }
+        offset = start + byteLen;
+    }
+
+    public void WriteU8List(IReadOnlyList<byte> items)
+    {
+        var count = items.Count;
+        Reserve(count);
+        for (var index = 0; index < count; index++)
+        {
+            buffer[offset++] = items[index];
+        }
+    }
+
+    public void WriteI8List(IReadOnlyList<sbyte> items)
+    {
+        var count = items.Count;
+        Reserve(count);
+        for (var index = 0; index < count; index++)
+        {
+            buffer[offset++] = unchecked((byte)items[index]);
+        }
+    }
+
+    public void WriteF32List(IReadOnlyList<float> items)
+    {
+        var count = items.Count;
+        var bytes = checked(count * 4);
+        Reserve(bytes);
+        var span = buffer.AsSpan(offset, bytes);
+        for (var index = 0; index < count; index++)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(
+                span.Slice(index * 4, 4),
+                BitConverter.SingleToInt32Bits(items[index])
+            );
+        }
+        offset += bytes;
+    }
+
+    public void WriteF64List(IReadOnlyList<double> items)
+    {
+        var count = items.Count;
+        var bytes = checked(count * 8);
+        Reserve(bytes);
+        var span = buffer.AsSpan(offset, bytes);
+        for (var index = 0; index < count; index++)
+        {
+            BinaryPrimitives.WriteInt64LittleEndian(
+                span.Slice(index * 8, 8),
+                BitConverter.DoubleToInt64Bits(items[index])
+            );
+        }
+        offset += bytes;
+    }
+
+    public void WriteFixed32List(IReadOnlyList<uint> items)
+    {
+        var count = items.Count;
+        var bytes = checked(count * 4);
+        Reserve(bytes);
+        var span = buffer.AsSpan(offset, bytes);
+        for (var index = 0; index < count; index++)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(index * 4, 4), items[index]);
+        }
+        offset += bytes;
+    }
+
+    public void WriteFixed64List(IReadOnlyList<ulong> items)
+    {
+        var count = items.Count;
+        var bytes = checked(count * 8);
+        Reserve(bytes);
+        var span = buffer.AsSpan(offset, bytes);
+        for (var index = 0; index < count; index++)
+        {
+            BinaryPrimitives.WriteUInt64LittleEndian(span.Slice(index * 8, 8), items[index]);
+        }
+        offset += bytes;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteVaruint(ulong value)
     {
-        Reserve(10);
-        while (value >= Continuation)
+        if (value < Continuation)
         {
-            buffer[offset++] = (byte)((value & Payload) | Continuation);
-            value >>= Shift;
+            Reserve(1);
+            buffer[offset++] = (byte)value;
+            return;
         }
-        buffer[offset++] = (byte)value;
+        if (value < (1UL << 14))
+        {
+            Reserve(2);
+            buffer[offset++] = (byte)(0x80 | (value & 0x3f));
+            buffer[offset++] = (byte)(value >> 6);
+            return;
+        }
+        WriteLongVaruint(value);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void WriteLongVaruint(ulong value)
+    {
+        Reserve(9);
+        if (value >= (1UL << 56))
+        {
+            buffer[offset++] = 0xff;
+            BinaryPrimitives.WriteUInt64LittleEndian(buffer.AsSpan(offset, 8), value);
+            offset += 8;
+            return;
+        }
+        if (value >= (1UL << 49))
+        {
+            buffer[offset++] = 0xfe;
+            var rem = value;
+            for (var index = 0; index < 7; index++)
+            {
+                buffer[offset++] = (byte)rem;
+                rem >>= 8;
+            }
+            return;
+        }
+
+        int tail;
+        if (value < (1UL << 21))
+            tail = 2;
+        else if (value < (1UL << 28))
+            tail = 3;
+        else if (value < (1UL << 35))
+            tail = 4;
+        else if (value < (1UL << 42))
+            tail = 5;
+        else
+            tail = 6;
+
+        var payloadBits = 7 - tail;
+        var prefix = (byte)(~(0xff >> tail));
+        buffer[offset++] = (byte)(prefix | ((int)value & ((1 << payloadBits) - 1)));
+        var shifted = value >> payloadBits;
+        for (var index = 0; index < tail; index++)
+        {
+            buffer[offset++] = (byte)shifted;
+            shifted >>= 8;
+        }
     }
 
     public void WriteLength(int length)
@@ -208,12 +450,17 @@ public sealed class BinaryWriter
         WriteVaruint((ulong)length);
     }
 
+    public void WriteUtf16LeBody(string value)
+    {
+        var byteLength = checked(value.Length * sizeof(char));
+        Reserve(byteLength);
+        offset += Utf16Le.GetBytes(value, 0, value.Length, buffer, offset);
+    }
+
     public void WriteUtf16Le(string value)
     {
-        var length = checked(value.Length * sizeof(char));
-        WriteLength(length);
-        Reserve(length);
-        offset += Utf16Le.GetBytes(value, 0, value.Length, buffer, offset);
+        WriteLength(value.Length);
+        WriteUtf16LeBody(value);
     }
 
     public void WriteValidatedUtf16Le(string value, long min, long max, Pattern? pattern)
@@ -225,6 +472,17 @@ public sealed class BinaryWriter
             FieldValidation.ValidateText(path, value, min, max, pattern);
         }
         WriteUtf16Le(value);
+    }
+
+    public void WriteValidatedUtf16LeBody(string value, long min, long max, Pattern? pattern)
+    {
+        if (maxCapacity != int.MaxValue && value.Length > (maxCapacity - offset) / sizeof(char))
+            throw new CapacityExceededException();
+        if (Validates)
+        {
+            FieldValidation.ValidateText(path, value, min, max, pattern);
+        }
+        WriteUtf16LeBody(value);
     }
 
     public void WriteString(string value) => WriteUtf8(value, Utf8.GetByteCount(value), null);
@@ -276,6 +534,13 @@ public sealed class BinaryWriter
     public void WriteF64(double value) =>
         WriteFixed64(unchecked((ulong)BitConverter.DoubleToInt64Bits(value)));
 
+    public void WriteFixed16(ushort value)
+    {
+        Reserve(2);
+        BinaryPrimitives.WriteUInt16LittleEndian(buffer.AsSpan(offset, 2), value);
+        offset += 2;
+    }
+
     public void WriteFixed32(uint value)
     {
         Reserve(4);
@@ -290,6 +555,27 @@ public sealed class BinaryWriter
         offset += 8;
     }
 
+    public static int MeasureVaruint(ulong value)
+    {
+        if (value < (1UL << 7))
+            return 1;
+        if (value < (1UL << 14))
+            return 2;
+        if (value < (1UL << 21))
+            return 3;
+        if (value < (1UL << 28))
+            return 4;
+        if (value < (1UL << 35))
+            return 5;
+        if (value < (1UL << 42))
+            return 6;
+        if (value < (1UL << 49))
+            return 7;
+        if (value < (1UL << 56))
+            return 8;
+        return 9;
+    }
+
     public void FinishLength(int position)
     {
         var length = offset - position - 1;
@@ -298,21 +584,12 @@ public sealed class BinaryWriter
             buffer[position] = (byte)length;
             return;
         }
-        var size = 1;
-        for (var bits = length >> Shift; bits > 0; bits >>= Shift)
-        {
-            size++;
-        }
+        var size = MeasureVaruint((ulong)length);
         var end = offset;
         Reserve(size - 1);
         System.Buffer.BlockCopy(buffer, position + 1, buffer, position + size, end - position - 1);
-        var remainder = length;
-        for (var index = position; index < position + size - 1; index++)
-        {
-            buffer[index] = (byte)((remainder & Payload) | Continuation);
-            remainder >>= Shift;
-        }
-        buffer[position + size - 1] = (byte)remainder;
+        offset = position;
+        WriteVaruint((ulong)length);
         offset = end + size - 1;
     }
 

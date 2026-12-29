@@ -61,11 +61,11 @@ export function encodeAck(openId: number, connection: number, ackPayload: Uint8A
   payload.writeByte(0);
   payload.writeFixed32(openId);
   payload.writeFixed32(connection);
+  payload.writeFixed32(Login.versions[0].fingerprint);
   payload.writeU16(CORE.major);
   payload.writeU16(CORE.minor);
   payload.writeU16(Login.version.major);
   payload.writeU16(Login.version.minor);
-  payload.writeFixed32(Login.versions[0].fingerprint);
   payload.writeRaw(ackPayload);
 
   return encodeSingleFrameBatch(Role.Provider, Login.channelId, 0, FrameKind.Ack, payload.getBytes());

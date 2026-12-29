@@ -1,4 +1,4 @@
-use core 1.0;
+use core 2.0;
 use releases as setup;
 
 /// Installs the hook releases of the schema `releases`, which the protocol imports under the alias `setup`.

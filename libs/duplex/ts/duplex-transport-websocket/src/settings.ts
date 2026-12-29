@@ -6,7 +6,8 @@ const TRANSPORT_KEYS = Object.keys({
   security: true,
   scheduler: true,
   metrics: true,
-  logger: true
+  logger: true,
+  orderedStrategy: true
 } satisfies Record<keyof TransportOptions, true>);
 const CONNECTION_KEYS = ['maxPayload', 'maxPendingBytes', 'transport'];
 
@@ -25,9 +26,9 @@ export class TransportSettings {
 
     TransportSettings.#rejectKeys('options.transport', transport, CONNECTION_KEYS);
 
-    const { security, scheduler, metrics, logger } = transport;
+    const { security, scheduler, metrics, logger, orderedStrategy } = transport;
 
-    return Object.freeze({ security, scheduler, metrics, logger });
+    return Object.freeze({ security, scheduler, metrics, logger, orderedStrategy });
   }
 
   static #rejectKeys(name: string, options: object, keys: readonly string[]): void {

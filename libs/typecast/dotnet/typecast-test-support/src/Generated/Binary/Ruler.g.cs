@@ -68,16 +68,22 @@ public static class UnitCodec
         {
             throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.Unavailable);
         }
-        writer.WriteU32((uint)value);
+        if (writer.Minor < 1)
+        {
+        }
+        else
+        {
+            writer.WriteU8((byte)((uint)value));
+        }
     }
 
     public static Unit Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (reader.Minor < 1 ? 0u : (uint)reader.ReadU8());
+        if (ordinal >= 2u)
         {
-            case 0: case 1: return (Unit)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `Unit`");
+            throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `Unit`");
         }
+        return (Unit)ordinal;
     }
 }

@@ -14,7 +14,13 @@ export interface StreamSink extends ItemSink {
   cancel(): void;
 }
 
+export interface ItemBatchCursor {
+  peek(): { hasItem: boolean; value: unknown };
+  advance(): void;
+}
+
 /** Writes an item once credit permits it. */
 export interface ItemTarget {
   writeItem(value: unknown): void;
+  writeItems?(cursor: ItemBatchCursor, maxCount: number): number | undefined;
 }

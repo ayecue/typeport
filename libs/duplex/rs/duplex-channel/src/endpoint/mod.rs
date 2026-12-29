@@ -7,7 +7,7 @@ mod reference;
 mod registration;
 mod transition;
 
-pub use codec::{Payload, SessionCodec};
+pub use codec::{InterceptOutcome, Payload, SessionCodec};
 pub use duplex_core::VersionTable;
 pub use error::AttachError;
 pub use policy::{Continuation, EndpointPolicy};

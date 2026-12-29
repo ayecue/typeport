@@ -1,9 +1,7 @@
 use super::{AliasTable, Frame, Key};
 
-pub const CORE: u8 = 1;
-pub(super) const CONTINUATION: u8 = 0x80;
+pub const CORE: u8 = 2;
 pub(super) const LAST_FRAME: u8 = 0x80;
-pub(super) const PAYLOAD_MASK: u8 = 0x7f;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Slice {
@@ -97,12 +95,7 @@ impl Slice {
         bytes
     }
 
-    pub fn write_varuint(bytes: &mut Vec<u8>, mut value: u64) {
-        while value >= u64::from(CONTINUATION) {
-            bytes.push((value.to_le_bytes()[0] & PAYLOAD_MASK) | CONTINUATION);
-            value >>= 7;
-        }
-
-        bytes.push(value.to_le_bytes()[0]);
+    pub fn write_varuint(bytes: &mut Vec<u8>, value: u64) {
+        bytes.extend_from_slice(typecast_binary::Varuint::new(value).as_bytes());
     }
 }

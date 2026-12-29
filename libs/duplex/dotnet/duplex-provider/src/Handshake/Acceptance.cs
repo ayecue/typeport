@@ -33,7 +33,7 @@ internal sealed class HandshakeAcceptance
         var open = input.Message;
         if (Current?.Attempt.Id == open.Id || refusalIds?.Contains(open.Id) == true)
             return;
-        if (versions.Check(open, out var info) is ErrorCode reason)
+        if (versions.Check(open, out var info, out var path) is ErrorCode reason)
         {
             Refuse(input, reason);
             return;
@@ -48,7 +48,8 @@ internal sealed class HandshakeAcceptance
         }
         if (Current != null)
             return;
-        var candidate = new AcceptanceCandidate(this, versions, input, info);
+        var sessionMigration = versions.CreateSessionMigration(open, path);
+        var candidate = new AcceptanceCandidate(this, versions, input, info, sessionMigration);
         pending = candidate;
         if (decisions == null)
             candidate.Settle(HandshakeOutcome.Acceptance);

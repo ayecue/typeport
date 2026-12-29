@@ -7,22 +7,35 @@ internal static class Varuint
 {
     public static int GetLength(uint value)
     {
-        var length = 1;
-        while ((value >>= 7) != 0)
-            length++;
-        return length;
+        if (value < 128u)
+            return 1;
+        if (value < 16_384u)
+            return 2;
+        if (value < 2_097_152u)
+            return 3;
+        if (value < 268_435_456u)
+            return 4;
+        return 5;
     }
 
     public static int FindEnd(byte[] bytes, int offset)
     {
-        for (var index = offset; index < bytes.Length && index - offset < 10; index++)
+        if (offset < 0 || offset >= bytes.Length)
         {
-            if ((bytes[index] & 0x80) == 0)
-            {
-                return index + 1;
-            }
+            return -1;
         }
-        return -1;
+
+        byte first = bytes[offset];
+        int tail = 0;
+        byte probe = first;
+        while ((probe & 0x80) != 0)
+        {
+            tail++;
+            probe <<= 1;
+        }
+
+        int end = offset + 1 + tail;
+        return end <= bytes.Length ? end : -1;
     }
 
     public static int FindFrameEnd(byte[] bytes, int offset, int limit)

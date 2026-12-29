@@ -125,8 +125,8 @@ impl<'de> BorrowDecode<'de, Binary> for Point {
 }
 
 const _: () = assert!(
-    CORE.major == 1,
-    "`Tracking` builds on the core 1.0, which this duplex-core doesn't support"
+    CORE.major == 2,
+    "`Tracking` builds on the core 2.0, which this duplex-core doesn't support"
 );
 
 #[derive(Debug, Clone, Copy)]
@@ -142,11 +142,11 @@ impl Protocol for Tracking {
     const VERSION: Version = Version { major: 1, minor: 1 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 1_454_405_247,
+            fingerprint: 1_343_590_119,
             status: VersionStatus::Current,
         },
         VersionInfo {
-            fingerprint: 4_217_767_768,
+            fingerprint: 2_718_290_886,
             status: VersionStatus::Current,
         },
     ];
@@ -451,7 +451,18 @@ impl Encode<Binary> for Position<'_> {
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
         writer.write_value(&self.entity_id)?;
-        writer.write_value(&self.text)?;
+        {
+            let text: &str = AsRef::<str>::as_ref(&self.text);
+            let encoded_len = (text.len())
+                .checked_sub(1usize)
+                .ok_or(
+                    typecast_binary::Error::Encode(
+                        typecast_binary::EncodeFailure::OutOfRange,
+                    ),
+                )?;
+            writer.write_length(encoded_len)?;
+            writer.write_raw(text.as_bytes());
+        }
         Ok(())
     }
 }
@@ -464,12 +475,31 @@ impl<'a> Decode<Binary> for Position<'a> {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let field_entity_id: u32 = Decode::<Binary>::decode(reader)?;
         let field_text: Cow<'a, str> = {
-            const VALIDATION: Validation = Validation::Length {
+            const VALIDATION: &Validation = &Validation::Length {
                 min: 1,
                 max: 4_294_967_295,
                 pattern: None,
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = reader
+                        .read_length()?
+                        .checked_add(1usize)
+                        .ok_or(
+                            typecast_binary::Error::Decode(
+                                typecast_binary::DecodeFailure::IntegerOverflow,
+                            ),
+                        )?;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let bytes = reader.take(length)?;
+                    if reader.validates() {
+                        VALIDATION.verify_pattern(bytes)?;
+                    }
+                    Cow::Owned(BinaryReader::decode_utf8(bytes)?.to_owned())
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(1))?
         };
         Ok(Self {
@@ -504,12 +534,31 @@ impl<'a> BorrowDecode<'a, Binary> for PositionRef<'a> {
     ) -> Result<Self, typecast_binary::Error> {
         let field_entity_id: u32 = BorrowDecode::<Binary>::decode_ref(reader)?;
         let field_text: &'a str = {
-            const VALIDATION: Validation = Validation::Length {
+            const VALIDATION: &Validation = &Validation::Length {
                 min: 1,
                 max: 4_294_967_295,
                 pattern: None,
             };
-            BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = reader
+                        .read_length()?
+                        .checked_add(1usize)
+                        .ok_or(
+                            typecast_binary::Error::Decode(
+                                typecast_binary::DecodeFailure::IntegerOverflow,
+                            ),
+                        )?;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let bytes = reader.take(length)?;
+                    if reader.validates() {
+                        VALIDATION.verify_pattern(bytes)?;
+                    }
+                    BinaryReader::decode_utf8(bytes)?
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(1))?
         };
         Ok(Self {
@@ -731,7 +780,18 @@ impl Encode<Binary> for Status<'_> {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_value(&self.text)?;
+        {
+            let text: &str = AsRef::<str>::as_ref(&self.text);
+            let encoded_len = (text.len())
+                .checked_sub(1usize)
+                .ok_or(
+                    typecast_binary::Error::Encode(
+                        typecast_binary::EncodeFailure::OutOfRange,
+                    ),
+                )?;
+            writer.write_length(encoded_len)?;
+            writer.write_raw(text.as_bytes());
+        }
         writer.write_value(&self.entity_id)?;
         Ok(())
     }
@@ -744,12 +804,31 @@ impl<'a> Decode<Binary> for Status<'a> {
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let field_text: Cow<'a, str> = {
-            const VALIDATION: Validation = Validation::Length {
+            const VALIDATION: &Validation = &Validation::Length {
                 min: 1,
                 max: 4_294_967_295,
                 pattern: None,
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = reader
+                        .read_length()?
+                        .checked_add(1usize)
+                        .ok_or(
+                            typecast_binary::Error::Decode(
+                                typecast_binary::DecodeFailure::IntegerOverflow,
+                            ),
+                        )?;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let bytes = reader.take(length)?;
+                    if reader.validates() {
+                        VALIDATION.verify_pattern(bytes)?;
+                    }
+                    Cow::Owned(BinaryReader::decode_utf8(bytes)?.to_owned())
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(0))?
         };
         let field_entity_id: u32 = Decode::<Binary>::decode(reader)?;
@@ -784,12 +863,31 @@ impl<'a> BorrowDecode<'a, Binary> for StatusRef<'a> {
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let field_text: &'a str = {
-            const VALIDATION: Validation = Validation::Length {
+            const VALIDATION: &Validation = &Validation::Length {
                 min: 1,
                 max: 4_294_967_295,
                 pattern: None,
             };
-            BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = reader
+                        .read_length()?
+                        .checked_add(1usize)
+                        .ok_or(
+                            typecast_binary::Error::Decode(
+                                typecast_binary::DecodeFailure::IntegerOverflow,
+                            ),
+                        )?;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let bytes = reader.take(length)?;
+                    if reader.validates() {
+                        VALIDATION.verify_pattern(bytes)?;
+                    }
+                    BinaryReader::decode_utf8(bytes)?
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(0))?
         };
         let field_entity_id: u32 = BorrowDecode::<Binary>::decode_ref(reader)?;
@@ -884,7 +982,8 @@ impl Encode<Binary> for Location {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_value(&self.at)?;
+        writer.write_value(&self.at.x)?;
+        writer.write_value(&self.at.y)?;
         writer.write_value(&self.entity_id)?;
         Ok(())
     }
@@ -896,10 +995,14 @@ impl Decode<Binary> for Location {
         reason = "bindings preserve the schema's field names"
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let field_at: Point = Decode::<Binary>::decode(reader)?;
+        let field_at_x: u32 = Decode::<Binary>::decode(reader)?;
+        let field_at_y: u32 = Decode::<Binary>::decode(reader)?;
         let field_entity_id: u32 = Decode::<Binary>::decode(reader)?;
         Ok(Self {
-            at: field_at,
+            at: Point {
+                x: field_at_x,
+                y: field_at_y,
+            },
             entity_id: field_entity_id,
         })
     }

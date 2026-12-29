@@ -13,14 +13,14 @@ use tokio::task::JoinSet;
 use typecast_binary::LengthEnvelope;
 use typecast_stream::{OutboundRecord, RecordStream};
 
-use super::preparation::Parts;
+use super::preparation::StreamIo;
 
 pub enum StreamFamily {}
 
 pub struct StreamDriver<R: DriverCapabilities<TransportKind = StreamFamily>> {
     pub(super) roles: PhantomData<R>,
     pub(super) name: &'static str,
-    pub(super) parts: Cell<Option<Parts>>,
+    pub(super) parts: Cell<Option<StreamIo>>,
     pub(super) tasks: Cell<Option<JoinSet<()>>>,
     pub(super) batches: OnceCell<mpsc::Sender<(u64, OutboundRecord)>>,
     pub(super) queued_bytes: Rc<Cell<usize>>,

@@ -15,17 +15,17 @@ describe('LengthEnvelope', () => {
     expect((envelope as Envelope).resumeRecord).toBeUndefined();
   });
 
-  it('should create canonical varuint headers at each 7 bit boundary', () => {
+  it('should create canonical prefix varuint headers at each 7 bit boundary', () => {
     expect(envelope.createHeader(0)).toEqual(Uint8Array.of(0x00));
     expect(envelope.createHeader(1)).toEqual(Uint8Array.of(0x01));
     expect(envelope.createHeader(127)).toEqual(Uint8Array.of(0x7f));
-    expect(envelope.createHeader(128)).toEqual(Uint8Array.of(0x80, 0x01));
-    expect(envelope.createHeader(129)).toEqual(Uint8Array.of(0x81, 0x01));
-    expect(envelope.createHeader(16_383)).toEqual(Uint8Array.of(0xff, 0x7f));
-    expect(envelope.createHeader(16_384)).toEqual(Uint8Array.of(0x80, 0x80, 0x01));
-    expect(envelope.createHeader(2 ** 21 - 1)).toEqual(Uint8Array.of(0xff, 0xff, 0x7f));
-    expect(envelope.createHeader(2 ** 21)).toEqual(Uint8Array.of(0x80, 0x80, 0x80, 0x01));
-    expect(envelope.createHeader(envelope.maxRecordBytes)).toEqual(Uint8Array.of(0xff, 0xff, 0xff, 0x7f));
+    expect(envelope.createHeader(128)).toEqual(Uint8Array.of(0x80, 0x02));
+    expect(envelope.createHeader(129)).toEqual(Uint8Array.of(0x81, 0x02));
+    expect(envelope.createHeader(16_383)).toEqual(Uint8Array.of(0xbf, 0xff));
+    expect(envelope.createHeader(16_384)).toEqual(Uint8Array.of(0xc0, 0x00, 0x02));
+    expect(envelope.createHeader(2 ** 21 - 1)).toEqual(Uint8Array.of(0xdf, 0xff, 0xff));
+    expect(envelope.createHeader(2 ** 21)).toEqual(Uint8Array.of(0xe0, 0x00, 0x00, 0x02));
+    expect(envelope.createHeader(envelope.maxRecordBytes)).toEqual(Uint8Array.of(0xef, 0xff, 0xff, 0xff));
   });
 
   it('should reject invalid lengths in create header with range error messages', () => {
@@ -92,15 +92,13 @@ describe('LengthEnvelope', () => {
     );
   });
 
-  it('should throw header size stream error only after four continuation bytes not at smaller end window', () => {
-    const fourContinuations = Uint8Array.of(0x80, 0x80, 0x80, 0x80);
+  it('should throw header size stream error for headers wider than four bytes', () => {
+    const fiveByteHeader = Uint8Array.of(0xf0, 0x00, 0x00, 0x00, 0x02);
 
-    expect(envelope.findRecord(fourContinuations, 0, 3, 100)).toBeUndefined();
-    expect(envelope.readRecordHeader(fourContinuations, 0, 2, 100)).toBeUndefined();
-    expect(() => envelope.findRecord(fourContinuations, 0, 4, 100)).toThrowError(StreamError);
-    expect(() => envelope.readRecordHeader(fourContinuations, 0, 4, 100)).toThrowError(
-      'a record header exceeds 4 bytes'
-    );
+    expect(() => envelope.findRecord(fiveByteHeader, 0, 1, 100)).toThrowError(StreamError);
+    expect(() => envelope.readRecordHeader(fiveByteHeader, 0, 1, 100)).toThrowError('a record header exceeds 4 bytes');
+    // Non-canonical 2-byte encoding of 0
+    expect(() => envelope.findRecord(Uint8Array.of(0x80, 0x00), 0, 2, 100)).toThrowError(StreamError);
   });
 
   it('should accept a four byte header when the fourth byte terminates varuint', () => {

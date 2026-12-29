@@ -86,7 +86,7 @@ fn should_emit_only_the_selected_codec_implementations_and_runtime_paths() {
 fn should_report_encoding_revision_errors_only_when_binary_is_selected() {
     let schema = SchemaFixture::parse("struct Point { x: u32 }");
 
-    for revision in [1, 7, u32::MAX] {
+    for revision in [0, 7, u32::MAX] {
         let error = RustSchemaModule::new(
             &schema,
             &ADDITIONS,
@@ -106,7 +106,7 @@ fn should_report_encoding_revision_errors_only_when_binary_is_selected() {
         assert_eq!(
             error.to_string(),
             format!(
-                "binary encoding revision {revision} is not supported; only revision 0 is available"
+                "binary encoding revision {revision} is not supported; only revision 1 is available"
             )
         );
     }

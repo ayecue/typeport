@@ -29,8 +29,8 @@ const _: () = typedef_core::GENERATED_CODE_0_1;
 const _: () = typecast_core::GENERATED_CODE_1_0;
 const _: () = typecast_binary::GENERATED_CODE_1_0;
 const _: () = assert!(
-    CORE.major == 1,
-    "`Inquiry` builds on the core 1.0, which this duplex-core doesn't support"
+    CORE.major == 2,
+    "`Inquiry` builds on the core 2.0, which this duplex-core doesn't support"
 );
 
 #[derive(Debug, Clone, Copy)]
@@ -46,7 +46,7 @@ impl Protocol for Inquiry {
     const VERSION: Version = Version { major: 2, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 2_994_699_715,
+            fingerprint: 1_284_345_819,
             status: VersionStatus::Current,
         },
     ];

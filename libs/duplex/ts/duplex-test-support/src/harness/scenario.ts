@@ -272,12 +272,50 @@ function createFrame(value: Json, minor: number, subject: Subject): TestFrame {
         id: fields.id,
         body: writeToHex(minor, (writer) => provider.Count.writeResponseItem(writer, fields.Count))
       };
+    case 'ResponseItems': {
+      const items = fields.Count as number[];
+
+      return {
+        kind: FrameKind.ResponseItems,
+        id: fields.id,
+        count: items.length,
+        body: writeToHex(minor, (writer) => {
+          for (const item of items) {
+            const start = writer.size;
+
+            writer.writeByte(0);
+            provider.Count.writeResponseItem(writer, item);
+            writer.finishLength(start);
+          }
+        })
+      };
+    }
+
     case 'MessageItem':
       return {
         kind: FrameKind.MessageItem,
         id: fields.id,
         body: fields.body ?? writeToHex(minor, (writer) => client.Sum.writeMessageItem(writer, BigInt(fields.Sum)))
       };
+    case 'MessageItems': {
+      const items = fields.Sum as number[];
+
+      return {
+        kind: FrameKind.MessageItems,
+        id: fields.id,
+        count: items.length,
+        body: writeToHex(minor, (writer) => {
+          for (const item of items) {
+            const start = writer.size;
+
+            writer.writeByte(0);
+            client.Sum.writeMessageItem(writer, BigInt(item));
+            writer.finishLength(start);
+          }
+        })
+      };
+    }
+
     case 'MessageEnd':
       return { kind: FrameKind.MessageEnd, id: fields.id, body: '' };
     case 'ResponseCredit':

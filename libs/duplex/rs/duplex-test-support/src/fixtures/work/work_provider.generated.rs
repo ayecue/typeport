@@ -128,14 +128,14 @@ impl Encode<Binary> for WorkFailure {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_u32(u32::from(*self));
+        writer.write_byte(u32::to_le_bytes(u32::from(*self))[0]);
         Ok(())
     }
 }
 
 impl Decode<Binary> for WorkFailure {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
+        let value = u32::from(reader.read_byte()?);
         Self::try_from(value)
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
                 value,
@@ -355,8 +355,8 @@ impl Decode<Binary> for CountReport {
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let field_last_item: u32 = Decode::<Binary>::decode(reader)?;
         let field_has_cancellation: bool = flags[0] & 1 != 0;
+        let field_last_item: u32 = Decode::<Binary>::decode(reader)?;
         Ok(Self {
             last_item: field_last_item,
             has_cancellation: field_has_cancellation,
@@ -483,8 +483,8 @@ impl<'de> BorrowDecode<'de, Binary> for RelayReport {
 }
 
 const _: () = assert!(
-    CORE.major == 1,
-    "`Work` builds on the core 1.0, which this duplex-core doesn't support"
+    CORE.major == 2,
+    "`Work` builds on the core 2.0, which this duplex-core doesn't support"
 );
 
 /// Test protocol for `duplex-driver-process`.
@@ -501,7 +501,7 @@ impl Protocol for Work {
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 1_995_176_011,
+            fingerprint: 3_118_080_915,
             status: VersionStatus::Current,
         },
     ];
@@ -620,7 +620,8 @@ impl Encode<Binary> for Exit {
 
 impl Decode<Binary> for Exit {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let field_exit_code: u8 = Decode::<Binary>::decode(reader)?;
+        let fixed = reader.take(1)?;
+        let field_exit_code: u8 = fixed[0];
         Ok(Self { exit_code: field_exit_code })
     }
 }
@@ -1222,8 +1223,8 @@ impl Decode<Binary> for Block {
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let field_milliseconds: u32 = Decode::<Binary>::decode(reader)?;
         let field_on_handler_thread: bool = flags[0] & 1 != 0;
+        let field_milliseconds: u32 = Decode::<Binary>::decode(reader)?;
         Ok(Self {
             milliseconds: field_milliseconds,
             on_handler_thread: field_on_handler_thread,

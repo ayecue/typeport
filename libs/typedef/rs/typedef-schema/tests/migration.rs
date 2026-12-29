@@ -343,3 +343,131 @@ fn should_compare_handshake_types_exactly() {
         &TypeShape::Enumeration("Channel")
     ));
 }
+
+#[test]
+fn should_convert_widened_and_narrowed_numeric_types_automatically() {
+    let older =
+        Schema::parse("struct Metrics { small: u8, signed: i16, shrink: u32, cross: u8 }").unwrap();
+    let newer =
+        Schema::parse("struct Metrics { small: u32, signed: i64, shrink: u16, cross: i16 }")
+            .unwrap();
+    let rules = VersionMigration::default();
+    let migration = TypeMigration::new(&older, &newer, &rules).unwrap();
+
+    for direction in [Direction::Up, Direction::Down] {
+        let conversions = migration.resolve_all_conversions(direction);
+
+        assert_eq!(conversions.len(), 1);
+        assert!(conversions[0].is_automatic(), "{direction:?}");
+    }
+
+    let float_older = Schema::parse("struct Ratio { value: f32 }").unwrap();
+    let float_newer = Schema::parse("struct Ratio { value: f64 }").unwrap();
+    let float_migration = TypeMigration::new(&float_older, &float_newer, &rules).unwrap();
+
+    assert!(float_migration.resolve_all_conversions(Direction::Up)[0].is_automatic());
+    assert!(!float_migration.resolve_all_conversions(Direction::Down)[0].is_automatic());
+}
+
+#[test]
+fn should_convert_optional_and_nullable_field_transitions_automatically() {
+    let older = Schema::parse("struct Record { a: u16, b?: string, c: u8?, d?: bool? }").unwrap();
+    let newer = Schema::parse("struct Record { a?: u16, b: string?, c?: u8, d: bool }").unwrap();
+    let rules = VersionMigration::default();
+    let migration = TypeMigration::new(&older, &newer, &rules).unwrap();
+
+    for direction in [Direction::Up, Direction::Down] {
+        let conversions = migration.resolve_all_conversions(direction);
+
+        assert_eq!(conversions.len(), 1);
+        assert!(conversions[0].is_automatic(), "{direction:?}");
+    }
+}
+
+#[test]
+fn should_convert_union_variant_payload_evolution_automatically() {
+    let older =
+        Schema::parse("union Event { Ping, Text(string), Error { code: u16, detail?: string } }")
+            .unwrap();
+    let newer = Schema::parse(
+        "union Event { Ping { note?: string }, Text { value: string, tag?: u8 }, Error(u16) }",
+    )
+    .unwrap();
+    let rules = VersionMigration::default();
+    let migration = TypeMigration::new(&older, &newer, &rules).unwrap();
+
+    for direction in [Direction::Up, Direction::Down] {
+        let conversions = migration.resolve_all_conversions(direction);
+
+        assert_eq!(conversions.len(), 1);
+        assert!(conversions[0].is_automatic(), "{direction:?}");
+    }
+}
+
+#[test]
+fn should_align_fields_moved_into_or_out_of_local_flattened_structs() {
+    let older = Schema::parse("struct Outer { a: u8, b: string }").unwrap();
+    let newer =
+        Schema::parse("struct Inner { a: u8 }\nstruct Outer { flatten inner: Inner, b: string }")
+            .unwrap();
+    let rules = VersionMigration::default();
+    let migration = TypeMigration::new(&older, &newer, &rules).unwrap();
+
+    for direction in [Direction::Up, Direction::Down] {
+        let conversions = migration.resolve_all_conversions(direction);
+        let outer = conversions
+            .iter()
+            .find(|c| c.newer().name == "Outer")
+            .expect("Outer conversion");
+
+        assert!(outer.is_automatic(), "{direction:?}");
+    }
+}
+
+#[test]
+fn should_keep_struct_automatic_with_field_level_manual_rule() {
+    let older = Schema::parse("struct Item { id: u16 }").unwrap();
+    let newer = Schema::parse("struct Item { id: u16, computed: string }").unwrap();
+    let mut responses = MigrationResponseTable::default();
+
+    responses.insert(ResponseSection::Up, "Item.computed", "manual field");
+    responses.insert(ResponseSection::Down, "conversion", "allow");
+
+    let rules = MigrationSurvey::new(&older, &newer, &responses)
+        .resolve()
+        .expect("field-level manual response resolves");
+
+    assert_eq!(
+        rules.up.rules,
+        [Rule::Manual {
+            path: "Item.computed".to_owned()
+        }]
+    );
+
+    let migration = TypeMigration::new(&older, &newer, &rules).unwrap();
+    let up = migration.resolve_all_conversions(Direction::Up);
+
+    assert_eq!(up.len(), 1);
+    assert!(up[0].is_automatic());
+    assert!(rules.up.is_field_manual("Item.computed"));
+}
+
+#[test]
+fn should_skip_survey_questions_when_both_directions_are_manual() {
+    let older = Schema::parse("struct OldName { a: u8, b: string }").unwrap();
+    let newer = Schema::parse("struct NewName { x: u32, y: bool }").unwrap();
+    let mut responses = MigrationResponseTable::default();
+
+    responses.insert(ResponseSection::Up, "conversion", "manual");
+    responses.insert(ResponseSection::Down, "conversion", "manual");
+
+    let rules = MigrationSurvey::new(&older, &newer, &responses)
+        .resolve()
+        .expect("manual mode skips all rename and field questions");
+
+    assert_eq!(rules.up.mode, ConversionMode::Manual);
+    assert_eq!(rules.down.mode, ConversionMode::Manual);
+    assert_eq!(rules.renames, Vec::new());
+    assert_eq!(rules.up.rules, Vec::new());
+    assert_eq!(rules.down.rules, Vec::new());
+}

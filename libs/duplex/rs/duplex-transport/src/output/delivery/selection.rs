@@ -6,7 +6,7 @@ use super::DeliverySchedule;
 use super::checkout::Checkout;
 use crate::driver::Driver;
 use crate::frame::Route;
-use crate::output::batch::MAX_BUFFERED_BYTES;
+use crate::output::ordered::MAX_BUFFERED_BYTES;
 
 pub(in crate::output) struct DeliverySelection {
     pub(in crate::output) route: Route,

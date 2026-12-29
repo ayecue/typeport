@@ -38,7 +38,7 @@
           {
             "Open": {
               "id": 2,
-              "core": "2.0"
+              "core": "3.0"
             }
           }
         ]
@@ -47,12 +47,12 @@
     {
       "receive": {
         "connection": 0,
-        "core": 2,
+        "core": 3,
         "frames": [
           {
             "Open": {
               "id": 3,
-              "core": "2.0"
+              "core": "3.0"
             }
           }
         ]

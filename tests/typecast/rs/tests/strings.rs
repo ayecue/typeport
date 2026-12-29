@@ -72,6 +72,7 @@ fn should_validate_utf16_fields_by_utf8_length_and_pattern() {
 
         if let Some(folder) = env::var_os("TYPEPORT_EXCHANGE") {
             let root = Path::new(&folder);
+
             fs::write(root.join(format!("{}.bin", case.name)), &bytes).unwrap();
 
             if env::var_os("TYPEPORT_EXCHANGE_VERIFY").is_some() {
@@ -80,6 +81,7 @@ fn should_validate_utf16_fields_by_utf8_length_and_pattern() {
                     format!("typescript/{}.bin", case.name),
                 ] {
                     let peer_bytes = fs::read(root.join(relative)).unwrap();
+
                     assert_eq!(peer_bytes, bytes);
                     assert_eq!(
                         Binary::from_bytes::<strings::TextSample>(&peer_bytes).unwrap(),

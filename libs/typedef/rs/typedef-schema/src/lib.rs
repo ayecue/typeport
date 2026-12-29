@@ -5,18 +5,20 @@ mod versions;
 
 pub use check::{NameCase, NameTable, ReservedName, SchemaCheck};
 pub use commit::{
-    CommitAction, DefinitionHistory, Entry, EntryKind, HISTORY_FOLDER, HistoryDefinition,
-    HistoryError, HistoryFileError, HistoryFolder, HistoryForm, ItemMetadata, LiteralData,
-    MODEL_NAME, MajorChangelog, MajorData, MajorFooter, OrdinaryTag, OrdinaryTagDeclaration,
-    SchemaEntryExtension, SchemaEntryReader, SchemaEntryWriter, TypeCode, VersionClassification,
-    VersionDraft, VersionLock, VersionRecord, VersionReplay,
+    CURRENT_ENCODING_REVISION, CommitAction, DefinitionHistory, Entry, EntryKind, HISTORY_FOLDER,
+    HistoryDefinition, HistoryError, HistoryFileError, HistoryFolder, HistoryForm, ItemMetadata,
+    LiteralData, MODEL_NAME, MajorChangelog, MajorData, MajorFooter, OrdinaryTag,
+    OrdinaryTagDeclaration, SchemaEntryExtension, SchemaEntryReader, SchemaEntryWriter, TypeCode,
+    VersionClassification, VersionDraft, VersionLock, VersionRecord, VersionReplay,
 };
 pub use error::DefinitionError;
 pub use library::SchemaLibrary;
 pub use migration::{
-    ConversionKind, ConversionMode, Direction, FieldAlignment, FillResolution, FillSource,
-    MigrationQuestion, MigrationResponseTable, MigrationSurvey, Rename, ResponseSection, Rewrite,
-    Rule, RuleSet, SurveyError, TypeConversion, TypeMigration, VersionMigration,
+    ConversionKind, ConversionMode, Direction, EffectiveField, EffectiveFieldAlignment,
+    FieldAlignment, FillResolution, FillSource, MigrationQuestion, MigrationResponseTable,
+    MigrationSurvey, NumericConversion, PayloadConversion, PresenceConversion, PresenceKind,
+    Rename, ResponseSection, Rewrite, Rule, RuleSet, SurveyError, TypeConversion, TypeMigration,
+    VersionMigration,
 };
 pub use model::{
     Constant, DocumentationRef, ExtensionPlace, Field, FieldId, Import, ImportRequirement,

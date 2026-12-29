@@ -95,7 +95,7 @@ impl Session {
         !self.ended.get() && !self.is_connected()
     }
 
-    pub(crate) async fn wait_for_disconnect(&self) {
+    pub(crate) async fn await_disconnect(&self) {
         while self.is_connected() {
             self.batch_signal.notified().await;
         }

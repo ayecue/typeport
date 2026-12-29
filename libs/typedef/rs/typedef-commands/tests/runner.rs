@@ -412,7 +412,7 @@ fn should_print_records_from_history_data_files_and_fail_on_bad_or_missing_files
     let one_bytes = std::fs::read(&one_data).expect("read 1.data");
     let one_major = MajorData::parse(&one_data, &one_bytes).expect("parse 1.data");
     let hash = one_major.files[0].lock.expect("1.0 is locked").hash;
-    let locked_header = format!("# 1.0 model, locked {hash:08x}, encoding 0");
+    let locked_header = format!("# 1.0 model, locked {hash:08x}, encoding 1");
     let one_lines: Vec<&str> = stdout_one.lines().collect();
 
     let pos_10 = one_lines
@@ -421,7 +421,7 @@ fn should_print_records_from_history_data_files_and_fail_on_bad_or_missing_files
         .expect("locked 1.0 header printed");
     let pos_11 = one_lines
         .iter()
-        .position(|line| *line == "# 1.1 patch, open, encoding 0")
+        .position(|line| *line == "# 1.1 patch, open, encoding 1")
         .expect("open 1.1 patch header printed");
 
     assert!(pos_10 < pos_11, "{stdout_one}");
@@ -465,7 +465,7 @@ fn should_print_records_from_history_data_files_and_fail_on_bad_or_missing_files
     let two_lines: Vec<&str> = stdout_two.lines().collect();
 
     assert!(
-        two_lines.contains(&"# 2.0 model, open, encoding 0"),
+        two_lines.contains(&"# 2.0 model, open, encoding 1"),
         "{stdout_two}"
     );
     assert!(two_lines.contains(&"[0,\"Item\",null]"), "{stdout_two}");

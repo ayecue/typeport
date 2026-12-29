@@ -135,7 +135,7 @@ describe('AckVerifier', () => {
       kind: FrameKind.Ack,
       id: 1,
       connection: 1,
-      core: { major: 1, minor: 0 },
+      core: CORE,
       protocol: { major: 1, minor: 2 },
       fingerprint: 300,
       deprecation: null,
@@ -163,9 +163,11 @@ describe('AckVerifier', () => {
   });
 
   it('should reject newer core or protocol versions and other majors', () => {
-    expect(AckVerifier.isCompatible(createAck({ core: { major: 1, minor: 1 } }), flavour)).toBe(false);
+    expect(AckVerifier.isCompatible(createAck({ core: { major: CORE.major, minor: CORE.minor + 1 } }), flavour)).toBe(
+      false
+    );
     expect(AckVerifier.isCompatible(createAck({ core: { major: 0, minor: 0 } }), flavour)).toBe(false);
-    expect(AckVerifier.isCompatible(createAck({ core: { major: 2, minor: 0 } }), flavour)).toBe(false);
+    expect(AckVerifier.isCompatible(createAck({ core: { major: CORE.major + 1, minor: 0 } }), flavour)).toBe(false);
     expect(AckVerifier.isCompatible(createAck({ protocol: { major: 1, minor: 3 }, fingerprint: 300 }), flavour)).toBe(
       false
     );

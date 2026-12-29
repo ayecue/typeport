@@ -97,7 +97,7 @@ impl PeerCloseFixture {
     fn create_open(fingerprint: u32) -> Frame {
         Frame::Open {
             id: 7,
-            core: Version { major: 1, minor: 0 },
+            core: Version { major: 2, minor: 0 },
             protocol: Version { major: 1, minor: 1 },
             fingerprint,
             payload: Vec::new(),
@@ -128,7 +128,7 @@ impl PeerCloseFixture {
 
     pub fn encode_record(channel: u32, connection: u32, frames: Vec<Frame>) -> Vec<u8> {
         let slice = Slice {
-            core: 1,
+            core: 2,
             channel,
             sender: Role::Client as u8,
             connection,
@@ -186,7 +186,7 @@ impl PeerCloseFixture {
             .unwrap();
     }
 
-    pub async fn wait_for_disconnect(&self) {
+    pub async fn await_disconnect(&self) {
         tokio::time::timeout(DEADLINE, self.transport.driver().await_disconnect())
             .await
             .expect("the disconnect is signalled");

@@ -218,7 +218,7 @@ internal sealed class Operation<T>
         {
             if (hub.IsDedicated())
             {
-                var source = AcquirePooled(hub, out var token);
+                var source = AcquirePooledSource(hub, out var token);
                 Volatile.Write(ref slot, source);
                 return new ValueTask<T>(source, token);
             }
@@ -249,7 +249,7 @@ internal sealed class Operation<T>
         {
             if (hub.IsDedicated())
             {
-                var source = AcquirePooled(hub, out var token);
+                var source = AcquirePooledSource(hub, out var token);
                 Volatile.Write(ref slot, source);
                 return new ValueTask(source, token);
             }
@@ -281,7 +281,7 @@ internal sealed class Operation<T>
                 return new ValueTask<T>(Task.FromException<T>(CreateOverlap()));
             if (hub.IsDedicated())
             {
-                var pooled = AcquirePooled(null, out var token);
+                var pooled = AcquirePooledSource(null, out var token);
                 source = pooled;
                 task = new ValueTask<T>(pooled, token);
             }
@@ -300,7 +300,7 @@ internal sealed class Operation<T>
                 return new ValueTask<T>(Task.FromException<T>(CreateOverlap()));
             }
         }
-        SubmitPosted(hub, source);
+        PostToHub(hub, source);
         return task;
     }
 
@@ -315,7 +315,7 @@ internal sealed class Operation<T>
         object source;
         if (hub.IsDedicated())
         {
-            var pooled = AcquirePooled(null, out var token);
+            var pooled = AcquirePooledSource(null, out var token);
             source = pooled;
             task = new ValueTask(pooled, token);
         }
@@ -337,7 +337,7 @@ internal sealed class Operation<T>
         return source;
     }
 
-    internal void SubmitPosted(Hub hub, object source)
+    internal void PostToHub(Hub hub, object source)
     {
         if (hub.TryPost(runPosted, isAwaited: true))
             return;
@@ -357,7 +357,7 @@ internal sealed class Operation<T>
         }
     }
 
-    private PooledSource AcquirePooled(Hub? resumeHub, out short token)
+    private PooledSource AcquirePooledSource(Hub? resumeHub, out short token)
     {
         var source = cached;
         if (source == null || !source.TryAcquire(resumeHub))

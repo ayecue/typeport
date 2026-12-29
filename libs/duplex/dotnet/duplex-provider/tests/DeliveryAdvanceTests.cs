@@ -84,7 +84,7 @@ public class DeliveryAdvanceTests
     }
 
     [Fact]
-    public void should_wait_for_the_ordered_bytes_across_counter_rollover()
+    public void should_await_the_ordered_bytes_across_counter_rollover()
     {
         var registry = new DeliveryRegistry();
         var route = new SliceRoute(Role.Provider, 1, 1);

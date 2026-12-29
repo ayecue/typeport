@@ -80,7 +80,7 @@ fn should_serialize_synchronous_security_handshake_records() {
 }
 
 #[test]
-fn should_wait_for_each_pending_security_handshake_record() {
+fn should_await_each_pending_security_handshake_record() {
     let client = Initiator::connect(true);
 
     assert_eq!(client.driver().sequence.get(), 1);

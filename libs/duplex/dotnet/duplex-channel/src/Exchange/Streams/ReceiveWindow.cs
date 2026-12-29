@@ -43,17 +43,36 @@ internal sealed class ReceiveWindow
     }
 
     // A request and its early items can arrive together before handler dispatch.
-    public bool TryReceive(uint bytes)
+    public bool TryReceive(uint bytes) => TryReceiveItems(1, bytes);
+
+    public bool TryReceiveItems(uint count, uint maxItemBytes)
     {
         var allowance = entry is Inbound { IsResponding: false } ? target : outstanding;
-        if (closed || bufferedItems >= allowance)
+        if (closed || count == 0 || count > allowance || bufferedItems > allowance - count)
             return false;
-        bufferedItems++;
-        if (measure && bytes > largest)
-            largest = bytes;
+        bufferedItems += count;
+        if (measure && maxItemBytes > largest)
+            largest = maxItemBytes;
         if (response && bufferedItems >= outstanding)
             entry.SuspendTimeout();
         return true;
+    }
+
+    public static uint MeasureMaxPackedItem(
+        Typeport.Typecast.Binary.Read.BinaryReader body,
+        uint count
+    )
+    {
+        var reader = body.GetRemainder();
+        uint largest = 0;
+        for (uint i = 0; i < count; i++)
+        {
+            var len = (uint)reader.ReadLength();
+            if (len > largest)
+                largest = len;
+            reader.Offset += (int)len;
+        }
+        return largest;
     }
 
     public void Consume()

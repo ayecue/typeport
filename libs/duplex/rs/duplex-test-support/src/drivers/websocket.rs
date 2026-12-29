@@ -64,6 +64,7 @@ impl WebSocketTestProvider {
                 tokio::task::spawn_local(async move {
                     let _transport = transport;
                     let bundle = bundle;
+
                     bundle.calculator.close_event().await;
                 });
             }

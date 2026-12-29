@@ -68,6 +68,30 @@ impl Entry {
         (true, input.push(event))
     }
 
+    pub(in crate::exchange::store) fn push_inbound_stream_items(
+        &mut self,
+        events: &mut dyn Iterator<Item = Event>,
+        count_items: bool,
+    ) -> (bool, Option<Waker>) {
+        if !self.has_input() {
+            return (false, None);
+        }
+
+        let mut waker = None;
+
+        for event in events {
+            if count_items && matches!(event, Event::Item(_)) {
+                self.count_item(MESSAGE_STREAM);
+            }
+
+            if let Some(next_waker) = self.input_mut().and_then(|input| input.push(event)) {
+                waker = Some(next_waker);
+            }
+        }
+
+        (true, waker)
+    }
+
     pub(in crate::exchange::store) fn clear_input(&mut self) {
         if let Some(streams) = self.streams.as_mut() {
             streams.input = None;

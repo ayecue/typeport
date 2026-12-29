@@ -160,7 +160,7 @@ public sealed class PrepareBoundaryTests
         Assert.Same(instances[0], ((IObservedTransport)owner.Transport).Events);
         Assert.Same(instances[1], ((IObservedTransport)peer.Transport).Events);
         Assert.Equal(2, security.Cores.Count);
-        Assert.All(security.Cores, core => Assert.Equal(1, core));
+        Assert.All(security.Cores, core => Assert.Equal(2, core));
 
         using var plainHubTransport = ClientWorkerDriver.PrepareHost(new Hub(), out _);
         Assert.Null(((IObservedTransport)plainHubTransport.Transport).Events);

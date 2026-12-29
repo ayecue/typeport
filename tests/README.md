@@ -30,9 +30,9 @@ On a single multiplexed transport per run (covering **Stdio / Process**, **TCP**
 - **Login denials**: typed `Denial::WrongToken` and `Denial::UnknownUser` refusals over TCP.
 - **Untrusted pinned Noise key**: rejected on TCP+Noise, HTTP `long-poll`+Noise, and WebSocket+Noise.
 
-### Protocol evolution & 3-hop relay suites (16 tests)
+### Protocol evolution & 3-hop relay suites (20 tests)
 
-- **v1 → v2 migration & version refusal (8 tests)**: v1 clients (`Rust`, `.NET`, `TS`) against migrating v2 providers (`Rust`, `TS`) and strict unmigrated v2 providers (`ErrorCode::VersionMismatch` + `VersionRefusal`).
+- **v1 → v2 migration & version refusal (12 tests)**: each of the [six cross-runtime pairs](duplex/actors.mjs) runs a v1 client against a migrating v2 provider and a strict v2 provider. The strict provider refuses the connection with `VersionMismatch` and `VersionRefusal` diagnostics.
 - **3-hop `duplex-relay` (8 tests)**: `Client A → Relay B → Provider C` across all 3 runtimes (`Rust` & `TS` relays) over TCP cleartext and hop-by-hop Noise.
 
 ### Browser (Chromium) E2E suite (3 providers × 8 transports = 24 tests)

@@ -27,8 +27,8 @@ const _: () = typedef_core::GENERATED_CODE_0_1;
 const _: () = typecast_core::GENERATED_CODE_1_0;
 const _: () = typecast_binary::GENERATED_CODE_1_0;
 const _: () = assert!(
-    CORE.major == 1,
-    "`Vault` builds on the core 1.0, which this duplex-core doesn't support"
+    CORE.major == 2,
+    "`Vault` builds on the core 2.0, which this duplex-core doesn't support"
 );
 
 #[derive(Debug, Clone, Copy)]
@@ -44,7 +44,7 @@ impl Protocol for Vault {
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 1_468_975_434,
+            fingerprint: 2_862_314_018,
             status: VersionStatus::Current,
         },
     ];

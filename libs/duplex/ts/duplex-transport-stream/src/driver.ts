@@ -14,7 +14,7 @@ import { StreamAttachment } from './attachment.js';
 import { StreamBinding, type StreamSocket } from './binding.js';
 import { Cleanup } from './lifecycle/cleanup.js';
 import { StreamSession } from './session.js';
-import type { ChildPipes } from './stdio/pipes.js';
+import type { ChildStdio } from './stdio/pipes.js';
 
 enum StreamKind {
   Stream,
@@ -63,7 +63,7 @@ export class StreamDriver extends Driver {
   }
 
   /** Ownership extends only to the pipes. The caller supervises the child. */
-  static createFromChild(child: ChildPipes, attachments: readonly StreamAttachment[], owned = false): StreamDriver {
+  static createFromChild(child: ChildStdio, attachments: readonly StreamAttachment[], owned = false): StreamDriver {
     return new StreamDriver(StreamKind.Stdio, attachments, { input: child.stdout, output: child.stdin, owned });
   }
 

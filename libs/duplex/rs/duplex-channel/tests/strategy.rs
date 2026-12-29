@@ -19,7 +19,7 @@ use crate::support::delivery::DeliveryFixture;
 use crate::support::strategy::{FirstValue, ForeignReplacement, ReentrantStrategy};
 
 #[test]
-fn should_wait_for_a_change_after_empty_selection() {
+fn should_await_a_change_after_empty_selection() {
     let (_observer, tracker, queue) = Memory::create_connected_pair::<Observer, Tracker>();
     let transport = queue.transport(Role::Provider);
 
@@ -950,4 +950,200 @@ fn should_discard_selection_when_select_closes_route_or_disconnects() {
             _ => unreachable!(),
         }
     }
+}
+
+#[derive(Debug)]
+struct FifoOrderedFactory {
+    fragment_bytes: usize,
+}
+
+struct FifoOrderedStrategy {
+    fragment_bytes: usize,
+    ready: Vec<usize>,
+    cursor: usize,
+}
+
+impl duplex_transport::OrderedStrategyFactory for FifoOrderedFactory {
+    fn create(&self) -> Box<dyn duplex_transport::OrderedStrategy> {
+        Box::new(FifoOrderedStrategy {
+            fragment_bytes: self.fragment_bytes,
+            ready: Vec::new(),
+            cursor: 0,
+        })
+    }
+}
+
+impl duplex_transport::OrderedStrategy for FifoOrderedStrategy {
+    fn target_bytes(&self) -> usize {
+        self.fragment_bytes
+    }
+
+    fn flush_threshold(&self, _pending_bytes: usize) -> usize {
+        self.fragment_bytes
+    }
+
+    fn begin(&mut self, ready: &[usize], _queues: &dyn duplex_transport::OrderedQueues) {
+        self.ready.clear();
+        self.ready.extend_from_slice(ready);
+        self.cursor = 0;
+    }
+
+    fn plan(
+        &mut self,
+        queues: &dyn duplex_transport::OrderedQueues,
+        grants: &mut Vec<duplex_transport::OutboxGrant>,
+    ) -> bool {
+        grants.clear();
+        while let Some(&outbox) = self.ready.get(self.cursor) {
+            if let Some(bundle) = queues.front_bundle(outbox) {
+                grants.push(duplex_transport::OutboxGrant::single_frame(
+                    outbox,
+                    bundle,
+                    self.fragment_bytes,
+                ));
+
+                return true;
+            }
+
+            self.cursor += 1;
+        }
+
+        false
+    }
+
+    fn exclude(&mut self, outbox: usize) {
+        self.ready.retain(|&index| index != outbox);
+    }
+
+    fn commit(&mut self, _queues: &dyn duplex_transport::OrderedQueues) {}
+
+    fn reset(&mut self) {
+        self.ready.clear();
+        self.cursor = 0;
+    }
+}
+
+#[test]
+fn should_run_requests_streams_fragmentation_and_snapshots_with_a_custom_ordered_strategy() {
+    use duplex_test_support::fixtures::calculator_client;
+    use duplex_test_support::fixtures::calculator_provider::{Add, Count, Phase};
+    use duplex_test_support::future::Executor;
+    use duplex_transport::TransportOptions;
+
+    let client_options = TransportOptions::new().with_ordered_strategy(FifoOrderedFactory {
+        fragment_bytes: 512,
+    });
+    let provider_options = TransportOptions::new().with_ordered_strategy(FifoOrderedFactory {
+        fragment_bytes: 512,
+    });
+    let (client_transport, provider_transport, queue) =
+        Memory::create_transports_with_options(client_options, provider_options);
+
+    let calculator = duplex_provider::Provider::<Calculator, Memory>::new(
+        &provider_transport,
+        ChannelOptions::default(),
+    )
+    .listen()
+    .unwrap();
+    let user =
+        duplex_client::Client::<User, Memory>::new(&client_transport, ChannelOptions::default())
+            .open(&())
+            .unwrap();
+    let tracker = duplex_provider::Provider::<Tracker, Memory>::new(
+        &provider_transport,
+        ChannelOptions::default(),
+    )
+    .listen()
+    .unwrap();
+    let observer = duplex_client::Client::<Observer, Memory>::new(
+        &client_transport,
+        ChannelOptions::default(),
+    )
+    .open(&())
+    .unwrap();
+
+    let tasks = duplex_test_support::TaskQueue::default();
+    let stream_tasks = tasks.clone();
+
+    calculator.handle::<Add>(|request, responder, _| responder.respond(request.a + request.b));
+    calculator.handle::<Count>(move |request, responder, _| {
+        let mut writer = responder.start(Phase::Active);
+        let items: Vec<u32> = (1..=request.to).collect();
+        let total = u64::from(request.to);
+
+        stream_tasks.spawn(async move {
+            let _ = writer.send_all(items).await;
+
+            writer.end(total);
+        });
+    });
+
+    let (logs, record_log) = Recorder::create();
+
+    calculator.subscribe::<Log>(move |msg, _| record_log(msg.text.len()));
+
+    let (positions, record_pos) = Recorder::create();
+
+    observer.subscribe::<client::Location>(move |msg, _| record_pos(msg.entity_id));
+
+    queue.deliver();
+
+    provider_transport
+        .register_strategy(SnapshotStrategy::new(DeliveryFixture::LIMITS))
+        .unwrap();
+
+    let tracker_sender = tracker.sender().unwrap();
+
+    tracker_sender
+        .bind_delivery::<Location, SnapshotStrategy>(DeliveryFixture::MANUAL)
+        .unwrap();
+
+    // 1. Unary request
+    let sum = user.send(&calculator_client::Add { a: 20, b: 22 }).unwrap();
+
+    // 2. Fragmented notification (> 512B fragment size)
+    user.send(&calculator_client::Log {
+        text: "x".repeat(2_000).into(),
+    })
+    .unwrap();
+
+    // 3. Stream response (packed items)
+    let mut stream = user.send(&calculator_client::Count { to: 5 }).unwrap();
+
+    // 4. Snapshot notification
+    tracker_sender
+        .submit(&Location {
+            at: Point { x: 1, y: 2 },
+            entity_id: 42,
+        })
+        .unwrap();
+    tracker_sender.flush_delivery().unwrap();
+
+    tasks.run(&queue);
+    queue.deliver();
+    tasks.run(&queue);
+
+    assert_eq!(Executor::poll_ready_output(sum), Ok(42));
+    assert_eq!(*logs.borrow(), [2_000]);
+    assert_eq!(
+        Executor::poll_ready_output(stream.start()),
+        Ok(calculator_client::Phase::Active)
+    );
+
+    let received: Vec<_> = (0..5)
+        .map(|_| Executor::poll_ready_output(stream.next()))
+        .collect();
+
+    assert_eq!(
+        received,
+        [
+            Some(Ok(1)),
+            Some(Ok(2)),
+            Some(Ok(3)),
+            Some(Ok(4)),
+            Some(Ok(5))
+        ]
+    );
+    assert_eq!(Executor::poll_ready_output(stream.end()), Ok(5));
+    assert_eq!(*positions.borrow(), [42]);
 }

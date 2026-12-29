@@ -297,7 +297,7 @@ describe('WorkerHost', () => {
     expect(worker.terminationState).toBe(true);
     await expect(pendingReply).rejects.toEqual(ChannelError.createChannelEnd(ErrorCode.ClosedChannel));
     await vi.waitFor(() => expect(parseFrames(receivedBatches.at(-1)!).at(-1)?.kind).toBe(CLOSE));
-    expect([...(parseFrames(receivedBatches.at(-1)!).at(-1)?.payload ?? [])]).toEqual([ErrorCode.ClosedChannel]);
+    expect([...(parseFrames(receivedBatches.at(-1)!).at(-1)?.payload ?? [])]).toEqual([0]);
   });
 
   it('should hand the worker a port of its own apart from what else is posted to it', async () => {

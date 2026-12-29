@@ -9,18 +9,24 @@ fn should_grow_geometrically_until_the_newline_limit() {
     const LIMIT: usize = 1024 * 1024;
     let mut stream = RecordStream::<NewlineEnvelope>::default().with_max_record_bytes(LIMIT);
     let mut capacities = Vec::new();
+
     for read in 0..LIMIT / 1024 {
         let capacity = read * 1024 + stream.prepare_read_target().len();
+
         if capacities.last() != Some(&capacity) {
             capacities.push(capacity);
         }
+
         stream
             .process(&[b'x'; 1024], |_| panic!("incomplete"))
             .unwrap();
     }
+
     assert!(capacities.len() <= 9, "{capacities:?}");
     assert_eq!(stream.prepare_read_target().len(), 1);
+
     let mut lengths = Vec::new();
+
     stream
         .process(b"\ny\n", |record| lengths.push(record.as_slice().len()))
         .unwrap();
@@ -42,7 +48,7 @@ fn should_write_a_record_after_its_length() {
 fn should_write_a_long_record_after_its_length_as_a_varuint() {
     let bytes = enclose_all(&[&[0; 300]]);
 
-    assert_eq!(bytes[..2], [0xac, 0x02]);
+    assert_eq!(bytes[..2], [0xac, 0x04]);
     assert_eq!(bytes.len(), 302);
 }
 
@@ -98,7 +104,7 @@ fn should_wait_for_the_remainder_of_a_length_split_across_reads() {
 
 #[test]
 fn should_reject_a_length_past_the_longest_record() {
-    let records = collect_records(&mut BinaryStream::default(), &[0xff, 0xff, 0xff, 0x7f]);
+    let records = collect_records(&mut BinaryStream::default(), &[0xef, 0xff, 0xff, 0xff]);
 
     assert!(matches!(records, Err(StreamError::RecordSize { .. })));
 }
@@ -107,7 +113,7 @@ fn should_reject_a_length_past_the_longest_record() {
 fn should_limit_records_to_the_longest_length_a_header_frames() {
     let records = collect_records(
         &mut BinaryStream::default().with_max_record_bytes(usize::MAX),
-        &[0xff, 0xff, 0xff],
+        &[0xef, 0xff, 0xff],
     );
 
     assert!(matches!(records, Ok(records) if records.is_empty()));
@@ -117,7 +123,7 @@ fn should_limit_records_to_the_longest_length_a_header_frames() {
 fn should_reject_a_length_of_more_than_four_bytes() {
     let records = collect_records(
         &mut BinaryStream::default(),
-        &[0x80, 0x80, 0x80, 0x80, 0x01],
+        &[0xf0, 0x00, 0x00, 0x00, 0x02],
     );
 
     assert!(matches!(

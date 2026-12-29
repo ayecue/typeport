@@ -38,11 +38,11 @@ internal sealed class ClientServer(string mode = "notifications") : IDisposable
     );
     private static readonly UserSide.Log LargeLog = new(new string('x', 3 << 20));
 
-    private bool ServesCalculator => mode is "notifications" or "streams";
+    private bool ServesCalculator => mode is "notifications" or "streams" or "send-all";
 
     public int Start()
     {
-        if (mode is not ("notifications" or "streams" or "owned"))
+        if (mode is not ("notifications" or "streams" or "send-all" or "owned"))
             throw new ArgumentException($"Unsupported server mode: {mode}", nameof(mode));
 
         hub.Start();
@@ -312,6 +312,11 @@ internal sealed class ClientServer(string mode = "notifications") : IDisposable
                 _ = new ServiceSide.CalculatorChannel(transport, new StreamResponder(), options);
                 break;
             }
+            case "send-all":
+            {
+                _ = new ServiceSide.CalculatorChannel(transport, new SendAllResponder(), options);
+                break;
+            }
             case "owned":
             {
                 var responder = new QuestionResponder(driver);
@@ -345,6 +350,26 @@ internal sealed class ClientServer(string mode = "notifications") : IDisposable
                 sum += value;
             }
             return sum;
+        }
+    }
+
+    private sealed class SendAllResponder : ServiceSide.CalculatorRouter
+    {
+        public override async ValueTask<ulong> HandleCount(
+            ServiceSide.Count message,
+            IRequestContext<ulong> context,
+            IResponseWriter<ServiceSide.Phase, uint> writer
+        )
+        {
+            await writer.StartAsync(ServiceSide.Phase.Active);
+            await writer.WriteAllAsync(CountItems(message.To));
+            return (ulong)message.To * (message.To + 1) / 2;
+        }
+
+        private static IEnumerable<uint> CountItems(uint to)
+        {
+            for (var value = 1u; value <= to; value++)
+                yield return value;
         }
     }
 

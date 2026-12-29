@@ -158,7 +158,9 @@ impl Control {
             | FrameKind::MessageItem
             | FrameKind::MessageEnd
             | FrameKind::MessageCredit
-            | FrameKind::Fragment => {
+            | FrameKind::Fragment
+            | FrameKind::ResponseItems
+            | FrameKind::MessageItems => {
                 return Err(Error::Decode(ERR_NO_CONTROL));
             }
             FrameKind::Listen => Self::Listen,

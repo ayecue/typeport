@@ -57,7 +57,8 @@ public sealed class ControlTransition
                 Deprecation = reply.Control.Deprecation,
                 Payload = reply.Control.Payload,
             },
-            attempt
+            attempt,
+            reply.Migration
         );
     }
 
@@ -76,16 +77,22 @@ public sealed class ControlTransition
         if (message.Kind == FrameKind.Ack)
         {
             var open = attempt.Open;
+            var targetProtocol = message.Migration?.OlderBinding.Definition ?? policy.Protocol;
             if (
                 message.Connection == 0
-                || !policy.Supports(message.Core, message.Protocol, message.Fingerprint)
+                || !policy.Supports(
+                    message.Core,
+                    message.Protocol,
+                    message.Fingerprint,
+                    targetProtocol
+                )
                 || message.Core.Major != open.Core.Major
                 || message.Core.Minor > open.Core.Minor
                 || message.Protocol.Major != open.Protocol.Major
                 || message.Protocol.Minor > open.Protocol.Minor
             )
                 return ControlResult.Stale;
-            session = new ActiveSession(message, open.Protocol);
+            session = new ActiveSession(message, open.Protocol, policy.Settings.Codec.PayloadCodec);
         }
         var state =
             message.Kind == FrameKind.Refuse ? policy.Lifecycle.GetHandshakeState() : default;

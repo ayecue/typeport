@@ -275,7 +275,7 @@ fn should_reject_unsupported_revisions_only_for_binary_codecs() {
             CsGenerator.generate_schema(&module.clone().with_encoding_revision(revision), &options)
         };
 
-        assert_eq!(generate(0).unwrap(), files);
+        assert_eq!(generate(1).unwrap(), files);
 
         if module.codecs.contains("binary") {
             assert!(files[0].text.contains("public static class SCodec"));
@@ -285,8 +285,9 @@ fn should_reject_unsupported_revisions_only_for_binary_codecs() {
             assert!(matches!(error, GenerationError::Definition(_)));
             assert_eq!(
                 error.to_string(),
-                "binary encoding revision 55 is not supported; only revision 0 is available"
+                "binary encoding revision 55 is not supported; only revision 1 is available"
             );
+            assert!(generate(0).is_err());
         } else {
             assert_eq!(generate(55).unwrap(), files);
         }

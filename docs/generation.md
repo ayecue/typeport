@@ -43,7 +43,8 @@ namespace = "App.{Name}"
 | `codecs`     | [Codecs](codecs.md) of schema types; without them, only the types are generated                |
 | `major`      | Major to generate; default: newest                                                             |
 | `role`       | `client` or `provider`; required for protocols                                                 |
-| `migrations` | Also generate older majors and the conversions between them; default: `false`                  |
+| `migrations`      | Generate older majors and conversions: `false`/`"none"` (default), `true`/`"automatic"`, `"manual"`, or `"types"` |
+| `migration_pairs` | Optional list of `[older, newer]` major pairs for direct jumps (e.g. `[[1, 3]]`)                                  |
 | `roots`      | Folders to search for imports; replaces the file's `roots`. Default: the parent of each folder |
 | `options`    | [Language options](#languages)                                                                 |
 
@@ -62,7 +63,8 @@ With folders, the command ignores `typeport.toml` and writes to the current fold
 
 | Flag                                                    | Meaning                                                               |
 | ------------------------------------------------------- | --------------------------------------------------------------------- |
-| `--out`, `--codec`, `--major`, `--role`, `--migrations` | Override the target; `--codec` accepts a comma-separated list         |
+| `--out`, `--codec`, `--major`, `--role`, `--migrations` | Override the target; `--codec` accepts a comma-separated list                |
+| `--migration-mode MODE`                                 | Set migration mode: `none`, `automatic`, `manual`, or `types`                |
 | `--option NAME=VALUE`, `-o`                             | Set a language option to a TOML value or string; `NAME` can be dotted |
 | `--root FOLDER`                                         | Override the import folders                                           |
 | `--config FILE`                                         | Use another `typeport.toml`                                           |
@@ -75,13 +77,19 @@ Files are written only if their content changes. Line endings are LF; CRLF files
 | Language     | Codecs                       | Roles                | Migrations |
 | ------------ | ---------------------------- | -------------------- | ---------- |
 | `ts`         | `binary`, `json`             | `client`, `provider` | Yes        |
-| `cs`         | `binary`, `json`, `termbase` | `client`, `provider` | No         |
+| `cs`         | `binary`, `json`, `termbase` | `client`, `provider` | Yes        |
 | `rs`         | `binary`, `json`, `termbase` | `client`, `provider` | Yes        |
 | `greyscript` | `termbase` (required)        | None                 | No         |
 
-With `migrations = true`, Rust and TypeScript generate bindings for older protocol majors for both roles. Providers also receive migration adapters.
+With `migrations` enabled, Rust, TypeScript and C# generate bindings for older protocol majors for both roles. Providers also receive migration adapters unless `migrations = "types"` is used.
 
 In templates, `{name}` is the folder name, `{Name}` its PascalCase form and `{snake}` its snake_case form.
+
+#### Binary encoding revisions
+
+Typeport 1.0 can generate binary codecs only for revision 1. If your last locked schema uses revision 0, `typeport commit <folder>` starts a new major. Answer the migration questions, then generate the new major's binary codec with migrations disabled. Keep the old decoder to read stored revision 0 bytes before converting the values.
+
+When a schema migration includes a revision 0 major, TypeScript and C# reject `binary` because they generate the older module with the same codecs. To generate conversions separately, use a target without `binary`, for example `--codec json --migrations`. Rust's `--migrations` output embeds the old and new types without codecs. In all three languages, `--migration-mode types` generates separate modules with the requested codecs, so revision 0 still rules out `binary`.
 
 #### TypeScript
 
@@ -108,11 +116,15 @@ Private imports are renamed if they conflict with schema names. Exported names s
 
 #### C#
 
-| Option          | Default              | Meaning                                                       |
-| --------------- | -------------------- | ------------------------------------------------------------- |
-| `namespace`     | `Generated`          | Namespace template; protocols append `.Client` or `.Provider` |
-| `file`          | `{Name}.g.cs`        | Schema file                                                   |
-| `protocol_file` | `{Name}.{Role}.g.cs` | Protocol file; `{role}` is the lower-case role                |
+| Option                    | Default                                   | Meaning                                                                             |
+| ------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------- |
+| `namespace`               | `Generated`                               | Namespace template; protocols append `.Client` or `.Provider`, older majors `.V{n}` |
+| `file`                    | `{Name}.g.cs`                             | Schema file                                                                         |
+| `older_file`              | `{Name}.V{major}.g.cs`                    | Older major schema file                                                             |
+| `migration_file`          | `{Name}.V{major}.Migration.g.cs`          | Schema migration adapter file                                                       |
+| `protocol_file`           | `{Name}.{Role}.g.cs`                      | Protocol file; `{role}` is the lower-case role                                      |
+| `older_protocol_file`     | `{Name}.V{major}.{Role}.g.cs`             | Older major protocol file                                                           |
+| `protocol_migration_file` | `{Name}.V{major}.{Role}.Migration.g.cs`   | Protocol migration adapter file                                                     |
 
 #### Rust modules
 
@@ -202,7 +214,8 @@ The binary is in an optional dependency for macOS, Windows and Linux (glibc and 
 | `Codecs`    | `binary;json`          | Codecs of a schema                                            |
 | `Role`      |                        | `client` or `provider`; required for protocols                |
 | `Namespace` | `$(TypeportNamespace)` | Namespace template; protocols append `.Client` or `.Provider` |
-| `Major`     | Newest                 | Major to generate                                             |
+| `Major`      | Newest                 | Major to generate                                                                    |
+| `Migrations` | `false`                | `true`/`automatic`, `manual`, `types`, or `false` to also generate older majors      |
 
 | Property            | Default                                              | Meaning                          |
 | ------------------- | ---------------------------------------------------- | -------------------------------- |

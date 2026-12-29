@@ -1,5 +1,6 @@
 mod bindings;
 mod declarations;
+mod migration;
 mod names;
 
 use std::fmt;
@@ -8,6 +9,7 @@ use bindings::{Channel, Router};
 use declarations::DeclarationBuilder;
 pub use duplex_protocol::Role;
 use duplex_protocol::{Definition, Plan, Status};
+pub use migration::MigrationModule;
 use typecast_binary_cs::Binary;
 use typecast_binary_layout_cs::{BinaryCodec, BinaryStatementBuilder};
 use typedef_cs::{CsCode, CsDeclarationBuilder, CsNamespaceTable};

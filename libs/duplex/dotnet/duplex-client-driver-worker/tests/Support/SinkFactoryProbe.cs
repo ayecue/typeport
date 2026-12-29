@@ -16,7 +16,8 @@ internal sealed class SinkFactoryProbe : IEventSinkFactory
 
 internal sealed class SinkProbe : IEventSink
 {
-    public IRouteEvents CreateRoute(uint channel, Role role) => throw new NotSupportedException();
+    public IRouteEventSink CreateRoute(uint channel, Role role) =>
+        throw new NotSupportedException();
 
     public void BeginEnd(ErrorCode reason, FailureCategory? failure) { }
 

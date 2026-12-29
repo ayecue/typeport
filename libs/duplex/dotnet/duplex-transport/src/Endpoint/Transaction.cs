@@ -6,28 +6,23 @@ public readonly ref struct FrameTransaction
 {
     private readonly EndpointRoute route;
     private readonly long number;
-    private readonly FrameEncoder target;
 
-    internal FrameTransaction(
-        EndpointRoute route,
-        long number,
-        FrameEncoder scratch,
-        FrameEncoder target
-    )
+    internal FrameTransaction(EndpointRoute route, long number, OutboxEncoder scratch)
     {
         this.route = route;
         this.number = number;
-        this.target = target;
         Encoder = scratch;
     }
 
-    public FrameEncoder Encoder { get; }
+    public OutboxEncoder Encoder { get; }
 
     public void CommitStorage()
     {
         route.VerifyFrame(number);
-        Encoder.CopyTo(target);
-        route.CommitFrame(number);
+        if (Encoder.PendingItem is PendingStreamItem item)
+            route.CommitStreamItem(number, item.Kind, item.Id, Encoder.Buffer, item.Length);
+        else
+            route.CommitFrame(number, Encoder);
     }
 
     public void AcceptBuilder()

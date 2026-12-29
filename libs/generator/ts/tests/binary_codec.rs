@@ -30,13 +30,17 @@ export class PacketCodec {
   static write(writer: BinaryWriter, value: definition.Packet): void {
     writer.writeU32(value.id);
     writer.enter(1);
-    writer.writeValidatedString(value.name, 1, 8);
+    const bytes0 = writer.encodeUtf8Temp(value.name);
+    const len1 = bytes0.length;
+    writer.validateLength(len1, 1, 8);
+    writer.writeU8(len1 - 1);
+    writer.writeValidatedUtf8Bytes(bytes0, 1, 8);
     writer.exit();
   }
   static read(reader: BinaryReader): definition.Packet {
     const fieldId = reader.readU32();
     reader.enter(1);
-    const fieldName = reader.readValidatedString(1, 8);
+    const fieldName = reader.readValidatedStringWithLength(reader.readU8() + 1, 1, 8);
     reader.exit();
     return new definition.Packet({
       id: fieldId,
@@ -46,14 +50,14 @@ export class PacketCodec {
 }
 export class FlagCodec {
   static write(writer: BinaryWriter, value: definition.Flag): void {
-    writer.writeU32(value);
+    writer.writeU8(value);
   }
   static read(reader: BinaryReader): definition.Flag {
-    const value = reader.readU32();
-    if (value >= 2) {
-      throw new RangeError(`no member ${value} of \`Flag\``);
+    const ordinal = reader.readU8();
+    if (ordinal >= 2) {
+      throw new RangeError(`no member ${ordinal} of \`Flag\``);
     }
-    return value;
+    return ordinal;
   }
 }
 "#
@@ -61,12 +65,12 @@ export class FlagCodec {
 }
 
 #[test]
-fn should_default_standalone_codecs_to_encoding_revision_zero() {
+fn should_default_standalone_codecs_to_encoding_revision_one() {
     let schema = SchemaFixture::parse(
         r#"struct Packet { id: u32, text: string<utf16le>(match "[a-z]+"), items: list<u8> }"#,
     );
     let module = SchemaModule::from_schema(ModuleName::new("packet"), &schema, "packet 1.0");
-    let revised_module = module.clone().with_encoding_revision(0);
+    let revised_module = module.clone().with_encoding_revision(1);
     let options = TsOptions::default();
 
     let file = TsGenerator
@@ -74,7 +78,7 @@ fn should_default_standalone_codecs_to_encoding_revision_zero() {
         .expect("standalone codecs generate without a revision");
     let revised_file = TsGenerator
         .generate_binary_codec(&revised_module, "./packet-defs.js", &options)
-        .expect("standalone codecs generate at revision 0");
+        .expect("standalone codecs generate at revision 1");
 
     assert!(
         file.text.contains("export class PacketCodec {"),
@@ -147,6 +151,6 @@ fn should_propagate_standalone_rejections_and_unsupported_revisions() {
 
     assert_eq!(
         revision_error.to_string(),
-        "binary encoding revision 5 is not supported; only revision 0 is available"
+        "binary encoding revision 5 is not supported; only revision 1 is available"
     );
 }

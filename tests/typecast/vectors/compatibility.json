@@ -1,8 +1,8 @@
 {
   "integers": {
     "value": "-9007199254740993",
-    "binaryBytes": [129, 128, 128, 128, 128, 128, 128, 32],
-    "truncatedVarint": [129, 128],
+    "binaryBytes": [254, 1, 0, 0, 0, 0, 0, 64],
+    "truncatedVarint": [192, 0],
     "overflowJson": "9223372036854775808"
   },
   "strings": [

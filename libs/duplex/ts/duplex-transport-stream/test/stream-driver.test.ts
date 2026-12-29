@@ -172,7 +172,7 @@ describe('StreamDriver', () => {
       driver.submit(batch, 1);
 
       const record = output.read() as Uint8Array;
-      const header = size < 128 ? [size] : [128, 1];
+      const header = size < 128 ? [size] : [128, 2];
 
       expect([...record]).toEqual([...header, ...batch]);
       record.fill(0);
@@ -535,7 +535,7 @@ describe('StreamDriver', () => {
         framingCategories.push(category);
       }
     });
-    framingInput.write(Buffer.from([0x80, 0x80, 0x80, 0x80, 0x80, 0x80]));
+    framingInput.write(Buffer.from([0xf0, 0x00, 0x00, 0x00, 0x01]));
     expect(framingCategories).toEqual([FailureCategory.Framing]);
   });
 });

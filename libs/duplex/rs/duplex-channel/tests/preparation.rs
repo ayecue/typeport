@@ -151,7 +151,7 @@ fn should_wake_drain_on_start_without_endpoints() {
 }
 
 #[test]
-fn should_wait_for_open_after_start_under_pressure() {
+fn should_await_open_after_start_under_pressure() {
     let driver = StartupDriver::new(|receiver| {
         let transport = receiver.upgrade().unwrap();
 
@@ -184,7 +184,7 @@ fn should_wait_for_open_after_start_under_pressure() {
 }
 
 #[test]
-fn should_wait_for_security_completion_without_endpoints() {
+fn should_await_security_completion_without_endpoints() {
     let transport = Initiator::connect(true);
     let driver = transport.driver();
     let receiver = transport.downgrade();
@@ -272,7 +272,7 @@ fn should_drain_open_after_synchronous_security_replies() {
 }
 
 #[test]
-fn should_wait_for_deferred_open_after_immediate_security_start() {
+fn should_await_deferred_open_after_immediate_security_start() {
     let transport = Initiator::connect(false);
     let _user = Client::<User, _>::new(&transport, ChannelOptions::without_health_checks())
         .connect()

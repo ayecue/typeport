@@ -42,10 +42,12 @@ export class FrameLimits {
 
         return this.#output.writeRejection(session, id, ErrorCode.Overload);
       case FrameKind.MessageItem:
+      case FrameKind.MessageItems:
       case FrameKind.MessageEnd:
         return this.#incomingFlows.get(id)?.rejectAndCancel(ErrorCode.Overload);
       case FrameKind.ResponseStart:
-      case FrameKind.ResponseItem: {
+      case FrameKind.ResponseItem:
+      case FrameKind.ResponseItems: {
         const flow = this.#outgoingFlows.get(id);
 
         // A response can belong only to a request that has committed.

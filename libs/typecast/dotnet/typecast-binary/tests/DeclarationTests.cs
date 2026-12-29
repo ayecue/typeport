@@ -57,7 +57,7 @@ public class DeclarationTests
                 5,
                 .. Encoding.UTF8.GetBytes("guest"),
                 0xac,
-                0x02,
+                0x04,
             ],
             data
         );

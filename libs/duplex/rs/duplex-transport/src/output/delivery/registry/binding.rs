@@ -4,8 +4,8 @@ use duplex_strategy::{BindingId, Bundle, DeliveryError, Strategy};
 
 use super::DeliveryRegistry;
 use crate::frame::Route;
-use crate::output::batch::MAX_BUFFERED_BYTES;
 use crate::output::delivery::storage::Binding;
+use crate::output::ordered::MAX_BUFFERED_BYTES;
 
 impl DeliveryRegistry {
     pub(in crate::output::delivery) fn bind_prepare<S: Strategy>(

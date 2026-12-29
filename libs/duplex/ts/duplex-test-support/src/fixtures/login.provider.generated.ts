@@ -97,14 +97,14 @@ export enum Denial {
 }
 export namespace Denial {
   export function write(writer: BinaryWriter, value: Denial): void {
-    writer.writeU32(value);
+    writer.writeU8(value);
   }
   export function read(reader: BinaryReader): Denial {
-    const value = reader.readU32();
-    if (value >= 2) {
-      throw new RangeError(`no member ${value} of \`Denial\``);
+    const ordinal = reader.readU8();
+    if (ordinal >= 2) {
+      throw new RangeError(`no member ${ordinal} of \`Denial\``);
     }
-    return value;
+    return ordinal;
   }
   export const tags: ReadonlyArray<Tag> = [];
   export const members: ReadonlyArray<MemberMetadata> = [{
@@ -165,10 +165,10 @@ export const Login = {
     minor: 0
   },
   core: {
-    major: 1,
+    major: 2,
     minor: 0
   },
-  versions: [{ fingerprint: 838829641 }],
+  versions: [{ fingerprint: 261140625 }],
   peers: [LoginPeer.Member, LoginPeer.Service],
   messages: [[], [Whoami]],
   handshake: LoginHandshake,

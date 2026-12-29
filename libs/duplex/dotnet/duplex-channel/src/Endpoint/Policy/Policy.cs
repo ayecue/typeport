@@ -48,22 +48,32 @@ internal sealed class EndpointPolicy
     public void VerifyOwner() => Lifecycle.VerifyOwner();
 
     public bool Supports(VersionNumber core, VersionNumber version, uint fingerprint) =>
+        Supports(core, version, fingerprint, Protocol);
+
+    public bool Supports(
+        VersionNumber core,
+        VersionNumber version,
+        uint fingerprint,
+        ProtocolDefinition protocol
+    ) =>
         core.Major == SupportedCore.Version.Major
         && core.Minor <= SupportedCore.Version.Minor
-        && version.Major == Protocol.Version.Major
-        && version.Minor <= Protocol.Version.Minor
-        && Protocol.GetVersion(version.Minor)?.Fingerprint == fingerprint;
+        && version.Major == protocol.Version.Major
+        && version.Minor <= protocol.Version.Minor
+        && protocol.GetVersion(version.Minor)?.Fingerprint == fingerprint;
 
-    public bool CanNegotiate(HandshakeMessage open)
+    public bool CanNegotiate(HandshakeMessage open) => CanNegotiate(open, Protocol);
+
+    public bool CanNegotiate(HandshakeMessage open, ProtocolDefinition protocol)
     {
         if (
             open.Core.Major != SupportedCore.Version.Major
-            || open.Protocol.Major != Protocol.Version.Major
+            || open.Protocol.Major != protocol.Version.Major
         )
             return false;
-        if (open.Protocol.Minor > Protocol.Version.Minor)
+        if (open.Protocol.Minor > protocol.Version.Minor)
             return true;
-        var version = Protocol.GetVersion(open.Protocol.Minor);
+        var version = protocol.GetVersion(open.Protocol.Minor);
         return version != null && !version.Unsupported && version.Fingerprint == open.Fingerprint;
     }
 

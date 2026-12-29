@@ -15,9 +15,17 @@ const ENTRY: &str = "entry";
 const OBJECT: &str = "Object";
 const MAP: &str = "Map";
 const ARRAY: &str = "Array";
+const BIGINT: &str = "BigInt";
+const NUMBER: &str = "Number";
 const RANGE_ERROR: &str = "RangeError";
 const REJECT_VALUE: &str = "rejectValue";
+const NARROW_NUMBER: &str = "narrowNumber";
+const NARROW_BIGINT: &str = "narrowBigInt";
+const NARROW_NUMBER_TO_BIGINT: &str = "narrowNumberToBigInt";
+const NARROW_BIGINT_TO_NUMBER: &str = "narrowBigIntToNumber";
 const DESCRIPTION: &str = "description";
+const MIN: &str = "min";
+const MAX: &str = "max";
 const STRING: &str = "string";
 const NEVER: &str = "never";
 
@@ -27,6 +35,10 @@ pub struct TsMigrationBuilder<'t, 'a> {
     older: TsTypeMapper<'t, 'a>,
     newer: TsTypeMapper<'t, 'a>,
     is_reject_used: Cell<bool>,
+    is_narrow_number_used: Cell<bool>,
+    is_narrow_bigint_used: Cell<bool>,
+    is_narrow_number_to_bigint_used: Cell<bool>,
+    is_narrow_bigint_to_number_used: Cell<bool>,
 }
 
 impl<'t, 'a> TsMigrationBuilder<'t, 'a> {
@@ -43,6 +55,10 @@ impl<'t, 'a> TsMigrationBuilder<'t, 'a> {
             older: TsTypeMapper::new(ts).with_namespace(older),
             newer: TsTypeMapper::new(ts).with_namespace(newer),
             is_reject_used: Cell::new(false),
+            is_narrow_number_used: Cell::new(false),
+            is_narrow_bigint_used: Cell::new(false),
+            is_narrow_number_to_bigint_used: Cell::new(false),
+            is_narrow_bigint_to_number_used: Cell::new(false),
         }
     }
 
@@ -67,5 +83,22 @@ impl<'t, 'a> TsMigrationBuilder<'t, 'a> {
             direction.prefix(),
             Name::from_pascal(newer).to_pascal()
         )
+    }
+
+    #[must_use]
+    pub fn to_field_method_name(
+        direction: Direction,
+        parent_path: &str,
+        field_name: &str,
+    ) -> String {
+        let mut name = direction.prefix().to_owned();
+
+        for segment in parent_path.split('.') {
+            name.push_str(&Name::from_pascal(segment).to_pascal());
+        }
+
+        name.push_str(&Name::from_snake(field_name).to_pascal());
+
+        name
     }
 }

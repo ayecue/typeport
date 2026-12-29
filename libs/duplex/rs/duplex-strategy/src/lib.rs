@@ -6,5 +6,5 @@ pub use delivery::{
     BindingId, Delivery, DeliveryError, DeliveryStatus, DeliverySubmission, FrameId, FrameStorage,
     MAX_BUFFERED_BYTES, Selection, Strategy,
 };
-pub use ordered::{Bundle, OrderedFrames, OrderedPlanner, PlannedSlice, Run, SliceContent};
+pub use ordered::{Bundle, OrderedQueues, OrderedStrategy, OutboxGrant};
 pub use send::{BatchPolicy, Encoding, SendContext, SendDescription, SendSession, Urgency};

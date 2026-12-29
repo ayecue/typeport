@@ -328,14 +328,14 @@ impl Encode<Binary> for Denial {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_u32(u32::from(*self));
+        writer.write_byte(u32::to_le_bytes(u32::from(*self))[0]);
         Ok(())
     }
 }
 
 impl Decode<Binary> for Denial {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
+        let value = u32::from(reader.read_byte()?);
         Self::try_from(value)
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
                 value,
@@ -368,8 +368,8 @@ impl<'de> BorrowDecode<'de, Binary> for Denial {
 }
 
 const _: () = assert!(
-    CORE.major == 1,
-    "`Login` builds on the core 1.0, which this duplex-core doesn't support"
+    CORE.major == 2,
+    "`Login` builds on the core 2.0, which this duplex-core doesn't support"
 );
 
 #[derive(Debug, Clone, Copy)]
@@ -385,7 +385,7 @@ impl Protocol for Login {
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 838_829_641,
+            fingerprint: 261_140_625,
             status: VersionStatus::Current,
         },
     ];

@@ -33,10 +33,12 @@ fn encode_pem(label: &str, der: &[u8]) -> String {
     }
 
     let mut pem = format!("-----BEGIN {label}-----\n");
+
     for line in b64.as_bytes().chunks(64) {
         pem.push_str(std::str::from_utf8(line).expect("ascii base64"));
         pem.push('\n');
     }
+
     pem.push_str("-----END ");
     pem.push_str(label);
     pem.push_str("-----\n");
@@ -83,7 +85,9 @@ impl TestTls {
     pub fn client_connector(dir: &Path) -> io::Result<TlsConnector> {
         let cert = CertificateDer::from_pem_file(dir.join("cert.pem")).map_err(io::Error::other)?;
         let mut roots = RootCertStore::empty();
+
         roots.add(cert).map_err(io::Error::other)?;
+
         let provider = Arc::new(ring::default_provider());
         let config = ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()

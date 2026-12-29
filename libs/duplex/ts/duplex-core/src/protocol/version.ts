@@ -13,7 +13,7 @@ export const VersionNumber = {
   }
 };
 
-export const CORE: VersionNumber = { major: 1, minor: 0 };
+export const CORE: VersionNumber = { major: 2, minor: 0 };
 
 export interface VersionInfo {
   readonly fingerprint: number;

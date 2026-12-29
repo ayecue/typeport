@@ -21,22 +21,23 @@ internal sealed class Credit
     }
 
     public bool HasCredit => available != 0;
+    public uint Available => available;
     public bool RequiresStart => stream.Start != null;
 
     public void Grant(uint amount) => available += Math.Min(amount, uint.MaxValue - available);
 
-    public void ValidateItem()
+    public void ValidateItem(ulong offset = 0)
     {
-        if (maximum != null && count >= maximum)
+        if (maximum != null && count + offset >= maximum)
             throw ChannelException.CreateInvalid(
                 new Violation(Array.Empty<uint>(), Requirement.MaxLength)
             );
     }
 
-    public void Consume()
+    public void Consume(uint amount = 1)
     {
-        count++;
-        available--;
+        count += amount;
+        available -= amount;
     }
 
     public void ValidateEnd()

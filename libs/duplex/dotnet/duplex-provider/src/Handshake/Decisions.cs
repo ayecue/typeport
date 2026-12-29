@@ -22,7 +22,7 @@ internal sealed class HandshakeValidationHandler
         object? payload;
         try
         {
-            payload = attempt.DecodeOpen();
+            payload = attempt.DecodeOpen(candidate.SessionMigration);
         }
         catch (Exception) when (attempt.CanHandleFailure())
         {

@@ -1,11 +1,11 @@
-use duplex_channel::endpoint::SessionCodec;
+use duplex_channel::endpoint::{InterceptOutcome, SessionCodec};
 use duplex_core::{ErrorCode, MessageSegment, Role};
 use duplex_transport::Error;
 
-use super::MigrationPath;
+use super::MigrationSession;
 use crate::migration::MigrationFailure;
 
-impl MigrationPath {
+impl MigrationSession {
     fn select_write_receiver(segment: MessageSegment) -> Role {
         if segment.is_response() {
             Role::Provider
@@ -23,7 +23,7 @@ impl MigrationPath {
     }
 }
 
-impl SessionCodec for MigrationPath {
+impl SessionCodec for MigrationSession {
     fn encode_message(
         &self,
         type_id: u32,
@@ -81,5 +81,9 @@ impl SessionCodec for MigrationPath {
         self.migrate_up(segment, receiver, type_id, body, minor)
             .map(|(_, bytes)| bytes)
             .map_err(MigrationFailure::map_code)
+    }
+
+    fn intercept_message(&self, type_id: u32, body: &[u8], minor: u16) -> InterceptOutcome {
+        MigrationSession::intercept_message(self, type_id, body, minor)
     }
 }

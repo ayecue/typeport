@@ -1,51 +1,34 @@
 namespace Typeport.Duplex.Strategy.Batch.Tests;
 
-/// <summary>The ranges of frames whose bytes don't exist.</summary>
-internal sealed class MetadataOutbox : IOrderedFrames<string>
+/// <summary>Queue view backed by synthetic outbox byte counters (no wire bytes).</summary>
+internal sealed class MetadataOutbox(int pendingBytes, bool fragmenting = false)
 {
-    private readonly Dictionary<int, int> frameEnds = [];
-    private readonly string route;
-    private int end;
+    public int PendingBytes { get; private set; } = pendingBytes;
 
-    public MetadataOutbox(string route, params int[] sizes)
+    public bool IsFragmenting { get; private set; } = fragmenting;
+
+    public bool HasRuns => PendingBytes > 0;
+
+    public void Consume(int bytes)
     {
-        this.route = route;
-        foreach (var size in sizes)
-            AddFrame(size);
+        PendingBytes = Math.Max(0, PendingBytes - bytes);
+        if (PendingBytes == 0)
+            IsFragmenting = false;
     }
+}
 
-    public List<FrameRun<string>> Runs { get; } = [];
-    public int FirstRunIndex { get; private set; }
-    public int UnsentStart { get; private set; }
-    public int? NextPieceStart { get; private set; }
-    public FrameRun<string>? FrontRun => FirstRunIndex < Runs.Count ? Runs[FirstRunIndex] : null;
+internal sealed class MetadataQueues(params MetadataOutbox[] outboxes) : IOrderedQueues
+{
+    public int Count => outboxes.Length;
 
-    public int GetFrameEnd(int start) => frameEnds.TryGetValue(start, out var end) ? end : -1;
+    public bool HasRuns(int outbox) =>
+        outbox >= 0 && outbox < outboxes.Length && outboxes[outbox].HasRuns;
 
-    public void AddFrame(int size, bool startsRun = false)
-    {
-        var start = end;
-        end += size;
-        frameEnds.Add(start, end);
-        if (startsRun || FrontRun == null)
-        {
-            Runs.Add(new FrameRun<string>(route, end, start));
-            return;
-        }
-        Runs[^1].End = end;
-        Runs[^1].LastFrameStart = start;
-    }
+    public int GetPendingBytes(int outbox) =>
+        outbox >= 0 && outbox < outboxes.Length ? outboxes[outbox].PendingBytes : 0;
 
-    public void Commit(PlannedSlice<string> slice)
-    {
-        if (slice.Piece == FragmentPiece.Continuation)
-        {
-            NextPieceStart = slice.End;
-            return;
-        }
-        NextPieceStart = null;
-        UnsentStart = slice.End;
-        while (FrontRun?.End <= slice.End)
-            FirstRunIndex++;
-    }
+    public bool IsFragmenting(int outbox) =>
+        outbox >= 0 && outbox < outboxes.Length && outboxes[outbox].IsFragmenting;
+
+    public MetadataOutbox this[int index] => outboxes[index];
 }

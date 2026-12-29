@@ -1,7 +1,7 @@
 // The shapes of application protocols that the other fixtures don't record: const tags, a protocol limit with a
 // flavour, nullable and list responses, results of nullable values, and bounded strings and lists.
 
-use core 1.0;
+use core 2.0;
 
 const tag pid on field;
 const tag message_id: u32 on message;

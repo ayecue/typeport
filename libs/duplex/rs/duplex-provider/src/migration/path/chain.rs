@@ -4,13 +4,14 @@ use duplex_channel::endpoint::VersionTable;
 use duplex_core::{ErrorCode, MessageSegment, Role};
 use typecast_core::NEWEST_MINOR;
 
-use crate::migration::MigrationStep;
+use crate::migration::{MigrationContext, MigrationStep, MigrationStepFactory};
 
+/// Blueprint for a validated chain of migration steps from an older major to the native major.
 #[derive(Clone)]
-pub(crate) struct MigrationPath(Rc<[Rc<dyn MigrationStep>]>);
+pub(crate) struct MigrationPath(Rc<[Rc<dyn MigrationStepFactory>]>);
 
 impl MigrationPath {
-    pub(crate) fn new(steps: Vec<Rc<dyn MigrationStep>>) -> Option<Self> {
+    pub(crate) fn new(steps: Vec<Rc<dyn MigrationStepFactory>>) -> Option<Self> {
         let first = steps.first()?;
         let mut major = first.older_version().major;
         let mut peer = first.older_peer();
@@ -21,7 +22,7 @@ impl MigrationPath {
                 || step.older_peer() != peer
                 || step.channel() != channel
                 || step.newer_channel() != channel
-                || major.checked_add(1) != Some(step.newer_major())
+                || step.newer_major() <= major
             {
                 return None;
             }
@@ -42,6 +43,81 @@ impl MigrationPath {
         }
     }
 
+    pub(crate) fn instantiate(&self, context: MigrationContext) -> MigrationSession {
+        let steps: Rc<[Rc<dyn MigrationStep>]> = self
+            .0
+            .iter()
+            .map(|factory| factory.instantiate(context))
+            .collect();
+
+        MigrationSession(steps)
+    }
+}
+
+/// Live per-connection migration session instantiated from a [`MigrationPath`].
+#[derive(Clone)]
+pub(crate) struct MigrationSession(Rc<[Rc<dyn MigrationStep>]>);
+
+impl MigrationSession {
+    pub(crate) fn migrate_open(&self, payload: &[u8], minor: u16) -> Result<Vec<u8>, ErrorCode> {
+        let (first, remainder) = self
+            .0
+            .split_first()
+            .expect("a migration session has at least one step");
+        let mut bytes = first.migrate_open(payload, minor, NEWEST_MINOR)?;
+
+        for link in remainder {
+            bytes = link.migrate_open(&bytes, NEWEST_MINOR, NEWEST_MINOR)?;
+        }
+
+        Ok(bytes)
+    }
+
+    pub(crate) fn migrate_ack(&self, payload: &[u8], minor: u16) -> Result<Vec<u8>, ErrorCode> {
+        let last = self.0.len() - 1;
+        let mut links = self.0.iter().rev().enumerate();
+        let (_, first) = links
+            .next()
+            .expect("a migration session has at least one step");
+        let write_minor = |step: usize| if step == last { minor } else { NEWEST_MINOR };
+        let mut bytes = first.migrate_ack(payload, NEWEST_MINOR, write_minor(0))?;
+
+        for (step, link) in links {
+            bytes = link.migrate_ack(&bytes, NEWEST_MINOR, write_minor(step))?;
+        }
+
+        Ok(bytes)
+    }
+
+    pub(crate) fn migrate_refusal(&self, payload: &[u8], minor: u16) -> Result<Vec<u8>, ErrorCode> {
+        let last = self.0.len() - 1;
+        let mut links = self.0.iter().rev().enumerate();
+        let (_, first) = links
+            .next()
+            .expect("a migration session has at least one step");
+        let write_minor = |step: usize| if step == last { minor } else { NEWEST_MINOR };
+        let mut bytes = first.migrate_refusal(payload, NEWEST_MINOR, write_minor(0))?;
+
+        for (step, link) in links {
+            bytes = link.migrate_refusal(&bytes, NEWEST_MINOR, write_minor(step))?;
+        }
+
+        Ok(bytes)
+    }
+
+    pub(super) fn intercept_message(
+        &self,
+        type_id: u32,
+        body: &[u8],
+        minor: u16,
+    ) -> duplex_channel::endpoint::InterceptOutcome {
+        let Some(first) = self.0.first() else {
+            return duplex_channel::endpoint::InterceptOutcome::Pass;
+        };
+
+        first.intercept_message(type_id, body, minor)
+    }
+
     pub(super) fn migrate_up(
         &self,
         segment: MessageSegment,
@@ -55,7 +131,7 @@ impl MigrationPath {
         let (first, remainder) = self
             .0
             .split_first()
-            .expect("a migration path has at least one step");
+            .expect("a migration session has at least one step");
         let mut output = first.migrate(segment, receiver, type_id, body, minor, NEWEST_MINOR)?;
 
         for link in remainder {
@@ -88,10 +164,8 @@ impl MigrationPath {
         let mut links = self.0.iter().rev().enumerate();
         let (_, first) = links
             .next()
-            .expect("a migration path has at least one step");
-        let write_minor = |step: usize| {
-            if step == last { minor } else { NEWEST_MINOR }
-        };
+            .expect("a migration session has at least one step");
+        let write_minor = |step: usize| if step == last { minor } else { NEWEST_MINOR };
         let mut output = first.migrate(
             segment,
             receiver,

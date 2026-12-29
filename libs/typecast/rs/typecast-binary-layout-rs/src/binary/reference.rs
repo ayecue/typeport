@@ -1,18 +1,31 @@
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use syn::Ident;
-use typecast_binary_layout::{FieldsPlan, PayloadPlan, VariantPlan};
+use typecast_binary_layout::{FieldsPlan, PayloadPlan, TagWidth, UnionPlan};
 use typecast_rs::runtime::{TYPECAST_BORROW_DECODE, TYPECAST_DECODE, TYPECAST_VALIDATED_DECODE};
-use typedef_rs::runtime::{STD_ERR, STD_OK, STD_RESULT, TYPEDEF_VALIDATION};
+use typedef_rs::runtime::{STD_ERR, STD_OK, STD_OPTION, STD_RESULT, TYPEDEF_VALIDATION};
 use typedef_rs::{RustDeclarationBuilder, RustDocumentation, RustIdent, ToLiteral};
-use typedef_schema::TypeDeclaration;
+use typedef_schema::{Field, TypeDeclaration};
 
+use super::tags::TagCodec;
 use super::{BinaryCodec, FieldsCodec};
 use crate::CodecRefTable;
 use crate::binary::ref_ident::RefIdent;
 use crate::type_mapper::Form;
 
 impl<'a> BinaryCodec<'a> {
+    fn map_direct_ref_field(&self, field: &Field) -> TokenStream2 {
+        let std_option = self.types.rust().runtime().item(STD_OPTION);
+        let shape = self.types.rust().schema().resolve_shape(&field.ty);
+        let ty = self.types.map_reference(&shape);
+
+        if field.optional {
+            quote!(#std_option<#ty>)
+        } else {
+            ty
+        }
+    }
+
     /// For types that borrow no input.
     pub fn generate_borrow_decode(&self, ty: &TokenStream2) -> TokenStream2 {
         let [
@@ -75,14 +88,14 @@ impl<'a> BinaryCodec<'a> {
         let derives = RustDeclarationBuilder::generate_derive_attribute(
             self.types
                 .rust()
-                .resolve_field_derives(fields.fields().map(|field| field.field))
+                .resolve_field_derives(fields.direct_fields.iter().copied())
                 .without_copy(),
             &[],
         );
-        let members = fields.fields().map(|field| {
-            let docs = field.field.docs.to_doc_attributes();
-            let ident = field.field.name.to_snake_ident();
-            let ty = self.types.map_field(field, Form::Ref);
+        let members = fields.direct_fields.iter().map(|field| {
+            let docs = field.docs.to_doc_attributes();
+            let ident = field.name.to_snake_ident();
+            let ty = self.map_direct_ref_field(field);
 
             quote! { #docs pub #ident: #ty }
         });
@@ -126,7 +139,7 @@ impl<'a> BinaryCodec<'a> {
     pub(super) fn generate_reference_union(
         &self,
         declaration: &'a TypeDeclaration,
-        variants: &'a [VariantPlan<'a>],
+        union_plan: &'a UnionPlan<'a>,
     ) -> TokenStream2 {
         let [std_ok, std_err] = self.types.rust().runtime().items([STD_OK, STD_ERR]);
         let CodecRefTable {
@@ -137,6 +150,7 @@ impl<'a> BinaryCodec<'a> {
         let name = declaration.name.as_str();
         let ident = name.to_ref_ident();
         let owned_name = name.to_pascal_ident();
+        let variants = &union_plan.variants;
         let derives = RustDeclarationBuilder::generate_derive_attribute(
             self.types
                 .rust()
@@ -156,10 +170,10 @@ impl<'a> BinaryCodec<'a> {
                     quote! { #docs #ident(#ty) }
                 }
                 PayloadPlan::Fields(fields) => {
-                    let fields = fields.fields().map(|field| {
-                        let docs = field.field.docs.to_doc_attributes();
-                        let ident = field.field.name.to_snake_ident();
-                        let ty = self.types.map_field(field, Form::Ref);
+                    let fields = fields.direct_fields.iter().map(|field| {
+                        let docs = field.docs.to_doc_attributes();
+                        let ident = field.name.to_snake_ident();
+                        let ty = self.map_direct_ref_field(field);
 
                         quote! { #docs #ident: #ty }
                     });
@@ -168,16 +182,18 @@ impl<'a> BinaryCodec<'a> {
                 }
             }
         });
-        let reads = variants.iter().map(|plan| {
-            let index = plan.index.to_literal();
+        let decode_body = if union_plan.tag.constant_width() == Some(TagWidth::Zero)
+            && variants.len() == 1
+        {
+            let plan = &variants[0];
             let variant = plan.variant.name.to_pascal_ident();
 
             match &plan.payload {
-                PayloadPlan::Unit => quote! { #index => Self::#variant, },
+                PayloadPlan::Unit => quote!(#std_ok(Self::#variant)),
                 PayloadPlan::Value(shape) => {
                     let read = self.types.generate_validated_read(shape, None, Form::Ref);
 
-                    quote! { #index => Self::#variant(#read), }
+                    quote!(#std_ok(Self::#variant(#read)))
                 }
                 PayloadPlan::Fields(fields) => {
                     let fields_codec = FieldsCodec::new(self.types, fields, Form::Ref);
@@ -185,14 +201,48 @@ impl<'a> BinaryCodec<'a> {
                     let initializers = fields_codec.generate_initializers();
 
                     quote! {
-                        #index => {
-                            #read
-                            Self::#variant { #initializers }
-                        }
+                        #read
+                        #std_ok(Self::#variant { #initializers })
                     }
                 }
             }
-        });
+        } else {
+            let tag_read = TagCodec::generate_read(&union_plan.tag);
+            let reads = variants.iter().map(|plan| {
+                let index = plan.index.to_literal();
+                let variant = plan.variant.name.to_pascal_ident();
+
+                match &plan.payload {
+                    PayloadPlan::Unit => quote! { #index => Self::#variant, },
+                    PayloadPlan::Value(shape) => {
+                        let read = self.types.generate_validated_read(shape, None, Form::Ref);
+
+                        quote! { #index => Self::#variant(#read), }
+                    }
+                    PayloadPlan::Fields(fields) => {
+                        let fields_codec = FieldsCodec::new(self.types, fields, Form::Ref);
+                        let read = fields_codec.generate_read();
+                        let initializers = fields_codec.generate_initializers();
+
+                        quote! {
+                            #index => {
+                                #read
+                                Self::#variant { #initializers }
+                            }
+                        }
+                    }
+                }
+            });
+
+            quote! {
+                #std_ok(match #tag_read {
+                    #(#reads)*
+                    index => {
+                        return #std_err(#error::Decode(#decode_failure::UnknownVariant { index, name: #name }));
+                    }
+                })
+            }
+        };
         let into_owned_branches = variants.iter().map(|plan| {
             let variant = plan.variant.name.to_pascal_ident();
 
@@ -206,27 +256,18 @@ impl<'a> BinaryCodec<'a> {
                 PayloadPlan::Fields(fields) => {
                     let fields_codec = FieldsCodec::new(self.types, fields, Form::Ref);
                     let bindings = Self::generate_bindings(fields);
-                    let owned_initializers = fields_codec.generate_owned_initializers(Form::Value, |field| {
-                        let binding = field.name.to_binding_ident();
+                    let owned_initializers =
+                        fields_codec.generate_owned_initializers(Form::Value, |field| {
+                            let binding = field.name.to_binding_ident();
 
-                        quote!(#binding)
-                    });
+                            quote!(#binding)
+                        });
 
                     quote! { Self::#variant { #bindings } => #owned_name::#variant { #owned_initializers }, }
                 }
             }
         });
-        let decode = self.generate_reference_decode(
-            &ident,
-            &quote! {
-                #std_ok(match reader.read_u32()? {
-                    #(#reads)*
-                    index => {
-                        return #std_err(#error::Decode(#decode_failure::UnknownVariant { index, name: #name }));
-                    }
-                })
-            },
-        );
+        let decode = self.generate_reference_decode(&ident, &decode_body);
         let owned_ty = self.types.rust().map_declared_type(name);
 
         if !self.declares_reference_types {

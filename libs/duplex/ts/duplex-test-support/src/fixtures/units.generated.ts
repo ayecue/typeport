@@ -52,6 +52,7 @@ export class Length {
     writer.writeU32(body.value);
     Unit.write(writer, body.unit);
     if (writer.minor >= 1) {
+      writer.reserve(1);
       writer.writeU8(body.precision);
     }
   }
@@ -60,6 +61,7 @@ export class Length {
     const fieldUnit = Unit.read(reader);
     let fieldPrecision: number = 0;
     if (reader.minor >= 1) {
+      reader.ensureUnread(1);
       const value0 = reader.readU8();
       fieldPrecision = value0;
     }
@@ -93,14 +95,17 @@ export namespace Unit {
         throw new EncodeError(EncodeFailure.Unavailable);
       }
     }
-    writer.writeU32(value);
+    const tag1 = value;
+    if (writer.minor < 1) {} else {
+      writer.writeU8(tag1);
+    }
   }
   export function read(reader: BinaryReader): Unit {
-    const value = reader.readU32();
-    if (value >= 2) {
-      throw new RangeError(`no member ${value} of \`Unit\``);
+    const ordinal = reader.minor < 1 ? 0 : reader.readU8();
+    if (ordinal >= 2) {
+      throw new RangeError(`no member ${ordinal} of \`Unit\``);
     }
-    return value;
+    return ordinal;
   }
   export const tags: ReadonlyArray<Tag> = [];
   export const members: ReadonlyArray<MemberMetadata> = [{

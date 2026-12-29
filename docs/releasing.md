@@ -4,7 +4,7 @@ The [reman configuration](../reman.toml) versions the Rust, npm and NuGet packag
 
 ## Prepare and publish
 
-1. Check the [pending entries](../.changes/pending/) and run `scripts/install-workers.sh`.
+1. Review the [change files](../.changes/README.md) in `.changes/pending/` and run `scripts/install-workers.sh`.
 2. Run `reman release prepare`, then `reman check`. Inspect versions, changelogs and archived entries.
 3. Run `make lint test`. Commit the release changes as `Release <version>`. Run `make test-packages` from the clean commit.
 4. Merge through a pull request after **Release check** passes. Approve deployment to the `release` environment.

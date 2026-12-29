@@ -39,7 +39,7 @@ public sealed class PortTests
         using var sender = first.Bind(left.Hub, Provider);
         var queue = Assert.IsAssignableFrom<IQueuedBytes>(sender);
         var capacity = Assert.IsAssignableFrom<IRecordCapacity>(sender);
-        var notifications = Assert.IsAssignableFrom<IWriteNotifications>(sender);
+        var notifications = Assert.IsAssignableFrom<IWriteNotification>(sender);
         sender.Start(left);
         Assert.Equal(SubmissionKind.Pending, sender.Submit([1, 2, 3], 41).Kind);
         Assert.Equal(ErrorCode.Overload, sender.Submit([4], 42).Reason);
@@ -140,7 +140,7 @@ public sealed class PortTests
         peer.Start(right);
         left.OnCompletion = _ => sender.Dispose();
         Assert.Equal(SubmissionKind.Pending, sender.Submit([1], 11).Kind);
-        Assert.True(((IWriteNotifications)sender).TryRequestNotification());
+        Assert.True(((IWriteNotification)sender).TryRequestNotification());
         right.Hub.RunReadyWork();
         left.Hub.RunReadyWork();
         Assert.Equal(11UL, Assert.Single(left.Completions));

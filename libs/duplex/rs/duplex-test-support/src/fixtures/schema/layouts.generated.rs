@@ -94,9 +94,9 @@ impl Decode<Binary> for Example {
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
+        let field_flag: bool = flags[0] & 1 != 0;
         let field_text: String = Decode::<Binary>::decode(reader)?;
         let field_count: u16 = Decode::<Binary>::decode(reader)?;
-        let field_flag: bool = flags[0] & 1 != 0;
         Ok(Self {
             text: field_text,
             count: field_count,
@@ -130,9 +130,9 @@ impl<'a> BorrowDecode<'a, Binary> for ExampleRef<'a> {
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
+        let field_flag: bool = flags[0] & 1 != 0;
         let field_text: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
         let field_count: u16 = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_flag: bool = flags[0] & 1 != 0;
         Ok(Self {
             text: field_text,
             count: field_count,
@@ -258,15 +258,15 @@ impl Encode<Binary> for NumberLayout {
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
         writer.write_value(&self.u8)?;
+        writer.write_value(&self.i8)?;
+        writer.write_value(&self.f32)?;
+        writer.write_value(&self.f64)?;
         writer.write_value(&self.u16)?;
         writer.write_value(&self.u32)?;
         writer.write_value(&self.u64)?;
-        writer.write_value(&self.i8)?;
         writer.write_value(&self.i16)?;
         writer.write_value(&self.i32)?;
         writer.write_value(&self.i64)?;
-        writer.write_value(&self.f32)?;
-        writer.write_value(&self.f64)?;
         Ok(())
     }
 }
@@ -277,16 +277,31 @@ impl Decode<Binary> for NumberLayout {
         reason = "bindings preserve the schema's field names"
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let field_u8: u8 = Decode::<Binary>::decode(reader)?;
+        let fixed = reader.take(14)?;
+        let field_u8: u8 = fixed[0];
+        let field_i8: i8 = fixed[1].cast_signed();
+        let field_f32: f32 = f32::from_le_bytes([
+            fixed[2],
+            fixed[3],
+            fixed[4],
+            fixed[5],
+        ]);
+        let field_f64: f64 = f64::from_le_bytes([
+            fixed[6],
+            fixed[7],
+            fixed[8],
+            fixed[9],
+            fixed[10],
+            fixed[11],
+            fixed[12],
+            fixed[13],
+        ]);
         let field_u16: u16 = Decode::<Binary>::decode(reader)?;
         let field_u32: u32 = Decode::<Binary>::decode(reader)?;
         let field_u64: u64 = Decode::<Binary>::decode(reader)?;
-        let field_i8: i8 = Decode::<Binary>::decode(reader)?;
         let field_i16: i16 = Decode::<Binary>::decode(reader)?;
         let field_i32: i32 = Decode::<Binary>::decode(reader)?;
         let field_i64: i64 = Decode::<Binary>::decode(reader)?;
-        let field_f32: f32 = Decode::<Binary>::decode(reader)?;
-        let field_f64: f64 = Decode::<Binary>::decode(reader)?;
         Ok(Self {
             u8: field_u8,
             u16: field_u16,
@@ -431,15 +446,13 @@ impl Encode<Binary> for Flags {
                 flags[0] |= 16;
             }
         }
-        if let Some(value) = &self.either {
-            flags[0] |= 32;
-            if let Some(value) = value {
-                flags[0] |= 64;
-                if *value {
-                    flags[0] |= 128;
-                }
-            }
-        }
+        let code: u8 = match &self.either {
+            None => 0,
+            Some(None) => 1,
+            Some(Some(false)) => 2,
+            Some(Some(true)) => 3,
+        };
+        flags[0] |= code << 5;
         if let Some(value) = &self.text {
             flags[1] |= 1;
             if value.is_some() {
@@ -469,7 +482,10 @@ impl Decode<Binary> for Flags {
         reason = "bindings preserve the schema's field names"
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let flags = [reader.read_flags(255)?, reader.read_flags(31)?];
+        let flags = [
+            reader.read_flags_checked(127, 10)?,
+            reader.read_flags_checked(31, 1)?,
+        ];
         let field_first: bool = flags[0] & 1 != 0;
         let field_maybe: Option<bool> = if flags[0] & 2 != 0 {
             Some(flags[0] & 4 != 0)
@@ -481,11 +497,15 @@ impl Decode<Binary> for Flags {
         } else {
             None
         };
-        let field_either: Option<Option<bool>> = if flags[0] & 32 != 0 {
-            Some(if flags[0] & 64 != 0 { Some(flags[0] & 128 != 0) } else { None })
-        } else {
-            None
+        let field_either: Option<Option<bool>> = match (flags[0] >> 5) & 3 {
+            0 => None,
+            1 => Some(None),
+            2 => Some(Some(false)),
+            _ => Some(Some(true)),
         };
+        let field_second: bool = flags[1] & 4 != 0;
+        let field_third: bool = flags[1] & 8 != 0;
+        let field_fourth: bool = flags[1] & 16 != 0;
         let field_text: Option<Option<String>> = if flags[1] & 1 != 0 {
             Some(
                 if flags[1] & 2 != 0 {
@@ -497,9 +517,6 @@ impl Decode<Binary> for Flags {
         } else {
             None
         };
-        let field_second: bool = flags[1] & 4 != 0;
-        let field_third: bool = flags[1] & 8 != 0;
-        let field_fourth: bool = flags[1] & 16 != 0;
         Ok(Self {
             first: field_first,
             maybe: field_maybe,
@@ -545,7 +562,10 @@ impl<'a> BorrowDecode<'a, Binary> for FlagsRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let flags = [reader.read_flags(255)?, reader.read_flags(31)?];
+        let flags = [
+            reader.read_flags_checked(127, 10)?,
+            reader.read_flags_checked(31, 1)?,
+        ];
         let field_first: bool = flags[0] & 1 != 0;
         let field_maybe: Option<bool> = if flags[0] & 2 != 0 {
             Some(flags[0] & 4 != 0)
@@ -557,11 +577,15 @@ impl<'a> BorrowDecode<'a, Binary> for FlagsRef<'a> {
         } else {
             None
         };
-        let field_either: Option<Option<bool>> = if flags[0] & 32 != 0 {
-            Some(if flags[0] & 64 != 0 { Some(flags[0] & 128 != 0) } else { None })
-        } else {
-            None
+        let field_either: Option<Option<bool>> = match (flags[0] >> 5) & 3 {
+            0 => None,
+            1 => Some(None),
+            2 => Some(Some(false)),
+            _ => Some(Some(true)),
         };
+        let field_second: bool = flags[1] & 4 != 0;
+        let field_third: bool = flags[1] & 8 != 0;
+        let field_fourth: bool = flags[1] & 16 != 0;
         let field_text: Option<Option<&'a str>> = if flags[1] & 1 != 0 {
             Some(
                 if flags[1] & 2 != 0 {
@@ -573,9 +597,6 @@ impl<'a> BorrowDecode<'a, Binary> for FlagsRef<'a> {
         } else {
             None
         };
-        let field_second: bool = flags[1] & 4 != 0;
-        let field_third: bool = flags[1] & 8 != 0;
-        let field_fourth: bool = flags[1] & 16 != 0;
         Ok(Self {
             first: field_first,
             maybe: field_maybe,
@@ -663,7 +684,14 @@ impl Encode<Binary> for CharacterLayout {
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
         writer.write_value(&self.letter)?;
-        writer.write_value(&self.letters)?;
+        {
+            let items: &[_] = AsRef::<[_]>::as_ref(&self.letters);
+            writer.write_length(items.len())?;
+            writer.write_presence_bits(items.len(), |index| items[index].is_some());
+            for inner in items.iter().flatten() {
+                writer.write_value(inner)?;
+            }
+        }
         Ok(())
     }
 }
@@ -675,7 +703,21 @@ impl Decode<Binary> for CharacterLayout {
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let field_letter: char = Decode::<Binary>::decode(reader)?;
-        let field_letters: Vec<Option<char>> = Decode::<Binary>::decode(reader)?;
+        let field_letters: Vec<Option<char>> = {
+            {
+                let length = reader.read_length()?;
+                let bits = reader.read_presence_bits(length)?;
+                let mut items = Vec::with_capacity(length);
+                for index in 0..length {
+                    if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                        items.push(Some(Decode::<Binary>::decode(reader)?));
+                    } else {
+                        items.push(None);
+                    }
+                }
+                items
+            }
+        };
         Ok(Self {
             letter: field_letter,
             letters: field_letters,
@@ -757,8 +799,15 @@ impl Encode<Binary> for PrintLayout {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
+        let mut flags = [0; 1];
+        if self.options.new_line {
+            flags[0] |= 1;
+        }
+        if self.options.replace {
+            flags[0] |= 2;
+        }
+        writer.write_raw(&flags);
         writer.write_value(&self.text)?;
-        writer.write_value(&self.options)?;
         Ok(())
     }
 }
@@ -769,11 +818,16 @@ impl Decode<Binary> for PrintLayout {
         reason = "bindings preserve the schema's field names"
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
+        let flags = [reader.read_flags(3)?];
+        let field_options_new_line: bool = flags[0] & 1 != 0;
+        let field_options_replace: bool = flags[0] & 2 != 0;
         let field_text: String = Decode::<Binary>::decode(reader)?;
-        let field_options: Options = Decode::<Binary>::decode(reader)?;
         Ok(Self {
             text: field_text,
-            options: field_options,
+            options: Options {
+                new_line: field_options_new_line,
+                replace: field_options_replace,
+            },
         })
     }
 }
@@ -801,11 +855,16 @@ impl<'a> BorrowDecode<'a, Binary> for PrintLayoutRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
+        let flags = [reader.read_flags(3)?];
+        let field_options_new_line: bool = flags[0] & 1 != 0;
+        let field_options_replace: bool = flags[0] & 2 != 0;
         let field_text: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_options: Options = BorrowDecode::<Binary>::decode_ref(reader)?;
         Ok(Self {
             text: field_text,
-            options: field_options,
+            options: Options {
+                new_line: field_options_new_line,
+                replace: field_options_replace,
+            },
         })
     }
     fn decode_ref_with_validation(
@@ -1013,10 +1072,10 @@ impl Encode<Binary> for Shape {
         let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Point => {
-                writer.write_u32(0);
+                writer.write_byte(u32::to_le_bytes(0)[0]);
             }
             Self::Circle(value) => {
-                writer.write_u32(1);
+                writer.write_byte(u32::to_le_bytes(1)[0]);
                 writer.write_value(value)?;
             }
             Self::Rectangle {
@@ -1024,7 +1083,7 @@ impl Encode<Binary> for Shape {
                 height: field_height,
                 filled: field_filled,
             } => {
-                writer.write_u32(2);
+                writer.write_byte(u32::to_le_bytes(2)[0]);
                 let mut flags = [0; 1];
                 if *field_filled {
                     flags[0] |= 1;
@@ -1045,14 +1104,14 @@ impl Decode<Binary> for Shape {
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => Self::Point,
                 1 => Self::Circle(Decode::<Binary>::decode(reader)?),
                 2 => {
                     let flags = [reader.read_flags(1)?];
+                    let field_filled: bool = flags[0] & 1 != 0;
                     let field_width: u32 = Decode::<Binary>::decode(reader)?;
                     let field_height: u32 = Decode::<Binary>::decode(reader)?;
-                    let field_filled: bool = flags[0] & 1 != 0;
                     Self::Rectangle {
                         width: field_width,
                         height: field_height,
@@ -1180,14 +1239,14 @@ impl Encode<Binary> for Keyword {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_u32(u32::from(*self));
+        writer.write_byte(u32::to_le_bytes(u32::from(*self))[0]);
         Ok(())
     }
 }
 
 impl Decode<Binary> for Keyword {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
+        let value = u32::from(reader.read_byte()?);
         Self::try_from(value)
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
                 value,
@@ -1282,7 +1341,12 @@ impl Decode<Binary> for KeywordLayout {
         reason = "bindings preserve the schema's field names"
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let field_type: Keyword = Decode::<Binary>::decode(reader)?;
+        let fixed = reader.take(1)?;
+        let field_type: Keyword = Keyword::try_from(u32::from(fixed[0]))
+            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                value,
+                name: "Keyword",
+            }))?;
         let field_match: Vec<Keyword> = Decode::<Binary>::decode(reader)?;
         Ok(Self {
             r#type: field_type,
@@ -1391,8 +1455,22 @@ impl Decode<Binary> for Raw {
         reason = "bindings preserve the schema's field names"
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let field_hash: Fixed32 = Decode::<Binary>::decode(reader)?;
-        let field_seed: Fixed64 = Decode::<Binary>::decode(reader)?;
+        let fixed = reader.take(12)?;
+        let field_hash: Fixed32 = Fixed32(
+            u32::from_le_bytes([fixed[0], fixed[1], fixed[2], fixed[3]]),
+        );
+        let field_seed: Fixed64 = Fixed64(
+            u64::from_le_bytes([
+                fixed[4],
+                fixed[5],
+                fixed[6],
+                fixed[7],
+                fixed[8],
+                fixed[9],
+                fixed[10],
+                fixed[11],
+            ]),
+        );
         let field_data: Bytes = Decode::<Binary>::decode(reader)?;
         let field_chunks: Vec<Bytes> = Decode::<Binary>::decode(reader)?;
         Ok(Self {
@@ -1429,8 +1507,22 @@ impl<'a> BorrowDecode<'a, Binary> for RawRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let field_hash: Fixed32 = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_seed: Fixed64 = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let fixed = reader.take(12)?;
+        let field_hash: Fixed32 = Fixed32(
+            u32::from_le_bytes([fixed[0], fixed[1], fixed[2], fixed[3]]),
+        );
+        let field_seed: Fixed64 = Fixed64(
+            u64::from_le_bytes([
+                fixed[4],
+                fixed[5],
+                fixed[6],
+                fixed[7],
+                fixed[8],
+                fixed[9],
+                fixed[10],
+                fixed[11],
+            ]),
+        );
         let field_data: &'a [u8] = BorrowDecode::<Binary>::decode_ref(reader)?;
         let field_chunks: Vec<&'a [u8]> = BorrowDecode::<Binary>::decode_ref(reader)?;
         Ok(Self {
@@ -1556,19 +1648,37 @@ impl Encode<Binary> for Signal {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_u32(u32::from(*self));
+        writer
+            .write_byte(
+                u32::to_le_bytes(
+                    match self {
+                        Self::Hang => 0,
+                        Self::Interrupt => 1,
+                        Self::Kill => 2,
+                    },
+                )[0],
+            );
         Ok(())
     }
 }
 
 impl Decode<Binary> for Signal {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
-        Self::try_from(value)
-            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
-                value,
-                name: "Signal",
-            }))
+        Ok(
+            match u32::from(reader.read_byte()?) {
+                0 => Self::Hang,
+                1 => Self::Interrupt,
+                2 => Self::Kill,
+                value => {
+                    return Err(
+                        typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                            value,
+                            name: "Signal",
+                        }),
+                    );
+                }
+            },
+        )
     }
 }
 
@@ -1658,7 +1768,20 @@ impl Decode<Binary> for SignalLayout {
         reason = "bindings preserve the schema's field names"
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let field_first: Signal = Decode::<Binary>::decode(reader)?;
+        let fixed = reader.take(1)?;
+        let field_first: Signal = match u32::from(fixed[0]) {
+            0 => Signal::Hang,
+            1 => Signal::Interrupt,
+            2 => Signal::Kill,
+            value => {
+                return Err(
+                    typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                        value,
+                        name: "Signal",
+                    }),
+                );
+            }
+        };
         let field_all: Vec<Signal> = Decode::<Binary>::decode(reader)?;
         Ok(Self {
             first: field_first,
@@ -1808,9 +1931,9 @@ impl Encode<Binary> for DefaultLayout {
         }
         writer.write_raw(&flags);
         writer.write_value(&self.precision)?;
-        writer.write_value(&self.greeting)?;
         writer.write_value(&self.signal)?;
         writer.write_value(&self.ratio)?;
+        writer.write_value(&self.greeting)?;
         writer.write_value(&self.offset)?;
         if let Some(value) = &self.note {
             writer.write_value(value)?;
@@ -1830,10 +1953,33 @@ impl Decode<Binary> for DefaultLayout {
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(3)?];
-        let field_precision: u8 = Decode::<Binary>::decode(reader)?;
+        let field_loud: bool = flags[0] & 2 != 0;
+        let fixed = reader.take(10)?;
+        let field_precision: u8 = fixed[0];
+        let field_signal: Signal = match u32::from(fixed[1]) {
+            0 => Signal::Hang,
+            1 => Signal::Interrupt,
+            2 => Signal::Kill,
+            value => {
+                return Err(
+                    typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                        value,
+                        name: "Signal",
+                    }),
+                );
+            }
+        };
+        let field_ratio: f64 = f64::from_le_bytes([
+            fixed[2],
+            fixed[3],
+            fixed[4],
+            fixed[5],
+            fixed[6],
+            fixed[7],
+            fixed[8],
+            fixed[9],
+        ]);
         let field_greeting: String = Decode::<Binary>::decode(reader)?;
-        let field_signal: Signal = Decode::<Binary>::decode(reader)?;
-        let field_ratio: f64 = Decode::<Binary>::decode(reader)?;
         let field_offset: i32 = Decode::<Binary>::decode(reader)?;
         let field_note: Option<String> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
@@ -1841,9 +1987,10 @@ impl Decode<Binary> for DefaultLayout {
             None
         };
         let field_initial: char = Decode::<Binary>::decode(reader)?;
-        let field_loud: bool = flags[0] & 2 != 0;
         let field_level: u8 = if reader.minor() >= 1 {
-            Decode::<Binary>::decode(reader)?
+            let fixed = reader.take(1)?;
+            let field_level: u8 = fixed[0];
+            field_level
         } else {
             7
         };
@@ -1892,10 +2039,33 @@ impl<'a> BorrowDecode<'a, Binary> for DefaultLayoutRef<'a> {
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(3)?];
-        let field_precision: u8 = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let field_loud: bool = flags[0] & 2 != 0;
+        let fixed = reader.take(10)?;
+        let field_precision: u8 = fixed[0];
+        let field_signal: Signal = match u32::from(fixed[1]) {
+            0 => Signal::Hang,
+            1 => Signal::Interrupt,
+            2 => Signal::Kill,
+            value => {
+                return Err(
+                    typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                        value,
+                        name: "Signal",
+                    }),
+                );
+            }
+        };
+        let field_ratio: f64 = f64::from_le_bytes([
+            fixed[2],
+            fixed[3],
+            fixed[4],
+            fixed[5],
+            fixed[6],
+            fixed[7],
+            fixed[8],
+            fixed[9],
+        ]);
         let field_greeting: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_signal: Signal = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_ratio: f64 = BorrowDecode::<Binary>::decode_ref(reader)?;
         let field_offset: i32 = BorrowDecode::<Binary>::decode_ref(reader)?;
         let field_note: Option<&'a str> = if flags[0] & 1 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
@@ -1903,9 +2073,10 @@ impl<'a> BorrowDecode<'a, Binary> for DefaultLayoutRef<'a> {
             None
         };
         let field_initial: char = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_loud: bool = flags[0] & 2 != 0;
         let field_level: u8 = if reader.minor() >= 1 {
-            BorrowDecode::<Binary>::decode_ref(reader)?
+            let fixed = reader.take(1)?;
+            let field_level: u8 = fixed[0];
+            field_level
         } else {
             7
         };
@@ -2012,7 +2183,26 @@ impl Encode<Binary> for EntryLayout {
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
         writer.write_value(&self.names)?;
-        writer.write_value(&self.counts)?;
+        {
+            let entries = &self.counts;
+            writer.write_length(entries.len())?;
+            for (key, entry_value) in entries {
+                {
+                    let text: &str = AsRef::<str>::as_ref(key);
+                    let encoded_len = (text.len())
+                        .checked_sub(1usize)
+                        .and_then(|diff| u8::try_from(diff).ok())
+                        .ok_or(
+                            typecast_binary::Error::Encode(
+                                typecast_binary::EncodeFailure::OutOfRange,
+                            ),
+                        )?;
+                    writer.write_byte(encoded_len);
+                    writer.write_raw(text.as_bytes());
+                }
+                writer.write_value(entry_value)?;
+            }
+        }
         Ok(())
     }
 }
@@ -2025,7 +2215,7 @@ impl Decode<Binary> for EntryLayout {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let field_names: BTreeMap<Signal, String> = Decode::<Binary>::decode(reader)?;
         let field_counts: BTreeMap<String, u8> = {
-            const VALIDATION: Validation = Validation::Entries {
+            const VALIDATION: &Validation = &Validation::Entries {
                 min: 0,
                 max: 4_294_967_295,
                 key: &Validation::Length {
@@ -2035,7 +2225,49 @@ impl Decode<Binary> for EntryLayout {
                 },
                 value: &Validation::Any,
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = reader.read_length()?;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let (key_validation, value_validation) = (
+                        VALIDATION.key(),
+                        VALIDATION.value(),
+                    );
+                    let mut entries = BTreeMap::new();
+                    for index in 0..length {
+                        let key = (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = {
+                                let length = usize::from(reader.read_byte()?) + 1usize;
+                                if reader.validates() {
+                                    key_validation.verify_length(length)?;
+                                }
+                                let bytes = reader.take(length)?;
+                                if reader.validates() {
+                                    key_validation.verify_pattern(bytes)?;
+                                }
+                                BinaryReader::decode_utf8(bytes)?.to_owned()
+                            };
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        let value = (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = ValidatedDecode::<
+                                Binary,
+                            >::decode_with_validation(reader, value_validation)?;
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        entries.insert(key, value);
+                    }
+                    entries
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(1))?
         };
         Ok(Self {
@@ -2072,7 +2304,7 @@ impl<'a> BorrowDecode<'a, Binary> for EntryLayoutRef<'a> {
             Binary,
         >::decode_ref(reader)?;
         let field_counts: BTreeMap<&'a str, u8> = {
-            const VALIDATION: Validation = Validation::Entries {
+            const VALIDATION: &Validation = &Validation::Entries {
                 min: 0,
                 max: 4_294_967_295,
                 key: &Validation::Length {
@@ -2082,7 +2314,49 @@ impl<'a> BorrowDecode<'a, Binary> for EntryLayoutRef<'a> {
                 },
                 value: &Validation::Any,
             };
-            BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = reader.read_length()?;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let (key_validation, value_validation) = (
+                        VALIDATION.key(),
+                        VALIDATION.value(),
+                    );
+                    let mut entries = BTreeMap::new();
+                    for index in 0..length {
+                        let key = (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = {
+                                let length = usize::from(reader.read_byte()?) + 1usize;
+                                if reader.validates() {
+                                    key_validation.verify_length(length)?;
+                                }
+                                let bytes = reader.take(length)?;
+                                if reader.validates() {
+                                    key_validation.verify_pattern(bytes)?;
+                                }
+                                BinaryReader::decode_utf8(bytes)?
+                            };
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        let value = (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = BorrowDecode::<
+                                Binary,
+                            >::decode_ref_with_validation(reader, value_validation)?;
+                            Ok(item)
+                        })(reader)
+                            .map_err(|error| error.prepend_field_position(index))?;
+                        entries.insert(key, value);
+                    }
+                    entries
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(1))?
         };
         Ok(Self {
@@ -2198,9 +2472,9 @@ impl Decode<Binary> for LabelLayout {
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
+        let field_flag: bool = flags[0] & 1 != 0;
         let field_text: String = Decode::<Binary>::decode(reader)?;
         let field_count: u16 = Decode::<Binary>::decode(reader)?;
-        let field_flag: bool = flags[0] & 1 != 0;
         let field_label: String = Decode::<Binary>::decode(reader)?;
         Ok(Self {
             text: field_text,
@@ -2237,9 +2511,9 @@ impl<'a> BorrowDecode<'a, Binary> for LabelLayoutRef<'a> {
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
+        let field_flag: bool = flags[0] & 1 != 0;
         let field_text: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
         let field_count: u16 = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_flag: bool = flags[0] & 1 != 0;
         let field_label: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
         Ok(Self {
             text: field_text,

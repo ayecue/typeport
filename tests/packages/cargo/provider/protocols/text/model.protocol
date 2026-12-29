@@ -1,4 +1,4 @@
-use core 1.0;
+use core 2.0;
 protocol Text = "text" {
     provider Server { message Submit { body: string<utf16le> } -> string<utf16le> }
     client Browser {}

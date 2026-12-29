@@ -66,6 +66,34 @@ internal sealed class ScenarioFrameWriter(
                     }
                 );
                 break;
+            case FrameKind.ResponseItems:
+            case FrameKind.MessageItems:
+            {
+                var itemKind =
+                    kind == FrameKind.ResponseItems
+                        ? FrameKind.ResponseItem
+                        : FrameKind.MessageItem;
+                var (messageName, itemsNode) = FindMessage(fields);
+                var items = itemsNode!.AsArray();
+                WriteFrame(
+                    kind,
+                    body =>
+                    {
+                        body.WriteU32(GetId(fields));
+                        body.WriteByte((byte)(items.Count & 0xff));
+                        body.WriteByte((byte)((items.Count >> 8) & 0xff));
+                        foreach (var item in items)
+                        {
+                            var encoded = Encode(w =>
+                                protocol.WriteSegment(itemKind, messageName, item!, w)
+                            );
+                            body.WriteLength(encoded.Length);
+                            body.WriteRaw(encoded);
+                        }
+                    }
+                );
+                break;
+            }
             case FrameKind.ResponseCredit:
             case FrameKind.MessageCredit:
                 WriteFrame(

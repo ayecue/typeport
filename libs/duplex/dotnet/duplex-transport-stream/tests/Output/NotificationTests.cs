@@ -16,7 +16,7 @@ public class NotificationTests
         using var stream = new BlockedStream();
         stream.DisposeRelease.Set();
         using var driver = StreamDriver.CreateFromStream(stream, BothRoles);
-        var notifications = (IWriteNotifications)driver;
+        var notifications = (IWriteNotification)driver;
         driver.Start(receiver);
         Assert.False(notifications.TryRequestNotification());
         Assert.Equal(SubmissionKind.Pending, driver.Submit(new byte[10], 1).Kind);
@@ -44,11 +44,11 @@ public class NotificationTests
         driver.Submit([1], 1);
         Assert.True(SpinWait.SpinUntil(() => driver.QueuedBytes == 0, WaitLimit));
 
-        Assert.True(((IWriteNotifications)driver).TryRequestNotification());
+        Assert.True(((IWriteNotification)driver).TryRequestNotification());
 
         RunUntil(hub, () => receiver.Events.Count == 2);
         Assert.Equal(["complete 1", "resume"], receiver.Events);
-        Assert.False(((IWriteNotifications)driver).TryRequestNotification());
+        Assert.False(((IWriteNotification)driver).TryRequestNotification());
     }
 
     [Fact]

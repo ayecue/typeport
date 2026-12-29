@@ -120,6 +120,9 @@ fn should_reference_definition_namespace_types_in_standalone_read_and_write_sign
     let text = ts.print(statements);
 
     assert!(text.contains("value: definition.Packet"), "{text}");
-    assert!(text.contains("reader.readValidatedBytes(1, 4)"), "{text}");
+    assert!(
+        text.contains("reader.readValidatedBytesWithLength(reader.readU8() + 1, 1, 4)"),
+        "{text}"
+    );
     assert!(text.contains("new definition.Packet("), "{text}");
 }

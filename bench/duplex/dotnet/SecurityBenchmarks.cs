@@ -1,5 +1,6 @@
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Diagnosers;
+using Typeport.Duplex.Internal.Frames;
 using Typeport.Duplex.Security;
 
 namespace Typeport.Duplex.Bench;
@@ -9,8 +10,6 @@ namespace Typeport.Duplex.Bench;
 [EventPipeProfiler(EventPipeProfile.CpuSampling)]
 public class SecurityBenchmarks
 {
-    private const byte CoreMajor = 1;
-
     private static readonly byte[] ClientSecret = Enumerable
         .Range(0, 32)
         .Select(index => (byte)(index + 1))
@@ -66,7 +65,7 @@ public class SecurityBenchmarks
         (signedSender, signedReceiver) = CompleteHandshake(signedClient, signedServer);
 
         batch = new byte[BatchBytes + 2];
-        batch[0] = CoreMajor;
+        batch[0] = BatchWriter.CoreMajor;
         batch[1] = 1;
         for (var index = 2; index < batch.Length; index++)
         {
@@ -108,8 +107,8 @@ public class SecurityBenchmarks
         NoiseSecurity responderSecurity
     )
     {
-        var initiator = initiatorSecurity.CreateSession(CoreMajor);
-        var responder = responderSecurity.CreateSession(CoreMajor);
+        var initiator = initiatorSecurity.CreateSession(BatchWriter.CoreMajor);
+        var responder = responderSecurity.CreateSession(BatchWriter.CoreMajor);
         var msg1 = initiator.StartHandshake()!;
         if (!responder.TryReceive(msg1, out _, out var msg2) || msg2 == null)
             throw new InvalidOperationException("handshake step 1 failed");

@@ -20,11 +20,24 @@ macro_rules! impl_borrow_decode_via_decode {
                     <Self as Decode<Binary>>::decode_items(reader, length, capacity)
                 }
 
+                fn decode_ref_option_items(reader: &mut BinaryReader<'de>, length: usize, capacity: usize) -> Result<Option<Vec<Option<Self>>>, Error> {
+                    <Self as Decode<Binary>>::decode_option_items(reader, length, capacity)
+                }
+
                 fn decode_ref_with_validation(
                     reader: &mut BinaryReader<'de>,
                     validation: &Validation,
                 ) -> Result<Self, Error> {
                     <Self as ValidatedDecode<Binary>>::decode_with_validation(reader, validation)
+                }
+
+                fn decode_ref_items_with_validation(
+                    reader: &mut BinaryReader<'de>,
+                    length: usize,
+                    capacity: usize,
+                    validation: &Validation,
+                ) -> Result<Option<Vec<Self>>, Error> {
+                    <Self as ValidatedDecode<Binary>>::decode_items_with_validation(reader, length, capacity, validation)
                 }
             }
         )*
@@ -126,6 +139,29 @@ impl<'de, T: BorrowDecode<'de, Binary>> BorrowDecode<'de, Binary> for Option<T> 
         }
     }
 
+    fn decode_ref_items(
+        reader: &mut BinaryReader<'de>,
+        length: usize,
+        capacity: usize,
+    ) -> Result<Vec<Self>, Error> {
+        if let Some(items) = T::decode_ref_option_items(reader, length, capacity)? {
+            return Ok(items);
+        }
+
+        let bits = reader.read_presence_bits(length)?;
+        let mut items = Vec::with_capacity(length);
+
+        for index in 0..length {
+            if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                items.push(Some(T::decode_ref(reader)?));
+            } else {
+                items.push(None);
+            }
+        }
+
+        Ok(items)
+    }
+
     fn decode_ref_with_validation(
         reader: &mut BinaryReader<'de>,
         validation: &Validation,
@@ -135,6 +171,33 @@ impl<'de, T: BorrowDecode<'de, Binary>> BorrowDecode<'de, Binary> for Option<T> 
         } else {
             Ok(None)
         }
+    }
+
+    fn decode_ref_items_with_validation(
+        reader: &mut BinaryReader<'de>,
+        length: usize,
+        capacity: usize,
+        validation: &Validation,
+    ) -> Result<Option<Vec<Self>>, Error> {
+        if let Some(items) = T::decode_ref_option_items(reader, length, capacity)? {
+            return Ok(Some(items));
+        }
+
+        let bits = reader.read_presence_bits(length)?;
+        let mut items = Vec::with_capacity(length);
+
+        for index in 0..length {
+            if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                items.push(Some(
+                    T::decode_ref_with_validation(reader, validation)
+                        .map_err(|error| error.prepend_field_position(index))?,
+                ));
+            } else {
+                items.push(None);
+            }
+        }
+
+        Ok(Some(items))
     }
 }
 
@@ -158,6 +221,11 @@ impl<'de, T: BorrowDecode<'de, Binary>> BorrowDecode<'de, Binary> for Vec<T> {
         validation.verify_length(length)?;
 
         let item = validation.item();
+
+        if let Some(items) = T::decode_ref_items_with_validation(reader, length, capacity, item)? {
+            return Ok(items);
+        }
+
         let mut items = Vec::with_capacity(capacity);
 
         for index in 0..length {

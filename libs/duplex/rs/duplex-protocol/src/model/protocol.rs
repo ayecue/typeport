@@ -189,6 +189,7 @@ impl Message {
     #[must_use]
     pub fn snapshot_key(&self) -> Option<&Field> {
         let order = self.snapshot_key?;
+
         self.fields.iter().find(|field| field.order == order)
     }
 
@@ -196,10 +197,13 @@ impl Message {
         if self.snapshot_key.is_none() {
             return Ok(());
         }
+
         if self.response.is_some() || self.stream.is_some() {
             return Err("only a notification can declare a snapshot key");
         }
+
         let field = self.snapshot_key().ok_or("unknown snapshot key field")?;
+
         if field.optional
             || field.flatten
             || field.default.is_some()
@@ -207,6 +211,7 @@ impl Message {
         {
             return Err("a snapshot key must be a required u32 field without a default");
         }
+
         Ok(())
     }
 

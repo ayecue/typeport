@@ -40,6 +40,7 @@ impl Negotiation {
             core: CORE.select_lower_minor(core),
             protocol,
             path,
+            session: None,
             fingerprint,
             deprecation,
         })

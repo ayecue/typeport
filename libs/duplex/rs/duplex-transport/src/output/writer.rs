@@ -9,19 +9,19 @@ use std::rc::Rc;
 
 use typecast_stream::OutboundPool;
 
-use super::batch::{BatchPass, BatchStorage};
 use super::capacity::WriteCapacity;
 use super::delivery::DeliverySchedule;
 use super::drain::{Drain, DrainRegistry};
 use super::flush::FlushSchedule;
+use super::ordered::{OrderedPass, OrderedStorage, OrderedStrategyFactory};
 use super::submission::RecordSubmission;
 use crate::driver::Driver;
 use crate::lifecycle::Teardown;
 
 pub(crate) struct TransportWriter<D: Driver> {
     pub(crate) observer: Option<Rc<dyn crate::TransportObserver>>,
-    storage: RefCell<BatchStorage>,
-    pass: RefCell<BatchPass>,
+    storage: RefCell<OrderedStorage>,
+    pass: RefCell<OrderedPass>,
     batches: Rc<OutboundPool>,
     flush: FlushSchedule,
     submission: RecordSubmission,
@@ -31,14 +31,22 @@ pub(crate) struct TransportWriter<D: Driver> {
 }
 
 impl<D: Driver> TransportWriter<D> {
-    pub(crate) fn new(factory: Option<&dyn crate::TransportObserverFactory>) -> Self {
+    pub(crate) fn new(
+        factory: Option<&dyn crate::TransportObserverFactory>,
+        ordered_strategy: Option<&dyn OrderedStrategyFactory>,
+    ) -> Self {
+        let pass = OrderedPass::from_factory(ordered_strategy);
+        let initial_threshold = pass.flush_threshold(0);
+
         Self {
             observer: factory
                 .map(|factory| factory.create(D::COMPLETION, D::REPORTS_WRITE_FAILURES)),
-            storage: RefCell::new(BatchStorage::with_reserved_header(D::RESERVED_HEADER_BYTES)),
-            pass: RefCell::default(),
+            storage: RefCell::new(OrderedStorage::with_reserved_header(
+                D::RESERVED_HEADER_BYTES,
+            )),
+            pass: RefCell::new(pass),
             batches: Rc::default(),
-            flush: FlushSchedule::default(),
+            flush: FlushSchedule::new(initial_threshold),
             submission: RecordSubmission::default(),
             capacity: WriteCapacity::default(),
             delivery: DeliverySchedule::default(),
@@ -62,7 +70,7 @@ impl<D: Driver> TransportWriter<D> {
         ready_dispatch: Result<usize, crate::Busy>,
         attached_channels: Result<usize, crate::Busy>,
     ) -> crate::TransportGauges {
-        let bytes = BatchStorage::byte_counts(&self.storage);
+        let bytes = OrderedStorage::byte_counts(&self.storage);
 
         crate::TransportGauges {
             ordered_bytes: bytes.map(|(ordered, _)| ordered),
@@ -81,6 +89,7 @@ impl<D: Driver> TransportWriter<D> {
         self.capacity.abort();
         self.submission.clear();
         self.storage.borrow_mut().clear();
+        self.pass.borrow_mut().reset();
         teardown.run(|| self.drains.wake_all());
     }
 

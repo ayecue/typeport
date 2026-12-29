@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use duplex_scheduler::Scheduler;
 
-use super::grant::WriteGrants;
+use super::grant::WriteGrantState;
 use crate::driver::{Driver, TimerOf};
 
 const CAPACITY_RETRY: Duration = Duration::from_millis(10);
@@ -69,9 +69,9 @@ impl<D: Driver> CapacityWakeup<D> {
         self.state.get().intersects(WakeupState::RECORD_WAIT)
     }
 
-    pub(super) fn wait_for_record(
+    pub(super) fn await_record(
         &self,
-        grants: &WriteGrants,
+        grants: &WriteGrantState,
         driver: &D,
         on_retry: impl FnOnce() + 'static,
     ) {
@@ -80,7 +80,7 @@ impl<D: Driver> CapacityWakeup<D> {
         self.schedule_retry(grants, driver, false, on_retry);
     }
 
-    pub(super) fn resume_record(&self, grants: &WriteGrants) {
+    pub(super) fn resume_record(&self, grants: &WriteGrantState) {
         if self.is_record_waiting() {
             self.state
                 .update(|state| state.without(WakeupState::RECORD_WAIT));
@@ -90,7 +90,7 @@ impl<D: Driver> CapacityWakeup<D> {
 
     pub(super) fn request(
         &self,
-        grants: &WriteGrants,
+        grants: &WriteGrantState,
         driver: &D,
         in_flight: bool,
         on_retry: impl FnOnce() + 'static,
@@ -100,7 +100,7 @@ impl<D: Driver> CapacityWakeup<D> {
         self.schedule_retry(grants, driver, in_flight, on_retry);
     }
 
-    pub(super) fn finish_request(&self, grants: &WriteGrants) {
+    pub(super) fn finish_request(&self, grants: &WriteGrantState) {
         self.state
             .update(|state| state.without(WakeupState::CAPACITY_REQUEST));
         self.cancel_unused_retry(grants);
@@ -109,7 +109,7 @@ impl<D: Driver> CapacityWakeup<D> {
     pub(super) fn update_delivery(
         &self,
         waiting: bool,
-        grants: &WriteGrants,
+        grants: &WriteGrantState,
         driver: &D,
         on_retry: impl FnOnce() + 'static,
     ) {
@@ -124,13 +124,13 @@ impl<D: Driver> CapacityWakeup<D> {
         }
     }
 
-    pub(super) fn cancel_unused_retry(&self, grants: &WriteGrants) {
+    pub(super) fn cancel_unused_retry(&self, grants: &WriteGrantState) {
         if !self.needs_retry(grants) {
             self.retry.take();
         }
     }
 
-    fn needs_retry(&self, grants: &WriteGrants) -> bool {
+    fn needs_retry(&self, grants: &WriteGrantState) -> bool {
         let state = self.state.get();
 
         state.intersects(WakeupState::WAITERS)
@@ -139,7 +139,7 @@ impl<D: Driver> CapacityWakeup<D> {
 
     fn schedule_retry(
         &self,
-        grants: &WriteGrants,
+        grants: &WriteGrantState,
         driver: &D,
         in_flight: bool,
         on_retry: impl FnOnce() + 'static,

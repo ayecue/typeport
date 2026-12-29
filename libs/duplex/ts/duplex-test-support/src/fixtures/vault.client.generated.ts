@@ -69,10 +69,10 @@ export const Vault = {
     minor: 0
   },
   core: {
-    major: 1,
+    major: 2,
     minor: 0
   },
-  versions: [{ fingerprint: 1468975434 }],
+  versions: [{ fingerprint: 2862314018 }],
   peers: [VaultPeer.Asker, VaultPeer.Keeper],
   messages: [[], [Reveal]],
   tags: [],

@@ -8,7 +8,7 @@ pub struct BatchFixture;
 impl BatchFixture {
     pub fn encode_calculator(connection: u32, frames: Vec<Frame>) -> Message {
         let slice = Slice {
-            core: 1,
+            core: 2,
             channel: Calculation::CHANNEL_ID,
             sender: Role::Client as u8,
             connection,

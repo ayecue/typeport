@@ -79,6 +79,8 @@ internal static class TestFrames
                 $"Failure(id {frame.Id}, {frame.Code}, {FormatViolation(frame.Violation)}{FormatRemainder(frame.Body!)})",
             FrameKind.ResponseCredit or FrameKind.MessageCredit =>
                 $"{frame.Kind}(id {frame.Id}, count {frame.Count})",
+            FrameKind.ResponseItems or FrameKind.MessageItems =>
+                $"{frame.Kind}(id {frame.Id}, count {frame.Count}, body {FormatRemainder(frame.Body!)})",
             FrameKind.Cancel => $"Cancel(id {frame.Id})",
             FrameKind.Fragment =>
                 $"Fragment(ends {frame.Ends}, bytes {FormatRemainder(frame.Body!)})",

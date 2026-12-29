@@ -1,15 +1,13 @@
 use duplex_scheduler::Clock;
-use duplex_strategy::OrderedPlanner;
 use typecast_binary::BinaryWriter;
 
 use super::TransportWriter;
-use crate::DefaultPlanner;
 use crate::definition::ErrorCode;
 use crate::driver::Driver;
 use crate::endpoint::EndpointTable;
 use crate::lifecycle::{Teardown, TransportSecurity};
 use crate::output::FlushScheduleTarget;
-use crate::output::batch::{BatchPass, NextBatch};
+use crate::output::ordered::{NextBatch, OrderedPass};
 
 impl<D: Driver> TransportWriter<D> {
     pub(crate) fn begin_prompt_flush(&self) -> bool {
@@ -54,13 +52,15 @@ impl<D: Driver> TransportWriter<D> {
         while self.can_submit(driver, events.has_ended()) {
             let mut batch = BinaryWriter::from_vec(self.batches.take(0));
             let selection = if registered && !planned && !ordered {
+                self.storage.borrow_mut().flush_ready_streams();
+
                 let can_select = pass.can_select(&self.storage.borrow());
 
                 self.delivery.select(
                     driver.scheduler().now(),
                     self.driver_bytes(driver),
                     can_select,
-                    DefaultPlanner::TARGET_BYTES,
+                    pass.target_bytes(),
                     |route| self.storage.borrow().progress(route),
                 )
             } else {
@@ -84,7 +84,7 @@ impl<D: Driver> TransportWriter<D> {
                     pass.commit_delivery(&mut storage, delivery, &mut batch)
                 } else {
                     if !planned {
-                        pass.begin(&storage);
+                        pass.begin(&mut storage);
                         planned = true;
                     }
 
@@ -125,7 +125,7 @@ impl<D: Driver> TransportWriter<D> {
                 NextBatch::WaitForCapacity => {
                     self.batches.release(batch.into_bytes());
                     self.capacity
-                        .wait_for_record(driver, events.create_capacity_retry());
+                        .await_record(driver, events.create_capacity_retry());
                     break;
                 }
                 NextBatch::Failure => {
@@ -144,8 +144,9 @@ impl<D: Driver> TransportWriter<D> {
         {
             let mut storage = self.storage.borrow_mut();
 
-            BatchPass::end(&mut storage);
-            self.flush.update_threshold(storage.pending_bytes());
+            OrderedPass::end(&mut storage);
+            self.flush
+                .update_threshold(pass.flush_threshold(storage.pending_bytes()));
         }
 
         *self.pass.borrow_mut() = pass;

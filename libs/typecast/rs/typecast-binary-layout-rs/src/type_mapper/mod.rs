@@ -160,6 +160,15 @@ impl<'a> BinaryTypeMapper<'a> {
         &self.rust
     }
 
+    pub(crate) fn map_number(&self, kind: typedef_schema::NumberKind) -> TokenStream2 {
+        static ANY_RANGE: typedef_schema::Range = typedef_schema::Range {
+            min: None,
+            max: None,
+        };
+
+        self.rust.map_type(&TypeShape::Number(kind, &ANY_RANGE))
+    }
+
     pub fn validation(&self) -> &RustValidation<'a> {
         &self.validation
     }

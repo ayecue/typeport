@@ -186,7 +186,7 @@ impl LifecycleDriver {
             0,
             Frame::Open {
                 id,
-                core: Version { major: 1, minor: 0 },
+                core: Version { major: 2, minor: 0 },
                 protocol: Version { major: 1, minor: 1 },
                 fingerprint: Calculation::VERSIONS[1].fingerprint,
                 payload: Vec::new(),
@@ -212,7 +212,7 @@ impl LifecycleDriver {
             vec![Frame::Ack {
                 id,
                 connection: 1,
-                core: Version { major: 1, minor: 0 },
+                core: Version { major: 2, minor: 0 },
                 protocol: Version {
                     major: Calculation::VERSION.major,
                     minor,
@@ -229,7 +229,7 @@ impl LifecycleDriver {
             0,
             Frame::Open {
                 id,
-                core: Version { major: 1, minor: 0 },
+                core: Version { major: 2, minor: 0 },
                 protocol: Version { major: 1, minor: 1 },
                 fingerprint: Tracking::VERSIONS[1].fingerprint,
                 payload: Vec::new(),
@@ -240,7 +240,7 @@ impl LifecycleDriver {
     pub fn receive_slice(&self, channel: u32, sender: Role, connection: u32, frames: Vec<Frame>) {
         self.transport().receive(
             Slice {
-                core: 1,
+                core: duplex_test_support::frames::CORE,
                 channel,
                 sender: sender as u8,
                 connection,

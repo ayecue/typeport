@@ -8,6 +8,6 @@
 
 - Implement `IDriver.Start` and `IDriver.Submit(record, sequence)`. Return `Submission.Complete` for synchronous completion. After `Submission.Pending`, call `IDriverReceiver.CompleteWrite(sequence)` once or disconnect. At clean EOF call `IDriverReceiver.PostEndOfStream()` so earlier deliveries can finish.
 
-- Use `IReadControl` to pause reads and `IWriteNotifications` to signal capacity. `IStreamWindow` supplies a default receive window. Implement `IFailureReports` only if every failed write is reported through `Submit` or a disconnect with `FailureCategory.Write`.
+- Use `IReadControl` to pause reads and `IWriteNotification` to signal capacity. `IStreamWindow` supplies a default receive window. Implement `IFailureReports` only if every failed write is reported through `Submit` or a disconnect with `FailureCategory.Write`.
 
 - Ordered writes share a byte budget with delivery strategies. Frames accepted during selection precede any ordered write made by the callback. A full destination makes the sender wait or rejects the send with `Overload`.

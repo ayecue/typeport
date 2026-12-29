@@ -99,6 +99,51 @@ internal sealed class NotificationSender
             if (!ready)
                 throw ChannelException.CreateRejection(ErrorCode.Overload);
         }
+        if (session.Migration is { } migration)
+        {
+            var olderType = migration.ResolveOlderType(type);
+            if (olderType.Since > session.Protocol.Minor)
+                throw ChannelException.CreateUnavailable();
+            var olderMessage = migration.ConvertOutboundMessage(type, message);
+            if (
+                !output.TryBegin(
+                    session.Connection,
+                    session.Protocol.Minor,
+                    settings.MaxMessage,
+                    out var migratedFrame
+                )
+            )
+            {
+                EnsureCurrent(lifecycle, session);
+                throw ChannelException.CreateRejection(ErrorCode.Overload);
+            }
+            using (migratedFrame)
+            {
+                if (output.QueriesDriver)
+                {
+                    EnsureCurrent(lifecycle, session);
+                    if (drain.HasPending() || Store.Writes.HasPending)
+                        throw ChannelException.CreateRejection(ErrorCode.Overload);
+                }
+                if (call?.IsEnded == true)
+                    return;
+                migratedFrame.Encoder.Validate(settings.Validates, olderType.Limit);
+                migratedFrame.Encoder.WriteMessage(
+                    olderType.Id,
+                    call?.Id,
+                    (Codec: session.OlderCodec!, Type: olderType, Value: olderMessage),
+                    static (state, writer) =>
+                        state.Codec.EncodeMessage(state.Type, state.Value, writer)
+                );
+                EnsureCurrent(lifecycle, session);
+                if (call == null)
+                    migratedFrame.Commit();
+                else
+                    call.Commit(migratedFrame);
+            }
+            return;
+        }
+
         if (type.Since > session.Protocol.Minor)
             throw ChannelException.CreateUnavailable();
 

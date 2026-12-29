@@ -6,7 +6,7 @@ use crate::definition::{ErrorCode, Role};
 use crate::endpoint::EndpointTable;
 use crate::keys::EndpointId;
 use crate::lifecycle::Teardown;
-use crate::output::batch::BatchStorage;
+use crate::output::ordered::OrderedStorage;
 
 impl RecordSubmission {
     pub(in crate::output) fn matches_sequence(&self, sequence: u64) -> bool {
@@ -34,7 +34,7 @@ impl RecordSubmission {
         id: EndpointId,
         role: Role,
         channel: u32,
-        storage: &RefCell<BatchStorage>,
+        storage: &RefCell<OrderedStorage>,
         endpoints: &EndpointTable,
         on_complete: impl FnOnce(),
     ) {

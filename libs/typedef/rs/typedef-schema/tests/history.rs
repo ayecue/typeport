@@ -170,7 +170,7 @@ fn should_load_format_4_versions_and_reject_an_uncommitted_model_edit() {
 
     assert_eq!(history.versions().len(), 2);
     assert_eq!(history.latest().expect("1.1").version, Version::new(1, 1));
-    assert_eq!(history.latest().expect("1.1").encoding_revision, 0);
+    assert_eq!(history.latest().expect("1.1").encoding_revision, 1);
 
     folder.write_model("this is not a schema");
 
@@ -408,4 +408,65 @@ fn should_list_each_version_of_a_major_in_its_notes() {
         notes,
         "# 1.0\n\n+ struct Animal\n\n# 1.1 (open)\n\n+ field Animal.weight\n+ field Animal.height\n"
     );
+}
+
+#[test]
+fn should_reject_unions_with_more_than_256_variants() {
+    let variants: Vec<String> = (0..256).map(|index| format!("V{index}")).collect();
+    let ok = format!("union Max {{ {} }}", variants.join(", "));
+
+    assert!(Schema::parse(&ok).is_ok());
+
+    let mut too_many = variants;
+
+    too_many.push("V256".to_owned());
+
+    let err = Schema::parse(&format!("union TooMany {{ {} }}", too_many.join(", ")))
+        .expect_err("257 variants must fail");
+
+    assert!(
+        err.message.contains("at most 256 are supported"),
+        "{}",
+        err.message
+    );
+}
+
+#[test]
+fn should_treat_wire_affecting_requirements_as_breaking_and_fingerprinted() {
+    let base = Schema::parse("struct S { n: u32(10..=99), raw: bytes(32..=32) }").unwrap();
+    let widened = Schema::parse("struct S { n: u32(10..=100), raw: bytes(32..=32) }").unwrap();
+    let unbounded = Schema::parse("struct S { n: u32(10..=99), raw: bytes(..=64) }").unwrap();
+
+    assert_ne!(
+        TypeFingerprint::hash_schema(&base, &AdditionTable::EMPTY),
+        TypeFingerprint::hash_schema(&widened, &AdditionTable::EMPTY),
+    );
+    assert_ne!(
+        TypeFingerprint::hash_schema(&base, &AdditionTable::EMPTY),
+        TypeFingerprint::hash_schema(&unbounded, &AdditionTable::EMPTY),
+    );
+    assert_ne!(
+        TypeFingerprint::hash_schema_at_revision(&base, &AdditionTable::EMPTY, 0),
+        TypeFingerprint::hash_schema_at_revision(&base, &AdditionTable::EMPTY, 1),
+    );
+
+    let err = VersionHistory::<Schema>::from_sources(
+        "req",
+        &[
+            (Version::new(1, 0), "struct S { n: u32(10..=99) }"),
+            (Version::new(1, 1), "struct S { n: u32(10..=100) }"),
+        ],
+    )
+    .expect_err("changing integer range must require a major");
+
+    assert!(err.to_string().contains("range requirement"), "{err}");
+
+    let empty_migration = typedef_schema::VersionMigration::default();
+    let migration =
+        typedef_schema::TypeMigration::new(&base, &widened, &empty_migration).expect("migration");
+
+    assert!(!migration.is_identical(
+        &typedef_schema::TypeShape::Struct("S"),
+        &typedef_schema::TypeShape::Struct("S"),
+    ));
 }

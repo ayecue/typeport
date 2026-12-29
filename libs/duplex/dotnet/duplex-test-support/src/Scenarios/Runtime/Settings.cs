@@ -22,6 +22,8 @@ internal sealed class ScenarioSettings
         "streamWindow",
         "healthCheck",
         "limits",
+        "major",
+        "migrates",
     ];
 
     private readonly JsonObject file;
@@ -55,6 +57,10 @@ internal sealed class ScenarioSettings
     public JsonObject? Open => file["open"]?.AsObject();
 
     public JsonObject? Security => file["security"]?.AsObject();
+
+    public ushort Major => file["major"]?.GetValue<ushort>() ?? 1;
+
+    public bool Migrates => file["migrates"]?.GetValue<bool>() != false;
 
     public bool Handles(string name) => !unhandledNames.Contains(name);
 

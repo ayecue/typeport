@@ -24,7 +24,7 @@ export const CROSS_PAIRS = RUNTIMES.flatMap((client) =>
   RUNTIMES.filter((provider) => provider !== client).map((provider) => ({ client, provider }))
 );
 
-export const MIGRATION_PAIRS = ['rust', 'ts'].flatMap((provider) =>
+export const MIGRATION_PAIRS = RUNTIMES.flatMap((provider) =>
   RUNTIMES.filter((client) => client !== provider).map((client) => ({ client, provider }))
 );
 

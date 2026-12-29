@@ -8,5 +8,7 @@
     <PackageReference Include="Typeport.Typecast.Binary" Version="$(TypeportVersion)" />
     <PackageReference Include="Typeport.Typecast.Json" Version="$(TypeportVersion)" />
     <TypeportSchema Include="schemas/gauge;schemas/ruler" Codecs="binary;json" />
+    <TypeportSchema Include="schemas/migration" Namespace="Sample.Migrations" />
+    <TypeportSchema Include="schemas/conversion" Migrations="types" Namespace="Sample.Conversion" />
   </ItemGroup>
 </Project>

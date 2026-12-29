@@ -45,7 +45,7 @@ public class AbortTests
     }
 
     [Fact]
-    public void should_not_wait_for_a_stream_that_blocks()
+    public void should_not_await_a_stream_that_blocks()
     {
         var hub = new Hub();
         var stream = new BlockedStream();

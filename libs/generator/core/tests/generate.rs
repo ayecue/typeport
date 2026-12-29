@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use typeport_generator_core::{CodecSet, Role, Target};
+use typeport_generator_core::{CodecSet, MigrationMode, Role, Target};
 
 use crate::support::fixture::Fixture;
 use crate::support::generator::TestGenerator;
@@ -81,7 +81,7 @@ fn should_pass_a_schema_folder_with_its_imports_and_codecs() {
         TestGenerator::generate(&target),
         [(
             "x-gauge.txt".to_owned(),
-            "schema gauge 1.1 minor=1 codecs=[\"binary\"] imports=[\"ruler\"] revision=Some(0)"
+            "schema gauge 1.1 minor=1 codecs=[\"binary\"] imports=[\"ruler\"] revision=Some(1)"
                 .to_owned()
         )]
     );
@@ -168,5 +168,34 @@ fn should_refuse_a_protocol_target_without_a_role() {
             "a protocol's module serves one role; set `role = \"client\"` or `role = \"provider\"`"
         ),
         "{error}"
+    );
+}
+
+#[test]
+fn should_emit_older_types_only_in_types_only_migration_mode() {
+    let mut target = Target::new(
+        "listing",
+        vec![
+            Fixture::find("tests/typedef/fixtures/migration"),
+            Fixture::find("tests/duplex/fixtures/calculator"),
+        ],
+        PathBuf::from("out"),
+    );
+
+    target.migrations = true;
+    target.migration_mode = MigrationMode::TypesOnly;
+    target.role = Some(Role::Client);
+
+    let files = TestGenerator::generate(&target);
+    let names: Vec<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
+
+    assert_eq!(
+        names,
+        [
+            "migration.txt",
+            "migration@1.txt",
+            "calculator.txt",
+            "calculator@1.txt"
+        ]
     );
 }

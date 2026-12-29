@@ -27,9 +27,10 @@ pub fn model_data() -> MajorData {
         None,
     );
 
+    model.encoding_revision = 0;
     model.lock(None);
 
-    let patch = VersionRecord::new(
+    let mut patch = VersionRecord::new(
         Version::new(1, 1),
         vec![Entry::new(
             EntryKind::FIELD,
@@ -52,6 +53,8 @@ pub fn model_data() -> MajorData {
             ..VersionMigration::default()
         }),
     );
+
+    patch.encoding_revision = 0;
 
     MajorData {
         major: 1,
@@ -120,6 +123,7 @@ pub fn major_data() -> MajorData {
         }),
     );
 
+    record.encoding_revision = 0;
     record.lock(None);
 
     MajorData {
@@ -156,6 +160,7 @@ pub fn literal_data() -> MajorData {
         .collect();
     let mut record = VersionRecord::new(Version::new(1, 0), entries, None);
 
+    record.encoding_revision = 0;
     record.lock(None);
 
     MajorData {

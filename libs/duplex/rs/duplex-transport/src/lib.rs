@@ -1,5 +1,4 @@
 pub(crate) use duplex_core::{ErrorCode, Role, Version, definition};
-pub(crate) use duplex_strategy_batch::BatchPlanner as DefaultPlanner;
 
 pub mod codec;
 mod dispatch;
@@ -26,11 +25,12 @@ pub use driver::{
 };
 #[cfg(feature = "scheduler")]
 pub use duplex_scheduler::Scheduler;
-pub use duplex_strategy::{Bundle, DeliveryStatus};
+pub use duplex_strategy::{Bundle, DeliveryStatus, OrderedQueues, OrderedStrategy, OutboxGrant};
 pub use error::{DecodeFailure, EncodeFailure, Error};
 pub use handle::Transport;
 pub use hub::Hub;
 pub use monitoring::*;
+pub use output::OrderedStrategyFactory;
 #[cfg(feature = "security")]
 pub use security::{EntropyUnavailable, Security, SecurityRole};
 pub use weak::WeakTransport;

@@ -39,11 +39,12 @@ fn should_bound_stdin_shutdown_by_the_grace_period() {
 
 #[test]
 fn should_drain_fragmented_output_before_closing_stdin() {
-    use duplex_core::{ErrorCode, Protocol, Role};
+    use duplex_core::{CORE, ErrorCode, Protocol, Role};
     use duplex_test_support::fixtures::calculator_provider::{
         Calculation, Calculator, Phase, Progress,
     };
     use duplex_test_support::frames::{Frame, Slice, Version};
+    use duplex_transport::frame::CORE_MAJOR;
     use duplex_transport_worker::process::PreparedProcess;
     use tokio::io::AsyncReadExt;
 
@@ -77,13 +78,16 @@ fn should_drain_fragmented_output_before_closing_stdin() {
 
         process.transport().downgrade().receive(
             Slice {
-                core: 1,
+                core: CORE_MAJOR,
                 channel: Calculation::CHANNEL_ID,
                 sender: Role::Client as u8,
                 connection: 0,
                 frames: vec![Frame::Open {
                     id: 7,
-                    core: Version { major: 1, minor: 0 },
+                    core: Version {
+                        major: CORE.major,
+                        minor: CORE.minor,
+                    },
                     protocol: Version { major: 1, minor: 1 },
                     fingerprint: Calculation::VERSIONS[1].fingerprint,
                     payload: Vec::new(),

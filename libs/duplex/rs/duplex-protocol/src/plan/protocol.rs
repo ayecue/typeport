@@ -65,7 +65,7 @@ impl<'d> StreamPlan<'d> {
         let resolve_shape =
             |ty: &'d Option<_>| ty.as_ref().map(|ty| definition.schema.resolve_shape(ty));
         let item_size = definition
-            .compute_max_size(&stream.item)
+            .compute_unspecialized_max_size(&stream.item)
             .map(|size| u32::try_from(size).unwrap_or(u32::MAX));
 
         Self {

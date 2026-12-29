@@ -91,7 +91,14 @@ impl Encode<Binary> for Limits {
             flags[0] |= 1;
         }
         writer.write_raw(&flags);
-        writer.write_value(&self.text_per_line)?;
+        {
+            let int_val = &self.text_per_line;
+            let encoded = u64::try_from(i128::from(*int_val) - 1i128)
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_varuint(encoded);
+        }
         if let Some(value) = &self.tags_per_line {
             writer.write_value(value)?;
         }
@@ -107,11 +114,22 @@ impl Decode<Binary> for Limits {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
         let field_text_per_line: u32 = {
-            const VALIDATION: Validation = Validation::Integer {
+            const VALIDATION: &Validation = &Validation::Integer {
                 min: 1,
                 max: i128::MAX,
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let value = u32::try_from(i128::from(reader.read_varuint()?) + 1i128)
+                        .map_err(|_| typecast_binary::Error::Decode(
+                            typecast_binary::DecodeFailure::IntegerOverflow,
+                        ))?;
+                    if reader.validates() {
+                        Validatable::validate(&value, VALIDATION)?;
+                    }
+                    value
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(0))?
         };
         let field_tags_per_line: Option<u32> = if flags[0] & 1 != 0 {
@@ -339,14 +357,14 @@ impl Encode<Binary> for Level {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_u32(u32::from(*self));
+        writer.write_byte(u32::to_le_bytes(u32::from(*self))[0]);
         Ok(())
     }
 }
 
 impl Decode<Binary> for Level {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
+        let value = u32::from(reader.read_byte()?);
         Self::try_from(value)
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
                 value,

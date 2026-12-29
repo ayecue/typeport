@@ -18,6 +18,16 @@ impl<'a> Generator<'a> {
         older_path: &Path,
         newer_path: &Path,
     ) -> Result<TokenStream2, BindingError> {
+        self.generate_migration_with_mode(older_versions, older_path, newer_path, false)
+    }
+
+    pub fn generate_migration_with_mode(
+        &self,
+        older_versions: MinorVersionTable<'_, Definition>,
+        older_path: &Path,
+        newer_path: &Path,
+        manual: bool,
+    ) -> Result<TokenStream2, BindingError> {
         Self::verify_import_majors(older_versions, self.major)?;
 
         let runtime = self.create_runtime();
@@ -29,7 +39,11 @@ impl<'a> Generator<'a> {
         ) else {
             return Err(MigrationPlanError::NoProtocol.into());
         };
-        let plan = MigrationPlan::new(&older_plan, &newer_plan, self.major.migration())?;
+        let plan = if manual {
+            MigrationPlan::new_manual(&older_plan, &newer_plan, self.major.migration())?
+        } else {
+            MigrationPlan::new(&older_plan, &newer_plan, self.major.migration())?
+        };
         let migration =
             MigrationBuilder::new(plan, older_side, newer_side).with_imports(self.imports);
 

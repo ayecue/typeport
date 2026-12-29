@@ -5,7 +5,7 @@ import { ErrorCode } from '@typeport/duplex-core';
 import { DeliveryStatus, MAX_BUFFERED_BYTES } from '@typeport/duplex-strategy';
 import { handleError } from '@typeport/handle-error';
 import { Bundle, Submission, Transport, type RecordCapacity } from '../../src/index.js';
-import { Egress } from '../../src/output/batch/egress.js';
+import { Egress } from '../../src/output/ordered/egress.js';
 import { MemoryDriver } from '../support/drivers.js';
 import { BATCH_BYTES, collectPayloads, OTHER, PROVIDER_ROUTE, ROUTE, write } from '../support/egress.js';
 import { FirstValue } from '@typeport/duplex-test-support/harness/first-value';

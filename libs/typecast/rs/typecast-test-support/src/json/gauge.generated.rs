@@ -173,7 +173,8 @@ impl Decode<Binary> for Gauge {
             None
         };
         let field_label: String = if reader.minor() >= 1 {
-            Decode::<Binary>::decode(reader)?
+            let field_label: String = Decode::<Binary>::decode(reader)?;
+            field_label
         } else {
             "gauge".into()
         };
@@ -244,7 +245,8 @@ impl<'a> BorrowDecode<'a, Binary> for GaugeRef<'a> {
             None
         };
         let field_label: &'a str = if reader.minor() >= 1 {
-            BorrowDecode::<Binary>::decode_ref(reader)?
+            let field_label: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
+            field_label
         } else {
             "gauge"
         };
@@ -469,7 +471,7 @@ impl Encode<Binary> for Reading {
         let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Measured(value) => {
-                writer.write_u32(0);
+                writer.write_byte(u32::to_le_bytes(0)[0]);
                 writer
                     .write_at_minor(
                         ImportMinorMapping(&[1, 1]).resolve(writer.minor()),
@@ -480,7 +482,7 @@ impl Encode<Binary> for Reading {
                     )?;
             }
             Self::Missing => {
-                writer.write_u32(1);
+                writer.write_byte(u32::to_le_bytes(1)[0]);
             }
         }
         Ok(())
@@ -490,7 +492,7 @@ impl Encode<Binary> for Reading {
 impl Decode<Binary> for Reading {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => {
                     Self::Measured(
                         reader

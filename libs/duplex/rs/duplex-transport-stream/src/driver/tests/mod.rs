@@ -139,7 +139,7 @@ fn should_fail_reading_when_length_header_exceeds_max_header_bytes() {
         let transport = prepared.start().expect("stream transport starts");
 
         peer_io
-            .write_all(&[0x81, 0x81, 0x81, 0x81, 0x01])
+            .write_all(&[0xf0, 0x00, 0x00, 0x00, 0x01])
             .await
             .expect("overlong header writes");
         peer_io.flush().await.expect("peer flushes bytes");

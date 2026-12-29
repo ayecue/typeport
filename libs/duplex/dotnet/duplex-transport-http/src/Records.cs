@@ -15,10 +15,23 @@ public static class Records
 
     public static int Measure(ulong value)
     {
-        var size = 1;
-        while ((value >>= 7) != 0)
-            size++;
-        return size;
+        if (value < (1UL << 7))
+            return 1;
+        if (value < (1UL << 14))
+            return 2;
+        if (value < (1UL << 21))
+            return 3;
+        if (value < (1UL << 28))
+            return 4;
+        if (value < (1UL << 35))
+            return 5;
+        if (value < (1UL << 42))
+            return 6;
+        if (value < (1UL << 49))
+            return 7;
+        if (value < (1UL << 56))
+            return 8;
+        return 9;
     }
 
     /// <summary>Omit the sequence for a POST. Both prefixes count against the byte limit.</summary>

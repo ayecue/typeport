@@ -220,6 +220,10 @@ impl<'a> Ts<'a> {
         Expression::new_logical_expression(SPAN, left, LogicalOperator::And, right, self)
     }
 
+    pub fn create_or(&self, left: Expression<'a>, right: Expression<'a>) -> Expression<'a> {
+        Expression::new_logical_expression(SPAN, left, LogicalOperator::Or, right, self)
+    }
+
     pub fn create_coalesce(&self, left: Expression<'a>, right: Expression<'a>) -> Expression<'a> {
         Expression::new_logical_expression(SPAN, left, LogicalOperator::Coalesce, right, self)
     }

@@ -29,13 +29,13 @@ fn should_map_frame_kinds_to_wire_bytes_below_the_last_frame_bit() {
         .filter_map(|value| FrameKind::try_from(value).ok())
         .collect();
 
-    assert_eq!(kinds.len(), 18);
+    assert_eq!(kinds.len(), 20);
     for kind in kinds {
         assert!(kind.byte() < 0x80);
         assert_eq!(FrameKind::try_from(u32::from(kind)), Ok(kind));
         assert_eq!(u32::from(kind), u32::from(kind.byte()));
     }
 
-    assert!(FrameKind::try_from(18).is_err());
+    assert!(FrameKind::try_from(20).is_err());
     assert!(FrameKind::try_from(u32::MAX).is_err());
 }

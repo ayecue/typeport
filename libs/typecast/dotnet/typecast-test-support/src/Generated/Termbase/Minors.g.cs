@@ -210,7 +210,7 @@ public static class NoteCodec
         }
         else
         {
-            fieldRank = (byte)(fieldIsWide ? 2 : 1);
+            fieldRank = (byte)(fieldIsWide ? (byte)(2) : (byte)(1));
         }
         uint fieldCount;
         if (reader.Minor >= 1)

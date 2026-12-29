@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Bundle } from '../../src/index.js';
 import { Role } from '@typeport/duplex-core';
-import { Egress } from '../../src/output/batch/egress.js';
+import { Egress } from '../../src/output/ordered/egress.js';
 import { traces } from '../support/batch-traces.js';
 
 describe('batch traces', () => {

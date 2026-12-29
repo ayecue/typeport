@@ -9,7 +9,10 @@ import {
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { type ErrorCode, Role, type Violation, CORE } from '@typeport/duplex-core';
 
-type SegmentKind = Exclude<Extract<Frame, { body: BinaryReader }>['kind'], FrameKind.Message | FrameKind.Failure>;
+type SegmentKind = Exclude<
+  Extract<Frame, { body: BinaryReader }>['kind'],
+  FrameKind.Message | FrameKind.Failure | FrameKind.ResponseItems | FrameKind.MessageItems
+>;
 
 const DECLARED_FAILURE = 0;
 const LAST_FRAME = 0x80;
@@ -18,6 +21,7 @@ const MAX_ALIAS = 8191;
 export type TestFrame =
   | { kind: FrameKind.Message; typeId: number; id: number | undefined; body: string }
   | { kind: SegmentKind; id: number; body: string }
+  | { kind: FrameKind.ResponseItems | FrameKind.MessageItems; id: number; count: number; body: string }
   | { kind: FrameKind.Failure; id: number; code: ErrorCode | undefined; body: string }
   | { kind: FrameKind.ResponseCredit | FrameKind.MessageCredit; id: number; count: number }
   | { kind: FrameKind.Cancel; id: number }
@@ -50,9 +54,9 @@ export function writeToHex(write: (writer: BinaryWriter) => void): string {
 export function encodeViolation(violation: Violation, minor = BinaryWriter.NEWEST_MINOR): string {
   return writeToHex((writer) => {
     writer.minor = minor;
+    writer.writeU8(violation.requirement - 1);
     writer.writeLength(violation.path.length);
     for (const field of violation.path) writer.writeU32(field);
-    writer.writeU32(violation.requirement);
   });
 }
 
@@ -246,6 +250,18 @@ function encodeFrames(
       case FrameKind.MessageEnd:
         writeSegment(frame.kind, frame.id, frame.body);
         break;
+      case FrameKind.ResponseItems:
+      case FrameKind.MessageItems: {
+        const payload = new BinaryWriter();
+
+        payload.writeU32(frame.id);
+        payload.writeByte(frame.count & 0xff);
+        payload.writeByte((frame.count >>> 8) & 0xff);
+        payload.writeRaw(decodeHex(frame.body));
+        frames.writeRawFrame(frame.kind, payload.getBytes());
+        break;
+      }
+
       case FrameKind.Failure:
         if (frame.code === undefined) writeSegment(FrameKind.Failure, frame.id, frame.body, true);
         else if (frame.body === '') frames.writeRejection(frame.id, frame.code);

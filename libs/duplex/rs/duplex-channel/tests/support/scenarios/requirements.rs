@@ -15,18 +15,21 @@ pub const REQUIREMENTS: [&str; 10] = [
     "fragments",
 ];
 
-const RESPONSE_FRAMES: [&str; 4] = [
+const RESPONSE_FRAMES: [&str; 5] = [
     "ResponseEnd",
     "ResponseStart",
     "ResponseItem",
+    "ResponseItems",
     "ResponseCredit",
 ];
-const STREAM_FRAMES: [&str; 6] = [
+const STREAM_FRAMES: [&str; 8] = [
     "MessageItem",
+    "MessageItems",
     "MessageEnd",
     "MessageCredit",
     "ResponseStart",
     "ResponseItem",
+    "ResponseItems",
     "ResponseCredit",
 ];
 const REJECTION_FIELDS: [&str; 3] = ["id", "rejected", "violation"];

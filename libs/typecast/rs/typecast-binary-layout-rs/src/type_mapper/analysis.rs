@@ -48,13 +48,18 @@ impl<'a> BinaryTypeMapper<'a> {
             TypeContent::Struct(fields) => fields
                 .fields()
                 .all(|field| Self::check_shape(&field.ty, check)),
-            TypeContent::Union(variants) => variants.iter().all(|variant| match &variant.payload {
-                PayloadPlan::Unit => true,
-                PayloadPlan::Value(ty) => Self::check_shape(ty, check),
-                PayloadPlan::Fields(fields) => fields
-                    .fields()
-                    .all(|field| Self::check_shape(&field.ty, check)),
-            }),
+            TypeContent::Union(union_plan) => {
+                union_plan
+                    .variants
+                    .iter()
+                    .all(|variant| match &variant.payload {
+                        PayloadPlan::Unit => true,
+                        PayloadPlan::Value(ty) => Self::check_shape(ty, check),
+                        PayloadPlan::Fields(fields) => fields
+                            .fields()
+                            .all(|field| Self::check_shape(&field.ty, check)),
+                    })
+            }
             TypeContent::Enumeration(_) => true,
         }
     }

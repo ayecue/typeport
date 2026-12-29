@@ -31,7 +31,7 @@ impl<D: Driver> TransportWriter<D> {
             .record_capacity()
             .is_some_and(|capacity| capacity.requires_wait(bytes))
         {
-            self.capacity.wait_for_record(driver, on_retry);
+            self.capacity.await_record(driver, on_retry);
 
             return false;
         }

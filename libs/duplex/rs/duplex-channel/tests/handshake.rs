@@ -23,7 +23,7 @@ fn should_refuse_a_member_whose_open_is_dropped() {
 }
 
 #[test]
-fn should_wait_for_an_open_settled_later() {
+fn should_await_an_open_settled_later() {
     let (member, mut service, queue) = LoginFixture::create_pair();
     let connection_slot: Rc<RefCell<Option<PendingConnection<Login>>>> = Rc::default();
     let stored_slot = Rc::clone(&connection_slot);
@@ -139,7 +139,7 @@ fn should_ignore_incompatible_repeats_during_acceptance() {
         0,
         vec![Frame::Open {
             id: 7,
-            core: Version { major: 1, minor: 0 },
+            core: Version { major: 2, minor: 0 },
             protocol: Version {
                 major: Login::VERSION.major,
                 minor: Login::VERSION.minor,
@@ -156,7 +156,7 @@ fn should_ignore_incompatible_repeats_during_acceptance() {
         0,
         vec![Frame::Open {
             id: 7,
-            core: Version { major: 1, minor: 0 },
+            core: Version { major: 2, minor: 0 },
             protocol: Version { major: 2, minor: 0 },
             fingerprint: 0,
             payload: vec![],
@@ -288,7 +288,7 @@ fn should_limit_a_client_policy_to_one_operation_for_each_event() {
             vec![Frame::Ack {
                 id,
                 connection,
-                core: Version { major: 1, minor: 0 },
+                core: Version { major: 2, minor: 0 },
                 protocol: Version { major: 1, minor: 1 },
                 fingerprint: 0,
                 deprecation: None,
@@ -347,7 +347,7 @@ fn should_process_only_the_first_of_several_opens_deferred_by_a_close() {
         ]
         .map(|(id, is_compatible)| Frame::Open {
             id,
-            core: Version { major: 1, minor: 0 },
+            core: Version { major: 2, minor: 0 },
             protocol: Version { major: 1, minor: 1 },
             fingerprint: Calculation::VERSIONS[1].fingerprint ^ u32::from(!is_compatible),
             payload: Vec::new(),

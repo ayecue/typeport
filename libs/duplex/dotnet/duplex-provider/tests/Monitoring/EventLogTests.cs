@@ -145,7 +145,7 @@ public class EventLogTests
                 new Control(FrameKind.Open)
                 {
                     Id = 3,
-                    Core = new VersionNumber(1, 0),
+                    Core = new VersionNumber(2, 0),
                     Protocol = new VersionNumber(999, 0),
                 }
             )

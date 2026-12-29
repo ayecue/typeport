@@ -42,7 +42,7 @@ if (channel.TryGetMetrics(out var calls))
     telemetry.Record(calls, Role.Client, detailed: true);
 ```
 
-`TryGetMetrics` returns the same reader each time. The first sample contributes lifetime totals, then only increases. Record once after close to include final counts and remove occupancy. `detailed: true` scans active requests for `awaiting_credit`. The SDK sums cached active gauges, omitting unavailable values. Channel metrics use the local `typeport.duplex.role` (`client` or `provider`).
+`TryGetMetrics` returns the same reader each time. The first sample contributes lifetime totals, then only increases. Record once after close to include final counts and remove occupancy. `detailed: true` scans active requests for the `waiting_for_credit` gauge. The SDK sums cached active gauges, omitting unavailable values. Channel metrics use the local `typeport.duplex.role` (`client` or `provider`).
 
 ## Requests and events
 

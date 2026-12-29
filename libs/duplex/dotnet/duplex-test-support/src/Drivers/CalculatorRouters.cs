@@ -1,5 +1,6 @@
 using CalcClient = Typeport.Duplex.TestSupport.Calculator.Client;
 using CalcProvider = Typeport.Duplex.TestSupport.Calculator.Provider;
+using CalcV2Provider = Typeport.Duplex.TestSupport.Calculator.V2.Provider;
 using LoginProvider = Typeport.Duplex.TestSupport.Login.Provider;
 using TrackingProvider = Typeport.Duplex.TestSupport.Tracking.Provider;
 using VaultProvider = Typeport.Duplex.TestSupport.Vault.Provider;
@@ -61,6 +62,78 @@ public sealed class DivisionRouter : CalcProvider.CalculatorRouter
 
     public override async ValueTask<long> HandleSum(
         CalcProvider.Sum message,
+        IRequestContext<long> context,
+        IStreamReader<long, Unit> reader
+    )
+    {
+        long total = 0;
+        while (true)
+        {
+            var item = await reader.ReadAsync();
+            if (!item.HasValue)
+                return total;
+            total += item.Value;
+        }
+    }
+}
+
+public sealed class DivisionV2Router : CalcV2Provider.CalculatorRouter
+{
+    public CalcV2Provider.CalculatorChannel? Channel { get; set; }
+
+    public override void HandleLog(CalcV2Provider.Log message) { }
+
+    public override ValueTask<long> HandleAdd(
+        CalcV2Provider.Add message,
+        IRequestContext<long> context
+    ) => ValueTask.FromResult(message.Terms.Aggregate(0L, (acc, term) => acc + term));
+
+    public override async ValueTask<
+        CallResult<CalcV2Provider.Quotient, CalcV2Provider.DivisionFailure>
+    > HandleDivide(
+        CalcV2Provider.Divide message,
+        IRequestContext<CallResult<CalcV2Provider.Quotient, CalcV2Provider.DivisionFailure>> context
+    )
+    {
+        if (message.Divisor == 0)
+            return CallResult<CalcV2Provider.Quotient, CalcV2Provider.DivisionFailure>.Fail(
+                CalcV2Provider.DivisionFailure.ByZero
+            );
+
+        var question = FormattableString.Invariant(
+            $"divide {message.Dividend} by {message.Divisor}?"
+        );
+        if (
+            !await Channel!.ConfirmAsync(new CalcV2Provider.Confirm(question), context.Cancellation)
+        )
+            return CallResult<CalcV2Provider.Quotient, CalcV2Provider.DivisionFailure>.Fail(
+                CalcV2Provider.DivisionFailure.Refusal
+            );
+
+        var (value, remainder) = Math.DivRem(message.Dividend, message.Divisor);
+        return CallResult<CalcV2Provider.Quotient, CalcV2Provider.DivisionFailure>.CreateSuccess(
+            new CalcV2Provider.Quotient.WithRemainder(value, remainder)
+        );
+    }
+
+    public override async ValueTask<ulong> HandleCount(
+        CalcV2Provider.Count message,
+        IRequestContext<ulong> context,
+        IResponseWriter<CalcV2Provider.Phase, uint> writer
+    )
+    {
+        await writer.StartAsync(CalcV2Provider.Phase.Active);
+        ulong total = 0;
+        for (uint number = 1; number <= message.To; number++)
+        {
+            await writer.WriteAsync(number);
+            total += number;
+        }
+        return total;
+    }
+
+    public override async ValueTask<long> HandleSum(
+        CalcV2Provider.Sum message,
         IRequestContext<long> context,
         IStreamReader<long, Unit> reader
     )

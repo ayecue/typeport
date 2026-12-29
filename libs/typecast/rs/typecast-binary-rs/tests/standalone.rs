@@ -78,7 +78,7 @@ fn should_preserve_minor_fills_and_guards_in_standalone_binary_codecs() {
     assert!(codec.text.contains("if writer.minor() >= 1 {"));
     assert!(codec.text.contains("if reader.minor() >= 1 {"));
     assert!(codec.text.contains("crate::fill_types::Level::Low => 1,"));
-    assert!(codec.text.contains("LevelCodec::decode(reader)?"));
+    assert!(codec.text.contains("pub struct LevelCodec;"));
 }
 
 #[test]

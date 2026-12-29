@@ -49,6 +49,7 @@ impl BinaryWriter {
         self.minor
     }
 
+    #[inline]
     pub fn set_minor(&mut self, minor: u16) {
         self.minor = minor;
     }
@@ -67,6 +68,7 @@ impl BinaryWriter {
         result
     }
 
+    #[inline]
     #[must_use]
     pub fn len(&self) -> usize {
         self.bytes.len()
@@ -111,9 +113,11 @@ impl BinaryWriter {
             ..Self::new()
         };
         let result = encode(&mut writer);
+
         if writer.overflow != 0 || writer.len() > limit {
             return Ok(None);
         }
+
         result.map(|()| Some(writer.bytes))
     }
 
@@ -129,12 +133,15 @@ impl BinaryWriter {
         if additional <= self.limit.saturating_sub(self.bytes.len()) {
             return true;
         }
+
         self.overflow = self.bytes.len().saturating_add(additional);
+
         false
     }
 
     /// Returns the attempted end offset when a write exceeds the local limit.
     /// A tighter enclosing bound still reports overflow to its own caller.
+    #[inline]
     pub fn write_with_limit<T>(
         &mut self,
         additional: usize,
@@ -155,14 +162,23 @@ impl BinaryWriter {
         guard.writer.limit = end;
 
         let result = write(guard.writer);
+        let overflow = guard.writer.overflow;
 
-        if guard.writer.overflow == 0 {
+        guard.writer.limit = limit;
+
+        if overflow == 0 {
+            std::mem::forget(guard);
+
             Ok(result)
         } else {
-            Err(guard.writer.overflow)
+            guard.writer.overflow = 0;
+            std::mem::forget(guard);
+
+            Err(overflow)
         }
     }
 
+    #[inline]
     pub fn bytes_mut(&mut self) -> &mut Vec<u8> {
         &mut self.bytes
     }
@@ -175,6 +191,7 @@ impl BinaryWriter {
         if !self.fits(count) {
             return;
         }
+
         self.bytes.resize(self.bytes.len() + count, 0);
     }
 
@@ -190,12 +207,15 @@ impl BinaryWriter {
         if self.overflow != 0 {
             return;
         }
+
         self.bytes[offset..offset + bytes.len()].copy_from_slice(bytes);
     }
 
     /// Completed by [`Self::finish_reserved_length`].
+    #[inline]
     pub fn reserve_length(&mut self) -> usize {
         let offset = self.bytes.len();
+
         if !self.fits(usize::from(self.length_bytes)) {
             return offset;
         }
@@ -206,6 +226,38 @@ impl BinaryWriter {
         }
 
         offset
+    }
+
+    /// Reserves a fixed 1-byte length slot completed by [`Self::finish_one_byte_length`].
+    /// Unlike [`Self::reserve_length`], this never reads or mutates the adaptive `length_bytes`
+    /// hint, so nested reservations (such as a packed frame and its items) cannot interfere.
+    #[inline]
+    pub fn reserve_one_byte_length(&mut self) -> usize {
+        let offset = self.bytes.len();
+
+        if !self.fits(1) {
+            return offset;
+        }
+
+        self.bytes.push(0);
+
+        offset
+    }
+
+    /// Completes a 1-byte reservation created by [`Self::reserve_one_byte_length`].
+    #[inline]
+    pub fn finish_one_byte_length(&mut self, offset: usize) -> Result<(), Error> {
+        if self.overflow == 0 {
+            let length = self.bytes.len() - offset - 1;
+
+            if length < usize::from(CONTINUATION) {
+                self.bytes[offset] = length.to_le_bytes()[0];
+
+                return Ok(());
+            }
+        }
+
+        self.finish_length_header_with(offset, 1, false)
     }
 
     #[inline]
@@ -220,15 +272,21 @@ impl BinaryWriter {
             }
         }
 
-        self.finish_length_header(offset)
+        self.finish_length_header_with(offset, usize::from(self.length_bytes), true)
     }
 
+    #[cold]
     #[inline(never)]
-    fn finish_length_header(&mut self, offset: usize) -> Result<(), Error> {
+    fn finish_length_header_with(
+        &mut self,
+        offset: usize,
+        header_len: usize,
+        adapt: bool,
+    ) -> Result<(), Error> {
         if self.overflow != 0 {
             return Err(Error::Encode(ERR_TOO_LONG));
         }
-        let header_len = usize::from(self.length_bytes);
+
         let length = Self::validate_length(self.bytes.len() - offset - header_len)?;
 
         let header = Varuint::new(u64::from(length));
@@ -242,13 +300,16 @@ impl BinaryWriter {
                 if !self.fits(size - header_len) {
                     return Err(Error::Encode(ERR_TOO_LONG));
                 }
+
                 self.bytes
                     .splice(start..start, std::iter::repeat_n(0, size - header_len));
             } else {
                 self.bytes.drain(offset + size..start);
             }
 
-            self.length_bytes = u8::try_from(size).expect("a varuint takes at most 10 bytes");
+            if adapt {
+                self.length_bytes = u8::try_from(size).expect("a varuint takes at most 9 bytes");
+            }
         }
 
         self.bytes[offset..offset + size].copy_from_slice(header);
@@ -259,12 +320,14 @@ impl BinaryWriter {
     /// Appends a complete value or restores the previous bytes, including on unwind.
     /// [`Self::write_with_limit`] or [`Self::encode_bounded`] reports a size limit exceeded by a
     /// successfully encoded value, even when this method returned `Ok(())`.
+    #[inline]
     pub fn append<T: Encode<Binary> + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
         self.append_with_layout::<Binary, _>(value, self.string_layout)
     }
 
     /// If the encoder returns an error, discard both its partial bytes and its attempted size.
     /// Otherwise the enclosing limit would hide the codec error behind the size of a value it never produced.
+    #[inline]
     pub fn append_with_layout<C: Codec, T: Encode<C> + ?Sized>(
         &mut self,
         value: &T,
@@ -285,11 +348,16 @@ impl BinaryWriter {
             layout,
         ))?;
         self.overflow = overflow;
-        guard.committed = overflow == 0;
+        if overflow == 0 {
+            std::mem::forget(guard);
+        } else {
+            guard.committed = false;
+        }
 
         Ok(())
     }
 
+    #[inline]
     pub(crate) fn output(&mut self) -> BinaryOutput<'_> {
         Self::start_append(Append::new(
             &mut self.bytes,
@@ -307,14 +375,18 @@ impl BinaryWriter {
     ) -> T {
         let previous = std::mem::replace(&mut self.string_layout, layout);
         let result = write(self);
+
         self.string_layout = previous;
+
         result
     }
 
+    #[inline]
     pub fn write_byte(&mut self, value: u8) {
         self.output().write_byte(value);
     }
 
+    #[inline]
     pub fn write_raw(&mut self, value: &[u8]) {
         self.output().write_raw(value);
     }
@@ -363,6 +435,7 @@ impl BinaryWriter {
         self.output().write_u16(value);
     }
 
+    #[inline]
     pub fn write_u32(&mut self, value: u32) {
         self.output().write_u32(value);
     }
@@ -391,8 +464,45 @@ impl BinaryWriter {
         self.output().write_f64(value);
     }
 
+    pub fn write_fixed16(&mut self, value: u16) {
+        self.output().write_fixed16(value);
+    }
+
     pub fn write_fixed32(&mut self, value: u32) {
         self.output().write_fixed32(value);
+    }
+
+    pub fn write_bool_bits(&mut self, items: &[bool]) {
+        self.output().write_bool_bits(items);
+    }
+
+    pub fn write_nullable_bool_bits(&mut self, items: &[Option<bool>]) {
+        self.output().write_nullable_bool_bits(items);
+    }
+
+    pub fn write_presence_bits(&mut self, count: usize, is_present: impl Fn(usize) -> bool) {
+        self.output().write_presence_bits(count, is_present);
+    }
+
+    pub fn write_utf16_le_body(
+        &mut self,
+        value: &str,
+        units: usize,
+        ascii: bool,
+    ) -> Result<(), Error> {
+        self.output().write_utf16_le_body(value, units, ascii)
+    }
+
+    pub fn reserve_fixed(&mut self, len: usize) -> Option<&mut [u8]> {
+        if !self.fits(len) {
+            return None;
+        }
+
+        let start = self.bytes.len();
+
+        self.bytes.resize(start + len, 0);
+
+        Some(&mut self.bytes[start..])
     }
 
     pub fn write_fixed64(&mut self, value: u64) {

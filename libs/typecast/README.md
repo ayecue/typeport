@@ -8,6 +8,8 @@ typeport generate ts schemas/settings --codec binary,json --out src/generated
 
 Use the same schema major and encoding on both ends. Set the reader's minor to the version the writer used. See [codec formats](../../docs/codecs.md) and [generator options](../../docs/generation.md).
 
+Typeport 1.0 generates binary codecs for encoding revision 1. For a locked revision 0 schema, run `typeport commit <folder>`, answer the migration questions and regenerate readers and writers for the new major. Keep the old decoder for stored revision 0 data. See [generating migrations across binary revisions](../../docs/generation.md#binary-encoding-revisions).
+
 ## Runtimes
 
 | Component        | Rust                                       | TypeScript                                       | C#                                                      |

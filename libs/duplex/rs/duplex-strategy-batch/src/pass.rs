@@ -1,6 +1,6 @@
 use std::collections::hash_map::Entry;
 
-use duplex_strategy::{Bundle, OrderedFrames};
+use duplex_strategy::{Bundle, OrderedQueues};
 use rustc_hash::FxHashMap;
 
 pub(crate) enum Group {
@@ -21,18 +21,32 @@ pub(crate) struct BundlePass {
 }
 
 impl BundlePass {
+    pub(crate) fn reset(&mut self) {
+        self.single_outbox = None;
+        self.multi_bundle_outbox = None;
+        self.bundles.clear();
+        self.order.clear();
+        self.multi_outboxes.clear();
+        self.ready_order.clear();
+        self.next = 0;
+    }
+
     pub(crate) fn exclude(&mut self, index: usize) {
         if !self.is_active() {
             return;
         }
+
         if let Some(single) = self.multi_bundle_outbox {
             if single == index {
                 self.next = self.bundles.len();
             }
+
             return;
         }
+
         self.multi_outboxes.retain(|_, group| {
             group.retain(|&member| member != index);
+
             !group.is_empty()
         });
     }
@@ -41,16 +55,18 @@ impl BundlePass {
         self.next < self.bundles.len()
     }
 
-    pub(crate) fn start(&mut self, ready: &[usize], outboxes: &[impl OrderedFrames]) {
+    pub(crate) fn start(&mut self, ready: &[usize], queues: &dyn OrderedQueues) {
         if self.is_active() {
             return;
         }
+
         self.next = 0;
         self.bundles.clear();
         self.single_outbox = None;
         self.multi_bundle_outbox = None;
+
         if let [index] = ready[..]
-            && let Some(bundle) = outboxes[index].single_bundle()
+            && let Some(bundle) = queues.single_bundle(index)
         {
             self.single_outbox = Some((index, bundle));
 
@@ -60,57 +76,66 @@ impl BundlePass {
         self.order.clear();
         if let [index] = ready[..] {
             self.multi_bundle_outbox = Some(index);
-            for run in outboxes[index].runs() {
-                if self.bundles.last() == Some(&run.bundle) {
-                    continue;
+            queues.visit_bundles(index, &mut |bundle| {
+                if self.bundles.last() == Some(&bundle) {
+                    return true;
                 }
-                if self.order.insert(run.bundle, self.bundles.len()).is_some() {
-                    break;
+
+                if self.order.insert(bundle, self.bundles.len()).is_some() {
+                    return false;
                 }
-                self.bundles.push(run.bundle);
-            }
+
+                self.bundles.push(bundle);
+
+                true
+            });
+
             return;
         }
+
         self.multi_outboxes.clear();
         self.ready_order.clear();
-        self.ready_order.resize(outboxes.len(), usize::MAX);
+        self.ready_order.resize(queues.len(), usize::MAX);
         for (ready_position, &index) in ready.iter().enumerate() {
-            self.ready_order[index] = ready_position;
-
-            let outbox = &outboxes[index];
-
-            for run in outbox.runs() {
-                if let Entry::Vacant(entry) = self.order.entry(run.bundle) {
-                    entry.insert(self.bundles.len());
-                    self.bundles.push(run.bundle);
-                }
+            if index >= self.ready_order.len() {
+                continue;
             }
 
-            if let Some(head_run) = outbox.runs().front() {
+            self.ready_order[index] = ready_position;
+            queues.visit_bundles(index, &mut |bundle| {
+                if let Entry::Vacant(entry) = self.order.entry(bundle) {
+                    entry.insert(self.bundles.len());
+                    self.bundles.push(bundle);
+                }
+
+                true
+            });
+
+            if let Some(head_bundle) = queues.front_bundle(index) {
                 self.multi_outboxes
-                    .entry(head_run.bundle)
+                    .entry(head_bundle)
                     .or_default()
                     .push(index);
             }
         }
     }
 
-    pub(crate) fn next_group(&mut self, frames: &[impl OrderedFrames]) -> Option<Group> {
+    pub(crate) fn next_group(&mut self, queues: &dyn OrderedQueues) -> Option<Group> {
         if let Some((index, bundle)) = self.single_outbox.take() {
             return Some(Group::Single(bundle, index));
         }
 
         if let Some(index) = self.multi_bundle_outbox {
             let &bundle = self.bundles.get(self.next)?;
-            if frames[index]
-                .runs()
-                .front()
-                .is_none_or(|run| run.bundle != bundle)
-            {
+
+            if queues.front_bundle(index) != Some(bundle) {
                 self.next = self.bundles.len();
+
                 return None;
             }
+
             self.next += 1;
+
             return Some(Group::Single(bundle, index));
         }
 
@@ -132,19 +157,19 @@ impl BundlePass {
         }
     }
 
-    pub(crate) fn advance(&mut self, frames: &[impl OrderedFrames], outboxes: Vec<usize>) {
+    pub(crate) fn advance(&mut self, queues: &dyn OrderedQueues, outboxes: Vec<usize>) {
         for index in outboxes {
-            let Some(head_run) = frames[index].runs().front() else {
+            let Some(head_bundle) = queues.front_bundle(index) else {
                 continue;
             };
 
             if self
                 .order
-                .get(&head_run.bundle)
+                .get(&head_bundle)
                 .is_some_and(|&order| order >= self.next)
             {
                 self.multi_outboxes
-                    .entry(head_run.bundle)
+                    .entry(head_bundle)
                     .or_default()
                     .push(index);
             }

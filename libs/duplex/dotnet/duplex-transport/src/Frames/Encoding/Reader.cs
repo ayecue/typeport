@@ -79,6 +79,35 @@ public ref struct FrameReader
             case FrameKind.MessageItem:
             case FrameKind.MessageEnd:
                 return new Frame(kind) { Id = reader.ReadU32(), Body = ReadBody(frameEnd) };
+            case FrameKind.ResponseItems:
+            case FrameKind.MessageItems:
+            {
+                var id = reader.ReadU32();
+                var low = reader.ReadByte();
+                var high = reader.ReadByte();
+                var count = (ushort)(low | (high << 8));
+                if (count == 0)
+                    throw new DecodeException("a packed item frame of no items");
+                var bodyStart = reader.Offset;
+                for (var i = 0; i < count; i++)
+                {
+                    var itemLength = reader.ReadLength();
+                    if (itemLength > frameEnd - reader.Offset)
+                        throw new DecodeException("a truncated packed item");
+                    reader.Offset += itemLength;
+                }
+                if (reader.Offset != frameEnd)
+                    throw new DecodeException("trailing bytes in a packed item frame");
+                return new Frame(kind)
+                {
+                    Id = id,
+                    Count = count,
+                    Body = new BinaryReader(reader.Buffer, bodyStart, frameEnd)
+                    {
+                        Minor = reader.Minor,
+                    },
+                };
+            }
             case FrameKind.Failure:
             {
                 var id = reader.ReadU32();

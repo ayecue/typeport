@@ -22,13 +22,14 @@ import { Negotiation } from '../handshake/negotiation.js';
 import { DeferredOpen } from './deferral.js';
 import { RefusalFactory } from './refusal.js';
 import { AckReplay } from './replay.js';
-import type { Migration } from '../migration/step.js';
+import type { MigrationEntry } from '../migration/step.js';
 import { MigrationTable } from '../migration/table.js';
 
 export class ProviderListener implements ConnectionRole {
   readonly role = Role.Provider;
   readonly handshakeState = HandshakeState.Idle;
   readonly #hasHandshake: boolean;
+  readonly #codec: PayloadCodec;
   readonly #payload: HandshakePayload;
   readonly #negotiation: Negotiation;
   readonly #refusals: RefusalFactory;
@@ -42,17 +43,18 @@ export class ProviderListener implements ConnectionRole {
     protocol: Protocol,
     codec: PayloadCodec,
     handshakeHandlers: HandshakeHandlerChain,
-    migrations: readonly Migration[] = []
+    migrations: readonly MigrationEntry[] = []
   ) {
     const { version, versions } = protocol;
     const table = new MigrationTable(protocol, Role.Provider, migrations);
 
     this.#hasHandshake = protocol.handshake !== undefined;
+    this.#codec = codec;
     this.#payload = new HandshakePayload(protocol.handshake, codec);
     this.#negotiation = new Negotiation(new VersionTable(version, versions), table);
     this.#refusals = new RefusalFactory(version, table.getReachableMajors(version.major));
     this.#handshakeHandlers = handshakeHandlers;
-    this.#acceptance = new HandshakeAcceptance(this.#payload, this.#refusals);
+    this.#acceptance = new HandshakeAcceptance(this.#payload, this.#codec, this.#refusals);
   }
 
   get hasPendingOutput(): boolean {
@@ -129,7 +131,14 @@ export class ProviderListener implements ConnectionRole {
     acceptance.begin(candidate);
 
     try {
-      value = this.#payload.decode(HandshakeValue.Open, open.payload);
+      if (candidate.catalog === undefined) {
+        value = this.#payload.decode(HandshakeValue.Open, open.payload);
+      } else {
+        const olderPayload = new HandshakePayload(candidate.catalog.oldestProtocol.handshake, this.#codec);
+        const olderOpen = olderPayload.decode(HandshakeValue.Open, open.payload);
+
+        value = candidate.catalog.migrateOpen(olderOpen);
+      }
     } catch {
       if (!acceptance.isCurrent(candidate)) return;
       acceptance.clear();

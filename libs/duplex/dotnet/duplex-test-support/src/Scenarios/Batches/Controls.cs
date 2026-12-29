@@ -6,7 +6,7 @@ namespace Typeport.Duplex.TestSupport;
 
 internal sealed class ScenarioControlWriter(FrameEncoder encoder, ScenarioProtocol protocol)
 {
-    private static readonly VersionNumber Core = new(1, 0);
+    private static readonly VersionNumber Core = new(2, 0);
 
     public void Write(FrameKind kind, JsonObject fields)
     {

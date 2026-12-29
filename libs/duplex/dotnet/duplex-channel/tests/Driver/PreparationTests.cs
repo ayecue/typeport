@@ -275,7 +275,7 @@ public class PreparationTests : PreparationSetup
     }
 
     [Fact]
-    public void should_wait_for_local_completion_and_marshal_the_receipt_to_the_owner()
+    public void should_await_local_completion_and_marshal_the_receipt_to_the_owner()
     {
         driver.Completion = WriteCompletion.Tracked;
         driver.Result = Submission.Complete;

@@ -35,6 +35,16 @@
       />
       <_TypeportFolder
         Update="@(_TypeportFolder)"
+        Condition="'%(_TypeportFolder.Migrations)' == 'true'"
+        Arguments="%(Arguments) --migrations"
+      />
+      <_TypeportFolder
+        Update="@(_TypeportFolder)"
+        Condition="'%(_TypeportFolder.Migrations)' != '' and '%(_TypeportFolder.Migrations)' != 'true' and '%(_TypeportFolder.Migrations)' != 'false'"
+        Arguments="%(Arguments) --migration-mode %(_TypeportFolder.Migrations)"
+      />
+      <_TypeportFolder
+        Update="@(_TypeportFolder)"
         Condition="'%(_TypeportFolder.Namespace)' == ''"
         Namespace="$(TypeportNamespace)"
       />
@@ -68,7 +78,7 @@
       Importance="normal"
       Text="Typeport: %(_TypeportFolder.Identity) → %(_TypeportFolder.OutputFile)"
     />
-    <Exec Command="&quot;$(TypeportExe)&quot; generate cs &quot;%(_TypeportFolder.FullPath)&quot; --out &quot;$(_TypeportOutputFolder)&quot; --option &quot;namespace=%(_TypeportFolder.Namespace)&quot; --option &quot;file={name}.g.cs&quot; --option &quot;protocol_file={name}.{role}.g.cs&quot; %(_TypeportFolder.Arguments) $(_TypeportRoots)" />
+    <Exec Command="&quot;$(TypeportExe)&quot; generate cs &quot;%(_TypeportFolder.FullPath)&quot; --out &quot;$(_TypeportOutputFolder)&quot; --option &quot;namespace=%(_TypeportFolder.Namespace)&quot; --option &quot;file={name}.g.cs&quot; --option &quot;older_file={name}.v{major}.g.cs&quot; --option &quot;migration_file={name}.v{major}.migration.g.cs&quot; --option &quot;protocol_file={name}.{role}.g.cs&quot; --option &quot;older_protocol_file={name}.v{major}.{role}.g.cs&quot; --option &quot;protocol_migration_file={name}.v{major}.{role}.migration.g.cs&quot; %(_TypeportFolder.Arguments) $(_TypeportRoots)" />
     <!-- typeport writes only changed files; the time stamp records that the file is current. -->
     <Touch Files="%(_TypeportFolder.OutputFile)" />
   </Target>
@@ -80,13 +90,18 @@
     Condition="'@(TypeportSchema)@(TypeportProtocol)' != ''"
   >
     <ItemGroup>
+      <_TypeportGenerated Include="@(_TypeportDestination)" />
+      <_TypeportGenerated
+        Include="$(_TypeportOutputFolder)%(_TypeportFolder.Filename)%(_TypeportFolder.Extension).v*.g.cs"
+        Condition="'%(_TypeportFolder.Migrations)' != '' and '%(_TypeportFolder.Migrations)' != 'false'"
+      />
       <Compile
-        Remove="@(_TypeportDestination)"
+        Remove="@(_TypeportGenerated)"
         MatchOnMetadata="FullPath"
         MatchOnMetadataOptions="PathLike"
       />
-      <Compile Include="@(_TypeportDestination)" />
-      <FileWrites Include="@(_TypeportDestination)" />
+      <Compile Include="@(_TypeportGenerated)" />
+      <FileWrites Include="@(_TypeportGenerated)" />
     </ItemGroup>
   </Target>
 </Project>

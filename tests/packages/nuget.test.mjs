@@ -21,6 +21,9 @@ before(() => {
     TypeportVersion: version
   });
   copySchemas(sample);
+  for (const name of ['migration', 'conversion']) {
+    cpSync(join(repository, 'tests/typedef/fixtures', name), join(sample, 'schemas', name), { recursive: true });
+  }
   copySchemas(plugin);
   copyProtocol(plugin, 'calculator');
   copyProtocol(plugin, 'tracking');
@@ -43,6 +46,13 @@ test('should_pack_a_readme_and_a_source_variant_for_each_library', () => {
 
 test('should_run_the_generated_binary_and_json_codecs', () => {
   run(sample, 'dotnet', 'run', '--no-build');
+});
+
+test('should_generate_older_types_only_for_the_schema_that_requests_them', () => {
+  assert(existsSync(join(generated, 'migration.g.cs')));
+  assert(!existsSync(join(generated, 'migration.v1.g.cs')));
+  assert(existsSync(join(generated, 'conversion.v1.g.cs')));
+  assert(!existsSync(join(generated, 'conversion.v1.migration.g.cs')));
 });
 
 test('should_identify_an_unsupported_tool_runtime_before_generation', () => {

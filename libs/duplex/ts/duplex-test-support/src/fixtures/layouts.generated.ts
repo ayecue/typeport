@@ -50,13 +50,13 @@ export class Example {
   }
   static read(reader: BinaryReader): Example {
     const flags0 = reader.readFlags(1);
+    const fieldFlag = (flags0 & 1) !== 0;
     const fieldText = reader.readString();
     const fieldCount = reader.readU16();
-    const fieldFlag = (flags0 & 1) !== 0;
     return new Example({
+      flag: fieldFlag,
       text: fieldText,
-      count: fieldCount,
-      flag: fieldFlag
+      count: fieldCount
     });
   }
 }
@@ -167,39 +167,41 @@ export class NumberLayout {
   }
   write(writer: BinaryWriter): void {
     const body = this[BODY];
+    writer.reserve(14);
     writer.writeU8(body.u8);
+    writer.writeI8(body.i8);
+    writer.writeF32(body.f32);
+    writer.writeF64(body.f64);
     writer.writeU16(body.u16);
     writer.writeU32(body.u32);
     writer.writeU64(body.u64);
-    writer.writeI8(body.i8);
     writer.writeI16(body.i16);
     writer.writeI32(body.i32);
     writer.writeI64(body.i64);
-    writer.writeF32(body.f32);
-    writer.writeF64(body.f64);
   }
   static read(reader: BinaryReader): NumberLayout {
+    reader.ensureUnread(14);
     const fieldU8 = reader.readU8();
+    const fieldI8 = reader.readI8();
+    const fieldF32 = reader.readF32();
+    const fieldF64 = reader.readF64();
     const fieldU16 = reader.readU16();
     const fieldU32 = reader.readU32();
     const fieldU64 = reader.readU64();
-    const fieldI8 = reader.readI8();
     const fieldI16 = reader.readI16();
     const fieldI32 = reader.readI32();
     const fieldI64 = reader.readI64();
-    const fieldF32 = reader.readF32();
-    const fieldF64 = reader.readF64();
     return new NumberLayout({
       u8: fieldU8,
+      i8: fieldI8,
+      f32: fieldF32,
+      f64: fieldF64,
       u16: fieldU16,
       u32: fieldU32,
       u64: fieldU64,
-      i8: fieldI8,
       i16: fieldI16,
       i32: fieldI32,
-      i64: fieldI64,
-      f32: fieldF32,
-      f64: fieldF64
+      i64: fieldI64
     });
   }
 }
@@ -308,32 +310,33 @@ export class Flags {
   }
   write(writer: BinaryWriter): void {
     const body = this[BODY];
-    writer.writeByte((body.first ? 1 : 0) | (body.maybe !== undefined ? 2 : 0) | (body.maybe === true ? 4 : 0) | (body.nullable !== null ? 8 : 0) | (body.nullable === true ? 16 : 0) | (body.either !== undefined ? 32 : 0) | (body.either != null ? 64 : 0) | (body.either === true ? 128 : 0));
+    writer.writeByte((body.first ? 1 : 0) | (body.maybe !== undefined ? 2 : 0) | (body.maybe === true ? 4 : 0) | (body.nullable !== null ? 8 : 0) | (body.nullable === true ? 16 : 0) | (body.either === undefined ? 0 : body.either === null ? 1 : body.either ? 3 : 2) << 5);
     writer.writeByte((body.text !== undefined ? 1 : 0) | (body.text != null ? 2 : 0) | (body.second ? 4 : 0) | (body.third ? 8 : 0) | (body.fourth ? 16 : 0));
     if (body.text != null) {
       writer.writeString(body.text);
     }
   }
   static read(reader: BinaryReader): Flags {
-    const flags0 = reader.readFlags(255);
-    const flags1 = reader.readFlags(31);
+    const flags0 = reader.readFlagsChecked(127, 10);
+    const flags1 = reader.readFlagsChecked(31, 1);
     const fieldFirst = (flags0 & 1) !== 0;
     const fieldMaybe = (flags0 & 2) !== 0 ? (flags0 & 4) !== 0 : undefined;
     const fieldNullable = (flags0 & 8) !== 0 ? (flags0 & 16) !== 0 : null;
-    const fieldEither = (flags0 & 32) !== 0 ? (flags0 & 64) !== 0 ? (flags0 & 128) !== 0 : null : undefined;
-    const fieldText = (flags1 & 1) !== 0 ? (flags1 & 2) !== 0 ? reader.readString() : null : undefined;
+    const code2 = flags0 >>> 5 & 3;
+    const fieldEither = code2 === 0 ? undefined : code2 === 1 ? null : code2 === 3;
     const fieldSecond = (flags1 & 4) !== 0;
     const fieldThird = (flags1 & 8) !== 0;
     const fieldFourth = (flags1 & 16) !== 0;
+    const fieldText = (flags1 & 1) !== 0 ? (flags1 & 2) !== 0 ? reader.readString() : null : undefined;
     return new Flags({
       first: fieldFirst,
       maybe: fieldMaybe,
       nullable: fieldNullable,
       either: fieldEither,
-      text: fieldText,
       second: fieldSecond,
       third: fieldThird,
-      fourth: fieldFourth
+      fourth: fieldFourth,
+      text: fieldText
     });
   }
 }
@@ -383,21 +386,25 @@ export class CharacterLayout {
     writer.writeChar(body.letter);
     const items0 = body.letters;
     writer.writeLength(items0.length);
+    writer.writePresenceBits(items0);
     for (const item1 of items0) {
-      const value2 = item1;
-      if (value2 === null) {
-        writer.writeByte(0);
-      } else {
-        writer.writeByte(1);
-        writer.writeChar(value2);
+      if (item1 !== null) {
+        writer.writeChar(item1);
       }
     }
   }
   static read(reader: BinaryReader): CharacterLayout {
     const fieldLetter = reader.readChar();
+    const total0 = reader.readLength();
+    const bits1 = reader.readPresenceBits(total0);
     const fieldLetters: (string | null)[] = [];
-    for (let count0 = reader.readLength(); count0 > 0; count0--) {
-      fieldLetters.push(reader.readBool() ? reader.readChar() : null);
+    for (let i3 = total0; i3 > 0; i3--) {
+      const index2 = total0 - i3;
+      if ((bits1[index2 >>> 3]! & 1 << (index2 & 7)) !== 0) {
+        fieldLetters.push(reader.readChar());
+      } else {
+        fieldLetters.push(null);
+      }
     }
     return new CharacterLayout({
       letter: fieldLetter,
@@ -454,18 +461,18 @@ export class PrintLayout {
   }
   write(writer: BinaryWriter): void {
     const body = this[BODY];
-    writer.writeString(body.text);
     writer.writeByte((body.newLine ? 1 : 0) | (body.replace ? 2 : 0));
+    writer.writeString(body.text);
   }
   static read(reader: BinaryReader): PrintLayout {
-    const fieldText = reader.readString();
     const flags0 = reader.readFlags(3);
     const fieldNewLine = (flags0 & 1) !== 0;
     const fieldReplace = (flags0 & 2) !== 0;
+    const fieldText = reader.readString();
     return new PrintLayout({
-      text: fieldText,
       newLine: fieldNewLine,
-      replace: fieldReplace
+      replace: fieldReplace,
+      text: fieldText
     });
   }
 }
@@ -523,7 +530,7 @@ export abstract class Shape {
   static readonly tags: ReadonlyArray<Tag> = [];
   abstract write(writer: BinaryWriter): void;
   static read(reader: BinaryReader): Shape {
-    const index = reader.readU32();
+    const index = reader.readU8();
     switch (index) {
       case 0: return Shape.Point.read(reader);
       case 1: return Shape.Circle.read(reader);
@@ -537,7 +544,7 @@ export namespace Shape {
     static readonly tags: ReadonlyArray<Tag> = [];
     static readonly fields: ReadonlyArray<FieldMetadata> = [];
     override write(writer: BinaryWriter): void {
-      writer.writeU32(0);
+      writer.writeU8(0);
     }
     static read(reader: BinaryReader): Shape.Point {
       return new Shape.Point();
@@ -560,7 +567,7 @@ export namespace Shape {
       return this[BODY].value;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(1);
+      writer.writeU8(1);
       const body = this[BODY];
       writer.writeF64(body.value);
     }
@@ -611,7 +618,7 @@ export namespace Shape {
       return this[BODY].filled;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(2);
+      writer.writeU8(2);
       const body = this[BODY];
       writer.writeByte(body.filled ? 1 : 0);
       writer.writeU32(body.width);
@@ -619,13 +626,13 @@ export namespace Shape {
     }
     static read(reader: BinaryReader): Shape.Rectangle {
       const flags0 = reader.readFlags(1);
+      const fieldFilled = (flags0 & 1) !== 0;
       const fieldWidth = reader.readU32();
       const fieldHeight = reader.readU32();
-      const fieldFilled = (flags0 & 1) !== 0;
       return new Shape.Rectangle({
+        filled: fieldFilled,
         width: fieldWidth,
-        height: fieldHeight,
-        filled: fieldFilled
+        height: fieldHeight
       });
     }
   }
@@ -643,14 +650,14 @@ export enum Keyword {
 }
 export namespace Keyword {
   export function write(writer: BinaryWriter, value: Keyword): void {
-    writer.writeU32(value);
+    writer.writeU8(value);
   }
   export function read(reader: BinaryReader): Keyword {
-    const value = reader.readU32();
-    if (value >= 2) {
-      throw new RangeError(`no member ${value} of \`Keyword\``);
+    const ordinal = reader.readU8();
+    if (ordinal >= 2) {
+      throw new RangeError(`no member ${ordinal} of \`Keyword\``);
     }
-    return value;
+    return ordinal;
   }
   export const tags: ReadonlyArray<Tag> = [];
   export const members: ReadonlyArray<MemberMetadata> = [{
@@ -697,6 +704,7 @@ export class KeywordLayout {
   }
   write(writer: BinaryWriter): void {
     const body = this[BODY];
+    writer.reserve(1);
     Keyword.write(writer, body.type);
     const items0 = body.match;
     writer.writeLength(items0.length);
@@ -705,6 +713,7 @@ export class KeywordLayout {
     }
   }
   static read(reader: BinaryReader): KeywordLayout {
+    reader.ensureUnread(1);
     const fieldType = Keyword.read(reader);
     const fieldMatch: Keyword[] = [];
     for (let count0 = reader.readLength(); count0 > 0; count0--) {
@@ -771,6 +780,7 @@ export class Raw {
   }
   write(writer: BinaryWriter): void {
     const body = this[BODY];
+    writer.reserve(12);
     writer.writeFixed32(body.hash);
     writer.writeFixed64(body.seed);
     writer.writeBytes(body.data);
@@ -781,6 +791,7 @@ export class Raw {
     }
   }
   static read(reader: BinaryReader): Raw {
+    reader.ensureUnread(12);
     const fieldHash = reader.readFixed32();
     const fieldSeed = reader.readFixed64();
     const fieldData = reader.readBytes();
@@ -811,14 +822,27 @@ export enum Signal {
 }
 export namespace Signal {
   export function write(writer: BinaryWriter, value: Signal): void {
-    writer.writeU32(value);
+    switch (value) {
+      case Signal.Hang:
+        writer.writeU8(0);
+        return;
+      case Signal.Interrupt:
+        writer.writeU8(1);
+        return;
+      case Signal.Kill:
+        writer.writeU8(2);
+        return;
+      default: throw new RangeError(`no member ${value} of \`Signal\``);
+    }
   }
   export function read(reader: BinaryReader): Signal {
-    const value = reader.readU32();
-    if (Signal[value] === undefined) {
-      throw new RangeError(`no member ${value} of \`Signal\``);
+    const ordinal = reader.readU8();
+    switch (ordinal) {
+      case 0: return Signal.Hang;
+      case 1: return Signal.Interrupt;
+      case 2: return Signal.Kill;
+      default: throw new RangeError(`no member ${ordinal} of \`Signal\``);
     }
-    return value;
   }
   export const tags: ReadonlyArray<Tag> = [];
   export const members: ReadonlyArray<MemberMetadata> = [
@@ -873,6 +897,7 @@ export class SignalLayout {
   }
   write(writer: BinaryWriter): void {
     const body = this[BODY];
+    writer.reserve(1);
     Signal.write(writer, body.first);
     const items0 = body.all;
     writer.writeLength(items0.length);
@@ -881,6 +906,7 @@ export class SignalLayout {
     }
   }
   static read(reader: BinaryReader): SignalLayout {
+    reader.ensureUnread(1);
     const fieldFirst = Signal.read(reader);
     const fieldAll: Signal[] = [];
     for (let count0 = reader.readLength(); count0 > 0; count0--) {
@@ -1007,43 +1033,47 @@ export class DefaultLayout {
   write(writer: BinaryWriter): void {
     const body = this[BODY];
     writer.writeByte((body.note !== null ? 1 : 0) | (body.loud ? 2 : 0));
+    writer.reserve(10);
     writer.writeU8(body.precision);
-    writer.writeString(body.greeting);
     Signal.write(writer, body.signal);
     writer.writeF64(body.ratio);
+    writer.writeString(body.greeting);
     writer.writeI32(body.offset);
     if (body.note !== null) {
       writer.writeString(body.note);
     }
     writer.writeChar(body.initial);
     if (writer.minor >= 1) {
+      writer.reserve(1);
       writer.writeU8(body.level);
     }
   }
   static read(reader: BinaryReader): DefaultLayout {
     const flags0 = reader.readFlags(3);
+    const fieldLoud = (flags0 & 2) !== 0;
+    reader.ensureUnread(10);
     const fieldPrecision = reader.readU8();
-    const fieldGreeting = reader.readString();
     const fieldSignal = Signal.read(reader);
     const fieldRatio = reader.readF64();
+    const fieldGreeting = reader.readString();
     const fieldOffset = reader.readI32();
     const fieldNote = (flags0 & 1) !== 0 ? reader.readString() : null;
     const fieldInitial = reader.readChar();
-    const fieldLoud = (flags0 & 2) !== 0;
     let fieldLevel: number = 7;
     if (reader.minor >= 1) {
+      reader.ensureUnread(1);
       const value1 = reader.readU8();
       fieldLevel = value1;
     }
     return new DefaultLayout({
+      loud: fieldLoud,
       precision: fieldPrecision,
-      greeting: fieldGreeting,
       signal: fieldSignal,
       ratio: fieldRatio,
+      greeting: fieldGreeting,
       offset: fieldOffset,
       note: fieldNote,
       initial: fieldInitial,
-      loud: fieldLoud,
       level: fieldLevel
     });
   }
@@ -1122,7 +1152,11 @@ export class EntryLayout {
     writer.enter(-1);
     for (const key5 of keys4) {
       writer.advance();
-      writer.writeValidatedString(key5, 1, 4);
+      const bytes7 = writer.encodeUtf8Temp(key5);
+      const len8 = bytes7.length;
+      writer.validateLength(len8, 1, 4);
+      writer.writeU8(len8 - 1);
+      writer.writeValidatedUtf8Bytes(bytes7, 1, 4);
       const item6 = record3[key5]!;
       writer.writeU8(item6);
     }
@@ -1141,7 +1175,7 @@ export class EntryLayout {
     reader.enter(-1);
     for (let count3 = reader.readLength(); count3 > 0; count3--) {
       reader.advance();
-      const key4 = reader.readValidatedString(1, 4);
+      const key4 = reader.readValidatedStringWithLength(reader.readU8() + 1, 1, 4);
       const item5 = reader.readU8();
       BinaryReader.setObjectProperty(fieldCounts, key4, item5);
     }
@@ -1203,14 +1237,14 @@ export class LabelLayout extends Example {
   }
   static read(reader: BinaryReader): LabelLayout {
     const flags0 = reader.readFlags(1);
+    const fieldFlag = (flags0 & 1) !== 0;
     const fieldText = reader.readString();
     const fieldCount = reader.readU16();
-    const fieldFlag = (flags0 & 1) !== 0;
     const fieldLabel = reader.readString();
     return new LabelLayout({
+      flag: fieldFlag,
       text: fieldText,
       count: fieldCount,
-      flag: fieldFlag,
       label: fieldLabel
     });
   }

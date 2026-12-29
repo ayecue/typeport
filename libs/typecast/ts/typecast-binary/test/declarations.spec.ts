@@ -45,7 +45,7 @@ describe('generated binary codec', () => {
       5,
       ...new TextEncoder().encode('guest'),
       0xac,
-      0x02
+      0x04
     ]);
     expect(decode((reader) => ScheduledProgram.read(reader), data)).toEqual(program);
   });

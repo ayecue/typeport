@@ -77,7 +77,7 @@ impl<'a> RustSchemaModule<'a> {
                 BinaryLayout::at_revision(
                     self.schema,
                     self.additions,
-                    self.encoding_revision.unwrap_or_default(),
+                    self.encoding_revision.unwrap_or(BinaryLayout::REVISION),
                 )
             })
             .transpose()?;

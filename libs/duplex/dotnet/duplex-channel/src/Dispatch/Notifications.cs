@@ -30,11 +30,17 @@ internal sealed class NotificationDispatch
         MessageType type,
         Frame frame,
         FragmentMark? mark,
-        PooledBuffer? lease = null
+        PooledBuffer? lease = null,
+        MessageType? remoteType = null
     )
     {
         session.PendingDeliveries++;
-        dispatch.Enqueue(new QueuedNotification(this, session, type, frame), frame, mark, lease);
+        dispatch.Enqueue(
+            new QueuedNotification(this, session, type, remoteType ?? type, frame),
+            frame,
+            mark,
+            lease
+        );
     }
 
     private sealed class QueuedNotification : IDispatchWork
@@ -42,29 +48,37 @@ internal sealed class NotificationDispatch
         private readonly NotificationDispatch notifications;
         private readonly ActiveSession session;
         private readonly MessageType type;
+        private readonly MessageType remoteType;
         private readonly Frame frame;
 
         public QueuedNotification(
             NotificationDispatch notifications,
             ActiveSession session,
             MessageType type,
+            MessageType remoteType,
             Frame frame
         )
         {
             this.notifications = notifications;
             this.session = session;
             this.type = type;
+            this.remoteType = remoteType;
             this.frame = frame;
         }
 
-        public void Dispatch() => notifications.Dispatch(session, type, frame);
+        public void Dispatch() => notifications.Dispatch(session, type, remoteType, frame);
     }
 
-    private void Dispatch(ActiveSession session, MessageType type, Frame frame)
+    private void Dispatch(
+        ActiveSession session,
+        MessageType type,
+        MessageType remoteType,
+        Frame frame
+    )
     {
         session.Exchanges.ReleaseInput();
         session.PendingDeliveries--;
-        if (sessions.GetSession() != session || type.Since > session.Protocol.Minor)
+        if (sessions.GetSession() != session || remoteType.Since > session.Protocol.Minor)
         {
             return;
         }
@@ -72,7 +86,18 @@ internal sealed class NotificationDispatch
         var depth = CallbackScope.Depth;
         try
         {
-            message = reader.Read(type, frame.Body!);
+            if (session.Migration is { } migration)
+            {
+                var raw = reader.Read(session.OlderCodec!, remoteType, frame.Body!);
+                var intercepted = migration.InterceptInbound(remoteType, raw);
+                if (intercepted.Kind != InterceptOutcomeKind.Pass)
+                    return;
+                message = migration.ConvertInboundMessage(remoteType, raw);
+            }
+            else
+            {
+                message = reader.Read(type, frame.Body!);
+            }
         }
         catch (Exception error) when (CallbackScope.Depth == depth)
         {

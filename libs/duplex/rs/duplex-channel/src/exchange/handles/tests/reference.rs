@@ -19,7 +19,7 @@ fn should_release_a_write_wait_once_on_completion_or_cancellation() {
     let io = FakeExchangeIo::new();
     let outgoing = io.outgoing();
     let exchange = ExchangeRef::new(outgoing.channel, outgoing.message, Release::Output);
-    let mut immediate = pin!(exchange.wait_for_output(|_, _, _| Poll::Ready(Ok(()))));
+    let mut immediate = pin!(exchange.await_output(|_, _, _| Poll::Ready(Ok(()))));
 
     assert_eq!(
         FakeExchangeIo::poll_once(immediate.as_mut()),
@@ -29,7 +29,7 @@ fn should_release_a_write_wait_once_on_completion_or_cancellation() {
 
     for complete in [true, false] {
         let mut polls = 0;
-        let mut wait = Box::pin(exchange.wait_for_output(|_, _, _| {
+        let mut wait = Box::pin(exchange.await_output(|_, _, _| {
             polls += 1;
 
             if polls == 3 {

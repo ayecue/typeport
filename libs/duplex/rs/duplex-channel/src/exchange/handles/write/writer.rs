@@ -22,14 +22,14 @@ impl Writer {
         codec: &ValueCodec<T>,
         value: &T,
     ) -> impl Future<Output = Result<(), Error>> {
-        self.0.wait_for_output(move |channel, id, context| {
+        self.0.await_output(move |channel, id, context| {
             channel.poll_stream_item(id, &codec.encode_payload(value), context)
         })
     }
 
     pub(in crate::exchange::handles) async fn wait_open(&self) -> Result<(), Error> {
         self.0
-            .wait_for_output(|channel, id, context| channel.poll_open(id, context))
+            .await_output(|channel, id, context| channel.poll_open(id, context))
             .await
     }
 
@@ -56,7 +56,7 @@ impl Writer {
 
         while batch.has_next() {
             self.0
-                .wait_for_output(|channel, id, context| channel.poll_available(id, context))
+                .await_output(|channel, id, context| channel.poll_available(id, context))
                 .await?;
             self.0
                 .try_output(|channel, id| channel.write_items(id, &mut batch))?;

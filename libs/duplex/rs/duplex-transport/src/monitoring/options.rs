@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use super::{EventSinkFactory, TransportObserverFactory};
+use crate::OrderedStrategyFactory;
 
 /// Shared configuration; factories create local state for each connection.
 #[derive(Debug, Clone, Default)]
@@ -8,6 +9,7 @@ use super::{EventSinkFactory, TransportObserverFactory};
 pub struct TransportOptions {
     pub(crate) observer: Option<Arc<dyn TransportObserverFactory>>,
     pub(crate) events: Option<Arc<dyn EventSinkFactory>>,
+    pub(crate) ordered_strategy: Option<Arc<dyn OrderedStrategyFactory>>,
 }
 
 impl TransportOptions {
@@ -26,6 +28,13 @@ impl TransportOptions {
     #[must_use]
     pub fn with_event_sink(mut self, factory: impl EventSinkFactory) -> Self {
         self.events = Some(Arc::new(factory));
+
+        self
+    }
+
+    #[must_use]
+    pub fn with_ordered_strategy(mut self, factory: impl OrderedStrategyFactory) -> Self {
+        self.ordered_strategy = Some(Arc::new(factory));
 
         self
     }

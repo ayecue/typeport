@@ -35,7 +35,7 @@ fn should_run_the_timers_due_in_the_order_of_their_times_when_advanced() {
 }
 
 #[test]
-fn should_wait_for_the_clock_to_pass_the_end_of_a_sleep() {
+fn should_await_the_clock_to_pass_the_end_of_a_sleep() {
     let clock = ManualClock::new();
     let mut sleep = clock.sleep(Duration::from_secs(5));
 

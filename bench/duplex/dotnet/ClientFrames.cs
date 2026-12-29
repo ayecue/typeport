@@ -10,7 +10,7 @@ internal sealed class ClientFrameCodec
 {
     private const uint OpenId = 7;
     private const int FragmentLength = 60_000;
-    private static readonly VersionNumber Core = new(1, 0);
+    private static readonly VersionNumber Core = Integration.EndpointRegistration.CoreVersion;
     private static readonly uint Fingerprint = Calculation
         .Definition.GetVersion(Calculation.Definition.Version.Minor)!
         .Fingerprint;

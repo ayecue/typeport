@@ -27,13 +27,4 @@ public sealed class EnumValuesTests
         Assert.Equal(2, (int)PendingEncoding.Encode);
         Assert.Equal(3, Enum.GetValues<PendingEncoding>().Length);
     }
-
-    [Fact]
-    public void should_assign_fixed_values_to_fragment_piece_members()
-    {
-        Assert.Equal(0, (int)FragmentPiece.None);
-        Assert.Equal(1, (int)FragmentPiece.Continuation);
-        Assert.Equal(2, (int)FragmentPiece.LastPiece);
-        Assert.Equal(3, Enum.GetValues<FragmentPiece>().Length);
-    }
 }

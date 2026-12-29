@@ -1,13 +1,14 @@
 #nullable enable
 using System;
+using Typeport.Duplex.Internal.Frames;
 using Typeport.Typedef.Core.Validation;
 using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
 
 namespace Typeport.Duplex.Integration;
 
-public sealed class FrameEncoder
+public class FrameEncoder
 {
-    private readonly BinaryWriter writer;
+    private protected readonly BinaryWriter writer;
     private long limit = long.MaxValue;
 
     public FrameEncoder(BinaryWriter writer)
@@ -17,13 +18,7 @@ public sealed class FrameEncoder
 
     public int? LastFrameStart { get; internal set; }
 
-    internal void Reset(ushort minor)
-    {
-        writer.Truncate(0);
-        LastFrameStart = null;
-        Minor = minor;
-        Validate(false, long.MaxValue);
-    }
+    internal byte[] Buffer => writer.Buffer;
 
     internal void CopyTo(FrameEncoder destination)
     {
@@ -112,7 +107,7 @@ public sealed class FrameEncoder
 
     public void WriteSegment<T>(FrameKind kind, uint id, T value, Action<T, BinaryWriter> write)
     {
-        var start = StartFrame(kind);
+        var frameStart = StartFrame(kind);
         try
         {
             writer.WriteU32(id);
@@ -121,13 +116,42 @@ public sealed class FrameEncoder
             var body = writer.Size;
             write(value, writer);
             EnforceLimit(body);
-            FinishFrame(start);
+            FinishFrame(frameStart);
         }
         catch
         {
-            writer.Truncate(start);
+            writer.Truncate(frameStart);
             throw;
         }
+    }
+
+    public int WritePackedItems<TState>(
+        FrameKind kind,
+        uint id,
+        int maxCount,
+        long maxFrame,
+        TState state,
+        Func<TState, BinaryWriter, bool> writeNext,
+        Action<TState> acceptItem,
+        out Exception? deferredError
+    )
+    {
+        var count = StreamPack.WriteBulk(
+            writer,
+            limit,
+            maxFrame,
+            (byte)kind,
+            id,
+            maxCount,
+            state,
+            writeNext,
+            acceptItem,
+            out deferredError,
+            out var frameStart
+        );
+        if (frameStart.HasValue)
+            LastFrameStart = frameStart.Value;
+        return count;
     }
 
     public void WriteRejection(uint id, ErrorCode code, Violation? violation)
@@ -215,7 +239,7 @@ public sealed class FrameEncoder
         }
     }
 
-    private void EnforceLimit(int bodyStart)
+    private protected void EnforceLimit(int bodyStart)
     {
         if (writer.Size - bodyStart > limit)
         {

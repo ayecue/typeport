@@ -1,33 +1,59 @@
-import { MessageSegment, type IMessage } from '@typeport/duplex-core';
-import type { AnyMessage, MessageCatalog } from '@typeport/duplex-channel/endpoint';
+import { MessageSegment, type IMessage, type Protocol } from '@typeport/duplex-core';
+import type { AnyMessage, InterceptResult, MessageCatalog } from '@typeport/duplex-channel/endpoint';
 import { MigrationCodec } from './codec.js';
-import type { MigrationPath } from './path.js';
+import type { Migration } from './step.js';
 
 /** Converts between the local major and the older major of the client. */
 export class MigrationCatalog implements MessageCatalog {
   readonly isNative = false;
+  readonly oldestProtocol: Protocol;
   readonly #codec: MigrationCodec;
-  readonly #path: MigrationPath;
 
-  constructor(path: MigrationPath) {
-    this.#path = path;
-    this.#codec = new MigrationCodec(path.migrations);
+  constructor(oldestProtocol: Protocol, migrations: readonly Migration[]) {
+    this.oldestProtocol = oldestProtocol;
+    this.#codec = new MigrationCodec(migrations);
+  }
+
+  migrateOpen(value: unknown): unknown {
+    return this.#codec.migrateOpen(value);
+  }
+
+  migrateAck(value: unknown): unknown {
+    return this.#codec.migrateAck(value);
+  }
+
+  migrateRefusal(value: unknown): unknown {
+    return this.#codec.migrateRefusal(value);
   }
 
   selectMessages(): readonly (readonly IMessage[])[] {
-    return this.#path.oldestProtocol.messages;
+    return this.oldestProtocol.messages;
+  }
+
+  isIntercepted(remoteType: IMessage): boolean {
+    return this.#codec.isIntercepted(remoteType);
+  }
+
+  interceptInboundMessage(remoteType: IMessage, message: AnyMessage): InterceptResult {
+    return this.#codec.intercept(remoteType, message);
   }
 
   getLocalType(remoteType: IMessage): IMessage {
-    return this.#path.getNewestType(remoteType);
+    if (this.#codec.isIntercepted(remoteType)) return remoteType;
+
+    return this.#codec.getNewestType(remoteType);
   }
 
   getRemoteType(localType: IMessage): IMessage {
-    return this.#path.getOldestType(localType);
+    if (this.#codec.isIntercepted(localType)) return localType;
+
+    return this.#codec.getOldestType(localType);
   }
 
   getSegmentType(segment: MessageSegment, type: IMessage): IMessage {
-    return segment >= MessageSegment.ResponseStart ? this.#path.getOldestType(type) : type;
+    if (this.#codec.isIntercepted(type)) return type;
+
+    return segment >= MessageSegment.ResponseStart ? this.#codec.getOldestType(type) : type;
   }
 
   convertInbound(segment: MessageSegment, remoteType: IMessage, value: unknown): unknown {
@@ -35,6 +61,8 @@ export class MigrationCatalog implements MessageCatalog {
   }
 
   convertOutbound(segment: MessageSegment, localType: IMessage, value: unknown): unknown {
+    if (this.#codec.isIntercepted(localType)) return value;
+
     return this.#codec.migrateDown(segment, localType, value);
   }
 

@@ -91,7 +91,7 @@ public sealed class Transport : IObservedTransport, IGaugeSource<TransportOccupa
             var metrics = Monitor?.Metrics;
             sender = new BatchSender(driver, Profile.Completion, session, Disconnect, metrics);
             shutdown = new ShutdownSignal(hub, HasFinished);
-            target = new ScheduleTarget(hub, driver, sender, metrics);
+            target = new ScheduleTarget(hub, driver, sender, metrics, options?.OrderedStrategy);
             Endpoints = new EndpointTable(Writer, shutdown);
             Writer.SetShutdownCheck(Endpoints.CheckShutdown);
             router = new BatchRouter(hub, Endpoints, metrics);

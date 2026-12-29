@@ -70,6 +70,12 @@ describe('migration graph validation', () => {
       /does not match/
     );
     expect(() => new MigrationTable(v2, Role.Provider, [new StubMigration(otherId, v2)])).toThrow(/does not match/);
-    expect(() => new MigrationTable(v3, Role.Provider, [new StubMigration(v1, v3)])).toThrow(/consecutive majors/);
+    expect(() => new MigrationTable(v3, Role.Provider, [new StubMigration(v3, v1)])).toThrow(/newer major/);
+    expect(() => new MigrationTable(v3, Role.Provider, [new StubMigration(v2, v2)])).toThrow(/newer major/);
+
+    const direct = new MigrationTable(v3, Role.Provider, [new StubMigration(v1, v3)]);
+
+    expect(direct.getReachableMajors(3)).toEqual([1, 3]);
+    expect(direct.findPath(1, 3)?.migrations).toHaveLength(1);
   });
 });

@@ -61,10 +61,10 @@ internal class DecisionSetup : TransportSetup
         );
 
     internal static string DescribeAck(uint id = 0, string payload = "0568656c6c6f") =>
-        $"Ack(id {id}, connection 1, core 1.0, protocol 1.0, fingerprint {Login.Definition.GetVersion(0)!.Fingerprint}, deprecation null, payload {payload})";
+        $"Ack(id {id}, connection 1, core 2.0, protocol 1.0, fingerprint {Login.Definition.GetVersion(0)!.Fingerprint}, deprecation null, payload {payload})";
 
     internal static string DescribeRefusal(ErrorCode reason, string payload = "", uint id = 0) =>
-        $"Refuse(id {id}, reason {reason}, core 1.0, protocol 1.0, majors [1], payload {payload})";
+        $"Refuse(id {id}, reason {reason}, core {EndpointRegistration.CoreVersion}, protocol 1.0, majors [1], payload {payload})";
 
     internal List<string> TakeFrames()
     {

@@ -21,10 +21,10 @@ fn should_encode_varuints_at_every_shift_boundary() {
         (0, &[0]),
         (1, &[1]),
         (127, &[127]),
-        (128, &[128, 1]),
-        (129, &[129, 1]),
-        (16_383, &[255, 127]),
-        (16_384, &[128, 128, 1]),
+        (128, &[0x80, 0x02]),
+        (129, &[0x81, 0x02]),
+        (16_383, &[0xbf, 0xff]),
+        (16_384, &[0xc0, 0x00, 0x02]),
     ];
 
     for (value, expected) in cases {
@@ -37,9 +37,8 @@ fn should_encode_varuints_at_every_shift_boundary() {
     let mut maximum = Vec::new();
 
     Slice::write_varuint(&mut maximum, u64::MAX);
-    assert_eq!(maximum.len(), 10);
-    assert_eq!(maximum[..9], [0xff; 9]);
-    assert_eq!(maximum[9], 0x01);
+    assert_eq!(maximum.len(), 9);
+    assert_eq!(maximum, [0xff; 9]);
 }
 
 #[test]

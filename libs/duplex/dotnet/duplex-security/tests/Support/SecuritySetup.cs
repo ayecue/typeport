@@ -4,7 +4,7 @@ namespace Typeport.Duplex.Security.Tests.Support;
 
 internal static class SecuritySetup
 {
-    internal const byte Core = 1;
+    internal const byte Core = 2;
 
     internal static readonly byte[] ClientIdentity = CreateIdentity(1);
     internal static readonly byte[] ProviderIdentity = CreateIdentity(2);

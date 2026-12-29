@@ -3,7 +3,7 @@ using Typeport.Duplex.Internal.Network;
 
 namespace Typeport.Duplex.Tests;
 
-internal sealed class SubmissionSetup : IDriver, IRecordCapacity, IWriteNotifications
+internal sealed class SubmissionSetup : IDriver, IRecordCapacity, IWriteNotification
 {
     public static readonly SliceRoute Route = new(Role.Client, 7, 42);
     public readonly Hub Hub;

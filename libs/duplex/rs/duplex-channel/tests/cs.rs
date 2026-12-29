@@ -1,3 +1,12 @@
+use std::path::Path;
+
+use duplex_protocol::Role;
+use duplex_test_support::generation::DefinitionFixture;
+use typeport_generator_core::{
+    DefinitionGenerator, ModuleName, ProtocolMigrationModule, ProtocolModule,
+};
+use typeport_generator_cs::CsGenerator;
+
 use crate::support::cs::CsFixture;
 
 #[test]
@@ -26,6 +35,54 @@ fn should_generate_tracking() {
 #[test]
 fn should_generate_the_calculator_for_the_cs_tests() {
     CsFixture::assert_roles("calculator", "calculator");
+}
+
+#[test]
+fn should_generate_the_calculator_2_and_its_migration_for_the_cs_tests() {
+    let (older, newer) = (
+        DefinitionFixture::load_major("calculator", 1),
+        DefinitionFixture::load_major("calculator", 2),
+    );
+    let options = CsFixture::create_options();
+    let newer_module = ModuleName::new("calculator").with_major(2);
+    let migration = ProtocolMigrationModule {
+        older: ProtocolModule::new(
+            ModuleName::new("calculator"),
+            older,
+            Role::Provider,
+            format!("calculator {}", older.latest().version),
+        ),
+        newer: ProtocolModule::new(
+            newer_module.clone(),
+            newer,
+            Role::Provider,
+            format!("calculator {}", newer.latest().version),
+        ),
+        source: format!(
+            "calculator {} and {}",
+            older.latest().version,
+            newer.latest().version
+        ),
+        manual: false,
+    };
+
+    let newer_files = CsGenerator
+        .generate_protocol(&migration.newer, &options)
+        .expect("calculator 2 generates");
+
+    for file in &newer_files {
+        CsFixture::assert_file(CsFixture::TEST_SUPPORT, file);
+    }
+
+    let migration_files = CsGenerator
+        .generate_protocol_migration(&migration, &options)
+        .expect("calculator migration generates")
+        .into_iter()
+        .filter(|file| file.path != Path::new("Calculator.Provider.g.cs"))
+        .collect::<Vec<_>>();
+
+    assert_eq!(migration_files.len(), 1, "the migration module");
+    CsFixture::assert_file(CsFixture::TEST_SUPPORT, &migration_files[0]);
 }
 
 #[test]

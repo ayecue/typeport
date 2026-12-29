@@ -123,7 +123,7 @@ impl<P: Peer, D: Driver> ProviderHost for TransitionCall<'_, P, D> {
             self.used.set(true);
             self.channel.output.controls().store_open(self.epoch);
             if let Some(monitor) = &self.channel.lifecycle.monitor {
-                monitor.wait_for_output();
+                monitor.await_output();
             }
 
             transport.request_capacity();

@@ -69,12 +69,19 @@ export class NotificationReceiver {
 
     let message: AnyMessage;
 
-    try {
-      message = RequestBody.readMessage(session, remoteType, body, this.#settings.validatesInput);
-    } catch {
-      this.#metrics?.recordInvalidNotification();
+    if (session.isNative) {
+      try {
+        message = RequestBody.readMessage(session, remoteType, body, this.#settings.validatesInput);
+      } catch {
+        this.#metrics?.recordInvalidNotification();
 
-      return;
+        return;
+      }
+    } else {
+      const migrated = this.#readMigratedNotification(session, remoteType, body);
+
+      if (migrated === undefined) return;
+      message = migrated;
     }
 
     if (!this.#connection.isActive(session)) return;
@@ -83,5 +90,28 @@ export class NotificationReceiver {
 
     if (type.hasResponse) return;
     this.#router.notify(type.id, message, NOTIFICATION_CONTEXT);
+  }
+
+  #readMigratedNotification(session: Session, remoteType: IMessage, body: BinaryReader): AnyMessage | undefined {
+    let rawMessage: AnyMessage;
+
+    try {
+      rawMessage = RequestBody.decodeRawMessage(session, remoteType, body, this.#settings.validatesInput);
+    } catch {
+      this.#metrics?.recordInvalidNotification();
+
+      return undefined;
+    }
+
+    if (!this.#connection.isActive(session)) return undefined;
+    if (session.interceptInboundMessage(remoteType, rawMessage).kind !== 'pass') return undefined;
+
+    try {
+      return session.convertInboundMessage(remoteType, rawMessage);
+    } catch {
+      this.#metrics?.recordInvalidNotification();
+
+      return undefined;
+    }
   }
 }

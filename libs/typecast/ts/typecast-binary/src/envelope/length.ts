@@ -1,10 +1,9 @@
 import { StreamError, type Envelope, type RecordSpan } from '@typeport/typecast-core';
 
-import { CONTINUATION, PAYLOAD, SHIFT } from '../encoding/const.js';
-
 const MAX_HEADER_BYTES = 4;
+const MIN_CANONICAL = [0, 128, 16_384, 2_097_152] as const;
 
-/** Frames each binary record with a header of its length as a varuint, and no footer. */
+/** Frames each binary record with a header of its length as a prefix varuint, and no footer. */
 export class LengthEnvelope implements Envelope {
   static readonly instance = new LengthEnvelope();
 
@@ -18,22 +17,17 @@ export class LengthEnvelope implements Envelope {
     if (!Number.isInteger(length) || length < 0 || length > this.maxRecordBytes)
       throw new RangeError(`a record of ${length} bytes exceeds the length header limit`);
 
-    let size = 1;
+    if (length < 0x80) return new Uint8Array([length]);
+    if (length < 0x4000) return new Uint8Array([0x80 | (length & 0x3f), length >>> 6]);
+    if (length < 0x20_0000) {
+      const rest = length >>> 5;
 
-    for (let remainder = length; remainder >= CONTINUATION; remainder = Math.floor(remainder / CONTINUATION)) size++;
-
-    const header = new Uint8Array(size);
-    let index = 0;
-    let remainder = length;
-
-    while (remainder >= CONTINUATION) {
-      header[index++] = (remainder & PAYLOAD) | CONTINUATION;
-      remainder = Math.floor(remainder / CONTINUATION);
+      return new Uint8Array([0xc0 | (length & 0x1f), rest & 0xff, rest >>> 8]);
     }
 
-    header[index] = remainder;
+    const rest = length >>> 4;
 
-    return header;
+    return new Uint8Array([0xe0 | (length & 0x0f), rest & 0xff, (rest >>> 8) & 0xff, rest >>> 16]);
   }
 
   findRecord(bytes: Uint8Array, start: number, end: number, maxLength: number): RecordSpan | undefined {
@@ -43,26 +37,35 @@ export class LengthEnvelope implements Envelope {
   }
 
   readRecordHeader(bytes: Uint8Array, start: number, end: number, maxLength: number): RecordSpan | undefined {
-    let length = 0;
-    let index = start;
+    if (start >= end) return undefined;
 
-    while (index < end && index - start < MAX_HEADER_BYTES) {
-      const byte = bytes[index]!;
+    const first = bytes[start]!;
+    const tail = Math.clz32(~first & 0xff) - 24;
+    const headerLen = 1 + tail;
 
-      length += (byte & PAYLOAD) * 2 ** (SHIFT * (index - start));
-      index++;
+    if (headerLen > MAX_HEADER_BYTES) throw StreamError.createHeaderSize(MAX_HEADER_BYTES);
 
-      if ((byte & CONTINUATION) !== 0) continue;
+    const payloadStart = start + headerLen;
 
-      if (length > maxLength) throw StreamError.createRecordSize(length, maxLength);
+    if (payloadStart > end) return undefined;
 
-      const recordEnd = index + length;
+    let length: number;
 
-      return { start: index, end: recordEnd, next: recordEnd };
+    if (tail === 0) {
+      length = first;
+    } else if (tail === 1) {
+      length = (first & 0x3f) | (bytes[start + 1]! << 6);
+    } else if (tail === 2) {
+      length = (first & 0x1f) | ((bytes[start + 1]! | (bytes[start + 2]! << 8)) << 5);
+    } else {
+      length = (first & 0x0f) | ((bytes[start + 1]! | (bytes[start + 2]! << 8) | (bytes[start + 3]! << 16)) << 4);
     }
 
-    if (index - start >= MAX_HEADER_BYTES) throw StreamError.createHeaderSize(MAX_HEADER_BYTES);
+    if (length < MIN_CANONICAL[tail]!) throw StreamError.createHeaderSize(MAX_HEADER_BYTES);
+    if (length > maxLength) throw StreamError.createRecordSize(length, maxLength);
 
-    return undefined;
+    const recordEnd = payloadStart + length;
+
+    return { start: payloadStart, end: recordEnd, next: recordEnd };
   }
 }

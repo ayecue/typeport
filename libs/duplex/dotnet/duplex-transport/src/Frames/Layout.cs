@@ -10,6 +10,7 @@ public static class FrameLayout
     public const byte KindMask = 0x7f;
     public const uint DeclaredFailure = 0;
     public const byte LastPiece = 1;
+    public const int MaxPackedFrameBytes = 64 * 1024;
 
     /// <summary>A declared length alone can reach <see cref="int.MaxValue"/>, so its end needs a wider type.</summary>
     public static long ReadEnd(BinaryReader reader, byte head)
@@ -32,5 +33,5 @@ public static class FrameLayout
     public static bool IsStable(FrameKind kind) =>
         kind == FrameKind.Listen || kind == FrameKind.Open || kind == FrameKind.Refuse;
 
-    public static bool HasKnownKind(uint kind) => kind <= (uint)FrameKind.Fragment;
+    public static bool HasKnownKind(uint kind) => kind <= (uint)FrameKind.MessageItems;
 }

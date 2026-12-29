@@ -127,7 +127,7 @@ describe('VersionClassifier', () => {
       createRefuse({
         reason: ErrorCode.UnsupportedVersion,
         protocol: { major: 0, minor: 5 },
-        core: { major: 1, minor: 0 },
+        core: CORE,
         majors: [0]
       }),
       { major: 2, minor: 1 }
@@ -143,7 +143,11 @@ describe('VersionClassifier', () => {
 
   it('should classify core major mismatches against core version ignoring migration majors', () => {
     const client = { major: 1, minor: 5 };
-    const newerCore = createRefuse({ core: { major: 2, minor: 0 }, protocol: { major: 1, minor: 0 }, majors: [1, 2] });
+    const newerCore = createRefuse({
+      core: { major: CORE.major + 1, minor: 0 },
+      protocol: { major: 1, minor: 0 },
+      majors: [1, 2]
+    });
     const newer = VersionClassifier.classify(newerCore, client);
 
     expect(newer).toBeDefined();

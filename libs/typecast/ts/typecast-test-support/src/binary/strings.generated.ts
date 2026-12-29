@@ -76,29 +76,28 @@ export class TextSample {
     const body = this[BODY];
     writer.writeString(body.title);
     writer.enter(1);
-    writer.writeValidatedUtf16Le(body.body, 1, 8, PATTERN_0);
+    const len0 = body.body.length;
+    writer.writeU8(len0);
+    writer.writeValidatedUtf16LeBody(body.body, 1, 8, PATTERN_0);
     writer.exit();
-    const record0 = body.labels;
-    const keys1 = Object.keys(record0);
-    writer.writeLength(keys1.length);
-    for (const key2 of keys1) {
-      writer.writeUtf16Le(key2);
-      const item3 = record0[key2]!;
-      const items4 = item3;
-      writer.writeLength(items4.length);
-      for (const item5 of items4) {
-        writer.writeString(item5);
+    const record1 = body.labels;
+    const keys2 = Object.keys(record1);
+    writer.writeLength(keys2.length);
+    for (const key3 of keys2) {
+      writer.writeUtf16Le(key3);
+      const item4 = record1[key3]!;
+      const items5 = item4;
+      writer.writeLength(items5.length);
+      for (const item6 of items5) {
+        writer.writeString(item6);
       }
     }
-    const items6 = body.lines;
-    writer.writeLength(items6.length);
-    for (const item7 of items6) {
-      const value8 = item7;
-      if (value8 === null) {
-        writer.writeByte(0);
-      } else {
-        writer.writeByte(1);
-        writer.writeUtf16Le(value8);
+    const items7 = body.lines;
+    writer.writeLength(items7.length);
+    writer.writePresenceBits(items7);
+    for (const item8 of items7) {
+      if (item8 !== null) {
+        writer.writeUtf16Le(item8);
       }
     }
     writer.writeString(body.suffix);
@@ -106,7 +105,7 @@ export class TextSample {
   static read(reader: BinaryReader): TextSample {
     const fieldTitle = reader.readString();
     reader.enter(1);
-    const fieldBody = reader.readValidatedUtf16Le(1, 8, PATTERN_0);
+    const fieldBody = reader.readValidatedUtf16LeWithUnits(reader.readU8(), 1, 8, PATTERN_0);
     reader.exit();
     const fieldLabels: Record<string, string[]> = {};
     for (let count0 = reader.readLength(); count0 > 0; count0--) {
@@ -117,9 +116,16 @@ export class TextSample {
       }
       BinaryReader.setObjectProperty(fieldLabels, key1, item2);
     }
+    const total4 = reader.readLength();
+    const bits5 = reader.readPresenceBits(total4);
     const fieldLines: (string | null)[] = [];
-    for (let count4 = reader.readLength(); count4 > 0; count4--) {
-      fieldLines.push(reader.readBool() ? reader.readUtf16Le() : null);
+    for (let i7 = total4; i7 > 0; i7--) {
+      const index6 = total4 - i7;
+      if ((bits5[index6 >>> 3]! & 1 << (index6 & 7)) !== 0) {
+        fieldLines.push(reader.readUtf16Le());
+      } else {
+        fieldLines.push(null);
+      }
     }
     const fieldSuffix = reader.readString();
     return new TextSample({
@@ -144,7 +150,7 @@ export abstract class TextValue {
   static readonly tags: ReadonlyArray<Tag> = [];
   abstract write(writer: BinaryWriter): void;
   static read(reader: BinaryReader): TextValue {
-    const index = reader.readU32();
+    const index = reader.readU8();
     switch (index) {
       case 0: return TextValue.Utf16Le.read(reader);
       case 1: return TextValue.Utf8.read(reader);
@@ -170,7 +176,7 @@ export namespace TextValue {
       return this[BODY].value;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(0);
+      writer.writeU8(0);
       const body = this[BODY];
       writer.writeUtf16Le(body.value);
     }
@@ -201,7 +207,7 @@ export namespace TextValue {
       return this[BODY].value;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(1);
+      writer.writeU8(1);
       const body = this[BODY];
       writer.writeString(body.value);
     }

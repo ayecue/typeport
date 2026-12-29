@@ -94,6 +94,28 @@ impl<'a> StreamView<'a> {
         has_input
     }
 
+    pub(crate) fn push_inbound_stream_items(
+        self,
+        id: EntryId,
+        events: &mut dyn Iterator<Item = Event>,
+        count_items: bool,
+    ) -> bool {
+        let (has_input, waker) = {
+            let mut store = self.inner.borrow_mut();
+            let Some(entry) = store.slots.get_mut(id) else {
+                return false;
+            };
+
+            entry.push_inbound_stream_items(events, count_items)
+        };
+
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+
+        has_input
+    }
+
     pub(crate) fn deliver_outbound_response_segment(
         self,
         id: EntryId,
@@ -116,6 +138,29 @@ impl<'a> StreamView<'a> {
         }
 
         delivery
+    }
+
+    pub(crate) fn deliver_outbound_response_items(
+        self,
+        id: EntryId,
+        events: &mut dyn Iterator<Item = Event>,
+        count_items: bool,
+        defer: bool,
+    ) -> (ResponseAction, usize) {
+        let (delivery, deferred_count, waker) = {
+            let mut store = self.inner.borrow_mut();
+            let Some(entry) = store.slots.get_mut(id) else {
+                return (ResponseAction::Ignore, 0);
+            };
+
+            entry.deliver_outbound_response_items(events, count_items, defer)
+        };
+
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+
+        (delivery, deferred_count)
     }
 
     pub(crate) fn grant_credit(

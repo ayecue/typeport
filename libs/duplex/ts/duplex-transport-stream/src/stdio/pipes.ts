@@ -1,6 +1,6 @@
 import type { Readable, Writable } from 'node:stream';
 
-export interface ChildPipes {
+export interface ChildStdio {
   readonly stdout: Readable;
   readonly stdin: Writable;
 }

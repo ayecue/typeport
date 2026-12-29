@@ -16,4 +16,8 @@ pub enum DecodeFailure {
     ResponseStart,
     #[error("an item of the response came before its start")]
     ResponseItemOrder,
+    #[error("a packed item frame of no items")]
+    EmptyItemPack,
+    #[error("a malformed packed item frame")]
+    MalformedItemPack,
 }

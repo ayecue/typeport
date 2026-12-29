@@ -61,12 +61,22 @@ pub enum Frame {
         id: u32,
         body: Vec<u8>,
     },
+    ResponseItems {
+        id: u32,
+        count: u16,
+        body: Vec<u8>,
+    },
     ResponseCredit {
         id: u32,
         count: u32,
     },
     MessageItem {
         id: u32,
+        body: Vec<u8>,
+    },
+    MessageItems {
+        id: u32,
+        count: u16,
         body: Vec<u8>,
     },
     MessageEnd {
@@ -135,22 +145,30 @@ impl Frame {
                 body: reader.read_tail().to_vec(),
             },
             4 => Self::Listen,
-            5 => Self::Open {
-                id: reader.read_fixed32(),
-                core: reader.read_version(),
-                protocol: reader.read_version(),
-                fingerprint: reader.read_fixed32(),
-                payload: reader.read_tail().to_vec(),
-            },
-            6 => {
-                let has_deprecation = reader.read_byte() & DEPRECATION_FLAG != 0;
+            5 => {
+                let id = reader.read_fixed32();
+                let fingerprint = reader.read_fixed32();
 
-                Self::Ack {
-                    id: reader.read_fixed32(),
-                    connection: reader.read_fixed32(),
+                Self::Open {
+                    id,
                     core: reader.read_version(),
                     protocol: reader.read_version(),
-                    fingerprint: reader.read_fixed32(),
+                    fingerprint,
+                    payload: reader.read_tail().to_vec(),
+                }
+            }
+            6 => {
+                let has_deprecation = reader.read_byte() & DEPRECATION_FLAG != 0;
+                let id = reader.read_fixed32();
+                let connection = reader.read_fixed32();
+                let fingerprint = reader.read_fixed32();
+
+                Self::Ack {
+                    id,
+                    connection,
+                    core: reader.read_version(),
+                    protocol: reader.read_version(),
+                    fingerprint,
                     deprecation: has_deprecation.then(|| reader.read_text()),
                     payload: reader.read_tail().to_vec(),
                 }
@@ -168,7 +186,7 @@ impl Frame {
             8 => Self::Ping,
             9 => Self::Pong,
             10 => Self::Close {
-                reason: reader.read_varuint_u32(),
+                reason: u32::from(reader.read_byte()) + 1,
             },
             3 => Self::Cancel {
                 id: reader.read_varuint_u32(),
@@ -200,6 +218,16 @@ impl Frame {
             17 => Self::Fragment {
                 is_last: reader.read_byte() == 1,
                 bytes: reader.read_tail().to_vec(),
+            },
+            18 => Self::ResponseItems {
+                id: reader.read_varuint_u32(),
+                count: u16::from_le_bytes([reader.read_byte(), reader.read_byte()]),
+                body: reader.read_tail().to_vec(),
+            },
+            19 => Self::MessageItems {
+                id: reader.read_varuint_u32(),
+                count: u16::from_le_bytes([reader.read_byte(), reader.read_byte()]),
+                body: reader.read_tail().to_vec(),
             },
             _ => Self::Unknown {
                 kind,
@@ -249,8 +277,22 @@ impl Frame {
             }
             Self::ResponseStart { id, body } => Self::write_body(&mut payload, *id, body, 11),
             Self::ResponseItem { id, body } => Self::write_body(&mut payload, *id, body, 12),
+            Self::ResponseItems { id, count, body } => {
+                Slice::write_varuint(&mut payload, u64::from(*id));
+                payload.extend_from_slice(&count.to_le_bytes());
+                payload.extend_from_slice(body);
+
+                18
+            }
             Self::ResponseCredit { id, count } => Self::write_count(&mut payload, *id, *count, 13),
             Self::MessageItem { id, body } => Self::write_body(&mut payload, *id, body, 14),
+            Self::MessageItems { id, count, body } => {
+                Slice::write_varuint(&mut payload, u64::from(*id));
+                payload.extend_from_slice(&count.to_le_bytes());
+                payload.extend_from_slice(body);
+
+                19
+            }
             Self::MessageEnd { id, body } => Self::write_body(&mut payload, *id, body, 15),
             Self::MessageCredit { id, count } => Self::write_count(&mut payload, *id, *count, 16),
             Self::Listen => 4,
@@ -262,9 +304,9 @@ impl Frame {
                 payload: declared_payload,
             } => {
                 payload.extend_from_slice(&id.to_le_bytes());
+                payload.extend_from_slice(&fingerprint.to_le_bytes());
                 core.encode(&mut payload);
                 protocol.encode(&mut payload);
-                payload.extend_from_slice(&fingerprint.to_le_bytes());
                 payload.extend_from_slice(declared_payload);
 
                 5
@@ -285,9 +327,9 @@ impl Frame {
                 });
                 payload.extend_from_slice(&id.to_le_bytes());
                 payload.extend_from_slice(&connection.to_le_bytes());
+                payload.extend_from_slice(&fingerprint.to_le_bytes());
                 core.encode(&mut payload);
                 protocol.encode(&mut payload);
-                payload.extend_from_slice(&fingerprint.to_le_bytes());
                 if let Some(note) = deprecation {
                     Slice::write_varuint(&mut payload, note.len() as u64);
                     payload.extend_from_slice(note.as_bytes());
@@ -321,7 +363,7 @@ impl Frame {
             Self::Ping => 8,
             Self::Pong => 9,
             Self::Close { reason } => {
-                Slice::write_varuint(&mut payload, u64::from(*reason));
+                payload.push(u8::try_from(reason.saturating_sub(1)).unwrap_or(u8::MAX));
 
                 10
             }

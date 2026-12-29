@@ -4,16 +4,21 @@ use typecast_core::{BorrowDecode, Codec};
 use typecast_json::Json;
 
 fn main() {
-    let submit = text_provider::Submit { body: "東".into() };
-    let bytes = Binary::to_bytes(&submit).unwrap();
+    for (body, expected) in [
+        ("東", &[1, 0x71, 0x67][..]),
+        ("🙂", &[2, 0x3d, 0xd8, 0x42, 0xde][..]),
+    ] {
+        let submit = text_provider::Submit { body: body.into() };
+        let bytes = Binary::to_bytes(&submit).unwrap();
 
-    assert_eq!(bytes, [2, 0x71, 0x67]);
+        assert_eq!(bytes, expected);
 
-    let view = text_provider::SubmitRef::decode_ref(&mut BinaryReader::new(&bytes)).unwrap();
-    let message = view.into_owned();
+        let view = text_provider::SubmitRef::decode_ref(&mut BinaryReader::new(&bytes)).unwrap();
+        let message = view.into_owned();
 
-    drop(bytes);
-    assert_eq!(message.body, "東");
+        drop(bytes);
+        assert_eq!(message.body, body);
+    }
 
     let label = camera::Label { text: "東".into() };
 

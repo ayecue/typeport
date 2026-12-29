@@ -73,13 +73,30 @@ public sealed class DecisionAttempt : EndpointAttempt
 
     public bool CanHandleFailure() => CallbackScope.Depth == decisionDepth && IsCurrent();
 
-    public object? DecodeOpen()
+    public object? DecodeOpen(ISessionMigration? migration = null)
     {
         VerifyDecision();
         if (decodeStarted)
             throw new InvalidOperationException("The Open was already decoded");
         decodeStarted = true;
-        var value = policy.Payloads.Decode(policy.Protocol.Handshake?.Open, Open.Control.Payload);
+        object? value;
+        if (migration != null)
+        {
+            var olderCodec = new ChannelCodec(
+                migration.OlderBinding,
+                policy.Settings.Codec.PayloadCodec
+            );
+            var raw = policy.Payloads.Decode(
+                olderCodec,
+                migration.OlderBinding.Definition.Handshake?.Open,
+                Open.Control.Payload
+            );
+            value = migration.MigrateOpen(raw);
+        }
+        else
+        {
+            value = policy.Payloads.Decode(policy.Protocol.Handshake?.Open, Open.Control.Payload);
+        }
         decoded = true;
         return value;
     }
@@ -89,13 +106,27 @@ public sealed class DecisionAttempt : EndpointAttempt
         VersionNumber protocol,
         uint fingerprint,
         string? deprecation,
-        object? payload
+        object? payload,
+        ISessionMigration? migration = null
     )
     {
         VerifyDecision();
         if (policy.Protocol.Handshake != null && !decoded)
             throw new InvalidOperationException("The Open has not been decoded");
-        var bytes = Encode(policy.Protocol.Handshake?.Ack, payload);
+        byte[] bytes;
+        if (migration != null)
+        {
+            var olderCodec = new ChannelCodec(
+                migration.OlderBinding,
+                policy.Settings.Codec.PayloadCodec
+            );
+            var migrated = migration.MigrateAck(payload);
+            bytes = Encode(olderCodec, migration.OlderBinding.Definition.Handshake?.Ack, migrated);
+        }
+        else
+        {
+            bytes = Encode(policy.Settings.Codec, policy.Protocol.Handshake?.Ack, payload);
+        }
         return new HandshakeMessage(
             policy,
             new Control(FrameKind.Ack)
@@ -107,29 +138,48 @@ public sealed class DecisionAttempt : EndpointAttempt
                 Deprecation = deprecation,
                 Payload = bytes,
             },
-            this
+            this,
+            migration
         );
     }
 
     public HandshakeMessage PrepareRefusal(
         RefusalDetails refusal,
         object? payload,
-        bool encodePayload
+        bool encodePayload,
+        ISessionMigration? migration = null
     )
     {
         VerifyDecision();
-        var bytes = encodePayload
-            ? Encode(policy.Protocol.Handshake?.Refusal, payload)
-            : Array.Empty<byte>();
+        byte[] bytes;
+        if (!encodePayload)
+            bytes = Array.Empty<byte>();
+        else if (migration != null)
+        {
+            var olderCodec = new ChannelCodec(
+                migration.OlderBinding,
+                policy.Settings.Codec.PayloadCodec
+            );
+            var migrated = migration.MigrateRefusal(payload);
+            bytes = Encode(
+                olderCodec,
+                migration.OlderBinding.Definition.Handshake?.Refusal,
+                migrated
+            );
+        }
+        else
+        {
+            bytes = Encode(policy.Settings.Codec, policy.Protocol.Handshake?.Refusal, payload);
+        }
         return new HandshakeMessage(policy, refusal.CreateControl(Id, bytes), this);
     }
 
-    private byte[] Encode(PayloadType? type, object? value)
+    private byte[] Encode(ChannelCodec codec, PayloadType? type, object? value)
     {
         if (prepared)
             throw new InvalidOperationException("The application reply was already encoded");
         prepared = true;
-        return policy.Payloads.Encode(type, value);
+        return policy.Payloads.Encode(codec, type, value);
     }
 
     private void VerifyDecision()

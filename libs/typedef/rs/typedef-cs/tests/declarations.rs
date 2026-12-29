@@ -21,6 +21,16 @@ fn should_give_trailing_omittable_parameters_their_defaults() {
 }
 
 #[test]
+fn should_preserve_the_integer_type_of_a_boxed_tag_value() {
+    let text = declare("tag port: u16 on field; struct Service { @port(41741) host: string }");
+
+    assert!(
+        text.contains(r#"Tags.Tag("port", (ushort)(41741))"#),
+        "{text}"
+    );
+}
+
+#[test]
 fn should_write_the_codec_members_of_a_struct_in_its_codec_class() {
     let text = declare(SETTINGS);
     let settings = &text[find_position(&text, "public sealed class Settings")..];

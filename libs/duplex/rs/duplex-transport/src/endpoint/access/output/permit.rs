@@ -1,6 +1,6 @@
 use super::FrameSettings;
 use crate::endpoint::EndpointTransport;
-use crate::frame::FrameEncoder;
+use crate::frame::OutboxEncoder;
 use crate::output::FramePermit;
 use crate::{Driver, Error};
 
@@ -23,7 +23,7 @@ impl<'a, D: Driver> WritePermit<'a, D> {
     pub fn write<T>(
         self,
         settings: FrameSettings,
-        write: impl FnOnce(&mut FrameEncoder<'_>) -> Result<(), Error>,
+        write: impl FnOnce(&mut OutboxEncoder<'_>) -> Result<(), Error>,
         on_commit: impl FnOnce() -> T,
     ) -> Result<T, Error> {
         let endpoint = self.endpoint;

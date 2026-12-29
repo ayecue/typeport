@@ -81,6 +81,18 @@ impl<P: Peer, D: Driver> ExchangeOutput for ChannelEndpoint<P, D> {
         value: &dyn Payload,
         context: &mut Context<'_>,
     ) -> Poll<Result<(), Error>> {
+        if let Some((transport, generation)) = self.output.try_fast_item_transport(&self.exchange())
+        {
+            return self.request_sender().write_item_fast(
+                id,
+                value,
+                context,
+                self.active_target(),
+                &transport,
+                generation,
+            );
+        }
+
         ready!(self.poll_available(id, context))?;
 
         self.request_sender()
@@ -93,6 +105,15 @@ impl<P: Peer, D: Driver> ExchangeOutput for ChannelEndpoint<P, D> {
         value: &dyn Payload,
         context: &mut Context<'_>,
     ) -> Poll<Result<(), Error>> {
+        if let Some((transport, generation)) = self.output.try_fast_item_transport(&self.exchange())
+        {
+            let on_overload = |code| self.close(code);
+
+            return self
+                .response_sender(&on_overload)
+                .write_item_fast(id, value, context, &transport, generation);
+        }
+
         ready!(self.poll_available(id, context))?;
 
         let on_overload = |code| self.close(code);

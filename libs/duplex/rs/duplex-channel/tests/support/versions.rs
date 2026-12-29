@@ -13,7 +13,7 @@ impl VersionFixture {
             connection: 0,
             frames: vec![Frame::Open {
                 id: 9,
-                core: Version { major: 1, minor: 0 },
+                core: Version { major: 2, minor: 0 },
                 protocol,
                 fingerprint: <Legacy as Protocol>::VERSIONS[usize::from(protocol.minor)]
                     .fingerprint,
@@ -32,7 +32,7 @@ impl VersionFixture {
             frames: vec![Frame::Refuse {
                 id,
                 reason: u32::from(reason),
-                core: Version { major: 1, minor: 0 },
+                core: Version { major: 2, minor: 0 },
                 protocol,
                 majors,
                 payload: Vec::new(),

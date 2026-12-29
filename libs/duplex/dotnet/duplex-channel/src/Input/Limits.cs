@@ -37,11 +37,13 @@ internal sealed class FrameLimits
                     sender.Reject(sessions, current, id.Value, ErrorCode.Overload);
                 break;
             case FrameKind.MessageItem:
+            case FrameKind.MessageItems:
             case FrameKind.MessageEnd:
                 store.FindRequest(id.Value)?.Reject(ErrorCode.Overload);
                 break;
             case FrameKind.ResponseStart:
             case FrameKind.ResponseItem:
+            case FrameKind.ResponseItems:
                 store.FindCall(id.Value)?.CancelOversizedResponse();
                 break;
             case FrameKind.ResponseEnd:

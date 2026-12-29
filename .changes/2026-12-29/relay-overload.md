@@ -4,7 +4,6 @@ rs/duplex-driver-memory: minor
 rs/duplex-driver-process: patch
 rs/duplex-driver-stream: minor
 rs/duplex-driver-web: minor
-rs/duplex-test-support: minor
 rs/duplex-tokio: minor
 rs/typecast-stream: minor
 ts/@typeport/duplex-core: major

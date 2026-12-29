@@ -5,7 +5,7 @@ namespace Typeport.Duplex.Internal.Protocol;
 
 internal static class SupportedCore
 {
-    public static readonly VersionNumber Version = new VersionNumber(1, 0);
+    public static readonly VersionNumber Version = new VersionNumber(2, 0);
 
     public static void Check(ProtocolDefinition protocol)
     {

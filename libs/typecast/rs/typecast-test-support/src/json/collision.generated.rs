@@ -120,7 +120,7 @@ impl Encode<typecast_binary::Binary> for Binary {
         output: Append<'_>,
     ) -> std::result::Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_u32(u32::from(*self));
+        writer.write_byte(u32::to_le_bytes(u32::from(*self))[0]);
         Ok(())
     }
 }
@@ -129,7 +129,7 @@ impl Decode<typecast_binary::Binary> for Binary {
     fn decode(
         reader: &mut BinaryReader<'_>,
     ) -> std::result::Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
+        let value = u32::from(reader.read_byte()?);
         Self::try_from(value)
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
                 value,
@@ -756,8 +756,20 @@ impl Encode<typecast_binary::Binary> for String {
         output: Append<'_>,
     ) -> std::result::Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_value(&self.text)?;
         writer.write_value(&self.mode)?;
+        {
+            let text: &str = AsRef::<str>::as_ref(&self.text);
+            let encoded_len = (text.len())
+                .checked_sub(1usize)
+                .and_then(|diff| u8::try_from(diff).ok())
+                .ok_or(
+                    typecast_binary::Error::Encode(
+                        typecast_binary::EncodeFailure::OutOfRange,
+                    ),
+                )?;
+            writer.write_byte(encoded_len);
+            writer.write_raw(text.as_bytes());
+        }
         Ok(())
     }
 }
@@ -770,18 +782,35 @@ impl Decode<typecast_binary::Binary> for String {
     fn decode(
         reader: &mut BinaryReader<'_>,
     ) -> std::result::Result<Self, typecast_binary::Error> {
+        let fixed = reader.take(1)?;
+        let field_mode: Binary = Binary::try_from(u32::from(fixed[0]))
+            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                value,
+                name: "Binary",
+            }))?;
         let field_text: std::string::String = {
-            const VALIDATION: Validation = Validation::Length {
+            const VALIDATION: &Validation = &Validation::Length {
                 min: 1,
                 max: 8,
                 pattern: None,
             };
-            ValidatedDecode::<
-                typecast_binary::Binary,
-            >::decode_with_validation(reader, &VALIDATION)
+            (|
+                reader: &mut BinaryReader<'_>,
+            | -> std::result::Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?) + 1usize;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let bytes = reader.take(length)?;
+                    if reader.validates() {
+                        VALIDATION.verify_pattern(bytes)?;
+                    }
+                    BinaryReader::decode_utf8(bytes)?.to_owned()
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let field_mode: Binary = Decode::<typecast_binary::Binary>::decode(reader)?;
         Ok(Self {
             text: field_text,
             mode: field_mode,
@@ -812,20 +841,35 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for StringRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> std::result::Result<Self, typecast_binary::Error> {
+        let fixed = reader.take(1)?;
+        let field_mode: Binary = Binary::try_from(u32::from(fixed[0]))
+            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                value,
+                name: "Binary",
+            }))?;
         let field_text: &'a str = {
-            const VALIDATION: Validation = Validation::Length {
+            const VALIDATION: &Validation = &Validation::Length {
                 min: 1,
                 max: 8,
                 pattern: None,
             };
-            BorrowDecode::<
-                typecast_binary::Binary,
-            >::decode_ref_with_validation(reader, &VALIDATION)
+            (|
+                reader: &mut BinaryReader<'a>,
+            | -> std::result::Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?) + 1usize;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let bytes = reader.take(length)?;
+                    if reader.validates() {
+                        VALIDATION.verify_pattern(bytes)?;
+                    }
+                    BinaryReader::decode_utf8(bytes)?
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let field_mode: Binary = BorrowDecode::<
-            typecast_binary::Binary,
-        >::decode_ref(reader)?;
         Ok(Self {
             text: field_text,
             mode: field_mode,
@@ -1311,14 +1355,25 @@ impl Encode<typecast_binary::Binary> for Error {
         let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Missing => {
-                writer.write_u32(0);
+                writer.write_byte(u32::to_le_bytes(0)[0]);
             }
             Self::Invalid { reason: field_reason } => {
-                writer.write_u32(1);
-                writer.write_value(field_reason)?;
+                writer.write_byte(u32::to_le_bytes(1)[0]);
+                {
+                    let text: &str = AsRef::<str>::as_ref(field_reason);
+                    let encoded_len = (text.len())
+                        .checked_sub(1usize)
+                        .ok_or(
+                            typecast_binary::Error::Encode(
+                                typecast_binary::EncodeFailure::OutOfRange,
+                            ),
+                        )?;
+                    writer.write_length(encoded_len)?;
+                    writer.write_raw(text.as_bytes());
+                }
             }
             Self::Code(value) => {
-                writer.write_u32(2);
+                writer.write_byte(u32::to_le_bytes(2)[0]);
                 writer.write_value(value)?;
             }
         }
@@ -1331,18 +1386,37 @@ impl Decode<typecast_binary::Binary> for Error {
         reader: &mut BinaryReader<'_>,
     ) -> std::result::Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => Self::Missing,
                 1 => {
                     let field_reason: std::string::String = {
-                        const VALIDATION: Validation = Validation::Length {
+                        const VALIDATION: &Validation = &Validation::Length {
                             min: 1,
                             max: 4_294_967_295,
                             pattern: None,
                         };
-                        ValidatedDecode::<
-                            typecast_binary::Binary,
-                        >::decode_with_validation(reader, &VALIDATION)
+                        (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> std::result::Result<_, typecast_binary::Error> {
+                            Ok({
+                                let length = reader
+                                    .read_length()?
+                                    .checked_add(1usize)
+                                    .ok_or(
+                                        typecast_binary::Error::Decode(
+                                            typecast_binary::DecodeFailure::IntegerOverflow,
+                                        ),
+                                    )?;
+                                if reader.validates() {
+                                    VALIDATION.verify_length(length)?;
+                                }
+                                let bytes = reader.take(length)?;
+                                if reader.validates() {
+                                    VALIDATION.verify_pattern(bytes)?;
+                                }
+                                BinaryReader::decode_utf8(bytes)?.to_owned()
+                            })
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(0))?
                     };
                     Self::Invalid {
@@ -1384,18 +1458,37 @@ impl<'a> BorrowDecode<'a, typecast_binary::Binary> for ErrorRef<'a> {
         reader: &mut BinaryReader<'a>,
     ) -> std::result::Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => Self::Missing,
                 1 => {
                     let field_reason: &'a str = {
-                        const VALIDATION: Validation = Validation::Length {
+                        const VALIDATION: &Validation = &Validation::Length {
                             min: 1,
                             max: 4_294_967_295,
                             pattern: None,
                         };
-                        BorrowDecode::<
-                            typecast_binary::Binary,
-                        >::decode_ref_with_validation(reader, &VALIDATION)
+                        (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> std::result::Result<_, typecast_binary::Error> {
+                            Ok({
+                                let length = reader
+                                    .read_length()?
+                                    .checked_add(1usize)
+                                    .ok_or(
+                                        typecast_binary::Error::Decode(
+                                            typecast_binary::DecodeFailure::IntegerOverflow,
+                                        ),
+                                    )?;
+                                if reader.validates() {
+                                    VALIDATION.verify_length(length)?;
+                                }
+                                let bytes = reader.take(length)?;
+                                if reader.validates() {
+                                    VALIDATION.verify_pattern(bytes)?;
+                                }
+                                BinaryReader::decode_utf8(bytes)?
+                            })
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(0))?
                     };
                     Self::Invalid {

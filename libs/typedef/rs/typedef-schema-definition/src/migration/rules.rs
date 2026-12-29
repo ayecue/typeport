@@ -153,6 +153,32 @@ impl RuleSet {
             _ => None,
         })
     }
+
+    /// Field-level manual/unavailable rule for a dotted path such as `Struct.field` or `provider.Msg.field`.
+    #[must_use]
+    pub fn find_field_kind(&self, path: &str) -> Option<ConversionKind> {
+        if !path.contains('.') {
+            return None;
+        }
+
+        self.rules.iter().find_map(|rule| match rule {
+            Rule::Manual { path: rule_path } if rule_path == path => Some(ConversionKind::Manual),
+            Rule::Unavailable { path: rule_path } if rule_path == path => {
+                Some(ConversionKind::Unavailable)
+            }
+            _ => None,
+        })
+    }
+
+    #[must_use]
+    pub fn is_field_manual(&self, path: &str) -> bool {
+        self.find_field_kind(path) == Some(ConversionKind::Manual)
+    }
+
+    #[must_use]
+    pub fn is_field_unavailable(&self, path: &str) -> bool {
+        self.find_field_kind(path) == Some(ConversionKind::Unavailable)
+    }
 }
 
 impl VersionMigration {

@@ -1,13 +1,13 @@
 use super::FrameSettings;
 use crate::endpoint::EndpointTransport;
-use crate::frame::FrameEncoder;
+use crate::frame::OutboxEncoder;
 use crate::{Driver, Error};
 
 impl<D: Driver> EndpointTransport<D> {
     pub fn try_write(
         &self,
         settings: FrameSettings,
-        write: impl FnOnce(&mut FrameEncoder<'_>) -> Result<(), Error>,
+        write: impl FnOnce(&mut OutboxEncoder<'_>) -> Result<(), Error>,
         can_commit: impl FnOnce() -> Result<(), Error>,
         on_commit: impl FnOnce(),
     ) -> Result<(), Error> {

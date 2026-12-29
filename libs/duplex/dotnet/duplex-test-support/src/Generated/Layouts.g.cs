@@ -8,7 +8,7 @@ namespace Typeport.Duplex.TestSupport.Layouts;
 
 public static partial class Constants
 {
-    public const byte PRECISION = 2;
+    public const byte PRECISION = (byte)(2);
     public const string GREETING = "hello";
 }
 
@@ -46,9 +46,9 @@ public static class ExampleCodec
     public static Example Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
         var flags0 = reader.ReadFlags(1);
+        bool fieldFlag = (flags0 & 1) != 0;
         string fieldText = reader.ReadString();
         ushort fieldCount = reader.ReadU16();
-        bool fieldFlag = (flags0 & 1) != 0;
         return new Example(fieldText, fieldCount, fieldFlag);
     }
 }
@@ -100,30 +100,32 @@ public static class NumberLayoutCodec
 {
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, NumberLayout value)
     {
+        writer.Reserve(14);
         writer.WriteU8(value.U8);
+        writer.WriteI8(value.I8);
+        writer.WriteF32(value.F32);
+        writer.WriteF64(value.F64);
         writer.WriteU16(value.U16);
         writer.WriteU32(value.U32);
         writer.WriteU64(value.U64);
-        writer.WriteI8(value.I8);
         writer.WriteI16(value.I16);
         writer.WriteI32(value.I32);
         writer.WriteI64(value.I64);
-        writer.WriteF32(value.F32);
-        writer.WriteF64(value.F64);
     }
 
     public static NumberLayout Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
+        reader.EnsureUnread(14);
         byte fieldU8 = reader.ReadU8();
+        sbyte fieldI8 = reader.ReadI8();
+        float fieldF32 = reader.ReadF32();
+        double fieldF64 = reader.ReadF64();
         ushort fieldU16 = reader.ReadU16();
         uint fieldU32 = reader.ReadU32();
         ulong fieldU64 = reader.ReadU64();
-        sbyte fieldI8 = reader.ReadI8();
         short fieldI16 = reader.ReadI16();
         int fieldI32 = reader.ReadI32();
         long fieldI64 = reader.ReadI64();
-        float fieldF32 = reader.ReadF32();
-        double fieldF64 = reader.ReadF64();
         return new NumberLayout(fieldU8, fieldU16, fieldU32, fieldU64, fieldI8, fieldI16, fieldI32, fieldI64, fieldF32, fieldF64);
     }
 }
@@ -169,7 +171,7 @@ public static class FlagsCodec
 {
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Flags value)
     {
-        writer.WriteByte((byte)((value.First ? 1 : 0) | (value.Maybe != null ? 2 : 0) | (value.Maybe == true ? 4 : 0) | (value.Nullable != null ? 8 : 0) | (value.Nullable == true ? 16 : 0) | (value.Either.HasValue ? 32 : 0) | ((value.Either.HasValue && value.Either.Value != null) ? 64 : 0) | ((value.Either.HasValue && value.Either.Value == true) ? 128 : 0)));
+        writer.WriteByte((byte)((value.First ? 1 : 0) | (value.Maybe != null ? 2 : 0) | (value.Maybe == true ? 4 : 0) | (value.Nullable != null ? 8 : 0) | (value.Nullable == true ? 16 : 0) | ((!value.Either.HasValue ? 0 : value.Either.Value == null ? 1 : (value.Either.Value.Value ? 3 : 2)) << 5)));
         writer.WriteByte((byte)((value.Text.HasValue ? 1 : 0) | ((value.Text.HasValue && value.Text.Value != null) ? 2 : 0) | (value.Second ? 4 : 0) | (value.Third ? 8 : 0) | (value.Fourth ? 16 : 0)));
         if (value.Text.HasValue && value.Text.Value != null)
         {
@@ -179,28 +181,29 @@ public static class FlagsCodec
 
     public static Flags Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var flags0 = reader.ReadFlags(255);
-        var flags1 = reader.ReadFlags(31);
+        var flags0 = reader.ReadFlagsChecked(127, 10);
+        var flags1 = reader.ReadFlagsChecked(31, 1);
         bool fieldFirst = (flags0 & 1) != 0;
         bool? fieldMaybe = (flags0 & 2) != 0 ? (flags0 & 4) != 0 : (bool?)null;
         bool? fieldNullable = (flags0 & 8) != 0 ? (flags0 & 16) != 0 : (bool?)null;
-        global::Typeport.Typedef.Core.Values.Optional<bool?> fieldEither = (flags0 & 32) != 0 ? new global::Typeport.Typedef.Core.Values.Optional<bool?>((flags0 & 64) != 0 ? (flags0 & 128) != 0 : (bool?)null) : default;
+        var code2 = ((flags0 >> 5) & 3);
+        global::Typeport.Typedef.Core.Values.Optional<bool?> fieldEither = code2 == 0 ? default : new global::Typeport.Typedef.Core.Values.Optional<bool?>(code2 == 1 ? (bool?)null : (code2 == 3));
+        bool fieldSecond = (flags1 & 4) != 0;
+        bool fieldThird = (flags1 & 8) != 0;
+        bool fieldFourth = (flags1 & 16) != 0;
         global::Typeport.Typedef.Core.Values.Optional<string?> fieldText = default;
         if ((flags1 & 1) != 0)
         {
             if ((flags1 & 2) != 0)
             {
-                var value2 = reader.ReadString();
-                fieldText = new global::Typeport.Typedef.Core.Values.Optional<string?>(value2);
+                var value3 = reader.ReadString();
+                fieldText = new global::Typeport.Typedef.Core.Values.Optional<string?>(value3);
             }
             else
             {
                 fieldText = new global::Typeport.Typedef.Core.Values.Optional<string?>(null);
             }
         }
-        bool fieldSecond = (flags1 & 4) != 0;
-        bool fieldThird = (flags1 & 8) != 0;
-        bool fieldFourth = (flags1 & 16) != 0;
         return new Flags(fieldFirst, fieldMaybe, fieldNullable, fieldEither, fieldText, fieldSecond, fieldThird, fieldFourth);
     }
 }
@@ -231,17 +234,12 @@ public static class CharacterLayoutCodec
         writer.WriteChar(value.Letter);
         var items0 = value.Letters;
         writer.WriteLength(items0.Count);
+        writer.WritePresenceBits(items0);
         foreach (var item1 in items0)
         {
-            var value2 = item1;
-            if (value2 == null)
+            if (item1 != null)
             {
-                writer.WriteByte(0);
-            }
-            else
-            {
-                writer.WriteByte(1);
-                writer.WriteChar(value2.Value);
+                writer.WriteChar(item1.Value);
             }
         }
     }
@@ -249,11 +247,19 @@ public static class CharacterLayoutCodec
     public static CharacterLayout Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
         int fieldLetter = reader.ReadChar();
-        var value0 = new global::System.Collections.Generic.List<int?>();
         var count1 = reader.ReadLength();
-        for (var index2 = 0; index2 < count1; index2++)
+        var bits2 = reader.ReadPresenceBits(count1);
+        var value0 = new global::System.Collections.Generic.List<int?>(count1);
+        for (var index3 = 0; index3 < count1; index3++)
         {
-            value0.Add(reader.ReadBool() ? (int?)reader.ReadChar() : null);
+            if ((bits2[index3 >> 3] & (1 << (index3 & 7))) != 0)
+            {
+                value0.Add(reader.ReadChar());
+            }
+            else
+            {
+                value0.Add(null);
+            }
         }
         global::System.Collections.Generic.IReadOnlyList<int?> fieldLetters = value0;
         return new CharacterLayout(fieldLetter, fieldLetters);
@@ -286,16 +292,16 @@ public static class PrintLayoutCodec
 {
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, PrintLayout value)
     {
-        writer.WriteString(value.Text);
         writer.WriteByte((byte)((value.NewLine ? 1 : 0) | (value.Replace ? 2 : 0)));
+        writer.WriteString(value.Text);
     }
 
     public static PrintLayout Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        string fieldText = reader.ReadString();
         var flags0 = reader.ReadFlags(3);
         bool fieldNewLine = (flags0 & 1) != 0;
         bool fieldReplace = (flags0 & 2) != 0;
+        string fieldText = reader.ReadString();
         return new PrintLayout(fieldText, fieldNewLine, fieldReplace);
     }
 }
@@ -391,7 +397,7 @@ public static class ShapeCodec
 
     public static Shape Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var index = reader.ReadU32();
+        var index = (uint)reader.ReadU8();
         switch (index)
         {
             case 0: return PointCodec.Read(reader);
@@ -405,7 +411,7 @@ public static class ShapeCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Shape.Point value)
         {
-            writer.WriteU32(0);
+            writer.WriteU8((byte)(0u));
         }
 
         public static Shape.Point Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
@@ -418,7 +424,7 @@ public static class ShapeCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Shape.Circle value)
         {
-            writer.WriteU32(1);
+            writer.WriteU8((byte)(1u));
             writer.WriteF64(value.Value);
         }
 
@@ -433,7 +439,7 @@ public static class ShapeCodec
     {
         public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Shape.Rectangle value)
         {
-            writer.WriteU32(2);
+            writer.WriteU8((byte)(2u));
             writer.WriteByte((byte)((value.Filled ? 1 : 0)));
             writer.WriteU32(value.Width);
             writer.WriteU32(value.Height);
@@ -442,9 +448,9 @@ public static class ShapeCodec
         public static Shape.Rectangle Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
         {
             var flags0 = reader.ReadFlags(1);
+            bool fieldFilled = (flags0 & 1) != 0;
             uint fieldWidth = reader.ReadU32();
             uint fieldHeight = reader.ReadU32();
-            bool fieldFilled = (flags0 & 1) != 0;
             return new Shape.Rectangle(fieldWidth, fieldHeight, fieldFilled);
         }
     }
@@ -465,17 +471,17 @@ public static class KeywordCodec
 
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Keyword value)
     {
-        writer.WriteU32((uint)value);
+        writer.WriteU8((byte)((uint)value));
     }
 
     public static Keyword Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (uint)reader.ReadU8();
+        if (ordinal >= 2u)
         {
-            case 0: case 1: return (Keyword)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `Keyword`");
+            throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `Keyword`");
         }
+        return (Keyword)ordinal;
     }
 }
 
@@ -502,6 +508,7 @@ public static class KeywordLayoutCodec
 {
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, KeywordLayout value)
     {
+        writer.Reserve(1);
         KeywordCodec.Write(writer, value.Type);
         var items0 = value.Match;
         writer.WriteLength(items0.Count);
@@ -513,9 +520,10 @@ public static class KeywordLayoutCodec
 
     public static KeywordLayout Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
+        reader.EnsureUnread(1);
         Keyword fieldType = KeywordCodec.Read(reader);
-        var value0 = new global::System.Collections.Generic.List<Keyword>();
         var count1 = reader.ReadLength();
+        var value0 = new global::System.Collections.Generic.List<Keyword>(global::System.Math.Min(count1, reader.UnreadLength));
         for (var index2 = 0; index2 < count1; index2++)
         {
             value0.Add(KeywordCodec.Read(reader));
@@ -554,6 +562,7 @@ public static class RawCodec
 {
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Raw value)
     {
+        writer.Reserve(12);
         writer.WriteFixed32(value.Hash);
         writer.WriteFixed64(value.Seed);
         writer.WriteBytes(value.Data);
@@ -567,11 +576,12 @@ public static class RawCodec
 
     public static Raw Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
+        reader.EnsureUnread(12);
         uint fieldHash = reader.ReadFixed32();
         ulong fieldSeed = reader.ReadFixed64();
         byte[] fieldData = reader.ReadBytes();
-        var value0 = new global::System.Collections.Generic.List<byte[]>();
         var count1 = reader.ReadLength();
+        var value0 = new global::System.Collections.Generic.List<byte[]>(global::System.Math.Min(count1, reader.UnreadLength));
         for (var index2 = 0; index2 < count1; index2++)
         {
             value0.Add(reader.ReadBytes());
@@ -597,16 +607,19 @@ public static class SignalCodec
 
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Signal value)
     {
-        writer.WriteU32((uint)value);
+        uint ordinal = value switch { Signal.Hang => 0u, Signal.Interrupt => 1u, Signal.Kill => 2u, _ => throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange) };
+        writer.WriteU8((byte)(ordinal));
     }
 
     public static Signal Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (uint)reader.ReadU8();
+        switch (ordinal)
         {
-            case 1: case 2: case 9: return (Signal)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `Signal`");
+            case 0u: return Signal.Hang;
+            case 1u: return Signal.Interrupt;
+            case 2u: return Signal.Kill;
+            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `Signal`");
         }
     }
 }
@@ -634,6 +647,7 @@ public static class SignalLayoutCodec
 {
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, SignalLayout value)
     {
+        writer.Reserve(1);
         SignalCodec.Write(writer, value.First);
         var items0 = value.All;
         writer.WriteLength(items0.Count);
@@ -645,9 +659,10 @@ public static class SignalLayoutCodec
 
     public static SignalLayout Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
+        reader.EnsureUnread(1);
         Signal fieldFirst = SignalCodec.Read(reader);
-        var value0 = new global::System.Collections.Generic.List<Signal>();
         var count1 = reader.ReadLength();
+        var value0 = new global::System.Collections.Generic.List<Signal>(global::System.Math.Min(count1, reader.UnreadLength));
         for (var index2 = 0; index2 < count1; index2++)
         {
             value0.Add(SignalCodec.Read(reader));
@@ -665,7 +680,7 @@ public sealed class DefaultLayout
         new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("precision", typeof(byte), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((DefaultLayout)instance).Precision), new global::Typeport.Typedef.Core.Tags.FieldType("greeting", typeof(string), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((DefaultLayout)instance).Greeting), new global::Typeport.Typedef.Core.Tags.FieldType("signal", typeof(Signal), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((DefaultLayout)instance).Signal), new global::Typeport.Typedef.Core.Tags.FieldType("ratio", typeof(double), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((DefaultLayout)instance).Ratio), new global::Typeport.Typedef.Core.Tags.FieldType("offset", typeof(int), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((DefaultLayout)instance).Offset), new global::Typeport.Typedef.Core.Tags.FieldType("note", typeof(string), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((DefaultLayout)instance).Note), new global::Typeport.Typedef.Core.Tags.FieldType("initial", typeof(int), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((DefaultLayout)instance).Initial), new global::Typeport.Typedef.Core.Tags.FieldType("loud", typeof(bool), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((DefaultLayout)instance).Loud), new global::Typeport.Typedef.Core.Tags.FieldType("level", typeof(byte), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((DefaultLayout)instance).Level) },
         values => new DefaultLayout((byte)values[0]!, (string)values[1]!, (Signal)values[2]!, (double)values[3]!, (int)values[4]!, (string?)values[5], (int)values[6]!, (bool)values[7]!, (byte)values[8]!));
 
-    public DefaultLayout(byte precision = 2, string greeting = "hello", Signal signal = Signal.Kill, double ratio = 0.5, int offset = -3, string? note = null, int initial = 97, bool loud = true, byte level = 7)
+    public DefaultLayout(byte precision = (byte)(2), string greeting = "hello", Signal signal = Signal.Kill, double ratio = 0.5, int offset = -3, string? note = null, int initial = 97, bool loud = true, byte level = (byte)(7))
     {
         Precision = precision;
         Greeting = greeting;
@@ -702,10 +717,11 @@ public static class DefaultLayoutCodec
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, DefaultLayout value)
     {
         writer.WriteByte((byte)((value.Note != null ? 1 : 0) | (value.Loud ? 2 : 0)));
+        writer.Reserve(10);
         writer.WriteU8(value.Precision);
-        writer.WriteString(value.Greeting);
         SignalCodec.Write(writer, value.Signal);
         writer.WriteF64(value.Ratio);
+        writer.WriteString(value.Greeting);
         writer.WriteI32(value.Offset);
         if (value.Note != null)
         {
@@ -714,6 +730,7 @@ public static class DefaultLayoutCodec
         writer.WriteChar(value.Initial);
         if (writer.Minor >= 1)
         {
+            writer.Reserve(1);
             writer.WriteU8(value.Level);
         }
     }
@@ -721,10 +738,12 @@ public static class DefaultLayoutCodec
     public static DefaultLayout Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
         var flags0 = reader.ReadFlags(3);
+        bool fieldLoud = (flags0 & 2) != 0;
+        reader.EnsureUnread(10);
         byte fieldPrecision = reader.ReadU8();
-        string fieldGreeting = reader.ReadString();
         Signal fieldSignal = SignalCodec.Read(reader);
         double fieldRatio = reader.ReadF64();
+        string fieldGreeting = reader.ReadString();
         int fieldOffset = reader.ReadI32();
         string? fieldNote = null;
         if ((flags0 & 1) != 0)
@@ -733,10 +752,10 @@ public static class DefaultLayoutCodec
             fieldNote = value1;
         }
         int fieldInitial = reader.ReadChar();
-        bool fieldLoud = (flags0 & 2) != 0;
-        byte fieldLevel = 7;
+        byte fieldLevel = (byte)(7);
         if (reader.Minor >= 1)
         {
+            reader.EnsureUnread(1);
             fieldLevel = reader.ReadU8();
         }
         return new DefaultLayout(fieldPrecision, fieldGreeting, fieldSignal, fieldRatio, fieldOffset, fieldNote, fieldInitial, fieldLoud, fieldLevel);
@@ -780,7 +799,16 @@ public static class EntryLayoutCodec
         foreach (var entry3 in record2)
         {
             writer.Advance();
-            writer.WriteValidatedString(entry3.Key, 1L, 4L, null);
+            var text4 = entry3.Key;
+            var size5 = global::Typeport.Typecast.Binary.Write.BinaryWriter.Utf8.GetByteCount(text4);
+            var len6 = size5;
+            writer.ValidateLength(len6, 1L, 4L);
+            if ((uint)(len6 - 1) > 255u)
+            {
+                throw new global::Typeport.Typecast.Binary.Errors.EncodeException(global::Typeport.Typecast.Binary.Errors.EncodeFailure.OutOfRange);
+            }
+            writer.WriteU8((byte)(len6 - 1));
+            writer.WriteValidatedStringBody(text4, size5, 1L, 4L, null);
             writer.WriteU8(entry3.Value);
         }
         writer.Exit();
@@ -805,7 +833,7 @@ public static class EntryLayoutCodec
         for (var index7 = 0; index7 < count6; index7++)
         {
             reader.Advance();
-            var key8 = reader.ReadValidatedString(1L, 4L, null);
+            var key8 = reader.ReadValidatedStringWithLength(((int)reader.ReadU8() + 1), 1L, 4L, null);
             var item9 = reader.ReadU8();
             value5[key8] = item9;
         }
@@ -845,9 +873,9 @@ public static class LabelLayoutCodec
     public static LabelLayout Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
         var flags0 = reader.ReadFlags(1);
+        bool fieldFlag = (flags0 & 1) != 0;
         string fieldText = reader.ReadString();
         ushort fieldCount = reader.ReadU16();
-        bool fieldFlag = (flags0 & 1) != 0;
         string fieldLabel = reader.ReadString();
         return new LabelLayout(fieldText, fieldCount, fieldFlag, fieldLabel);
     }

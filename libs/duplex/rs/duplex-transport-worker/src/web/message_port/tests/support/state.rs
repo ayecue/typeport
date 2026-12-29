@@ -10,6 +10,7 @@ use duplex_core::{Capabilities, ErrorCode, Role};
 use duplex_local_messaging::Port;
 use duplex_relay::Relay;
 use duplex_scheduler::{Clock, LocalTask, Scheduler, Sleep};
+use duplex_transport::frame::CORE_MAJOR;
 use duplex_transport::{
     CompletionMode, Driver, Error, FailureCategory, Submission, Transport, WeakTransport,
 };
@@ -523,7 +524,7 @@ impl PortPair {
 
     pub(super) fn encode_ping_batch(channel: u32, connection: u32, alias: Option<u32>) -> Vec<u8> {
         let key = alias.map_or(0u8, |alias| u8::try_from(alias * 2 - 1).unwrap());
-        let mut bytes = vec![1, 1, key, Role::Client as u8];
+        let mut bytes = vec![CORE_MAJOR, 1, key, Role::Client as u8];
 
         bytes.extend_from_slice(&channel.to_le_bytes());
         bytes.extend_from_slice(&connection.to_le_bytes());
@@ -533,6 +534,6 @@ impl PortPair {
     }
 
     pub(super) fn encode_alias_ping_batch(alias: u32) -> Vec<u8> {
-        vec![1, 1, u8::try_from(alias * 2).unwrap(), 0x88]
+        vec![CORE_MAJOR, 1, u8::try_from(alias * 2).unwrap(), 0x88]
     }
 }

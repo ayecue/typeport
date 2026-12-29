@@ -87,7 +87,7 @@ fn should_end_the_transport_after_a_peer_close_handler_panics() {
 }
 
 #[test]
-fn should_finish_a_peer_close_behind_requests_that_wait_for_capacity() {
+fn should_finish_a_peer_close_behind_requests_that_await_capacity() {
     for is_sibling in [false, true] {
         let fixture = EndOfStreamFixture::create(TransportOptions::new());
         let (requests, record_request) = Recorder::create();

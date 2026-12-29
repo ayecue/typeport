@@ -11,12 +11,14 @@ public sealed class HandshakeMessage
     internal HandshakeMessage(
         EndpointPolicy owner,
         Control control,
-        EndpointAttempt? attempt = null
+        EndpointAttempt? attempt = null,
+        ISessionMigration? migration = null
     )
     {
         Owner = owner;
         AttemptIdentity = attempt?.Identity;
         Control = control;
+        Migration = migration;
         Majors =
             control.Majors.Count == 0
                 ? System.Array.Empty<ushort>()
@@ -26,6 +28,7 @@ public sealed class HandshakeMessage
     internal object? AttemptIdentity { get; }
     internal EndpointPolicy Owner { get; }
     internal Control Control { get; }
+    internal ISessionMigration? Migration { get; }
     internal object Identity { get; } = new object();
     public FrameKind Kind => Control.Kind;
     public uint Id => Control.Id;

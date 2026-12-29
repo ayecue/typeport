@@ -53,7 +53,7 @@ public class RecordStreamTests
     [Fact]
     public void should_write_a_long_record_after_its_length_as_a_varuint()
     {
-        Assert.Equal([0xac, 0x02], LengthEnvelope.Instance.CreateHeader(300));
+        Assert.Equal([0xac, 0x04], LengthEnvelope.Instance.CreateHeader(300));
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public class RecordStreamTests
     public void should_reject_a_length_of_more_than_four_bytes()
     {
         var error = Assert.Throws<StreamException>(() =>
-            ReadRecords(new RecordStream(LengthEnvelope.Instance), [0x80, 0x80, 0x80, 0x80, 0x01])
+            ReadRecords(new RecordStream(LengthEnvelope.Instance), [0xf0, 0x00, 0x00, 0x00, 0x02])
         );
 
         Assert.Equal("a record header exceeds 4 bytes", error.Message);
@@ -127,7 +127,7 @@ public class RecordStreamTests
     {
         var stream = new RecordStream(LengthEnvelope.Instance);
 
-        Assert.Throws<StreamException>(() => ReadRecords(stream, [0x80, 0x80, 0x80, 0x80, 0x01]));
+        Assert.Throws<StreamException>(() => ReadRecords(stream, [0xf0, 0x00, 0x00, 0x00, 0x02]));
         Assert.Equal(
             [
                 [7],
@@ -176,7 +176,7 @@ public class RecordStreamTests
     {
         var stream = new RecordStream(LengthEnvelope.Instance);
         var expected = new InvalidOperationException("callback failed");
-        byte[] input = [.. EncloseAll([1]), 0x80, 0x80, 0x80, 0x80, 0x01];
+        byte[] input = [.. EncloseAll([1]), 0xf0, 0x00, 0x00, 0x00, 0x02];
 
         var actual = Assert.Throws<InvalidOperationException>(() =>
             stream.Process(input, input.Length, _ => throw expected)

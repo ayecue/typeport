@@ -1,9 +1,9 @@
+import { CORE } from '@typeport/duplex-core';
 import type { Security } from '@typeport/duplex-security';
 import { createClientNoise, createProviderNoise } from '@typeport/duplex-test-support/drivers';
 import { ReceiveOutcomeKind, type RecordSecurity } from '@typeport/duplex-transport';
 import { expect, test } from 'vitest';
 
-const CORE_MAJOR = 1;
 const SLICE_COUNT = 1;
 
 class SessionPair {
@@ -45,7 +45,7 @@ test('should complete a handshake', async ({ bench }) => {
 test.for([32, 1024, 64 * 1024])('should seal and unseal a batch of %i bytes', async (bytes, { bench }) => {
   const batch = new Uint8Array(bytes).fill(3);
 
-  batch.set([CORE_MAJOR, SLICE_COUNT]);
+  batch.set([CORE.major, SLICE_COUNT]);
 
   const createExchange = (signBatches: boolean) => {
     const { sender, receiver } = new SessionPair(signBatches).connect();

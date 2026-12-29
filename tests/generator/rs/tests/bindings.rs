@@ -72,8 +72,10 @@ fn should_encode_the_declared_units_in_order() {
         && let Some(folder) = env::var_os("TYPEPORT_EXCHANGE")
     {
         let root = Path::new(&folder);
+
         for relative in ["units.dotnet.bin", "typescript/units.bin"] {
             let received = fs::read(root.join(relative)).unwrap();
+
             assert_eq!(
                 Binary::from_bytes::<Vec<ruler::Unit>>(&received).unwrap(),
                 units

@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { Egress } from '../../src/output/batch/egress.js';
-import { Bundle, ChannelError } from '../../src/index.js';
+import { Egress } from '../../src/output/ordered/egress.js';
+import { Bundle, ChannelError, OutboxGrant, type OrderedQueues, type OrderedStrategy } from '../../src/index.js';
 import { ErrorCode } from '@typeport/duplex-core';
-import { BATCH_BYTES, flushAll, OTHER, collectPayloads, ROUTE, write } from '../support/egress.js';
+import { FrameKind } from '@typeport/duplex-core/wire';
+import { FrameReader } from '../../src/frame/reader.js';
+import {
+  BATCH_BYTES,
+  flushAll,
+  OTHER,
+  collectPayloads,
+  readPackedSingleBytes,
+  ROUTE,
+  write
+} from '../support/egress.js';
 
 describe('the egress of a transport', () => {
   it('should transfer batches while later bundles and fragments need the outbox', () => {
@@ -263,5 +273,188 @@ describe('the egress of a transport', () => {
     write(egress, ROUTE, Uint8Array.of(3));
     expect(egress.hasOutput(ROUTE.channel * 2 + ROUTE.from)).toBe(true);
     expect(collectPayloads(flushAll(egress))).toEqual([Uint8Array.of(3)]);
+  });
+
+  it('should reject malformed packed item frames', () => {
+    const cases = [
+      Uint8Array.of(FrameKind.ResponseItems | 0x80, 0, 0, 0),
+      Uint8Array.of(FrameKind.ResponseItems | 0x80, 0, 1, 0, 5, 1, 2),
+      Uint8Array.of(FrameKind.ResponseItems | 0x80, 0, 1, 0, 1, 42, 99),
+      Uint8Array.of(FrameKind.MessageItems | 0x80, 0, 0, 0)
+    ];
+
+    for (const slice of cases) {
+      const reader = new FrameReader(slice, 0, slice.length);
+
+      expect(() => reader.readNext()).toThrow();
+    }
+  });
+
+  it('should coalesce consecutive stream items into packed frames and split at maxFrame', () => {
+    const egress = new Egress();
+    const maxFrame = 20;
+
+    for (let value = 1; value <= 10; value++) {
+      egress.beginAfterCapacityCheck(ROUTE, Bundle.COMMON, 0, maxFrame);
+      expect(egress.commitStreamItem(FrameKind.ResponseItem, 0, undefined, 1, Uint8Array.of(value))).toBe(true);
+    }
+
+    const batches = flushAll(egress);
+    const decodedValues: number[] = [];
+    let packedFrames = 0;
+
+    for (const batch of batches) {
+      const reader = new FrameReader(batch, 12, batch.length);
+
+      for (let frame = reader.readNext(); frame !== undefined; frame = reader.readNext()) {
+        if (frame.kind === FrameKind.ResponseItems) {
+          packedFrames++;
+          decodedValues.push(...readPackedSingleBytes(frame.count, frame.body));
+        } else if (frame.kind === FrameKind.ResponseItem) {
+          decodedValues.push(frame.body.readByte());
+        }
+
+        reader.skipFrame();
+      }
+    }
+
+    expect(packedFrames).toBeGreaterThanOrEqual(1);
+    expect(decodedValues).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  it('should support an alternative FIFO single-frame ordered strategy', () => {
+    class FifoSingleFrameStrategy implements OrderedStrategy {
+      readonly targetBytes = 1024;
+      #ready: readonly number[] = [];
+      #cursor = 0;
+
+      getFlushThreshold(): number {
+        return this.targetBytes;
+      }
+
+      begin(ready: readonly number[]): void {
+        this.#ready = [...ready];
+        this.#cursor = 0;
+      }
+
+      plan(queues: OrderedQueues, grants: OutboxGrant[]): boolean {
+        grants.length = 0;
+        while (this.#cursor < this.#ready.length) {
+          const outbox = this.#ready[this.#cursor]!;
+          const bundle = queues.getFrontBundle(outbox);
+
+          if (bundle !== undefined) {
+            grants.push(OutboxGrant.singleFrame(outbox, bundle, this.targetBytes));
+
+            return true;
+          }
+
+          this.#cursor++;
+        }
+
+        return false;
+      }
+
+      exclude(): void {}
+      commit(): void {}
+      reset(): void {
+        this.#ready = [];
+        this.#cursor = 0;
+      }
+    }
+
+    const egress = new Egress(new FifoSingleFrameStrategy());
+    const large = new Uint8Array(2500).fill(9);
+
+    write(egress, ROUTE, Uint8Array.of(1));
+    write(egress, ROUTE, Uint8Array.of(2));
+    write(egress, ROUTE, large, undefined, Bundle.createWithKey(1));
+    write(egress, OTHER, Uint8Array.of(3));
+
+    const batches = flushAll(egress);
+
+    expect(batches).toHaveLength(6);
+    expect(collectPayloads(batches, ROUTE.channel)).toEqual([Uint8Array.of(1), Uint8Array.of(2), large]);
+    expect(collectPayloads(batches, OTHER.channel)).toEqual([Uint8Array.of(3)]);
+  });
+
+  it('should preserve all frames and order against adversarial ordered strategies', () => {
+    const modes = ['oob', 'duplicate', 'wrong-bundle', 'zero-budgets', 'refuse'] as const;
+
+    for (const mode of modes) {
+      let ready: readonly number[] = [];
+      const strategy: OrderedStrategy = {
+        targetBytes: 0,
+        getFlushThreshold: () => 0,
+        begin: (indices) => {
+          ready = [...indices];
+        },
+        plan: (queues, grants) => {
+          grants.length = 0;
+
+          const first = ready[0];
+
+          if (first === undefined) return false;
+
+          const bundle = queues.getFrontBundle(first);
+
+          if (bundle === undefined) return false;
+          if (mode === 'oob') {
+            grants.push(OutboxGrant.singleFrame(999, bundle, 1024));
+
+            return true;
+          }
+
+          if (mode === 'duplicate') {
+            grants.push(OutboxGrant.singleFrame(first, bundle, 1024));
+            grants.push(OutboxGrant.singleFrame(first, bundle, 1024));
+
+            return true;
+          }
+
+          if (mode === 'wrong-bundle') {
+            grants.push(OutboxGrant.singleFrame(first, 999, 1024));
+
+            return true;
+          }
+
+          if (mode === 'zero-budgets') {
+            grants.push({
+              outbox: first,
+              bundle,
+              byteBudget: 0,
+              fragmentSize: 0,
+              minFragment: 0,
+              maxFrames: 0
+            });
+
+            return true;
+          }
+
+          return false;
+        },
+        exclude: () => {},
+        commit: () => {},
+        reset: () => {
+          ready = [];
+        }
+      };
+
+      const egress = new Egress(strategy);
+
+      write(egress, ROUTE, Uint8Array.of(10, 11));
+      write(egress, ROUTE, Uint8Array.of(20, 21), undefined, Bundle.createWithKey(1));
+      write(egress, OTHER, Uint8Array.of(30, 31));
+
+      const batches: Uint8Array[] = [];
+
+      for (let guard = 0; !egress.isEmpty; guard++) {
+        expect(guard).toBeLessThan(64);
+        egress.flush((batch) => batches.push(batch));
+      }
+
+      expect(collectPayloads(batches, ROUTE.channel)).toEqual([Uint8Array.of(10, 11), Uint8Array.of(20, 21)]);
+      expect(collectPayloads(batches, OTHER.channel)).toEqual([Uint8Array.of(30, 31)]);
+    }
   });
 });

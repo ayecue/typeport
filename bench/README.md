@@ -2,7 +2,7 @@
 
 Run from the repository root. Each suite has `dotnet`, `rs` and `ts` directories: [Duplex](duplex/), [Generator](generator/), [Typedef](typedef/) and [Typecast](typecast/).
 
-Build the CLI before measuring C# or TypeScript generation. The TypeScript client comparisons also need the Rust and .NET calculator servers.
+Use Node 26. Build the CLI before measuring C# or TypeScript generation. The TypeScript client comparisons also need the Rust and .NET calculator servers.
 
 ```sh
 cargo build --release -p typeport-cli
@@ -52,7 +52,9 @@ pnpm bench:profile bench/duplex/ts/clients/notifications -t 'notify 10 clients w
 
 The client pool reports total exchanges per second and Jain’s fairness index across foreground clients. A value of 1 means every client completed the same number of exchanges. The Vitest table reports per-exchange latency and rate. For 500 concurrent requests, compare 500 clients with one request each, 100 with five or 50 with ten. The foreground clients share one Node thread. Measure server CPU and peak memory separately.
 
-The large-request comparison tests three Node configurations: one server, four workers sharing a port, and separate servers for small and large requests. Only the small requests are timed.
+The [request suite](duplex/ts/clients/requests.bench.mts) times large requests directly. On macOS, the TLS 1.3 comparison runs against Node and Rust because the .NET server uses Apple SecureTransport.
+
+The [background suite](duplex/ts/clients/background.bench.mts) times small requests alongside large transfers. It compares .NET, Rust with owned or borrowed requests, and three Node configurations: one server, four workers sharing a port, and separate servers for small and large requests.
 
 ## Code generation
 

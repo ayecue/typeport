@@ -683,7 +683,7 @@ fn should_rotate_stream_and_response_grants() {
 }
 
 #[test]
-fn should_wait_for_stream_capacity_during_a_response_grant() {
+fn should_await_stream_capacity_during_a_response_grant() {
     use duplex_test_support::fixtures::calculator_provider as provider;
 
     let (user, calculator, queue) = OverloadFixture::create_pair();

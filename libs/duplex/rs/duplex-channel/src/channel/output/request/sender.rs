@@ -1,7 +1,9 @@
 use std::task::{Context, Poll, ready};
 
-use duplex_core::definition::ErrorCode;
+use duplex_core::definition::{ErrorCode, FrameKind};
 use duplex_core::{ConnectionId, MessageRequirementTable, Peer};
+use duplex_scheduler::Clock;
+use duplex_transport::endpoint::EndpointTransport;
 use duplex_transport::frame::MessageSegment;
 use duplex_transport::{Driver, Error};
 
@@ -73,6 +75,88 @@ impl<'a, P: Peer, D: Driver> RequestSender<'a, P, D> {
         }
     }
 
+    pub(in crate::channel) fn write_item_fast(
+        &self,
+        id: EntryId,
+        value: &dyn Payload,
+        context: &mut Context<'_>,
+        active_target: Result<Option<(ConnectionId, Session)>, Error>,
+        transport: &EndpointTransport<D>,
+        generation: u64,
+    ) -> Poll<Result<(), Error>> {
+        let (exchange_id, type_id, item_count) = match self
+            .exchange
+            .store
+            .streams()
+            .acquire_outbound_stream(id, Some(context))
+        {
+            Poll::Pending => {
+                self.exchange
+                    .store
+                    .deadlines()
+                    .pause_timeout(id, || Some(transport.scheduler().now()));
+
+                return Poll::Pending;
+            }
+            Poll::Ready(Ok(target)) => target,
+            Poll::Ready(Err(error)) => return Poll::Ready(Err(error)),
+        };
+        let Some((connection, session)) = active_target? else {
+            return Poll::Ready(Err(Error::ChannelEnd(ErrorCode::ConnectionLoss)));
+        };
+        let requirements = Self::find_outbound_requirements(type_id);
+
+        FrameOutput::<P, D>::validate_segment(
+            self.exchange.settings,
+            requirements,
+            MessageSegment::MessageItem,
+            value,
+            item_count,
+        )?;
+
+        let limit = FrameOutput::<P, D>::limit_of(self.exchange.settings, requirements);
+        let frame_options = FrameOptions {
+            connection,
+            bundle: self.exchange.settings.bundle,
+            minor: session.minor(),
+        };
+        let result = FrameOutput::new(&self.exchange, transport).write_segment_with_generation(
+            id,
+            generation,
+            &frame_options,
+            |frames| {
+                frames.set_limit(limit);
+
+                session.write_stream_item(
+                    frames,
+                    FrameKind::MessageItem,
+                    exchange_id,
+                    type_id,
+                    value,
+                )
+            },
+            || {},
+        );
+
+        match &result {
+            Ok(()) => {
+                self.exchange
+                    .store
+                    .streams()
+                    .count_stream_item(id, MESSAGE_STREAM);
+            }
+            Err(Error::Invalid(_)) => {}
+            Err(_) => {
+                RequestCancellation::new(self.exchange)
+                    .cancel_outbound(id, ErrorCode::Cancellation);
+            }
+        }
+
+        Poll::Ready(result)
+    }
+
+    #[cold]
+    #[inline(never)]
     pub(in crate::channel) fn write_item(
         &self,
         id: EntryId,

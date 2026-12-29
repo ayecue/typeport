@@ -12,7 +12,7 @@ public sealed partial class HttpDriver
     : IQueuedBytes,
         IStreamWindow,
         IReadControl,
-        IWriteNotifications,
+        IWriteNotification,
         IRecordCapacity
 {
     private readonly ClientHttpOptions options;
@@ -118,7 +118,7 @@ public sealed partial class HttpDriver
         return Submission.Fail(ErrorCode.Overload);
     }
 
-    bool IWriteNotifications.TryRequestNotification()
+    bool IWriteNotification.TryRequestNotification()
     {
         lock (sync)
         {

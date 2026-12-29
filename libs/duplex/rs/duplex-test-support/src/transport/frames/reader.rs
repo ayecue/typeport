@@ -1,5 +1,4 @@
 use super::Version;
-use super::slice::{CONTINUATION, PAYLOAD_MASK};
 
 const ROUTE_BYTES: usize = 9;
 
@@ -18,18 +17,27 @@ impl Reader<'_> {
     }
 
     pub(super) fn read_varuint(&mut self) -> u64 {
-        let mut value = 0;
-        let mut shift = 0;
+        let first = self.read_byte();
+        let tail_len = first.leading_ones() as usize;
 
-        loop {
-            let byte = self.read_byte();
+        if tail_len == 0 {
+            return u64::from(first);
+        }
 
-            value |= u64::from(byte & PAYLOAD_MASK) << shift;
-            if byte & CONTINUATION == 0 {
-                return value;
-            }
+        let mut tail = [0u8; 8];
 
-            shift += 7;
+        tail[..tail_len].copy_from_slice(&self.bytes[self.position..self.position + tail_len]);
+        self.position += tail_len;
+
+        let tail_val = u64::from_le_bytes(tail);
+
+        if tail_len >= 7 {
+            tail_val
+        } else {
+            let payload_bits = 7 - tail_len;
+            let low = u64::from(first & ((1u8 << payload_bits) - 1));
+
+            low | (tail_val << payload_bits)
         }
     }
 

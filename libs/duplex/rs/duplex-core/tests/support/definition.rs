@@ -6,10 +6,10 @@ pub struct CoreDefinition;
 
 impl CoreDefinition {
     pub const LAYOUT_FINGERPRINTS: [(&str, u32); 4] = [
-        ("BatchHeader", 1_591_356_387),
-        ("Route", 3_445_261_949),
-        ("Open", 2_723_582_384),
-        ("Refuse", 3_895_813_661),
+        ("BatchHeader", 3_058_711_083),
+        ("Route", 1_503_240_389),
+        ("Open", 3_257_100_248),
+        ("Refuse", 3_062_447_157),
     ];
 
     pub fn load_versions() -> VersionHistory<Schema> {

@@ -127,6 +127,7 @@ fn should_reject_cs_import_and_identifier_conflicts() {
 
     workspace.add_schema("other", "struct Used {}");
     workspace.add_schema("conflict", "struct UsedCodec {}");
+
     let ambiguous =
         workspace.add_protocol("ambiguous", "use other; use conflict;", "item: Used", "");
     let roles = workspace.add_schema("roles", "struct Client {}");
@@ -189,6 +190,7 @@ fn should_reject_cs_import_and_identifier_conflicts() {
     workspace.assert_rejection(invalid, "variant `Text` of `Reply`");
 
     let generated = workspace.generate(vec![collision, roles], Some("Tests.{Name}"));
+
     assert!(generated.contains_key("Collision.Client.g.cs"));
     assert!(generated.contains_key("Roles.g.cs"));
 }

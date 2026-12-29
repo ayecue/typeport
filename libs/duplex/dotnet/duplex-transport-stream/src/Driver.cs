@@ -14,7 +14,7 @@ namespace Typeport.Duplex.IO.Stream;
 public sealed class StreamDriver
     : IQueuedBytes,
         IReadControl,
-        IWriteNotifications,
+        IWriteNotification,
         IRecordCapacity,
         IFailureReports
 {
@@ -168,7 +168,7 @@ public sealed class StreamDriver
 
     void IReadControl.ResumeReading() => reader.SetPause(false);
 
-    bool IWriteNotifications.TryRequestNotification() => writer.TryRequestNotification();
+    bool IWriteNotification.TryRequestNotification() => writer.TryRequestNotification();
 
     /// <summary>
     /// Closes the streams without finishing the record being written, from any thread and even after

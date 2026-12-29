@@ -226,6 +226,7 @@ fn should_read_response_files_for_commit_and_surface_read_and_parse_errors() {
         let missing_error = HistoryCommand::Commit {
             skip_confirmation: false,
             responses: Some(missing.clone()),
+            manual: false,
             folders: vec![PathBuf::from("m")],
         }
         .into_operation()
@@ -254,6 +255,7 @@ fn should_read_response_files_for_commit_and_surface_read_and_parse_errors() {
             let error = HistoryCommand::Commit {
                 skip_confirmation: true,
                 responses: Some(path.clone()),
+                manual: false,
                 folders: vec![],
             }
             .into_operation()
@@ -266,6 +268,7 @@ fn should_read_response_files_for_commit_and_surface_read_and_parse_errors() {
         let toml_error = HistoryCommand::Commit {
             skip_confirmation: true,
             responses: Some(bad_toml.clone()),
+            manual: false,
             folders: vec![],
         }
         .into_operation()

@@ -1,11 +1,20 @@
+mod encoding;
 mod fields;
 mod types;
 
 use std::collections::HashMap;
 
-pub use fields::{Bit, BlockPlan, FieldPlan, FieldValue, FieldsPlan, FlagWidth, Presence};
+pub use encoding::{
+    IntEncoding, LengthEncoding, ListEncoding, TagPlan, TagWidth, TagWidthTransition,
+};
+pub use fields::{
+    Bit, BitField, BlockPlan, FieldPlan, FieldValue, FieldsPlan, FixedField, FlagWidth,
+    FlattenSegment, Presence,
+};
 use typedef_schema::{AdditionTable, Field, RequirementTable, Schema, TypeRef};
-pub use types::{MemberPlan, PayloadPlan, TypeContent, TypePlan, VariantPlan};
+pub use types::{
+    EnumerationPlan, MemberPlan, PayloadPlan, TypeContent, TypePlan, UnionPlan, VariantPlan,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EncodingRevisionError {
@@ -16,8 +25,9 @@ impl std::fmt::Display for EncodingRevisionError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             formatter,
-            "binary encoding revision {} is not supported; only revision 0 is available",
-            self.revision
+            "binary encoding revision {} is not supported; only revision {} is available",
+            self.revision,
+            BinaryLayout::REVISION
         )
     }
 }
@@ -36,9 +46,11 @@ pub struct BinaryLayout<'s> {
 }
 
 impl<'s> BinaryLayout<'s> {
+    pub const REVISION: u32 = 1;
+
     #[must_use]
     pub fn new(schema: &'s Schema, additions: &'s AdditionTable) -> Self {
-        Self::at_revision(schema, additions, 0).expect("revision 0 is supported")
+        Self::at_revision(schema, additions, Self::REVISION).expect("revision 1 is supported")
     }
 
     pub fn at_revision(
@@ -55,7 +67,7 @@ impl<'s> BinaryLayout<'s> {
         revision: u32,
         flag_width: FlagWidth,
     ) -> Result<Self, EncodingRevisionError> {
-        if revision != 0 {
+        if revision != Self::REVISION {
             return Err(EncodingRevisionError { revision });
         }
 

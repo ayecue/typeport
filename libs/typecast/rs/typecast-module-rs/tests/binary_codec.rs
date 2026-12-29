@@ -59,7 +59,7 @@ fn should_report_unsupported_encoding_revision_in_standalone_module() {
     );
     assert_eq!(
         error.to_string(),
-        "binary encoding revision 4 is not supported; only revision 0 is available"
+        "binary encoding revision 4 is not supported; only revision 1 is available"
     );
 }
 
@@ -69,7 +69,7 @@ fn should_generate_standalone_binary_codecs_even_for_termbase_unsupported_fields
     let type_module = Support::path("types");
 
     let tokens = RustBinaryCodecModule::new(&schema, &ADDITIONS, &type_module)
-        .with_encoding_revision(0)
+        .with_encoding_revision(1)
         .generate()
         .expect("binary layout supports optional fields");
 

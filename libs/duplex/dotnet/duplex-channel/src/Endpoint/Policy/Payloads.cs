@@ -12,20 +12,25 @@ internal sealed class HandshakePayloadCodec
 
     public HandshakePayloadCodec(ChannelSettings settings) => this.settings = settings;
 
-    public byte[] Encode(PayloadType? type, object? value)
+    public byte[] Encode(PayloadType? type, object? value) => Encode(settings.Codec, type, value);
+
+    public byte[] Encode(ChannelCodec codec, PayloadType? type, object? value)
     {
         if (type == null)
             return Array.Empty<byte>();
         var writer = new BinaryWriter();
         writer.Validate(settings.Validates);
-        settings.Codec.EncodePayload(type, value, writer);
+        codec.EncodePayload(type, value, writer);
         return writer.ToArray();
     }
 
-    public object? Decode(PayloadType? type, byte[] payload)
+    public object? Decode(PayloadType? type, byte[] payload) =>
+        Decode(settings.Codec, type, payload);
+
+    public object? Decode(ChannelCodec codec, PayloadType? type, byte[] payload)
     {
         var reader = new BinaryReader(payload) { Validates = true };
-        var value = type == null ? null : settings.Codec.DecodePayload(type, reader);
+        var value = type == null ? null : codec.DecodePayload(type, reader);
         reader.VerifyEnd();
         return value;
     }

@@ -14,7 +14,7 @@ internal sealed class Backlog
 
     internal Backlog(int limit) => this.limit = limit;
 
-    internal int OutstandingBytes { get; private set; }
+    internal int PendingHandoffBytes { get; private set; }
     internal ulong Last { get; private set; }
     internal ulong Ackd { get; private set; }
     internal RecordCapacity Capacity =>
@@ -32,7 +32,7 @@ internal sealed class Backlog
         var record = Records.Encode(batch, Last + 1);
         records.Add(++Last, record);
         retainedBytes += record.Length;
-        OutstandingBytes += record.Length;
+        PendingHandoffBytes += record.Length;
         return true;
     }
 
@@ -46,7 +46,7 @@ internal sealed class Backlog
             records.Remove(Ackd);
             retainedBytes -= record.Length;
             if (Ackd > lastHandoff)
-                OutstandingBytes -= record.Length;
+                PendingHandoffBytes -= record.Length;
         }
         lastHandoff = Math.Max(lastHandoff, sequence);
         return true;
@@ -57,11 +57,11 @@ internal sealed class Backlog
         if (sequence <= lastHandoff)
             return false;
         if (sequence == Last)
-            OutstandingBytes = 0;
+            PendingHandoffBytes = 0;
         else
         {
             while (lastHandoff < sequence)
-                OutstandingBytes -= records[++lastHandoff].Length;
+                PendingHandoffBytes -= records[++lastHandoff].Length;
         }
         lastHandoff = sequence;
         return true;
@@ -81,7 +81,7 @@ internal sealed class Backlog
     internal void Clear()
     {
         records.Clear();
-        OutstandingBytes = retainedBytes = 0;
+        PendingHandoffBytes = retainedBytes = 0;
         Ackd = lastHandoff = Last;
     }
 }

@@ -16,7 +16,7 @@ This allows four samplers, two batches in flight in total and 128 registrations 
 
 1. Before preparation, select `with_metrics()` for counters and `with_logger(level, capacity)` for events on `TransportOptions`. Enable channel metrics separately with `ChannelOptions::with_metrics()`.
 2. Call `worker.register()` once per scheduler. Before `owner.start()`, call `sampler.add_transport(transport.metrics(), transport.take_log_reader())` and `sampler.add_channel(channel.metrics())` for each monitored channel.
-3. Call `sampler.tick(Instant::now())` locally from one interval with `MissedTickBehavior::Skip`. `Skipped` leaves readers untouched. Suspend ticks on `Idle` until new readers arrive. Keep serving if registration returns `Disabled` or `Full`, or the worker reports `Failed`.
+3. Call `sampler.tick(Instant::now())` locally from one interval with `MissedTickBehavior::Skip`. `Skipped` leaves readers untouched. Suspend ticks on `Idle` until new readers arrive. Keep serving if registration returns `Disabled` or `Full`, or the worker reports `Failure`.
 
 Identify reports by `(sampler_id, registration_id)`. Each batch samples up to 32 channels and 32 transports, with up to 16 events per transport. `lost_entries` counts evicted events. Compute rates from two usable samples and the actual `sample_interval_ns`. For a final local sample, clone the metrics reader before registration. `End` captures gauges at teardown. `Detached` means the reader lost its owner before observing an end.
 

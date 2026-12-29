@@ -1,11 +1,11 @@
 import type { ChannelOptions, MessageRouter } from '@typeport/duplex-channel';
 import type { AckOf, IHandshake, OpenOf, PeerOf, Protocol } from '@typeport/duplex-core';
 import type { HandshakeHandler } from './handshake/chain.js';
-import type { Migration } from './migration/step.js';
+import type { MigrationEntry } from './migration/step.js';
 
 export interface ProviderBaseOptions<P extends Protocol, L extends PeerOf<P>> extends ChannelOptions {
   readonly routers?: readonly MessageRouter<P, L>[];
-  readonly migrations?: readonly Migration[];
+  readonly migrations?: readonly MigrationEntry[];
   readonly open?: never;
 }
 

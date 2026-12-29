@@ -95,7 +95,7 @@ public class RefusalTests
             new Control(FrameKind.Refuse)
             {
                 Reason = reason,
-                Core = new VersionNumber(1, 0),
+                Core = new VersionNumber(2, 0),
                 Protocol = new VersionNumber((ushort)major, 4),
                 Majors = [(ushort)major],
             }
@@ -119,7 +119,7 @@ public class RefusalTests
             new Control(FrameKind.Refuse)
             {
                 Reason = ErrorCode.VersionMismatch,
-                Core = new VersionNumber(2, 0),
+                Core = new VersionNumber(3, 0),
                 Protocol = Calculation.Definition.Version,
                 Majors = [1],
             }
@@ -128,7 +128,7 @@ public class RefusalTests
         Assert.Equal(VersionSubject.Core, channel.VersionRefusal!.Subject);
         Assert.Equal(VersionConflict.NewerProvider, channel.VersionRefusal.Conflict);
         Assert.StartsWith(
-            "The provider's duplex core is at version 2.0",
+            "The provider's duplex core is at version 3.0",
             channel.VersionRefusal.ToString()
         );
     }

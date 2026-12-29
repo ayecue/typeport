@@ -1,71 +1,85 @@
-import type { OrderedFrames, PlannedSlice, Run } from '@typeport/duplex-strategy';
+import type { OrderedQueues } from '@typeport/duplex-strategy';
 
-interface FrameRange {
-  readonly start: number;
-  readonly end: number;
-}
+export const FIRST = 1;
+export const SECOND = 2;
 
-/** The ranges of frames whose bytes don't exist, each with a header of `HEADER_BYTES`. */
-export class MetadataOutbox implements OrderedFrames<string> {
-  static readonly HEADER_BYTES = 4;
+export class MetadataOutbox {
+  readonly #bundles: Array<{ readonly bundle: number; readonly bytes: number }> = [];
 
-  readonly runs: Run<string>[] = [];
-  readonly #frames: FrameRange[] = [];
-  firstRunIndex = 0;
-  unsentStart = 0;
-  nextPieceStart: number | undefined;
+  static withFrames(frames: ReadonlyArray<readonly [number, number]>): MetadataOutbox {
+    const outbox = new MetadataOutbox();
 
-  constructor(readonly name: string) {}
-
-  static withFrames(name: string, frames: readonly (readonly [bundle: number, size: number])[]): MetadataOutbox {
-    const outbox = new MetadataOutbox(name);
-
-    for (const [bundle, size] of frames) outbox.addFrame(bundle, size);
+    for (const [bundle, bytes] of frames) outbox.#bundles.push({ bundle, bytes });
 
     return outbox;
   }
 
-  get frontRun(): Run<string> | undefined {
-    return this.runs[this.firstRunIndex];
+  get isEmpty(): boolean {
+    return this.#bundles.length === 0;
   }
 
-  addFrame(bundle: number, size: number): void {
-    const start = this.#frames.at(-1)?.end ?? 0;
-    const end = start + size;
-    const last = this.runs.length > this.firstRunIndex ? this.runs.at(-1) : undefined;
+  get frontBundle(): number | undefined {
+    return this.#bundles[0]?.bundle;
+  }
 
-    this.#frames.push({ start, end });
-    if (last?.bundle === bundle) {
-      last.end = end;
-      last.lastFrameStart = start;
+  get singleBundle(): number | undefined {
+    const first = this.#bundles[0]?.bundle;
 
-      return;
+    if (first === undefined) return undefined;
+    for (const entry of this.#bundles) {
+      if (entry.bundle !== first) return undefined;
     }
 
-    this.runs.push({ route: this.name, bundle, end, lastFrameStart: start });
+    return first;
   }
 
-  getFrameEnd(start: number): number | undefined {
-    return this.#frames.find((frame) => frame.start === start)?.end;
+  get pendingBytes(): number {
+    let total = 0;
+
+    for (const entry of this.#bundles) total += entry.bytes;
+
+    return total;
   }
 
-  getContentStart(start: number): number {
-    return start + MetadataOutbox.HEADER_BYTES;
-  }
-
-  isFinalPiece(): boolean {
-    return true;
-  }
-
-  commit({ end, fragment }: PlannedSlice<string, MetadataOutbox>): void {
-    if (fragment && !fragment.endsInput) {
-      this.nextPieceStart = end;
-
-      return;
+  visitBundles(visit: (bundle: number) => boolean): void {
+    for (const entry of this.#bundles) {
+      if (!visit(entry.bundle)) break;
     }
+  }
 
-    this.nextPieceStart = undefined;
-    this.unsentStart = end;
-    while ((this.frontRun?.end ?? Infinity) <= end) this.firstRunIndex++;
+  consumeBundle(bundle: number): number {
+    let consumed = 0;
+
+    while (this.#bundles[0]?.bundle === bundle) consumed += this.#bundles.shift()!.bytes;
+
+    return consumed;
+  }
+}
+
+export class QueueSet implements OrderedQueues {
+  constructor(readonly outboxes: readonly MetadataOutbox[]) {}
+
+  get length(): number {
+    return this.outboxes.length;
+  }
+
+  getFrontBundle(outbox: number): number | undefined {
+    return this.outboxes[outbox]?.frontBundle;
+  }
+
+  getSingleBundle(outbox: number): number | undefined {
+    return this.outboxes[outbox]?.singleBundle;
+  }
+
+  visitBundles(outbox: number, visit: (bundle: number) => boolean): void {
+    this.outboxes[outbox]?.visitBundles(visit);
+  }
+
+  getPendingBytes(outbox: number): number {
+    return this.outboxes[outbox]?.pendingBytes ?? 0;
+  }
+
+  isFragmenting(): boolean {
+    return false;
   }
 }

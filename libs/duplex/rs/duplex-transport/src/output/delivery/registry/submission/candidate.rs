@@ -1,7 +1,7 @@
 use duplex_strategy::{BindingId, DeliveryError, DeliverySubmission, FrameId, FrameStorage};
 
-use crate::output::batch::MAX_BUFFERED_BYTES;
 use crate::output::delivery::storage::Storage;
+use crate::output::ordered::MAX_BUFFERED_BYTES;
 
 pub(super) struct Candidate<'a> {
     storage: &'a mut Storage,

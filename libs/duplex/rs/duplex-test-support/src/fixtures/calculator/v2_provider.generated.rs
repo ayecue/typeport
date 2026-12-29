@@ -107,11 +107,11 @@ impl Encode<Binary> for Quotient {
         let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Exact { value: field_value } => {
-                writer.write_u32(0);
+                writer.write_byte(u32::to_le_bytes(0)[0]);
                 writer.write_value(field_value)?;
             }
             Self::WithRemainder { value: field_value, remainder: field_remainder } => {
-                writer.write_u32(1);
+                writer.write_byte(u32::to_le_bytes(1)[0]);
                 writer.write_value(field_value)?;
                 writer.write_value(field_remainder)?;
             }
@@ -127,7 +127,7 @@ impl Decode<Binary> for Quotient {
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => {
                     let field_value: i64 = Decode::<Binary>::decode(reader)?;
                     Self::Exact { value: field_value }
@@ -261,14 +261,14 @@ impl Encode<Binary> for DivisionFailure {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_u32(u32::from(*self));
+        writer.write_byte(u32::to_le_bytes(u32::from(*self))[0]);
         Ok(())
     }
 }
 
 impl Decode<Binary> for DivisionFailure {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
+        let value = u32::from(reader.read_byte()?);
         Self::try_from(value)
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
                 value,
@@ -396,14 +396,14 @@ impl Encode<Binary> for Phase {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_u32(u32::from(*self));
+        writer.write_byte(u32::to_le_bytes(u32::from(*self))[0]);
         Ok(())
     }
 }
 
 impl Decode<Binary> for Phase {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
+        let value = u32::from(reader.read_byte()?);
         Self::try_from(value)
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
                 value,
@@ -509,7 +509,19 @@ impl Encode<Binary> for Step {
             flags[0] |= 2;
         }
         writer.write_raw(&flags);
-        writer.write_value(&self.name)?;
+        {
+            let text: &str = AsRef::<str>::as_ref(&self.name);
+            let encoded_len = (text.len())
+                .checked_sub(1usize)
+                .and_then(|diff| u8::try_from(diff).ok())
+                .ok_or(
+                    typecast_binary::Error::Encode(
+                        typecast_binary::EncodeFailure::OutOfRange,
+                    ),
+                )?;
+            writer.write_byte(encoded_len);
+            writer.write_raw(text.as_bytes());
+        }
         if let Some(value) = &self.result {
             writer.write_value(value)?;
         }
@@ -528,12 +540,24 @@ impl Decode<Binary> for Step {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(3)?];
         let field_name: String = {
-            const VALIDATION: Validation = Validation::Length {
+            const VALIDATION: &Validation = &Validation::Length {
                 min: 1,
                 max: 32,
                 pattern: Some(&__TYPEDEF_PATTERN_0),
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?) + 1usize;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let bytes = reader.take(length)?;
+                    if reader.validates() {
+                        VALIDATION.verify_pattern(bytes)?;
+                    }
+                    BinaryReader::decode_utf8(bytes)?.to_owned()
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(0))?
         };
         let field_result: Option<Quotient> = if flags[0] & 1 != 0 {
@@ -580,12 +604,24 @@ impl<'a> BorrowDecode<'a, Binary> for StepRef<'a> {
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(3)?];
         let field_name: &'a str = {
-            const VALIDATION: Validation = Validation::Length {
+            const VALIDATION: &Validation = &Validation::Length {
                 min: 1,
                 max: 32,
                 pattern: Some(&__TYPEDEF_PATTERN_0),
             };
-            BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?) + 1usize;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let bytes = reader.take(length)?;
+                    if reader.validates() {
+                        VALIDATION.verify_pattern(bytes)?;
+                    }
+                    BinaryReader::decode_utf8(bytes)?
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(0))?
         };
         let field_result: Option<Quotient> = if flags[0] & 1 != 0 {
@@ -624,8 +660,8 @@ impl StepRef<'_> {
 }
 
 const _: () = assert!(
-    CORE.major == 1,
-    "`Calculation` builds on the core 1.0, which this duplex-core doesn't support"
+    CORE.major == 2,
+    "`Calculation` builds on the core 2.0, which this duplex-core doesn't support"
 );
 
 #[derive(Debug, Clone, Copy)]
@@ -641,7 +677,7 @@ impl Protocol for Calculation {
     const VERSION: Version = Version { major: 2, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 1_851_120_538,
+            fingerprint: 1_671_199_267,
             status: VersionStatus::Current,
         },
     ];
@@ -1258,7 +1294,7 @@ impl Message for Sum {
     const TIMEOUT: Option<Duration> = Some(Duration::from_millis(1000));
     const REQUIREMENTS: &'static MessageRequirementTable = &MessageRequirementTable {
         limit: 65536,
-        message_item_size: Some(10),
+        message_item_size: Some(9),
         response_item_size: None,
         message_items: Validation::Items {
             min: 0,
@@ -1474,8 +1510,13 @@ impl<'a> Decode<Binary> for Progress<'a> {
         reason = "bindings preserve the schema's field names"
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let flags = [reader.read_flags(15)?];
-        let field_phase: Phase = Decode::<Binary>::decode(reader)?;
+        let flags = [reader.read_flags_checked(15, 2)?];
+        let fixed = reader.take(1)?;
+        let field_phase: Phase = Phase::try_from(u32::from(fixed[0]))
+            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                value,
+                name: "Phase",
+            }))?;
         let field_done_share: Option<f64> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
@@ -1546,8 +1587,13 @@ impl<'a> BorrowDecode<'a, Binary> for ProgressRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
-        let flags = [reader.read_flags(15)?];
-        let field_phase: Phase = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let flags = [reader.read_flags_checked(15, 2)?];
+        let fixed = reader.take(1)?;
+        let field_phase: Phase = Phase::try_from(u32::from(fixed[0]))
+            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                value,
+                name: "Phase",
+            }))?;
         let field_done_share: Option<f64> = if flags[0] & 1 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {

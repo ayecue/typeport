@@ -49,6 +49,7 @@ fn should_generate_the_calculator_2_and_its_migration_for_the_ts_tests() {
             older.latest().version,
             newer.latest().version
         ),
+        manual: false,
     };
 
     TsFixture::assert_files(

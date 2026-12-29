@@ -59,6 +59,7 @@ impl DefinitionLayout {
 
         let mut workspaces = BTreeMap::<PathBuf, BTreeSet<String>>::new();
         let mut sibling_counts = BTreeMap::new();
+
         for folder in models.keys() {
             *sibling_counts
                 .entry(folder.parent().unwrap_or_else(|| Path::new("")))
@@ -102,6 +103,7 @@ impl DefinitionLayout {
                 let entry = entry?;
 
                 let folder = workspace.join(entry.file_name());
+
                 if entry.file_type()?.is_dir()
                     && let Some(version) = Self::read_version(root, &folder)?
                 {
@@ -170,10 +172,12 @@ impl DefinitionLayout {
 
             let source = std::fs::read_to_string(&path)?;
             let mut parser = SchemaParser::new(&source, &[])?;
+
             while parser.peek().kind != TokenKind::End {
                 if parser.is_keyword("use") {
                     // Capture built-ins (core and typedef) as well as schema dependencies.
                     let name = parser.peek_next().kind.clone();
+
                     parser
                         .parse_use()
                         .with_context(|| path.display().to_string())?;
@@ -186,6 +190,7 @@ impl DefinitionLayout {
                 } else {
                     let docs = parser.parse_docs();
                     let tags = parser.parse_tags()?;
+
                     if !parser.parse_item(docs, tags)? {
                         bail!("{}: expected a schema declaration", path.display());
                     }

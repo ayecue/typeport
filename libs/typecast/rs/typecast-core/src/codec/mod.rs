@@ -110,6 +110,28 @@ pub trait Encode<C: Codec> {
     {
         items.iter().try_for_each(|item| item.encode(writer))
     }
+
+    /// Optional specialized encoding for `list<Self?>` (returns `Ok(true)` if handled).
+    fn encode_option_items(
+        _items: &[Option<Self>],
+        _writer: &mut C::Writer,
+    ) -> Result<bool, C::Error>
+    where
+        Self: Sized,
+    {
+        Ok(false)
+    }
+
+    /// Optional specialized append encoding for `list<Self?>` (returns `Ok(true)` if handled).
+    fn encode_append_option_items(
+        _items: &[Option<Self>],
+        _output: Append<'_>,
+    ) -> Result<bool, C::Error>
+    where
+        Self: Sized,
+    {
+        Ok(false)
+    }
 }
 
 pub trait Decode<C: Codec>: Sized {
@@ -125,6 +147,15 @@ pub trait Decode<C: Codec>: Sized {
     ) -> Result<Vec<Self>, C::Error> {
         collect_items(length, capacity, || Self::decode(reader))
     }
+
+    /// Optional specialized decoding for `list<Self?>` (returns `Ok(Some(...))` if handled).
+    fn decode_option_items(
+        _reader: &mut C::Reader<'_>,
+        _length: usize,
+        _capacity: usize,
+    ) -> Result<Option<Vec<Option<Self>>>, C::Error> {
+        Ok(None)
+    }
 }
 
 pub trait BorrowDecode<'de, C: Codec>: Sized {
@@ -138,11 +169,30 @@ pub trait BorrowDecode<'de, C: Codec>: Sized {
         collect_items(length, capacity, || Self::decode_ref(reader))
     }
 
+    /// Optional specialized borrowed decoding for `list<Self?>`.
+    fn decode_ref_option_items(
+        _reader: &mut C::Reader<'de>,
+        _length: usize,
+        _capacity: usize,
+    ) -> Result<Option<Vec<Option<Self>>>, C::Error> {
+        Ok(None)
+    }
+
     /// Checks `validation` only when the reader validates.
     fn decode_ref_with_validation(
         reader: &mut C::Reader<'de>,
         validation: &Validation,
     ) -> Result<Self, C::Error>;
+
+    /// Optional specialized validated borrowed decoding for `list<Self>`.
+    fn decode_ref_items_with_validation(
+        _reader: &mut C::Reader<'de>,
+        _length: usize,
+        _capacity: usize,
+        _validation: &Validation,
+    ) -> Result<Option<Vec<Self>>, C::Error> {
+        Ok(None)
+    }
 }
 
 fn collect_items<T, E>(
@@ -151,9 +201,11 @@ fn collect_items<T, E>(
     mut decode: impl FnMut() -> Result<T, E>,
 ) -> Result<Vec<T>, E> {
     let mut items = Vec::with_capacity(capacity.min(length));
+
     for _ in 0..length {
         items.push(decode()?);
     }
+
     Ok(items)
 }
 
@@ -167,6 +219,16 @@ pub trait ValidatedDecode<C: Codec>: Decode<C> {
         reader: &mut C::Reader<'_>,
         validation: &Validation,
     ) -> Result<Self, C::Error>;
+
+    /// Optional specialized validated decoding for `list<Self>`.
+    fn decode_items_with_validation(
+        _reader: &mut C::Reader<'_>,
+        _length: usize,
+        _capacity: usize,
+        _validation: &Validation,
+    ) -> Result<Option<Vec<Self>>, C::Error> {
+        Ok(None)
+    }
 }
 
 impl<C: Codec, T: Encode<C> + ?Sized> Encode<C> for &T {

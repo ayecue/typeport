@@ -13,10 +13,10 @@ use typecast_core::{BorrowDecode, Codec};
 
 use crate::handshake::HandshakeCodec;
 use crate::listener::{ConnectCallback, Listener};
-use crate::migration::{CodecMigration, MigrationTable};
+use crate::migration::{CodecMigration, MigrationTable, PerConnectionStepFactory};
 use crate::{
-    DeclaredHandshake, ListenError, Migration, PendingConnection, ProviderChannel, ProviderCodec,
-    ProviderProtocol,
+    DeclaredHandshake, ListenError, Migration, MigrationContext, PendingConnection,
+    ProviderChannel, ProviderCodec, ProviderProtocol,
 };
 
 /// Collects handlers and startup hooks without reserving the endpoint.
@@ -113,9 +113,19 @@ impl<P: Peer<Side = ProviderSide>, D: Driver, C: Codec> Provider<P, D, C> {
         self.handler = Some(Rc::new(handler));
     }
 
-    /// Adds one adjacent conversion. Order is unrestricted; all steps must lead to this peer.
+    /// Adds one conversion step (adjacent or direct multi-major jump). Order is unrestricted;
+    /// every registered major must reach this peer.
     pub fn migrate(&mut self, step: impl Migration<C>) {
         self.migrations.add(Rc::new(CodecMigration::new(step)));
+    }
+
+    /// Adds a per-connection migration factory, instantiated once per incoming older-major connection.
+    pub fn migrate_per_connection<M: Migration<C>>(
+        &mut self,
+        factory: impl Fn(&MigrationContext) -> M + 'static,
+    ) {
+        self.migrations
+            .add_factory(Rc::new(PerConnectionStepFactory::<_, M, C>::new(factory)));
     }
 
     /// Validates the migration chain and installs the listener. Peer acceptance is asynchronous.

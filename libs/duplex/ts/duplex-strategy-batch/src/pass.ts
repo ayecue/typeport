@@ -1,71 +1,167 @@
-import type { OrderedFrames } from '@typeport/duplex-strategy';
+import type { OrderedQueues } from '@typeport/duplex-strategy';
+
+export type BundleGroup =
+  | { readonly kind: 'single'; readonly bundle: number; readonly outbox: number }
+  | { readonly kind: 'multi'; readonly bundle: number; readonly outboxes: number[] };
 
 /** The order in which a flush sends bundles. An interrupted pass resumes at its next bundle. */
-export class BundlePass<T extends OrderedFrames<unknown>> {
+export class BundlePass {
+  #singleOutbox: { readonly outbox: number; readonly bundle: number } | undefined;
+  #multiBundleOutbox: number | undefined;
   readonly #bundles: number[] = [];
   readonly #order = new Map<number, number>();
-  readonly #rank = new Map<T, number>();
-  readonly #groups = new Map<number, T[]>();
+  readonly #multiOutboxes = new Map<number, number[]>();
+  readonly #readyOrder: number[] = [];
   #next = 0;
 
-  constructor(ready: readonly T[]) {
-    ready.forEach((outbox, at) => {
-      this.#rank.set(outbox, at);
-      for (let index = outbox.firstRunIndex; index < outbox.runs.length; index++) {
-        const { bundle } = outbox.runs[index]!;
-
-        if (this.#order.has(bundle)) continue;
-        this.#order.set(bundle, this.#bundles.length);
-        this.#bundles.push(bundle);
-      }
-
-      this.#add(outbox);
-    });
+  get isActive(): boolean {
+    return this.#next < this.#bundles.length;
   }
 
-  get isComplete(): boolean {
-    return this.#next === this.#bundles.length;
+  reset(): void {
+    this.#singleOutbox = undefined;
+    this.#multiBundleOutbox = undefined;
+    this.#bundles.length = 0;
+    this.#order.clear();
+    this.#multiOutboxes.clear();
+    this.#readyOrder.length = 0;
+    this.#next = 0;
   }
 
-  exclude(outbox: T): void {
-    for (const [bundle, group] of this.#groups) {
-      const index = group.indexOf(outbox);
+  exclude(index: number): void {
+    if (!this.isActive) return;
+    if (this.#multiBundleOutbox !== undefined) {
+      if (this.#multiBundleOutbox === index) this.#next = this.#bundles.length;
 
-      if (index < 0) continue;
-      group.splice(index, 1);
-      if (!group.length) this.#groups.delete(bundle);
+      return;
+    }
+
+    for (const [bundle, group] of this.#multiOutboxes) {
+      const pos = group.indexOf(index);
+
+      if (pos < 0) continue;
+      group.splice(pos, 1);
+      if (group.length === 0) this.#multiOutboxes.delete(bundle);
 
       return;
     }
   }
 
-  nextGroup(): T[] | undefined {
-    while (!this.isComplete) {
+  start(ready: readonly number[], queues: OrderedQueues): void {
+    if (this.isActive) return;
+    this.#next = 0;
+    this.#bundles.length = 0;
+    this.#singleOutbox = undefined;
+    this.#multiBundleOutbox = undefined;
+
+    if (ready.length === 1) {
+      const index = ready[0]!;
+      const single = queues.getSingleBundle(index);
+
+      if (single !== undefined) {
+        this.#singleOutbox = { outbox: index, bundle: single };
+
+        return;
+      }
+
+      this.#order.clear();
+      this.#multiBundleOutbox = index;
+      queues.visitBundles(index, (bundle) => {
+        if (this.#bundles[this.#bundles.length - 1] === bundle) return true;
+        if (this.#order.has(bundle)) return false;
+        this.#order.set(bundle, this.#bundles.length);
+        this.#bundles.push(bundle);
+
+        return true;
+      });
+
+      return;
+    }
+
+    this.#order.clear();
+    this.#multiOutboxes.clear();
+    this.#readyOrder.length = queues.length;
+    this.#readyOrder.fill(Number.MAX_SAFE_INTEGER);
+    for (let position = 0; position < ready.length; position++) {
+      const index = ready[position]!;
+
+      if (index < 0 || index >= queues.length) continue;
+      this.#readyOrder[index] = position;
+      queues.visitBundles(index, (bundle) => {
+        if (!this.#order.has(bundle)) {
+          this.#order.set(bundle, this.#bundles.length);
+          this.#bundles.push(bundle);
+        }
+
+        return true;
+      });
+
+      const front = queues.getFrontBundle(index);
+
+      if (front === undefined) continue;
+
+      const group = this.#multiOutboxes.get(front);
+
+      if (group === undefined) this.#multiOutboxes.set(front, [index]);
+      else group.push(index);
+    }
+  }
+
+  nextGroup(queues: OrderedQueues): BundleGroup | undefined {
+    if (this.#singleOutbox !== undefined) {
+      const single = this.#singleOutbox;
+
+      this.#singleOutbox = undefined;
+
+      return { kind: 'single', bundle: single.bundle, outbox: single.outbox };
+    }
+
+    if (this.#multiBundleOutbox !== undefined) {
+      const bundle = this.#bundles[this.#next];
+
+      if (bundle === undefined) return undefined;
+      if (queues.getFrontBundle(this.#multiBundleOutbox) !== bundle) {
+        this.#next = this.#bundles.length;
+
+        return undefined;
+      }
+
+      this.#next++;
+
+      return { kind: 'single', bundle, outbox: this.#multiBundleOutbox };
+    }
+
+    while (this.#next < this.#bundles.length) {
       const bundle = this.#bundles[this.#next++]!;
-      const group = this.#groups.get(bundle);
+      const group = this.#multiOutboxes.get(bundle);
 
       if (group === undefined) continue;
+      this.#multiOutboxes.delete(bundle);
+      group.sort(
+        (a, b) => (this.#readyOrder[a] ?? Number.MAX_SAFE_INTEGER) - (this.#readyOrder[b] ?? Number.MAX_SAFE_INTEGER)
+      );
 
-      this.#groups.delete(bundle);
-
-      return group.sort((a, b) => this.#rank.get(a)! - this.#rank.get(b)!);
+      return { kind: 'multi', bundle, outboxes: group };
     }
 
     return undefined;
   }
 
-  advance(group: readonly T[]): void {
-    for (const outbox of group) this.#add(outbox);
-  }
+  advance(queues: OrderedQueues, outboxes: readonly number[]): void {
+    for (let index = 0; index < outboxes.length; index++) {
+      const outbox = outboxes[index]!;
+      const head = queues.getFrontBundle(outbox);
 
-  #add(outbox: T): void {
-    const front = outbox.frontRun;
+      if (head === undefined) continue;
 
-    if (front === undefined || (this.#order.get(front.bundle) ?? -1) < this.#next) return;
+      const order = this.#order.get(head);
 
-    const group = this.#groups.get(front.bundle);
+      if (order === undefined || order < this.#next) continue;
 
-    if (group === undefined) this.#groups.set(front.bundle, [outbox]);
-    else group.push(outbox);
+      const group = this.#multiOutboxes.get(head);
+
+      if (group === undefined) this.#multiOutboxes.set(head, [outbox]);
+      else group.push(outbox);
+    }
   }
 }

@@ -101,10 +101,10 @@ export const PeerCheck = {
     minor: 0
   },
   core: {
-    major: 1,
+    major: 2,
     minor: 0
   },
-  versions: [{ fingerprint: 3687947309 }],
+  versions: [{ fingerprint: 3004700389 }],
   peers: [PeerCheckPeer.Client, PeerCheckPeer.Provider],
   messages: [[Notice], [Ask]],
   tags: [],

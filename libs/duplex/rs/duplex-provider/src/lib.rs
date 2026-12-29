@@ -9,9 +9,12 @@ mod sender;
 mod setup;
 
 pub use channel::ProviderChannel;
+pub use duplex_channel::endpoint::InterceptOutcome;
 pub use error::ListenError;
 pub use handshake::{DeclaredHandshake, PendingConnection, ProviderCodec, ProviderProtocol};
-pub use migration::{Migration, MigrationFailure};
+pub use migration::{
+    BuiltMigration, Migration, MigrationBuilder, MigrationContext, MigrationFailure,
+};
 pub use sender::ProviderSender;
 pub use setup::Provider;
 

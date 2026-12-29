@@ -25,7 +25,7 @@ internal static class PayloadCodecSetup
                     encoder.WriteControl(
                         new Control(FrameKind.Open)
                         {
-                            Core = new VersionNumber(1, 0),
+                            Core = new VersionNumber(2, 0),
                             Protocol = Calculation.Definition.Version,
                             Fingerprint = Calculation
                                 .Definition.GetVersion(Calculation.Definition.Version.Minor)!

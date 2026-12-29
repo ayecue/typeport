@@ -113,8 +113,19 @@ impl Decode<Binary> for Position {
         reason = "bindings preserve the schema's field names"
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let field_across: f32 = Decode::<Binary>::decode(reader)?;
-        let field_down: f32 = Decode::<Binary>::decode(reader)?;
+        let fixed = reader.take(8)?;
+        let field_across: f32 = f32::from_le_bytes([
+            fixed[0],
+            fixed[1],
+            fixed[2],
+            fixed[3],
+        ]);
+        let field_down: f32 = f32::from_le_bytes([
+            fixed[4],
+            fixed[5],
+            fixed[6],
+            fixed[7],
+        ]);
         Ok(Self {
             across: field_across,
             down: field_down,
@@ -239,14 +250,14 @@ impl Encode<Binary> for Shape {
         let writer = &mut BinaryWriter::start_append(output);
         match self {
             Self::Point => {
-                writer.write_u32(0);
+                writer.write_byte(u32::to_le_bytes(0)[0]);
             }
             Self::Circle(value) => {
-                writer.write_u32(1);
+                writer.write_byte(u32::to_le_bytes(1)[0]);
                 writer.write_value(value)?;
             }
             Self::Box { width: field_width, height: field_height } => {
-                writer.write_u32(2);
+                writer.write_byte(u32::to_le_bytes(2)[0]);
                 writer.write_value(field_width)?;
                 writer.write_value(field_height)?;
             }
@@ -262,7 +273,7 @@ impl Decode<Binary> for Shape {
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => Self::Point,
                 1 => Self::Circle(Decode::<Binary>::decode(reader)?),
                 2 => {
@@ -411,19 +422,35 @@ impl Encode<Binary> for Unit {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_u32(u32::from(*self));
+        writer
+            .write_byte(
+                u32::to_le_bytes(
+                    match self {
+                        Self::Celsius => 0,
+                        Self::Kelvin => 1,
+                    },
+                )[0],
+            );
         Ok(())
     }
 }
 
 impl Decode<Binary> for Unit {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
-        Self::try_from(value)
-            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
-                value,
-                name: "Unit",
-            }))
+        Ok(
+            match u32::from(reader.read_byte()?) {
+                0 => Self::Celsius,
+                1 => Self::Kelvin,
+                value => {
+                    return Err(
+                        typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                            value,
+                            name: "Unit",
+                        }),
+                    );
+                }
+            },
+        )
     }
 }
 
@@ -535,14 +562,14 @@ impl Encode<Binary> for Kind {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_u32(u32::from(*self));
+        writer.write_byte(u32::to_le_bytes(u32::from(*self))[0]);
         Ok(())
     }
 }
 
 impl Decode<Binary> for Kind {
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
-        let value = reader.read_u32()?;
+        let value = u32::from(reader.read_byte()?);
         Self::try_from(value)
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
                 value,
@@ -575,8 +602,8 @@ impl<'de> BorrowDecode<'de, Binary> for Kind {
 }
 
 const _: () = assert!(
-    CORE.major == 1,
-    "`Sensor` builds on the core 1.0, which this duplex-core doesn't support"
+    CORE.major == 2,
+    "`Sensor` builds on the core 2.0, which this duplex-core doesn't support"
 );
 
 #[derive(Debug, Clone, Copy)]
@@ -597,7 +624,7 @@ impl Protocol for Sensor {
     const VERSION: Version = Version { major: 1, minor: 0 };
     const VERSIONS: &'static [VersionInfo] = &[
         VersionInfo {
-            fingerprint: 893_621_639,
+            fingerprint: 1_970_531_119,
             status: VersionStatus::Current,
         },
     ];
@@ -768,11 +795,11 @@ impl Encode<Binary> for Reading<'_> {
         }
         writer.write_raw(&flags);
         writer.write_value(&self.value)?;
+        writer.write_value(&self.unit)?;
         writer.write_value(&self.station)?;
         writer.write_value(&self.labels)?;
         writer.write_value(&self.position)?;
         writer.write_value(&self.shape)?;
-        writer.write_value(&self.unit)?;
         if let Some(value) = &self.note {
             writer.write_value(value)?;
         }
@@ -787,12 +814,33 @@ impl<'a> Decode<Binary> for Reading<'a> {
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let field_value: f64 = Decode::<Binary>::decode(reader)?;
+        let fixed = reader.take(9)?;
+        let field_value: f64 = f64::from_le_bytes([
+            fixed[0],
+            fixed[1],
+            fixed[2],
+            fixed[3],
+            fixed[4],
+            fixed[5],
+            fixed[6],
+            fixed[7],
+        ]);
+        let field_unit: Unit = match u32::from(fixed[8]) {
+            0 => Unit::Celsius,
+            1 => Unit::Kelvin,
+            value => {
+                return Err(
+                    typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                        value,
+                        name: "Unit",
+                    }),
+                );
+            }
+        };
         let field_station: u32 = Decode::<Binary>::decode(reader)?;
         let field_labels: Cow<'a, [String]> = Decode::<Binary>::decode(reader)?;
         let field_position: Position = Decode::<Binary>::decode(reader)?;
         let field_shape: Shape = Decode::<Binary>::decode(reader)?;
-        let field_unit: Unit = Decode::<Binary>::decode(reader)?;
         let field_note: Option<Cow<'a, str>> = if flags[0] & 1 != 0 {
             Some(Decode::<Binary>::decode(reader)?)
         } else {
@@ -839,12 +887,33 @@ impl<'a> BorrowDecode<'a, Binary> for ReadingRef<'a> {
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
         let flags = [reader.read_flags(1)?];
-        let field_value: f64 = BorrowDecode::<Binary>::decode_ref(reader)?;
+        let fixed = reader.take(9)?;
+        let field_value: f64 = f64::from_le_bytes([
+            fixed[0],
+            fixed[1],
+            fixed[2],
+            fixed[3],
+            fixed[4],
+            fixed[5],
+            fixed[6],
+            fixed[7],
+        ]);
+        let field_unit: Unit = match u32::from(fixed[8]) {
+            0 => Unit::Celsius,
+            1 => Unit::Kelvin,
+            value => {
+                return Err(
+                    typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                        value,
+                        name: "Unit",
+                    }),
+                );
+            }
+        };
         let field_station: u32 = BorrowDecode::<Binary>::decode_ref(reader)?;
         let field_labels: Vec<&'a str> = BorrowDecode::<Binary>::decode_ref(reader)?;
         let field_position: Position = BorrowDecode::<Binary>::decode_ref(reader)?;
         let field_shape: Shape = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let field_unit: Unit = BorrowDecode::<Binary>::decode_ref(reader)?;
         let field_note: Option<&'a str> = if flags[0] & 1 != 0 {
             Some(BorrowDecode::<Binary>::decode_ref(reader)?)
         } else {

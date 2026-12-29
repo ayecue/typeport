@@ -7,9 +7,19 @@ use super::{Memory, MemoryQueue};
 impl Memory {
     #[must_use]
     pub fn create_transports() -> (Transport<Self>, Transport<Self>, MemoryQueue) {
+        Self::create_transports_with_options(
+            duplex_transport::TransportOptions::default(),
+            duplex_transport::TransportOptions::default(),
+        )
+    }
+
+    pub fn create_transports_with_options(
+        client_options: duplex_transport::TransportOptions,
+        provider_options: duplex_transport::TransportOptions,
+    ) -> (Transport<Self>, Transport<Self>, MemoryQueue) {
         let queue = MemoryQueue::default();
-        let client = queue.create_transport(0, Role::Client);
-        let provider = queue.create_transport(1, Role::Provider);
+        let client = queue.create_transport_with_options(0, Role::Client, client_options);
+        let provider = queue.create_transport_with_options(1, Role::Provider, provider_options);
 
         (client, provider, queue)
     }
@@ -37,13 +47,26 @@ impl MemoryQueue {
         index: usize,
         role: Role,
     ) -> Transport<Memory> {
+        self.create_transport_with_options(
+            index,
+            role,
+            duplex_transport::TransportOptions::default(),
+        )
+    }
+
+    pub(in crate::transport::memory) fn create_transport_with_options(
+        &self,
+        index: usize,
+        role: Role,
+        options: duplex_transport::TransportOptions,
+    ) -> Transport<Memory> {
         let transport = Transport::prepare(
             Memory {
                 queue: self.clone(),
                 remote_index: 1 - index,
                 sequence: std::cell::Cell::default(),
             },
-            duplex_transport::TransportOptions::default(),
+            options,
         )
         .start()
         .unwrap();

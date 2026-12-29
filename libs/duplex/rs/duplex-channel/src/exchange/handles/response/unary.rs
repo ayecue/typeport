@@ -33,7 +33,7 @@ impl<R, F> Responder<R, F> {
     /// Calls `build` only when capacity is available. Cancellation during the wait skips `build`.
     /// The builder must not write to this transport.
     pub async fn respond_with(mut self, build: impl FnOnce() -> R) -> Result<(), Error> {
-        self.response_state.wait_for_capacity().await?;
+        self.response_state.await_capacity().await?;
 
         self.response_state.finish_response(
             MessageSegment::ResponseEnd,
@@ -43,7 +43,7 @@ impl<R, F> Responder<R, F> {
 
     /// The capacity and cancellation rules of [`Self::respond_with`] also apply here.
     pub async fn fail_with(mut self, build: impl FnOnce() -> F) -> Result<(), Error> {
-        self.response_state.wait_for_capacity().await?;
+        self.response_state.await_capacity().await?;
 
         self.response_state.finish_response(
             MessageSegment::Failure,

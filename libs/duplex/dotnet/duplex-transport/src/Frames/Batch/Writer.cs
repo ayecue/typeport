@@ -7,7 +7,7 @@ namespace Typeport.Duplex.Internal.Frames;
 
 internal ref struct BatchWriter
 {
-    internal const byte CoreMajor = 1;
+    internal const byte CoreMajor = 2;
 
     private readonly BinaryWriter writer;
     private int remainingSlices;

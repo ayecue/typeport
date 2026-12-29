@@ -72,7 +72,7 @@ public class ReadTests
     }
 
     [Fact]
-    public void should_bound_the_records_that_wait_for_the_hub()
+    public void should_bound_the_records_that_await_the_hub()
     {
         const int RecordCount = 100;
         var setup = DriverSetup.Start();
@@ -90,7 +90,7 @@ public class ReadTests
     }
 
     [Fact]
-    public void should_bound_the_bytes_that_wait_for_the_hub()
+    public void should_bound_the_bytes_that_await_the_hub()
     {
         var setup = DriverSetup.Start();
         for (var index = 0; index < 8; index++)

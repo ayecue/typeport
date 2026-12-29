@@ -4,6 +4,7 @@ use typecast_stream::{ChunkAssembler, ChunkOutcome};
 fn should_bound_growth_by_received_bytes_and_accept_a_short_final_chunk() {
     let mut assembler = ChunkAssembler::default();
     let chunk = [7; 4096];
+
     for limit in [usize::MAX, chunk.len() * 4 + 1] {
         for _ in 0..4 {
             assert_eq!(
@@ -11,9 +12,11 @@ fn should_bound_growth_by_received_bytes_and_accept_a_short_final_chunk() {
                 ChunkOutcome::Incomplete
             );
         }
+
         let ChunkOutcome::Complete(bytes) = assembler.add(&[9], true, |_| unreachable!()) else {
             panic!("expected a complete record");
         };
+
         assert_eq!(&bytes[..chunk.len() * 4], chunk.repeat(4));
         assert_eq!(bytes.last(), Some(&9));
         assert!(bytes.capacity() <= bytes.len() * 2);

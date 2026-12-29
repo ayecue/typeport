@@ -137,7 +137,9 @@ import { GENERATED_CODE_0_1 as TYPEDEF_CORE_0_1 } from "@typeport/typedef-core";
 import * as older from "./ruler.v1.model";
 import * as newer from "./ruler.model";
 export abstract class Migration {
-  abstract upRuler(value: older.Ruler): newer.Ruler;
+  upRuler(value: older.Ruler): newer.Ruler {
+    return new newer.Ruler({ length: BigInt(value.length) });
+  }
   abstract downRuler(value: newer.Ruler): older.Ruler;
 }
 "#
@@ -225,7 +227,9 @@ export abstract class RulerApiMigration1 extends Migration<typeof older.RulerApi
   constructor() {
     super(older.RulerApi, newer.RulerApi);
   }
-  abstract migrateMeasure(message: newer.Measure): older.Measure;
+  migrateMeasure(message: newer.Measure): older.Measure {
+    return new older.Measure({ cm: this.narrowBigIntToNumber(message.cm, 0n, 4294967295n) });
+  }
 "
         ),
         "{}",

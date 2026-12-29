@@ -49,7 +49,7 @@ public class ScenarioBatchTests
         """{"ResponseStart": {"id": 3, "Count": "Active"}}""",
         "ResponseStart(id 3, body 01)"
     )]
-    [InlineData("""{"ResponseItem": {"id": 3, "Count": 200}}""", "ResponseItem(id 3, body c801)")]
+    [InlineData("""{"ResponseItem": {"id": 3, "Count": 200}}""", "ResponseItem(id 3, body 8803)")]
     [InlineData("""{"ResponseEnd": {"id": 3, "Count": 6}}""", "ResponseEnd(id 3, body 06)")]
     [InlineData("""{"ResponseEnd": {"id": 3, "Confirm": true}}""", "ResponseEnd(id 3, body 01)")]
     [InlineData("""{"MessageItem": {"id": 3, "Sum": -1}}""", "MessageItem(id 3, body 01)")]

@@ -35,26 +35,42 @@ impl<'a> BinaryStatementBuilder<'_, 'a> {
         shape: &TypeShape<'_>,
         statements: Vec<Statement<'a>>,
     ) -> Vec<Statement<'a>> {
+        self.wrap_in_path(side, &[position], shape, statements)
+    }
+
+    pub fn wrap_in_path(
+        &self,
+        side: Side,
+        path: &[usize],
+        shape: &TypeShape<'_>,
+        statements: Vec<Statement<'a>>,
+    ) -> Vec<Statement<'a>> {
         if !self.requires(shape) {
             return statements;
         }
 
         let ts = self.ts;
         let object = side.object();
-        let mut field_statements = vec![ts.create_expression_statement(ts.create_method_call(
-            ts.create_id(object),
-            ENTER,
-            vec![ts.create_number_literal(f64::from(
-                u32::try_from(position).expect("a position fits 32 bits"),
-            ))],
-        ))];
+        let mut field_statements = Vec::with_capacity(statements.len() + path.len() * 2);
+
+        for &position in path {
+            field_statements.push(ts.create_expression_statement(ts.create_method_call(
+                ts.create_id(object),
+                ENTER,
+                vec![ts.create_number_literal(f64::from(
+                    u32::try_from(position).expect("a position fits 32 bits"),
+                ))],
+            )));
+        }
 
         field_statements.extend(statements);
-        field_statements.push(ts.create_expression_statement(ts.create_method_call(
-            ts.create_id(object),
-            EXIT,
-            Vec::new(),
-        )));
+        for _ in path {
+            field_statements.push(ts.create_expression_statement(ts.create_method_call(
+                ts.create_id(object),
+                EXIT,
+                Vec::new(),
+            )));
+        }
 
         field_statements
     }

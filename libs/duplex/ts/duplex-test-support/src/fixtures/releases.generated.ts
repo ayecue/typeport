@@ -11,7 +11,7 @@ export abstract class ReleaseTag {
   static readonly tags: ReadonlyArray<Tag> = [];
   abstract write(writer: BinaryWriter): void;
   static read(reader: BinaryReader): ReleaseTag {
-    const index = reader.readU32();
+    const index = reader.readU8();
     switch (index) {
       case 0: return ReleaseTag.Latest.read(reader);
       case 1: return ReleaseTag.Label.read(reader);
@@ -25,7 +25,7 @@ export namespace ReleaseTag {
     static readonly tags: ReadonlyArray<Tag> = [];
     static readonly fields: ReadonlyArray<FieldMetadata> = [];
     override write(writer: BinaryWriter): void {
-      writer.writeU32(0);
+      writer.writeU8(0);
     }
     static read(reader: BinaryReader): ReleaseTag.Latest {
       return new ReleaseTag.Latest();
@@ -48,7 +48,7 @@ export namespace ReleaseTag {
       return this[BODY].value;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(1);
+      writer.writeU8(1);
       const body = this[BODY];
       writer.writeString(body.value);
     }
@@ -79,7 +79,7 @@ export namespace ReleaseTag {
       return this[BODY].name;
     }
     override write(writer: BinaryWriter): void {
-      writer.writeU32(2);
+      writer.writeU8(2);
       const body = this[BODY];
       writer.writeString(body.name);
     }
@@ -100,14 +100,14 @@ export enum Channel {
 }
 export namespace Channel {
   export function write(writer: BinaryWriter, value: Channel): void {
-    writer.writeU32(value);
+    writer.writeU8(value);
   }
   export function read(reader: BinaryReader): Channel {
-    const value = reader.readU32();
-    if (value >= 2) {
-      throw new RangeError(`no member ${value} of \`Channel\``);
+    const ordinal = reader.readU8();
+    if (ordinal >= 2) {
+      throw new RangeError(`no member ${ordinal} of \`Channel\``);
     }
-    return value;
+    return ordinal;
   }
   export const tags: ReadonlyArray<Tag> = [];
   export const members: ReadonlyArray<MemberMetadata> = [{
@@ -151,15 +151,17 @@ export class Release {
   }
   write(writer: BinaryWriter): void {
     const body = this[BODY];
-    body.tag.write(writer);
+    writer.reserve(1);
     Channel.write(writer, body.channel);
+    body.tag.write(writer);
   }
   static read(reader: BinaryReader): Release {
-    const fieldTag = ReleaseTag.read(reader);
+    reader.ensureUnread(1);
     const fieldChannel = Channel.read(reader);
+    const fieldTag = ReleaseTag.read(reader);
     return new Release({
-      tag: fieldTag,
-      channel: fieldChannel
+      channel: fieldChannel,
+      tag: fieldTag
     });
   }
 }

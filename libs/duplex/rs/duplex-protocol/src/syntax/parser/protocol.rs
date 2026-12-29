@@ -377,9 +377,11 @@ impl<'p> ProtocolParser<'p> {
                         format!("`{name}` declares more than one snapshot key"),
                     ));
                 }
+
                 if !self.parser.consume_keyword(BY) {
                     return Err(self.parser.create_token_error("`by`"));
                 }
+
                 let key = self.parser.parse_name()?;
                 let field = fields
                     .iter()
@@ -390,6 +392,7 @@ impl<'p> ProtocolParser<'p> {
                             format!("unknown snapshot key `{key}` on `{name}`"),
                         )
                     })?;
+
                 snapshot_key = Some(field.order);
             } else if self.parser.consume_keyword(LIMIT) {
                 if limit.replace(self.parser.parse_size()?).is_some() {

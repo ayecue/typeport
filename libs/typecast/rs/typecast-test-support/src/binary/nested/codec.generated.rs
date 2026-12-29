@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use typecast_binary::{Binary, BinaryReader, BinaryWriter};
 use typecast_core::{Append, BorrowDecode, Decode, Encode, StringLayout, ValidatedDecode};
-use typedef_core::Validation;
+use typedef_core::{Validatable, Validation};
 
 const _: () = typedef_core::GENERATED_CODE_0_1;
 const _: () = typecast_core::GENERATED_CODE_1_0;
@@ -52,18 +52,36 @@ impl TagCodec {
                 ),
             );
         }
-        writer.write_u32(u32::from(*value));
+        writer
+            .write_byte(
+                u32::to_le_bytes(
+                    match value {
+                        crate::binary::nested::definition::Tag::Alpha => 0,
+                        crate::binary::nested::definition::Tag::Beta => 1,
+                        crate::binary::nested::definition::Tag::Gamma => 2,
+                    },
+                )[0],
+            );
         Ok(())
     }
     pub fn decode(
         reader: &mut BinaryReader<'_>,
     ) -> Result<crate::binary::nested::definition::Tag, typecast_binary::Error> {
-        let value = reader.read_u32()?;
-        crate::binary::nested::definition::Tag::try_from(value)
-            .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
-                value,
-                name: "Tag",
-            }))
+        Ok(
+            match u32::from(reader.read_byte()?) {
+                0 => crate::binary::nested::definition::Tag::Alpha,
+                1 => crate::binary::nested::definition::Tag::Beta,
+                2 => crate::binary::nested::definition::Tag::Gamma,
+                value => {
+                    return Err(
+                        typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                            value,
+                            name: "Tag",
+                        }),
+                    );
+                }
+            },
+        )
     }
     pub fn decode_with_validation(
         reader: &mut BinaryReader<'_>,
@@ -116,8 +134,20 @@ impl EntryCodec {
         output: Append<'_>,
     ) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_value(&value.label)?;
         writer.write_value(&CodecEncoder(&value.tag, TagCodec::encode_append))?;
+        {
+            let text: &str = AsRef::<str>::as_ref(&value.label);
+            let encoded_len = (text.len())
+                .checked_sub(1usize)
+                .and_then(|diff| u8::try_from(diff).ok())
+                .ok_or(
+                    typecast_binary::Error::Encode(
+                        typecast_binary::EncodeFailure::OutOfRange,
+                    ),
+                )?;
+            writer.write_byte(encoded_len);
+            writer.write_raw(text.as_bytes());
+        }
         if writer.minor() >= 1 {
             let mut flags = [0; 1];
             if value.note.is_some() {
@@ -141,21 +171,46 @@ impl EntryCodec {
     pub fn decode(
         reader: &mut BinaryReader<'_>,
     ) -> Result<crate::binary::nested::definition::Entry, typecast_binary::Error> {
+        let fixed = reader.take(1)?;
+        let field_tag: crate::binary::nested::definition::Tag = match u32::from(
+            fixed[0],
+        ) {
+            0 => crate::binary::nested::definition::Tag::Alpha,
+            1 => crate::binary::nested::definition::Tag::Beta,
+            2 => crate::binary::nested::definition::Tag::Gamma,
+            value => {
+                return Err(
+                    typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                        value,
+                        name: "Tag",
+                    }),
+                );
+            }
+        };
         let field_label: String = {
-            const VALIDATION: Validation = Validation::Length {
+            const VALIDATION: &Validation = &Validation::Length {
                 min: 1,
                 max: 16,
                 pattern: None,
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?) + 1usize;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let bytes = reader.take(length)?;
+                    if reader.validates() {
+                        VALIDATION.verify_pattern(bytes)?;
+                    }
+                    BinaryReader::decode_utf8(bytes)?.to_owned()
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let field_tag: crate::binary::nested::definition::Tag = TagCodec::decode(
-            reader,
-        )?;
         let field_note: Option<String> = if reader.minor() >= 1 {
             let flags = [reader.read_flags(1)?];
-            if flags[0] & 1 != 0 {
+            let field_note: Option<String> = if flags[0] & 1 != 0 {
                 Some(
                     reader
                         .with_string_layout(
@@ -165,7 +220,8 @@ impl EntryCodec {
                 )
             } else {
                 None
-            }
+            };
+            field_note
         } else {
             None
         };
@@ -188,21 +244,46 @@ impl EntryCodec {
     pub fn decode_ref<'a>(
         reader: &mut BinaryReader<'a>,
     ) -> Result<EntryRef<'a>, typecast_binary::Error> {
+        let fixed = reader.take(1)?;
+        let field_tag: crate::binary::nested::definition::Tag = match u32::from(
+            fixed[0],
+        ) {
+            0 => crate::binary::nested::definition::Tag::Alpha,
+            1 => crate::binary::nested::definition::Tag::Beta,
+            2 => crate::binary::nested::definition::Tag::Gamma,
+            value => {
+                return Err(
+                    typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
+                        value,
+                        name: "Tag",
+                    }),
+                );
+            }
+        };
         let field_label: &'a str = {
-            const VALIDATION: Validation = Validation::Length {
+            const VALIDATION: &Validation = &Validation::Length {
                 min: 1,
                 max: 16,
                 pattern: None,
             };
-            BorrowDecode::<Binary>::decode_ref_with_validation(reader, &VALIDATION)
+            (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
+                Ok({
+                    let length = usize::from(reader.read_byte()?) + 1usize;
+                    if reader.validates() {
+                        VALIDATION.verify_length(length)?;
+                    }
+                    let bytes = reader.take(length)?;
+                    if reader.validates() {
+                        VALIDATION.verify_pattern(bytes)?;
+                    }
+                    BinaryReader::decode_utf8(bytes)?
+                })
+            })(reader)
                 .map_err(|error| error.prepend_field_position(0))?
         };
-        let field_tag: crate::binary::nested::definition::Tag = TagCodec::decode_ref(
-            reader,
-        )?;
         let field_note: Option<Cow<'a, str>> = if reader.minor() >= 1 {
             let flags = [reader.read_flags(1)?];
-            if flags[0] & 1 != 0 {
+            let field_note: Option<Cow<'a, str>> = if flags[0] & 1 != 0 {
                 Some(
                     reader
                         .with_string_layout(
@@ -212,7 +293,8 @@ impl EntryCodec {
                 )
             } else {
                 None
-            }
+            };
+            field_note
         } else {
             None
         };
@@ -244,19 +326,38 @@ impl MarkerCodec {
         output: Append<'_>,
     ) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
-        writer.write_value(&value.level)?;
+        let mut flags = [0; 1];
+        let packed = u8::try_from(i128::from(value.level) - 1i128)
+            .ok()
+            .filter(|&value| value <= 8u8)
+            .ok_or(
+                typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ),
+            )?;
+        flags[0] |= packed;
+        writer.write_raw(&flags);
         Ok(())
     }
     pub fn decode(
         reader: &mut BinaryReader<'_>,
     ) -> Result<crate::binary::nested::definition::Marker, typecast_binary::Error> {
+        let flags = [reader.read_flags(15)?];
         let field_level: u8 = {
             const VALIDATION: Validation = Validation::Integer {
                 min: 1,
                 max: 9,
             };
-            ValidatedDecode::<Binary>::decode_with_validation(reader, &VALIDATION)
-                .map_err(|error| error.prepend_field_position(0))?
+            let value = u8::try_from(i128::from(flags[0] & 15) + 1i128)
+                .map_err(|_| typecast_binary::Error::Decode(
+                    typecast_binary::DecodeFailure::IntegerOverflow,
+                ))?;
+            if reader.validates() {
+                Validatable::validate(&value, &VALIDATION)
+                    .map_err(typecast_binary::Error::from)
+                    .map_err(|error| error.prepend_field_position(0))?;
+            }
+            value
         };
         Ok(crate::binary::nested::definition::Marker {
             level: field_level,
@@ -400,30 +501,17 @@ impl NodeCodec {
     ) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
         writer.write_value(&value.name)?;
-        writer
-            .write_value(
-                &CodecEncoder(
-                    &value.children,
-                    |
-                        items: &Vec<crate::binary::nested::definition::Node>,
-                        output: Append<'_>,
-                    | -> Result<(), typecast_binary::Error> {
-                        let writer = &mut BinaryWriter::start_append(output);
-                        let length = u32::try_from(items.len())
-                            .map_err(|_| typecast_binary::Error::Encode(
-                                typecast_binary::EncodeFailure::LengthOverflow,
-                            ))?;
-                        writer.write_u32(length);
-                        for item in items {
-                            writer
-                                .write_value(
-                                    &CodecEncoder(item, NodeCodec::encode_append),
-                                )?;
-                        }
-                        Ok(())
-                    },
-                ),
-            )?;
+        {
+            let items: &[_] = AsRef::<[_]>::as_ref(&value.children);
+            let encoded_len = u8::try_from(items.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            for item in items {
+                writer.write_value(&CodecEncoder(item, NodeCodec::encode_append))?;
+            }
+        }
         writer
             .write_value(
                 &CodecEncoder(
@@ -474,16 +562,24 @@ impl NodeCodec {
             };
             (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, capacity) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
                     let item_validation = VALIDATION.item();
-                    let mut items = Vec::with_capacity(capacity);
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
                     for index in 0..length {
                         items
                             .push(
-                                NodeCodec::decode_with_validation(reader, item_validation)
+                                (|
+                                    reader: &mut BinaryReader<'_>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = NodeCodec::decode_with_validation(
+                                        reader,
+                                        item_validation,
+                                    )?;
+                                    Ok(item)
+                                })(reader)
                                     .map_err(|error| error.prepend_field_position(index))?,
                             );
                     }
@@ -563,19 +659,24 @@ impl NodeCodec {
             };
             (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, capacity) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
                     let item_validation = VALIDATION.item();
-                    let mut items = Vec::with_capacity(capacity);
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
                     for index in 0..length {
                         items
                             .push(
-                                NodeCodec::decode_ref_with_validation(
+                                (|
+                                    reader: &mut BinaryReader<'a>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = NodeCodec::decode_ref_with_validation(
                                         reader,
                                         item_validation,
-                                    )
+                                    )?;
+                                    Ok(item)
+                                })(reader)
                                     .map_err(|error| error.prepend_field_position(index))?,
                             );
                     }
@@ -769,30 +870,21 @@ impl ContainersCodec {
             }
         }
         writer.write_raw(&flags);
-        writer
-            .write_value(
-                &CodecEncoder(
-                    &value.entries,
-                    |
-                        items: &Vec<crate::binary::nested::definition::Entry>,
-                        output: Append<'_>,
-                    | -> Result<(), typecast_binary::Error> {
-                        let writer = &mut BinaryWriter::start_append(output);
-                        let length = u32::try_from(items.len())
-                            .map_err(|_| typecast_binary::Error::Encode(
-                                typecast_binary::EncodeFailure::LengthOverflow,
-                            ))?;
-                        writer.write_u32(length);
-                        for item in items {
-                            writer
-                                .write_value(
-                                    &CodecEncoder(item, EntryCodec::encode_append),
-                                )?;
-                        }
-                        Ok(())
-                    },
-                ),
-            )?;
+        {
+            let items: &[_] = AsRef::<[_]>::as_ref(&value.entries);
+            let encoded_len = (items.len())
+                .checked_sub(1usize)
+                .and_then(|diff| u8::try_from(diff).ok())
+                .ok_or(
+                    typecast_binary::Error::Encode(
+                        typecast_binary::EncodeFailure::OutOfRange,
+                    ),
+                )?;
+            writer.write_byte(encoded_len);
+            for item in items {
+                writer.write_value(&CodecEncoder(item, EntryCodec::encode_append))?;
+            }
+        }
         writer
             .write_value(
                 &CodecEncoder(
@@ -817,156 +909,87 @@ impl ContainersCodec {
                     },
                 ),
             )?;
-        writer
-            .write_value(
-                &CodecEncoder(
-                    &value.optional_entries,
-                    |
-                        items: &Vec<Option<crate::binary::nested::definition::Entry>>,
-                        output: Append<'_>,
-                    | -> Result<(), typecast_binary::Error> {
-                        let writer = &mut BinaryWriter::start_append(output);
-                        let length = u32::try_from(items.len())
-                            .map_err(|_| typecast_binary::Error::Encode(
-                                typecast_binary::EncodeFailure::LengthOverflow,
-                            ))?;
-                        writer.write_u32(length);
-                        for item in items {
-                            writer
-                                .write_value(
-                                    &CodecEncoder(
-                                        item,
-                                        |
-                                            value: &Option<crate::binary::nested::definition::Entry>,
-                                            mut output: Append<'_>,
-                                        | -> Result<(), typecast_binary::Error> {
-                                            if let Some(value) = value {
-                                                output.write_byte(1);
-                                                let writer = &mut BinaryWriter::start_append(output);
-                                                writer
-                                                    .write_value(
-                                                        &CodecEncoder(value, EntryCodec::encode_append),
-                                                    )?;
-                                            } else {
-                                                output.write_byte(0);
-                                            }
-                                            Ok(())
-                                        },
-                                    ),
-                                )?;
-                        }
-                        Ok(())
-                    },
-                ),
-            )?;
-        writer
-            .write_value(
-                &CodecEncoder(
-                    &value.tags,
-                    |
-                        items: &Vec<crate::binary::nested::definition::Tag>,
-                        output: Append<'_>,
-                    | -> Result<(), typecast_binary::Error> {
-                        let writer = &mut BinaryWriter::start_append(output);
-                        let length = u32::try_from(items.len())
-                            .map_err(|_| typecast_binary::Error::Encode(
-                                typecast_binary::EncodeFailure::LengthOverflow,
-                            ))?;
-                        writer.write_u32(length);
-                        for item in items {
-                            writer
-                                .write_value(&CodecEncoder(item, TagCodec::encode_append))?;
-                        }
-                        Ok(())
-                    },
-                ),
-            )?;
-        writer
-            .write_value(
-                &CodecEncoder(
-                    &value.markers,
-                    |
-                        items: &Vec<crate::binary::nested::definition::Marker>,
-                        output: Append<'_>,
-                    | -> Result<(), typecast_binary::Error> {
-                        let writer = &mut BinaryWriter::start_append(output);
-                        let length = u32::try_from(items.len())
-                            .map_err(|_| typecast_binary::Error::Encode(
-                                typecast_binary::EncodeFailure::LengthOverflow,
-                            ))?;
-                        writer.write_u32(length);
-                        for item in items {
-                            writer
-                                .write_value(
-                                    &CodecEncoder(item, MarkerCodec::encode_append),
-                                )?;
-                        }
-                        Ok(())
-                    },
-                ),
-            )?;
-        writer
-            .write_value(
-                &CodecEncoder(
-                    &value.by_name,
-                    |
-                        entries: &BTreeMap<
-                            String,
-                            crate::binary::nested::definition::Entry,
-                        >,
-                        output: Append<'_>,
-                    | -> Result<(), typecast_binary::Error> {
-                        let writer = &mut BinaryWriter::start_append(output);
-                        let length = u32::try_from(entries.len())
-                            .map_err(|_| typecast_binary::Error::Encode(
-                                typecast_binary::EncodeFailure::LengthOverflow,
-                            ))?;
-                        writer.write_u32(length);
-                        for (key, entry_value) in entries {
-                            writer
-                                .with_string_layout(
-                                    &StringLayout::Utf16Le,
-                                    |writer| writer.write_value(key),
-                                )?;
-                            writer
-                                .write_value(
-                                    &CodecEncoder(entry_value, EntryCodec::encode_append),
-                                )?;
-                        }
-                        Ok(())
-                    },
-                ),
-            )?;
-        writer
-            .write_value(
-                &CodecEncoder(
-                    &value.by_tag,
-                    |
-                        entries: &BTreeMap<
-                            crate::binary::nested::definition::Tag,
-                            String,
-                        >,
-                        output: Append<'_>,
-                    | -> Result<(), typecast_binary::Error> {
-                        let writer = &mut BinaryWriter::start_append(output);
-                        let length = u32::try_from(entries.len())
-                            .map_err(|_| typecast_binary::Error::Encode(
-                                typecast_binary::EncodeFailure::LengthOverflow,
-                            ))?;
-                        writer.write_u32(length);
-                        for (key, entry_value) in entries {
-                            writer
-                                .write_value(&CodecEncoder(key, TagCodec::encode_append))?;
-                            writer
-                                .with_string_layout(
-                                    &StringLayout::Utf16Le,
-                                    |writer| writer.write_value(entry_value),
-                                )?;
-                        }
-                        Ok(())
-                    },
-                ),
-            )?;
+        {
+            let items: &[_] = AsRef::<[_]>::as_ref(&value.optional_entries);
+            let encoded_len = u8::try_from(items.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            writer.write_presence_bits(items.len(), |index| items[index].is_some());
+            for inner in items.iter().flatten() {
+                writer.write_value(&CodecEncoder(inner, EntryCodec::encode_append))?;
+            }
+        }
+        {
+            let items: &[_] = AsRef::<[_]>::as_ref(&value.tags);
+            let encoded_len = u8::try_from(items.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            for item in items {
+                writer.write_value(&CodecEncoder(item, TagCodec::encode_append))?;
+            }
+        }
+        {
+            let items: &[_] = AsRef::<[_]>::as_ref(&value.markers);
+            let encoded_len = u8::try_from(items.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            for item in items {
+                writer.write_value(&CodecEncoder(item, MarkerCodec::encode_append))?;
+            }
+        }
+        {
+            let entries = &value.by_name;
+            let encoded_len = u8::try_from(entries.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            for (key, entry_value) in entries {
+                {
+                    let text: &str = AsRef::<str>::as_ref(key);
+                    let (units, ascii) = typecast_binary::BinaryOutput::count_utf16_units(
+                        text,
+                    );
+                    let encoded_len = u8::try_from(units)
+                        .map_err(|_| typecast_binary::Error::Encode(
+                            typecast_binary::EncodeFailure::OutOfRange,
+                        ))?;
+                    writer.write_byte(encoded_len);
+                    writer.write_utf16_le_body(text, units, ascii)?;
+                }
+                writer
+                    .write_value(&CodecEncoder(entry_value, EntryCodec::encode_append))?;
+            }
+        }
+        {
+            let entries = &value.by_tag;
+            let encoded_len = u8::try_from(entries.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            for (key, entry_value) in entries {
+                writer.write_value(&CodecEncoder(key, TagCodec::encode_append))?;
+                {
+                    let text: &str = AsRef::<str>::as_ref(entry_value);
+                    let (units, ascii) = typecast_binary::BinaryOutput::count_utf16_units(
+                        text,
+                    );
+                    let encoded_len = u8::try_from(units)
+                        .map_err(|_| typecast_binary::Error::Encode(
+                            typecast_binary::EncodeFailure::OutOfRange,
+                        ))?;
+                    writer.write_byte(encoded_len);
+                    writer.write_utf16_le_body(text, units, ascii)?;
+                }
+            }
+        }
         writer
             .write_value(
                 &CodecEncoder(
@@ -1028,122 +1051,68 @@ impl ContainersCodec {
                     },
                 ),
             )?;
-        writer
-            .write_value(
-                &CodecEncoder(
-                    &value.groups,
-                    |
-                        entries: &BTreeMap<
-                            String,
-                            Vec<Option<crate::binary::nested::definition::Entry>>,
-                        >,
-                        output: Append<'_>,
-                    | -> Result<(), typecast_binary::Error> {
-                        let writer = &mut BinaryWriter::start_append(output);
-                        let length = u32::try_from(entries.len())
-                            .map_err(|_| typecast_binary::Error::Encode(
-                                typecast_binary::EncodeFailure::LengthOverflow,
-                            ))?;
-                        writer.write_u32(length);
-                        for (key, entry_value) in entries {
-                            writer
-                                .with_string_layout(
-                                    &StringLayout::Utf16Le,
-                                    |writer| writer.write_value(key),
-                                )?;
-                            writer
-                                .write_value(
-                                    &CodecEncoder(
-                                        entry_value,
-                                        |
-                                            items: &Vec<
-                                                Option<crate::binary::nested::definition::Entry>,
-                                            >,
-                                            output: Append<'_>,
-                                        | -> Result<(), typecast_binary::Error> {
-                                            let writer = &mut BinaryWriter::start_append(output);
-                                            let length = u32::try_from(items.len())
-                                                .map_err(|_| typecast_binary::Error::Encode(
-                                                    typecast_binary::EncodeFailure::LengthOverflow,
-                                                ))?;
-                                            writer.write_u32(length);
-                                            for item in items {
-                                                writer
-                                                    .write_value(
-                                                        &CodecEncoder(
-                                                            item,
-                                                            |
-                                                                value: &Option<crate::binary::nested::definition::Entry>,
-                                                                mut output: Append<'_>,
-                                                            | -> Result<(), typecast_binary::Error> {
-                                                                if let Some(value) = value {
-                                                                    output.write_byte(1);
-                                                                    let writer = &mut BinaryWriter::start_append(output);
-                                                                    writer
-                                                                        .write_value(
-                                                                            &CodecEncoder(value, EntryCodec::encode_append),
-                                                                        )?;
-                                                                } else {
-                                                                    output.write_byte(0);
-                                                                }
-                                                                Ok(())
-                                                            },
-                                                        ),
-                                                    )?;
-                                            }
-                                            Ok(())
-                                        },
-                                    ),
-                                )?;
-                        }
-                        Ok(())
-                    },
-                ),
-            )?;
-        writer
-            .write_value(
-                &CodecEncoder(
-                    &value.matrix,
-                    |
-                        items: &Vec<Vec<crate::binary::nested::definition::Entry>>,
-                        output: Append<'_>,
-                    | -> Result<(), typecast_binary::Error> {
-                        let writer = &mut BinaryWriter::start_append(output);
-                        let length = u32::try_from(items.len())
-                            .map_err(|_| typecast_binary::Error::Encode(
-                                typecast_binary::EncodeFailure::LengthOverflow,
-                            ))?;
-                        writer.write_u32(length);
-                        for item in items {
-                            writer
-                                .write_value(
-                                    &CodecEncoder(
-                                        item,
-                                        |
-                                            items: &Vec<crate::binary::nested::definition::Entry>,
-                                            output: Append<'_>,
-                                        | -> Result<(), typecast_binary::Error> {
-                                            let writer = &mut BinaryWriter::start_append(output);
-                                            let length = u32::try_from(items.len())
-                                                .map_err(|_| typecast_binary::Error::Encode(
-                                                    typecast_binary::EncodeFailure::LengthOverflow,
-                                                ))?;
-                                            writer.write_u32(length);
-                                            for item in items {
-                                                writer
-                                                    .write_value(
-                                                        &CodecEncoder(item, EntryCodec::encode_append),
-                                                    )?;
-                                            }
-                                            Ok(())
-                                        },
-                                    ),
-                                )?;
-                        }
-                        Ok(())
-                    },
-                ),
-            )?;
+        {
+            let entries = &value.groups;
+            let encoded_len = u8::try_from(entries.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            for (key, entry_value) in entries {
+                writer
+                    .with_string_layout(
+                        &StringLayout::Utf16Le,
+                        |writer| writer.write_value(key),
+                    )?;
+                {
+                    let items: &[_] = AsRef::<[_]>::as_ref(entry_value);
+                    let encoded_len = (items.len())
+                        .checked_sub(1usize)
+                        .and_then(|diff| u8::try_from(diff).ok())
+                        .ok_or(
+                            typecast_binary::Error::Encode(
+                                typecast_binary::EncodeFailure::OutOfRange,
+                            ),
+                        )?;
+                    writer.write_byte(encoded_len);
+                    writer
+                        .write_presence_bits(
+                            items.len(),
+                            |index| items[index].is_some(),
+                        );
+                    for inner in items.iter().flatten() {
+                        writer
+                            .write_value(
+                                &CodecEncoder(inner, EntryCodec::encode_append),
+                            )?;
+                    }
+                }
+            }
+        }
+        {
+            let items: &[_] = AsRef::<[_]>::as_ref(&value.matrix);
+            let encoded_len = u8::try_from(items.len())
+                .map_err(|_| typecast_binary::Error::Encode(
+                    typecast_binary::EncodeFailure::OutOfRange,
+                ))?;
+            writer.write_byte(encoded_len);
+            for item in items {
+                {
+                    let items: &[_] = AsRef::<[_]>::as_ref(item);
+                    let encoded_len = u8::try_from(items.len())
+                        .map_err(|_| typecast_binary::Error::Encode(
+                            typecast_binary::EncodeFailure::OutOfRange,
+                        ))?;
+                    writer.write_byte(encoded_len);
+                    for item in items {
+                        writer
+                            .write_value(
+                                &CodecEncoder(item, EntryCodec::encode_append),
+                            )?;
+                    }
+                }
+            }
+        }
         writer
             .write_value(
                 &CodecEncoder(
@@ -1220,30 +1189,17 @@ impl ContainersCodec {
                 ),
             )?;
         if let Some(value) = &value.nullable {
-            writer
-                .write_value(
-                    &CodecEncoder(
-                        value,
-                        |
-                            items: &Vec<crate::binary::nested::definition::Entry>,
-                            output: Append<'_>,
-                        | -> Result<(), typecast_binary::Error> {
-                            let writer = &mut BinaryWriter::start_append(output);
-                            let length = u32::try_from(items.len())
-                                .map_err(|_| typecast_binary::Error::Encode(
-                                    typecast_binary::EncodeFailure::LengthOverflow,
-                                ))?;
-                            writer.write_u32(length);
-                            for item in items {
-                                writer
-                                    .write_value(
-                                        &CodecEncoder(item, EntryCodec::encode_append),
-                                    )?;
-                            }
-                            Ok(())
-                        },
-                    ),
-                )?;
+            {
+                let items: &[_] = AsRef::<[_]>::as_ref(value);
+                let encoded_len = u8::try_from(items.len())
+                    .map_err(|_| typecast_binary::Error::Encode(
+                        typecast_binary::EncodeFailure::OutOfRange,
+                    ))?;
+                writer.write_byte(encoded_len);
+                for item in items {
+                    writer.write_value(&CodecEncoder(item, EntryCodec::encode_append))?;
+                }
+            }
         }
         if let Some(Some(value)) = &value.omitted {
             writer
@@ -1305,7 +1261,7 @@ impl ContainersCodec {
     pub fn decode(
         reader: &mut BinaryReader<'_>,
     ) -> Result<crate::binary::nested::definition::Containers, typecast_binary::Error> {
-        let flags = [reader.read_flags(7)?];
+        let flags = [reader.read_flags_checked(7, 2)?];
         let field_entries: Vec<crate::binary::nested::definition::Entry> = {
             const VALIDATION: &Validation = &Validation::Items {
                 min: 1,
@@ -1314,16 +1270,24 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, capacity) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?) + 1usize;
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
                     let item_validation = VALIDATION.item();
-                    let mut items = Vec::with_capacity(capacity);
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
                     for index in 0..length {
                         items
                             .push(
-                                EntryCodec::decode_with_validation(reader, item_validation)
+                                (|
+                                    reader: &mut BinaryReader<'_>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = EntryCodec::decode_with_validation(
+                                        reader,
+                                        item_validation,
+                                    )?;
+                                    Ok(item)
+                                })(reader)
                                     .map_err(|error| error.prepend_field_position(index))?,
                             );
                     }
@@ -1368,30 +1332,33 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, capacity) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
                     let item_validation = VALIDATION.item();
-                    let mut items = Vec::with_capacity(capacity);
+                    let bits = reader.read_presence_bits(length)?;
+                    let mut items = Vec::with_capacity(length);
                     for index in 0..length {
-                        items
-                            .push(
-                                (|
-                                    reader: &mut BinaryReader<'_>,
-                                | -> Result<_, typecast_binary::Error> {
-                                    Ok(
-                                        if reader.read_bool()? {
-                                            Some(
-                                                EntryCodec::decode_with_validation(reader, item_validation)?,
-                                            )
-                                        } else {
-                                            None
-                                        },
-                                    )
-                                })(reader)
-                                    .map_err(|error| error.prepend_field_position(index))?,
-                            );
+                        if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                            items
+                                .push(
+                                    Some(
+                                        (|
+                                            reader: &mut BinaryReader<'_>,
+                                        | -> Result<_, typecast_binary::Error> {
+                                            let item = EntryCodec::decode_with_validation(
+                                                reader,
+                                                item_validation,
+                                            )?;
+                                            Ok(item)
+                                        })(reader)
+                                            .map_err(|error| error.prepend_field_position(index))?,
+                                    ),
+                                );
+                        } else {
+                            items.push(None);
+                        }
                     }
                     items
                 })
@@ -1406,16 +1373,24 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, capacity) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
                     let item_validation = VALIDATION.item();
-                    let mut items = Vec::with_capacity(capacity);
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
                     for index in 0..length {
                         items
                             .push(
-                                TagCodec::decode_with_validation(reader, item_validation)
+                                (|
+                                    reader: &mut BinaryReader<'_>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = TagCodec::decode_with_validation(
+                                        reader,
+                                        item_validation,
+                                    )?;
+                                    Ok(item)
+                                })(reader)
                                     .map_err(|error| error.prepend_field_position(index))?,
                             );
                     }
@@ -1432,16 +1407,24 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, capacity) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
                     let item_validation = VALIDATION.item();
-                    let mut items = Vec::with_capacity(capacity);
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
                     for index in 0..length {
                         items
                             .push(
-                                MarkerCodec::decode_with_validation(reader, item_validation)
+                                (|
+                                    reader: &mut BinaryReader<'_>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = MarkerCodec::decode_with_validation(
+                                        reader,
+                                        item_validation,
+                                    )?;
+                                    Ok(item)
+                                })(reader)
                                     .map_err(|error| error.prepend_field_position(index))?,
                             );
                     }
@@ -1463,7 +1446,7 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, _) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
@@ -1473,18 +1456,29 @@ impl ContainersCodec {
                     );
                     let mut entries = BTreeMap::new();
                     for index in 0..length {
-                        let key = reader
-                            .with_string_layout(
-                                &StringLayout::Utf16Le,
-                                |reader| ValidatedDecode::<
-                                    Binary,
-                                >::decode_with_validation(reader, key_validation),
-                            )
+                        let key = (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = {
+                                let units = usize::from(reader.read_byte()?);
+                                let value = reader.read_utf16_le_with_units(units)?;
+                                if reader.validates() {
+                                    Validatable::validate(&value, key_validation)?;
+                                }
+                                value
+                            };
+                            Ok(item)
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(index))?;
-                        let value = EntryCodec::decode_with_validation(
+                        let value = (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = EntryCodec::decode_with_validation(
                                 reader,
                                 value_validation,
-                            )
+                            )?;
+                            Ok(item)
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(index))?;
                         entries.insert(key, value);
                     }
@@ -1506,7 +1500,7 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, _) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
@@ -1516,18 +1510,29 @@ impl ContainersCodec {
                     );
                     let mut entries = BTreeMap::new();
                     for index in 0..length {
-                        let key = TagCodec::decode_with_validation(
+                        let key = (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = TagCodec::decode_with_validation(
                                 reader,
                                 key_validation,
-                            )
+                            )?;
+                            Ok(item)
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(index))?;
-                        let value = reader
-                            .with_string_layout(
-                                &StringLayout::Utf16Le,
-                                |reader| ValidatedDecode::<
-                                    Binary,
-                                >::decode_with_validation(reader, value_validation),
-                            )
+                        let value = (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = {
+                                let units = usize::from(reader.read_byte()?);
+                                let value = reader.read_utf16_le_with_units(units)?;
+                                if reader.validates() {
+                                    Validatable::validate(&value, value_validation)?;
+                                }
+                                value
+                            };
+                            Ok(item)
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(index))?;
                         entries.insert(key, value);
                     }
@@ -1612,7 +1617,7 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, _) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
@@ -1622,45 +1627,54 @@ impl ContainersCodec {
                     );
                     let mut entries = BTreeMap::new();
                     for index in 0..length {
-                        let key = reader
-                            .with_string_layout(
-                                &StringLayout::Utf16Le,
-                                |reader| ValidatedDecode::<
-                                    Binary,
-                                >::decode_with_validation(reader, key_validation),
-                            )
+                        let key = (|
+                            reader: &mut BinaryReader<'_>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = reader
+                                .with_string_layout(
+                                    &StringLayout::Utf16Le,
+                                    |reader| ValidatedDecode::<
+                                        Binary,
+                                    >::decode_with_validation(reader, key_validation),
+                                )?;
+                            Ok(item)
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(index))?;
                         let value = (|
                             reader: &mut BinaryReader<'_>,
                         | -> Result<_, typecast_binary::Error> {
-                            Ok({
-                                let (length, capacity) = reader.read_length_and_capacity()?;
+                            let item = {
+                                let length = usize::from(reader.read_byte()?) + 1usize;
                                 if reader.validates() {
                                     value_validation.verify_length(length)?;
                                 }
                                 let item_validation = value_validation.item();
-                                let mut items = Vec::with_capacity(capacity);
+                                let bits = reader.read_presence_bits(length)?;
+                                let mut items = Vec::with_capacity(length);
                                 for index in 0..length {
-                                    items
-                                        .push(
-                                            (|
-                                                reader: &mut BinaryReader<'_>,
-                                            | -> Result<_, typecast_binary::Error> {
-                                                Ok(
-                                                    if reader.read_bool()? {
-                                                        Some(
-                                                            EntryCodec::decode_with_validation(reader, item_validation)?,
-                                                        )
-                                                    } else {
-                                                        None
-                                                    },
-                                                )
-                                            })(reader)
-                                                .map_err(|error| error.prepend_field_position(index))?,
-                                        );
+                                    if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                                        items
+                                            .push(
+                                                Some(
+                                                    (|
+                                                        reader: &mut BinaryReader<'_>,
+                                                    | -> Result<_, typecast_binary::Error> {
+                                                        let item = EntryCodec::decode_with_validation(
+                                                            reader,
+                                                            item_validation,
+                                                        )?;
+                                                        Ok(item)
+                                                    })(reader)
+                                                        .map_err(|error| error.prepend_field_position(index))?,
+                                                ),
+                                            );
+                                    } else {
+                                        items.push(None);
+                                    }
                                 }
                                 items
-                            })
+                            };
+                            Ok(item)
                         })(reader)
                             .map_err(|error| error.prepend_field_position(index))?;
                         entries.insert(key, value);
@@ -1682,34 +1696,45 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, capacity) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
                     let item_validation = VALIDATION.item();
-                    let mut items = Vec::with_capacity(capacity);
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
                     for index in 0..length {
                         items
                             .push(
                                 (|
                                     reader: &mut BinaryReader<'_>,
                                 | -> Result<_, typecast_binary::Error> {
-                                    Ok({
-                                        let (length, capacity) = reader.read_length_and_capacity()?;
+                                    let item = {
+                                        let length = usize::from(reader.read_byte()?);
                                         if reader.validates() {
                                             item_validation.verify_length(length)?;
                                         }
                                         let item_validation = item_validation.item();
-                                        let mut items = Vec::with_capacity(capacity);
+                                        let mut items = Vec::with_capacity(
+                                            length.min(reader.unread_len()),
+                                        );
                                         for index in 0..length {
                                             items
                                                 .push(
-                                                    EntryCodec::decode_with_validation(reader, item_validation)
+                                                    (|
+                                                        reader: &mut BinaryReader<'_>,
+                                                    | -> Result<_, typecast_binary::Error> {
+                                                        let item = EntryCodec::decode_with_validation(
+                                                            reader,
+                                                            item_validation,
+                                                        )?;
+                                                        Ok(item)
+                                                    })(reader)
                                                         .map_err(|error| error.prepend_field_position(index))?,
                                                 );
                                         }
                                         items
-                                    })
+                                    };
+                                    Ok(item)
                                 })(reader)
                                     .map_err(|error| error.prepend_field_position(index))?,
                             );
@@ -1810,16 +1835,26 @@ impl ContainersCodec {
                 };
                 (|reader: &mut BinaryReader<'_>| -> Result<_, typecast_binary::Error> {
                     Ok({
-                        let (length, capacity) = reader.read_length_and_capacity()?;
+                        let length = usize::from(reader.read_byte()?);
                         if reader.validates() {
                             VALIDATION.verify_length(length)?;
                         }
                         let item_validation = VALIDATION.item();
-                        let mut items = Vec::with_capacity(capacity);
+                        let mut items = Vec::with_capacity(
+                            length.min(reader.unread_len()),
+                        );
                         for index in 0..length {
                             items
                                 .push(
-                                    EntryCodec::decode_with_validation(reader, item_validation)
+                                    (|
+                                        reader: &mut BinaryReader<'_>,
+                                    | -> Result<_, typecast_binary::Error> {
+                                        let item = EntryCodec::decode_with_validation(
+                                            reader,
+                                            item_validation,
+                                        )?;
+                                        Ok(item)
+                                    })(reader)
                                         .map_err(|error| error.prepend_field_position(index))?,
                                 );
                         }
@@ -1935,7 +1970,7 @@ impl ContainersCodec {
     pub fn decode_ref<'a>(
         reader: &mut BinaryReader<'a>,
     ) -> Result<ContainersRef<'a>, typecast_binary::Error> {
-        let flags = [reader.read_flags(7)?];
+        let flags = [reader.read_flags_checked(7, 2)?];
         let field_entries: Vec<EntryRef<'a>> = {
             const VALIDATION: &Validation = &Validation::Items {
                 min: 1,
@@ -1944,19 +1979,24 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, capacity) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?) + 1usize;
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
                     let item_validation = VALIDATION.item();
-                    let mut items = Vec::with_capacity(capacity);
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
                     for index in 0..length {
                         items
                             .push(
-                                EntryCodec::decode_ref_with_validation(
+                                (|
+                                    reader: &mut BinaryReader<'a>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = EntryCodec::decode_ref_with_validation(
                                         reader,
                                         item_validation,
-                                    )
+                                    )?;
+                                    Ok(item)
+                                })(reader)
                                     .map_err(|error| error.prepend_field_position(index))?,
                             );
                     }
@@ -2002,33 +2042,33 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, capacity) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
                     let item_validation = VALIDATION.item();
-                    let mut items = Vec::with_capacity(capacity);
+                    let bits = reader.read_presence_bits(length)?;
+                    let mut items = Vec::with_capacity(length);
                     for index in 0..length {
-                        items
-                            .push(
-                                (|
-                                    reader: &mut BinaryReader<'a>,
-                                | -> Result<_, typecast_binary::Error> {
-                                    Ok(
-                                        if reader.read_bool()? {
-                                            Some(
-                                                EntryCodec::decode_ref_with_validation(
-                                                    reader,
-                                                    item_validation,
-                                                )?,
-                                            )
-                                        } else {
-                                            None
-                                        },
-                                    )
-                                })(reader)
-                                    .map_err(|error| error.prepend_field_position(index))?,
-                            );
+                        if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                            items
+                                .push(
+                                    Some(
+                                        (|
+                                            reader: &mut BinaryReader<'a>,
+                                        | -> Result<_, typecast_binary::Error> {
+                                            let item = EntryCodec::decode_ref_with_validation(
+                                                reader,
+                                                item_validation,
+                                            )?;
+                                            Ok(item)
+                                        })(reader)
+                                            .map_err(|error| error.prepend_field_position(index))?,
+                                    ),
+                                );
+                        } else {
+                            items.push(None);
+                        }
                     }
                     items
                 })
@@ -2043,19 +2083,24 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, capacity) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
                     let item_validation = VALIDATION.item();
-                    let mut items = Vec::with_capacity(capacity);
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
                     for index in 0..length {
                         items
                             .push(
-                                TagCodec::decode_ref_with_validation(
+                                (|
+                                    reader: &mut BinaryReader<'a>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = TagCodec::decode_ref_with_validation(
                                         reader,
                                         item_validation,
-                                    )
+                                    )?;
+                                    Ok(item)
+                                })(reader)
                                     .map_err(|error| error.prepend_field_position(index))?,
                             );
                     }
@@ -2072,19 +2117,24 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, capacity) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
                     let item_validation = VALIDATION.item();
-                    let mut items = Vec::with_capacity(capacity);
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
                     for index in 0..length {
                         items
                             .push(
-                                MarkerCodec::decode_ref_with_validation(
+                                (|
+                                    reader: &mut BinaryReader<'a>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = MarkerCodec::decode_ref_with_validation(
                                         reader,
                                         item_validation,
-                                    )
+                                    )?;
+                                    Ok(item)
+                                })(reader)
                                     .map_err(|error| error.prepend_field_position(index))?,
                             );
                     }
@@ -2106,7 +2156,7 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, _) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
@@ -2116,18 +2166,29 @@ impl ContainersCodec {
                     );
                     let mut entries = BTreeMap::new();
                     for index in 0..length {
-                        let key = reader
-                            .with_string_layout(
-                                &StringLayout::Utf16Le,
-                                |reader| BorrowDecode::<
-                                    Binary,
-                                >::decode_ref_with_validation(reader, key_validation),
-                            )
+                        let key = (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = {
+                                let units = usize::from(reader.read_byte()?);
+                                let value = reader.read_utf16_le_with_units(units)?;
+                                if reader.validates() {
+                                    Validatable::validate(&value, key_validation)?;
+                                }
+                                Cow::Owned(value)
+                            };
+                            Ok(item)
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(index))?;
-                        let value = EntryCodec::decode_ref_with_validation(
+                        let value = (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = EntryCodec::decode_ref_with_validation(
                                 reader,
                                 value_validation,
-                            )
+                            )?;
+                            Ok(item)
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(index))?;
                         entries.insert(key, value);
                     }
@@ -2152,7 +2213,7 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, _) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
@@ -2162,18 +2223,29 @@ impl ContainersCodec {
                     );
                     let mut entries = BTreeMap::new();
                     for index in 0..length {
-                        let key = TagCodec::decode_ref_with_validation(
+                        let key = (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = TagCodec::decode_ref_with_validation(
                                 reader,
                                 key_validation,
-                            )
+                            )?;
+                            Ok(item)
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(index))?;
-                        let value = reader
-                            .with_string_layout(
-                                &StringLayout::Utf16Le,
-                                |reader| BorrowDecode::<
-                                    Binary,
-                                >::decode_ref_with_validation(reader, value_validation),
-                            )
+                        let value = (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = {
+                                let units = usize::from(reader.read_byte()?);
+                                let value = reader.read_utf16_le_with_units(units)?;
+                                if reader.validates() {
+                                    Validatable::validate(&value, value_validation)?;
+                                }
+                                Cow::Owned(value)
+                            };
+                            Ok(item)
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(index))?;
                         entries.insert(key, value);
                     }
@@ -2252,7 +2324,7 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, _) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
@@ -2262,48 +2334,54 @@ impl ContainersCodec {
                     );
                     let mut entries = BTreeMap::new();
                     for index in 0..length {
-                        let key = reader
-                            .with_string_layout(
-                                &StringLayout::Utf16Le,
-                                |reader| BorrowDecode::<
-                                    Binary,
-                                >::decode_ref_with_validation(reader, key_validation),
-                            )
+                        let key = (|
+                            reader: &mut BinaryReader<'a>,
+                        | -> Result<_, typecast_binary::Error> {
+                            let item = reader
+                                .with_string_layout(
+                                    &StringLayout::Utf16Le,
+                                    |reader| BorrowDecode::<
+                                        Binary,
+                                    >::decode_ref_with_validation(reader, key_validation),
+                                )?;
+                            Ok(item)
+                        })(reader)
                             .map_err(|error| error.prepend_field_position(index))?;
                         let value = (|
                             reader: &mut BinaryReader<'a>,
                         | -> Result<_, typecast_binary::Error> {
-                            Ok({
-                                let (length, capacity) = reader.read_length_and_capacity()?;
+                            let item = {
+                                let length = usize::from(reader.read_byte()?) + 1usize;
                                 if reader.validates() {
                                     value_validation.verify_length(length)?;
                                 }
                                 let item_validation = value_validation.item();
-                                let mut items = Vec::with_capacity(capacity);
+                                let bits = reader.read_presence_bits(length)?;
+                                let mut items = Vec::with_capacity(length);
                                 for index in 0..length {
-                                    items
-                                        .push(
-                                            (|
-                                                reader: &mut BinaryReader<'a>,
-                                            | -> Result<_, typecast_binary::Error> {
-                                                Ok(
-                                                    if reader.read_bool()? {
-                                                        Some(
-                                                            EntryCodec::decode_ref_with_validation(
-                                                                reader,
-                                                                item_validation,
-                                                            )?,
-                                                        )
-                                                    } else {
-                                                        None
-                                                    },
-                                                )
-                                            })(reader)
-                                                .map_err(|error| error.prepend_field_position(index))?,
-                                        );
+                                    if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                                        items
+                                            .push(
+                                                Some(
+                                                    (|
+                                                        reader: &mut BinaryReader<'a>,
+                                                    | -> Result<_, typecast_binary::Error> {
+                                                        let item = EntryCodec::decode_ref_with_validation(
+                                                            reader,
+                                                            item_validation,
+                                                        )?;
+                                                        Ok(item)
+                                                    })(reader)
+                                                        .map_err(|error| error.prepend_field_position(index))?,
+                                                ),
+                                            );
+                                    } else {
+                                        items.push(None);
+                                    }
                                 }
                                 items
-                            })
+                            };
+                            Ok(item)
                         })(reader)
                             .map_err(|error| error.prepend_field_position(index))?;
                         entries.insert(key, value);
@@ -2325,37 +2403,45 @@ impl ContainersCodec {
             };
             (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
                 Ok({
-                    let (length, capacity) = reader.read_length_and_capacity()?;
+                    let length = usize::from(reader.read_byte()?);
                     if reader.validates() {
                         VALIDATION.verify_length(length)?;
                     }
                     let item_validation = VALIDATION.item();
-                    let mut items = Vec::with_capacity(capacity);
+                    let mut items = Vec::with_capacity(length.min(reader.unread_len()));
                     for index in 0..length {
                         items
                             .push(
                                 (|
                                     reader: &mut BinaryReader<'a>,
                                 | -> Result<_, typecast_binary::Error> {
-                                    Ok({
-                                        let (length, capacity) = reader.read_length_and_capacity()?;
+                                    let item = {
+                                        let length = usize::from(reader.read_byte()?);
                                         if reader.validates() {
                                             item_validation.verify_length(length)?;
                                         }
                                         let item_validation = item_validation.item();
-                                        let mut items = Vec::with_capacity(capacity);
+                                        let mut items = Vec::with_capacity(
+                                            length.min(reader.unread_len()),
+                                        );
                                         for index in 0..length {
                                             items
                                                 .push(
-                                                    EntryCodec::decode_ref_with_validation(
+                                                    (|
+                                                        reader: &mut BinaryReader<'a>,
+                                                    | -> Result<_, typecast_binary::Error> {
+                                                        let item = EntryCodec::decode_ref_with_validation(
                                                             reader,
                                                             item_validation,
-                                                        )
+                                                        )?;
+                                                        Ok(item)
+                                                    })(reader)
                                                         .map_err(|error| error.prepend_field_position(index))?,
                                                 );
                                         }
                                         items
-                                    })
+                                    };
+                                    Ok(item)
                                 })(reader)
                                     .map_err(|error| error.prepend_field_position(index))?,
                             );
@@ -2452,19 +2538,26 @@ impl ContainersCodec {
                 };
                 (|reader: &mut BinaryReader<'a>| -> Result<_, typecast_binary::Error> {
                     Ok({
-                        let (length, capacity) = reader.read_length_and_capacity()?;
+                        let length = usize::from(reader.read_byte()?);
                         if reader.validates() {
                             VALIDATION.verify_length(length)?;
                         }
                         let item_validation = VALIDATION.item();
-                        let mut items = Vec::with_capacity(capacity);
+                        let mut items = Vec::with_capacity(
+                            length.min(reader.unread_len()),
+                        );
                         for index in 0..length {
                             items
                                 .push(
-                                    EntryCodec::decode_ref_with_validation(
+                                    (|
+                                        reader: &mut BinaryReader<'a>,
+                                    | -> Result<_, typecast_binary::Error> {
+                                        let item = EntryCodec::decode_ref_with_validation(
                                             reader,
                                             item_validation,
-                                        )
+                                        )?;
+                                        Ok(item)
+                                    })(reader)
                                         .map_err(|error| error.prepend_field_position(index))?,
                                 );
                         }
@@ -2666,14 +2759,14 @@ impl PayloadCodec {
         let writer = &mut BinaryWriter::start_append(output);
         match value {
             crate::binary::nested::definition::Payload::Empty => {
-                writer.write_u32(0);
+                writer.write_byte(u32::to_le_bytes(0)[0]);
             }
             crate::binary::nested::definition::Payload::One(value) => {
-                writer.write_u32(1);
+                writer.write_byte(u32::to_le_bytes(1)[0]);
                 writer.write_value(&CodecEncoder(value, EntryCodec::encode_append))?;
             }
             crate::binary::nested::definition::Payload::Optional(value) => {
-                writer.write_u32(2);
+                writer.write_byte(u32::to_le_bytes(2)[0]);
                 writer
                     .write_value(
                         &CodecEncoder(
@@ -2698,157 +2791,98 @@ impl PayloadCodec {
                     )?;
             }
             crate::binary::nested::definition::Payload::Listed(value) => {
-                writer.write_u32(3);
-                writer
-                    .write_value(
-                        &CodecEncoder(
-                            value,
-                            |
-                                items: &Vec<
-                                    Option<crate::binary::nested::definition::Entry>,
-                                >,
-                                output: Append<'_>,
-                            | -> Result<(), typecast_binary::Error> {
-                                let writer = &mut BinaryWriter::start_append(output);
-                                let length = u32::try_from(items.len())
-                                    .map_err(|_| typecast_binary::Error::Encode(
-                                        typecast_binary::EncodeFailure::LengthOverflow,
-                                    ))?;
-                                writer.write_u32(length);
-                                for item in items {
-                                    writer
-                                        .write_value(
-                                            &CodecEncoder(
-                                                item,
-                                                |
-                                                    value: &Option<crate::binary::nested::definition::Entry>,
-                                                    mut output: Append<'_>,
-                                                | -> Result<(), typecast_binary::Error> {
-                                                    if let Some(value) = value {
-                                                        output.write_byte(1);
-                                                        let writer = &mut BinaryWriter::start_append(output);
-                                                        writer
-                                                            .write_value(
-                                                                &CodecEncoder(value, EntryCodec::encode_append),
-                                                            )?;
-                                                    } else {
-                                                        output.write_byte(0);
-                                                    }
-                                                    Ok(())
-                                                },
-                                            ),
-                                        )?;
-                                }
-                                Ok(())
-                            },
-                        ),
-                    )?;
+                writer.write_byte(u32::to_le_bytes(3)[0]);
+                {
+                    let items: &[_] = AsRef::<[_]>::as_ref(value);
+                    let encoded_len = u8::try_from(items.len())
+                        .map_err(|_| typecast_binary::Error::Encode(
+                            typecast_binary::EncodeFailure::OutOfRange,
+                        ))?;
+                    writer.write_byte(encoded_len);
+                    writer
+                        .write_presence_bits(
+                            items.len(),
+                            |index| items[index].is_some(),
+                        );
+                    for inner in items.iter().flatten() {
+                        writer
+                            .write_value(
+                                &CodecEncoder(inner, EntryCodec::encode_append),
+                            )?;
+                    }
+                }
             }
             crate::binary::nested::definition::Payload::Indexed(value) => {
-                writer.write_u32(4);
-                writer
-                    .write_value(
-                        &CodecEncoder(
-                            value,
-                            |
-                                entries: &BTreeMap<
-                                    String,
-                                    crate::binary::nested::definition::Entry,
-                                >,
-                                output: Append<'_>,
-                            | -> Result<(), typecast_binary::Error> {
-                                let writer = &mut BinaryWriter::start_append(output);
-                                let length = u32::try_from(entries.len())
-                                    .map_err(|_| typecast_binary::Error::Encode(
-                                        typecast_binary::EncodeFailure::LengthOverflow,
-                                    ))?;
-                                writer.write_u32(length);
-                                for (key, entry_value) in entries {
-                                    writer
-                                        .with_string_layout(
-                                            &StringLayout::Utf16Le,
-                                            |writer| writer.write_value(key),
-                                        )?;
-                                    writer
-                                        .write_value(
-                                            &CodecEncoder(entry_value, EntryCodec::encode_append),
-                                        )?;
-                                }
-                                Ok(())
-                            },
-                        ),
-                    )?;
+                writer.write_byte(u32::to_le_bytes(4)[0]);
+                {
+                    let entries = value;
+                    writer.write_length(entries.len())?;
+                    for (key, entry_value) in entries {
+                        {
+                            let text: &str = AsRef::<str>::as_ref(key);
+                            let (units, ascii) = typecast_binary::BinaryOutput::count_utf16_units(
+                                text,
+                            );
+                            let encoded_len = u8::try_from(units)
+                                .map_err(|_| typecast_binary::Error::Encode(
+                                    typecast_binary::EncodeFailure::OutOfRange,
+                                ))?;
+                            writer.write_byte(encoded_len);
+                            writer.write_utf16_le_body(text, units, ascii)?;
+                        }
+                        writer
+                            .write_value(
+                                &CodecEncoder(entry_value, EntryCodec::encode_append),
+                            )?;
+                    }
+                }
             }
             crate::binary::nested::definition::Payload::Many {
                 entries: field_entries,
                 lookup: field_lookup,
                 optional: field_optional,
             } => {
-                writer.write_u32(5);
+                writer.write_byte(u32::to_le_bytes(5)[0]);
                 let mut flags = [0; 1];
                 if field_optional.is_some() {
                     flags[0] |= 1;
                 }
                 writer.write_raw(&flags);
-                writer
-                    .write_value(
-                        &CodecEncoder(
-                            field_entries,
-                            |
-                                items: &Vec<crate::binary::nested::definition::Entry>,
-                                output: Append<'_>,
-                            | -> Result<(), typecast_binary::Error> {
-                                let writer = &mut BinaryWriter::start_append(output);
-                                let length = u32::try_from(items.len())
-                                    .map_err(|_| typecast_binary::Error::Encode(
-                                        typecast_binary::EncodeFailure::LengthOverflow,
-                                    ))?;
-                                writer.write_u32(length);
-                                for item in items {
-                                    writer
-                                        .write_value(
-                                            &CodecEncoder(item, EntryCodec::encode_append),
-                                        )?;
-                                }
-                                Ok(())
-                            },
-                        ),
-                    )?;
-                writer
-                    .write_value(
-                        &CodecEncoder(
-                            field_lookup,
-                            |
-                                entries: &BTreeMap<
-                                    crate::binary::nested::definition::Tag,
-                                    crate::binary::nested::definition::Entry,
-                                >,
-                                output: Append<'_>,
-                            | -> Result<(), typecast_binary::Error> {
-                                let writer = &mut BinaryWriter::start_append(output);
-                                let length = u32::try_from(entries.len())
-                                    .map_err(|_| typecast_binary::Error::Encode(
-                                        typecast_binary::EncodeFailure::LengthOverflow,
-                                    ))?;
-                                writer.write_u32(length);
-                                for (key, entry_value) in entries {
-                                    writer
-                                        .write_value(&CodecEncoder(key, TagCodec::encode_append))?;
-                                    writer
-                                        .write_value(
-                                            &CodecEncoder(entry_value, EntryCodec::encode_append),
-                                        )?;
-                                }
-                                Ok(())
-                            },
-                        ),
-                    )?;
+                {
+                    let items: &[_] = AsRef::<[_]>::as_ref(field_entries);
+                    let encoded_len = u8::try_from(items.len())
+                        .map_err(|_| typecast_binary::Error::Encode(
+                            typecast_binary::EncodeFailure::OutOfRange,
+                        ))?;
+                    writer.write_byte(encoded_len);
+                    for item in items {
+                        writer
+                            .write_value(
+                                &CodecEncoder(item, EntryCodec::encode_append),
+                            )?;
+                    }
+                }
+                {
+                    let entries = field_lookup;
+                    let encoded_len = u8::try_from(entries.len())
+                        .map_err(|_| typecast_binary::Error::Encode(
+                            typecast_binary::EncodeFailure::OutOfRange,
+                        ))?;
+                    writer.write_byte(encoded_len);
+                    for (key, entry_value) in entries {
+                        writer.write_value(&CodecEncoder(key, TagCodec::encode_append))?;
+                        writer
+                            .write_value(
+                                &CodecEncoder(entry_value, EntryCodec::encode_append),
+                            )?;
+                    }
+                }
                 if let Some(value) = field_optional {
                     writer.write_value(&CodecEncoder(value, EntryCodec::encode_append))?;
                 }
             }
             crate::binary::nested::definition::Payload::Nested(value) => {
-                writer.write_u32(6);
+                writer.write_byte(u32::to_le_bytes(6)[0]);
                 writer
                     .write_value(
                         &CodecEncoder(
@@ -2886,7 +2920,7 @@ impl PayloadCodec {
         reader: &mut BinaryReader<'_>,
     ) -> Result<crate::binary::nested::definition::Payload, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => crate::binary::nested::definition::Payload::Empty,
                 1 => {
                     crate::binary::nested::definition::Payload::One({
@@ -2912,30 +2946,33 @@ impl PayloadCodec {
                             item: &Validation::Any,
                         };
                         {
-                            let (length, capacity) = reader.read_length_and_capacity()?;
+                            let length = usize::from(reader.read_byte()?);
                             if reader.validates() {
                                 VALIDATION.verify_length(length)?;
                             }
                             let item_validation = VALIDATION.item();
-                            let mut items = Vec::with_capacity(capacity);
+                            let bits = reader.read_presence_bits(length)?;
+                            let mut items = Vec::with_capacity(length);
                             for index in 0..length {
-                                items
-                                    .push(
-                                        (|
-                                            reader: &mut BinaryReader<'_>,
-                                        | -> Result<_, typecast_binary::Error> {
-                                            Ok(
-                                                if reader.read_bool()? {
-                                                    Some(
-                                                        EntryCodec::decode_with_validation(reader, item_validation)?,
-                                                    )
-                                                } else {
-                                                    None
-                                                },
-                                            )
-                                        })(reader)
-                                            .map_err(|error| error.prepend_field_position(index))?,
-                                    );
+                                if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                                    items
+                                        .push(
+                                            Some(
+                                                (|
+                                                    reader: &mut BinaryReader<'_>,
+                                                | -> Result<_, typecast_binary::Error> {
+                                                    let item = EntryCodec::decode_with_validation(
+                                                        reader,
+                                                        item_validation,
+                                                    )?;
+                                                    Ok(item)
+                                                })(reader)
+                                                    .map_err(|error| error.prepend_field_position(index))?,
+                                            ),
+                                        );
+                                } else {
+                                    items.push(None);
+                                }
                             }
                             items
                         }
@@ -2954,7 +2991,7 @@ impl PayloadCodec {
                             value: &Validation::Any,
                         };
                         {
-                            let (length, _) = reader.read_length_and_capacity()?;
+                            let length = reader.read_length()?;
                             if reader.validates() {
                                 VALIDATION.verify_length(length)?;
                             }
@@ -2964,18 +3001,29 @@ impl PayloadCodec {
                             );
                             let mut entries = BTreeMap::new();
                             for index in 0..length {
-                                let key = reader
-                                    .with_string_layout(
-                                        &StringLayout::Utf16Le,
-                                        |reader| ValidatedDecode::<
-                                            Binary,
-                                        >::decode_with_validation(reader, key_validation),
-                                    )
+                                let key = (|
+                                    reader: &mut BinaryReader<'_>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = {
+                                        let units = usize::from(reader.read_byte()?);
+                                        let value = reader.read_utf16_le_with_units(units)?;
+                                        if reader.validates() {
+                                            Validatable::validate(&value, key_validation)?;
+                                        }
+                                        value
+                                    };
+                                    Ok(item)
+                                })(reader)
                                     .map_err(|error| error.prepend_field_position(index))?;
-                                let value = EntryCodec::decode_with_validation(
+                                let value = (|
+                                    reader: &mut BinaryReader<'_>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = EntryCodec::decode_with_validation(
                                         reader,
                                         value_validation,
-                                    )
+                                    )?;
+                                    Ok(item)
+                                })(reader)
                                     .map_err(|error| error.prepend_field_position(index))?;
                                 entries.insert(key, value);
                             }
@@ -2995,16 +3043,26 @@ impl PayloadCodec {
                             reader: &mut BinaryReader<'_>,
                         | -> Result<_, typecast_binary::Error> {
                             Ok({
-                                let (length, capacity) = reader.read_length_and_capacity()?;
+                                let length = usize::from(reader.read_byte()?);
                                 if reader.validates() {
                                     VALIDATION.verify_length(length)?;
                                 }
                                 let item_validation = VALIDATION.item();
-                                let mut items = Vec::with_capacity(capacity);
+                                let mut items = Vec::with_capacity(
+                                    length.min(reader.unread_len()),
+                                );
                                 for index in 0..length {
                                     items
                                         .push(
-                                            EntryCodec::decode_with_validation(reader, item_validation)
+                                            (|
+                                                reader: &mut BinaryReader<'_>,
+                                            | -> Result<_, typecast_binary::Error> {
+                                                let item = EntryCodec::decode_with_validation(
+                                                    reader,
+                                                    item_validation,
+                                                )?;
+                                                Ok(item)
+                                            })(reader)
                                                 .map_err(|error| error.prepend_field_position(index))?,
                                         );
                                 }
@@ -3027,7 +3085,7 @@ impl PayloadCodec {
                             reader: &mut BinaryReader<'_>,
                         | -> Result<_, typecast_binary::Error> {
                             Ok({
-                                let (length, _) = reader.read_length_and_capacity()?;
+                                let length = usize::from(reader.read_byte()?);
                                 if reader.validates() {
                                     VALIDATION.verify_length(length)?;
                                 }
@@ -3037,15 +3095,25 @@ impl PayloadCodec {
                                 );
                                 let mut entries = BTreeMap::new();
                                 for index in 0..length {
-                                    let key = TagCodec::decode_with_validation(
+                                    let key = (|
+                                        reader: &mut BinaryReader<'_>,
+                                    | -> Result<_, typecast_binary::Error> {
+                                        let item = TagCodec::decode_with_validation(
                                             reader,
                                             key_validation,
-                                        )
+                                        )?;
+                                        Ok(item)
+                                    })(reader)
                                         .map_err(|error| error.prepend_field_position(index))?;
-                                    let value = EntryCodec::decode_with_validation(
+                                    let value = (|
+                                        reader: &mut BinaryReader<'_>,
+                                    | -> Result<_, typecast_binary::Error> {
+                                        let item = EntryCodec::decode_with_validation(
                                             reader,
                                             value_validation,
-                                        )
+                                        )?;
+                                        Ok(item)
+                                    })(reader)
                                         .map_err(|error| error.prepend_field_position(index))?;
                                     entries.insert(key, value);
                                 }
@@ -3125,7 +3193,7 @@ impl PayloadCodec {
         reader: &mut BinaryReader<'a>,
     ) -> Result<PayloadRef<'a>, typecast_binary::Error> {
         Ok(
-            match reader.read_u32()? {
+            match u32::from(reader.read_byte()?) {
                 0 => PayloadRef::Empty,
                 1 => {
                     PayloadRef::One({
@@ -3153,33 +3221,33 @@ impl PayloadCodec {
                             item: &Validation::Any,
                         };
                         {
-                            let (length, capacity) = reader.read_length_and_capacity()?;
+                            let length = usize::from(reader.read_byte()?);
                             if reader.validates() {
                                 VALIDATION.verify_length(length)?;
                             }
                             let item_validation = VALIDATION.item();
-                            let mut items = Vec::with_capacity(capacity);
+                            let bits = reader.read_presence_bits(length)?;
+                            let mut items = Vec::with_capacity(length);
                             for index in 0..length {
-                                items
-                                    .push(
-                                        (|
-                                            reader: &mut BinaryReader<'a>,
-                                        | -> Result<_, typecast_binary::Error> {
-                                            Ok(
-                                                if reader.read_bool()? {
-                                                    Some(
-                                                        EntryCodec::decode_ref_with_validation(
-                                                            reader,
-                                                            item_validation,
-                                                        )?,
-                                                    )
-                                                } else {
-                                                    None
-                                                },
-                                            )
-                                        })(reader)
-                                            .map_err(|error| error.prepend_field_position(index))?,
-                                    );
+                                if (bits[index >> 3] & (1 << (index & 7))) != 0 {
+                                    items
+                                        .push(
+                                            Some(
+                                                (|
+                                                    reader: &mut BinaryReader<'a>,
+                                                | -> Result<_, typecast_binary::Error> {
+                                                    let item = EntryCodec::decode_ref_with_validation(
+                                                        reader,
+                                                        item_validation,
+                                                    )?;
+                                                    Ok(item)
+                                                })(reader)
+                                                    .map_err(|error| error.prepend_field_position(index))?,
+                                            ),
+                                        );
+                                } else {
+                                    items.push(None);
+                                }
                             }
                             items
                         }
@@ -3198,7 +3266,7 @@ impl PayloadCodec {
                             value: &Validation::Any,
                         };
                         {
-                            let (length, _) = reader.read_length_and_capacity()?;
+                            let length = reader.read_length()?;
                             if reader.validates() {
                                 VALIDATION.verify_length(length)?;
                             }
@@ -3208,18 +3276,29 @@ impl PayloadCodec {
                             );
                             let mut entries = BTreeMap::new();
                             for index in 0..length {
-                                let key = reader
-                                    .with_string_layout(
-                                        &StringLayout::Utf16Le,
-                                        |reader| BorrowDecode::<
-                                            Binary,
-                                        >::decode_ref_with_validation(reader, key_validation),
-                                    )
+                                let key = (|
+                                    reader: &mut BinaryReader<'a>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = {
+                                        let units = usize::from(reader.read_byte()?);
+                                        let value = reader.read_utf16_le_with_units(units)?;
+                                        if reader.validates() {
+                                            Validatable::validate(&value, key_validation)?;
+                                        }
+                                        Cow::Owned(value)
+                                    };
+                                    Ok(item)
+                                })(reader)
                                     .map_err(|error| error.prepend_field_position(index))?;
-                                let value = EntryCodec::decode_ref_with_validation(
+                                let value = (|
+                                    reader: &mut BinaryReader<'a>,
+                                | -> Result<_, typecast_binary::Error> {
+                                    let item = EntryCodec::decode_ref_with_validation(
                                         reader,
                                         value_validation,
-                                    )
+                                    )?;
+                                    Ok(item)
+                                })(reader)
                                     .map_err(|error| error.prepend_field_position(index))?;
                                 entries.insert(key, value);
                             }
@@ -3239,19 +3318,26 @@ impl PayloadCodec {
                             reader: &mut BinaryReader<'a>,
                         | -> Result<_, typecast_binary::Error> {
                             Ok({
-                                let (length, capacity) = reader.read_length_and_capacity()?;
+                                let length = usize::from(reader.read_byte()?);
                                 if reader.validates() {
                                     VALIDATION.verify_length(length)?;
                                 }
                                 let item_validation = VALIDATION.item();
-                                let mut items = Vec::with_capacity(capacity);
+                                let mut items = Vec::with_capacity(
+                                    length.min(reader.unread_len()),
+                                );
                                 for index in 0..length {
                                     items
                                         .push(
-                                            EntryCodec::decode_ref_with_validation(
+                                            (|
+                                                reader: &mut BinaryReader<'a>,
+                                            | -> Result<_, typecast_binary::Error> {
+                                                let item = EntryCodec::decode_ref_with_validation(
                                                     reader,
                                                     item_validation,
-                                                )
+                                                )?;
+                                                Ok(item)
+                                            })(reader)
                                                 .map_err(|error| error.prepend_field_position(index))?,
                                         );
                                 }
@@ -3274,7 +3360,7 @@ impl PayloadCodec {
                             reader: &mut BinaryReader<'a>,
                         | -> Result<_, typecast_binary::Error> {
                             Ok({
-                                let (length, _) = reader.read_length_and_capacity()?;
+                                let length = usize::from(reader.read_byte()?);
                                 if reader.validates() {
                                     VALIDATION.verify_length(length)?;
                                 }
@@ -3284,15 +3370,25 @@ impl PayloadCodec {
                                 );
                                 let mut entries = BTreeMap::new();
                                 for index in 0..length {
-                                    let key = TagCodec::decode_ref_with_validation(
+                                    let key = (|
+                                        reader: &mut BinaryReader<'a>,
+                                    | -> Result<_, typecast_binary::Error> {
+                                        let item = TagCodec::decode_ref_with_validation(
                                             reader,
                                             key_validation,
-                                        )
+                                        )?;
+                                        Ok(item)
+                                    })(reader)
                                         .map_err(|error| error.prepend_field_position(index))?;
-                                    let value = EntryCodec::decode_ref_with_validation(
+                                    let value = (|
+                                        reader: &mut BinaryReader<'a>,
+                                    | -> Result<_, typecast_binary::Error> {
+                                        let item = EntryCodec::decode_ref_with_validation(
                                             reader,
                                             value_validation,
-                                        )
+                                        )?;
+                                        Ok(item)
+                                    })(reader)
                                         .map_err(|error| error.prepend_field_position(index))?;
                                     entries.insert(key, value);
                                 }

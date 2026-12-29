@@ -214,7 +214,7 @@ impl DeliveryDriver {
                 connection: 0,
                 frames: vec![Frame::Open {
                     id: 1,
-                    core: Version { major: 1, minor: 0 },
+                    core: Version { major: 2, minor: 0 },
                     protocol: Version { major: 1, minor: 1 },
                     fingerprint: P::VERSIONS[1].fingerprint,
                     payload: Vec::new(),

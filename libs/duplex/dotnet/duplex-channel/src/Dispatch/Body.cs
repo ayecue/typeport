@@ -11,7 +11,9 @@ internal sealed class BodyReader
 
     public BodyReader(ChannelSettings settings) => this.settings = settings;
 
-    public Message Read(MessageType type, BinaryReader body)
+    public Message Read(MessageType type, BinaryReader body) => Read(settings.Codec, type, body);
+
+    public Message Read(ChannelCodec codec, MessageType type, BinaryReader body)
     {
         if (settings.ValidatesInput && body.UnreadLength > type.Limit)
         {
@@ -23,7 +25,7 @@ internal sealed class BodyReader
         Message message;
         try
         {
-            message = settings.Codec.DecodeMessage(type, body);
+            message = codec.DecodeMessage(type, body);
         }
         catch (ValidationException error)
         {

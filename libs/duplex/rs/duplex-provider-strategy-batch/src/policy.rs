@@ -94,6 +94,7 @@ mod tests {
             urgency: Urgency::Prompt,
         };
         let described = Policy::describe::<DemoProvider>(context).expect("valid message");
+
         assert_eq!(described.message, 1);
         assert_eq!(described.encoding, Encoding::Native);
         assert_eq!(described.urgency, Urgency::Prompt);
@@ -105,18 +106,21 @@ mod tests {
             message: 2,
             ..context
         };
+
         assert_eq!(Policy::describe::<DemoProvider>(unknown), None);
 
         let unavailable_minor = SendContext {
             since: 4,
             ..context
         };
+
         assert_eq!(Policy::describe::<DemoProvider>(unavailable_minor), None);
 
         let pending = SendContext {
             session: None,
             ..context
         };
+
         assert_eq!(
             Policy::describe::<DemoProvider>(pending).unwrap().encoding,
             Encoding::Pending

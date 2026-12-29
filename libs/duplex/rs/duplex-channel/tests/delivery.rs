@@ -41,7 +41,7 @@ fn should_reject_snapshot_bindings_for_older_peers() {
         connection: 0,
         frames: vec![Frame::Open {
             id: 1,
-            core: Version { major: 1, minor: 0 },
+            core: Version { major: 2, minor: 0 },
             protocol: Version { major: 1, minor: 0 },
             fingerprint: Tracking::VERSIONS[0].fingerprint,
             payload: vec![],

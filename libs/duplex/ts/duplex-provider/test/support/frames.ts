@@ -34,11 +34,11 @@ export function encodeOpen(
   const payload = new BinaryWriter();
 
   payload.writeFixed32(openId);
+  payload.writeFixed32(fingerprint);
   payload.writeU16(CORE.major);
   payload.writeU16(CORE.minor);
   payload.writeU16(1);
   payload.writeU16(0);
-  payload.writeFixed32(fingerprint);
   payload.writeRaw(openPayload);
 
   return encodeSingleFrameBatch(Role.Client, channelId, 0, FrameKind.Open, payload.getBytes());
@@ -47,7 +47,7 @@ export function encodeOpen(
 export function encodeClose(channelId: number, connection: number, reason: ErrorCode): Uint8Array {
   const payload = new BinaryWriter();
 
-  payload.writeU32(reason);
+  payload.writeU8(reason - 1);
 
   return encodeSingleFrameBatch(Role.Client, channelId, connection, FrameKind.Close, payload.getBytes());
 }

@@ -45,6 +45,7 @@ impl ChunkAssembler {
                 self.bytes.reserve_exact(limit - self.bytes.len());
             }
         }
+
         self.bytes.extend_from_slice(chunk);
         if !is_last_chunk {
             return ChunkOutcome::Incomplete;

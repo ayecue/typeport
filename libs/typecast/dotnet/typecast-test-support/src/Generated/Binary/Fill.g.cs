@@ -22,17 +22,17 @@ public static class LevelCodec
 
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Level value)
     {
-        writer.WriteU32((uint)value);
+        writer.WriteU8((byte)((uint)value));
     }
 
     public static Level Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        var value = reader.ReadU32();
-        switch (value)
+        var ordinal = (uint)reader.ReadU8();
+        if (ordinal >= 2u)
         {
-            case 0: case 1: return (Level)value;
-            default: throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {value} of `Level`");
+            throw new global::Typeport.Typecast.Binary.Errors.DecodeException($"no member {ordinal} of `Level`");
         }
+        return (Level)ordinal;
     }
 }
 
@@ -68,28 +68,32 @@ public static class TaskCodec
 {
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Task value)
     {
-        writer.WriteString(value.Client);
+        writer.Reserve(1);
         LevelCodec.Write(writer, value.Level);
+        writer.WriteString(value.Client);
         if (writer.Minor >= 1)
         {
-            writer.WriteString(value.Owner);
+            writer.Reserve(2);
             writer.WriteU8(value.Priority);
             writer.WriteU8(value.Retries);
+            writer.WriteString(value.Owner);
         }
     }
 
     public static Task Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
-        string fieldClient = reader.ReadString();
+        reader.EnsureUnread(1);
         Level fieldLevel = LevelCodec.Read(reader);
+        string fieldClient = reader.ReadString();
         string fieldOwner = fieldClient;
-        byte fieldPriority = fieldLevel switch { Level.Low => 1, Level.High => 2, _ => throw new global::System.InvalidOperationException("the fill map is not exhaustive") };
-        byte fieldRetries = 3;
+        byte fieldPriority = fieldLevel switch { Level.Low => (byte)(1), Level.High => (byte)(2), _ => throw new global::System.InvalidOperationException("the fill map is not exhaustive") };
+        byte fieldRetries = (byte)(3);
         if (reader.Minor >= 1)
         {
-            fieldOwner = reader.ReadString();
+            reader.EnsureUnread(2);
             fieldPriority = reader.ReadU8();
             fieldRetries = reader.ReadU8();
+            fieldOwner = reader.ReadString();
         }
         return new Task(fieldClient, fieldLevel, fieldOwner, fieldPriority, fieldRetries);
     }

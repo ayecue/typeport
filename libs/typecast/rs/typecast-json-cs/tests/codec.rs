@@ -120,6 +120,29 @@ fn should_emit_custom_json_keys_previous_key_cases_unknown_handling_and_omittabl
 }
 
 #[test]
+fn should_preserve_narrow_integer_types_in_json_defaults() {
+    for (number, keyword, min, max) in [
+        ("u8", "byte", 0, 255),
+        ("i8", "sbyte", -128, 127),
+        ("u16", "ushort", 0, 65535),
+        ("i16", "short", -32768, 32767),
+    ] {
+        for value in [min, max] {
+            let schema =
+                SchemaFixture::parse(&format!("struct Sample {{ count: {number} = {value} }}"));
+            let text = Support::struct_text(&schema, &AdditionTable::EMPTY, "Sample");
+
+            assert!(
+                text.contains(&format!(
+                    "hasfieldCount ? fieldCount : ({keyword})({value})"
+                )),
+                "{text}"
+            );
+        }
+    }
+}
+
+#[test]
 fn should_write_fill_assignments_with_source_presence_checks_for_copy_and_map_only() {
     let history = VersionHistory::<Schema>::load(
         &Path::new(env!("TYPEPORT_TESTS")).join("typedef/fixtures/fill"),
@@ -144,12 +167,12 @@ fn should_write_fill_assignments_with_source_presence_checks_for_copy_and_map_on
         {
             throw reader.FailMissingField(scope.Offset, "level");
         }
-        fieldPriority = fieldLevel switch { Level.Low => 1, Level.High => 2, _ => throw new global::System.InvalidOperationException("the fill map is not exhaustive") };
+        fieldPriority = fieldLevel switch { Level.Low => (byte)(1), Level.High => (byte)(2), _ => throw new global::System.InvalidOperationException("the fill map is not exhaustive") };
         hasfieldPriority = true;
     }"#,
         r"if (!hasfieldRetries)
     {
-        fieldRetries = 3;
+        fieldRetries = (byte)(3);
         hasfieldRetries = true;
     }",
     ] {

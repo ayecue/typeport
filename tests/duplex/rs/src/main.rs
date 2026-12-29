@@ -176,6 +176,7 @@ async fn run_calculator_workload<D: Driver>(
         .expect("send Add")
         .await
         .expect("Add succeeds");
+
     assert_eq!(sum, vector.add.expected, "Add mismatch");
 
     // 2. Concurrent Divide + reverse Confirm + ByZero + Refusal
@@ -202,6 +203,7 @@ async fn run_calculator_workload<D: Driver>(
         .expect("send Divide refused");
 
     let (success, zero, refused) = tokio::join!(success_call, zero_call, refused_call);
+
     assert_eq!(
         success,
         Ok(Quotient::WithRemainder {
@@ -213,11 +215,13 @@ async fn run_calculator_workload<D: Driver>(
     assert_eq!(refused, Err(Error::Failure(DivisionFailure::Refusal)));
 
     let mut questions = observed.borrow().clone();
+
     questions.sort();
     assert_eq!(questions, vector.divide.expected_questions);
 
     // 3. Large fragmented notification
     let large_text = "x".repeat(vector.large_notification_bytes);
+
     calc.send(&Log {
         text: large_text.as_str().into(),
     })
@@ -229,19 +233,25 @@ async fn run_calculator_workload<D: Driver>(
             to: vector.count.to,
         })
         .expect("send Count");
+
     assert_eq!(download.start().await, Ok(Phase::Active));
+
     let mut items = Vec::new();
+
     while let Some(item) = download.next().await {
         items.push(item.expect("stream item"));
     }
+
     assert_eq!(items, (1..=vector.count.to).collect::<Vec<_>>());
     assert_eq!(download.end().await, Ok(vector.count.expected_end));
 
     // 5. Upload stream exceeding streamWindow (40 > 8)
     let (mut upload, sum_response) = calc.send(&Sum {}).expect("send Sum");
+
     for term in 1..=vector.sum.count {
         upload.send(&term).await.expect("send term");
     }
+
     upload.end(&()).await.expect("end upload");
     assert_eq!(sum_response.await, Ok(vector.sum.expected));
 
@@ -251,11 +261,14 @@ async fn run_calculator_workload<D: Driver>(
             to: vector.cancel_count.to,
         })
         .expect("send cancel Count");
+
     assert_eq!(cancel_dl.start().await, Ok(Phase::Active));
     for expected in 1..=u32::try_from(vector.cancel_count.read_before_cancel).unwrap() {
         let item = cancel_dl.next().await.expect("item").expect("ok");
+
         assert_eq!(item, expected);
     }
+
     drop(cancel_dl);
 
     let post_cancel = calc
@@ -266,6 +279,7 @@ async fn run_calculator_workload<D: Driver>(
         .expect("send post-cancel Add")
         .await
         .expect("post-cancel Add succeeds");
+
     assert_eq!(post_cancel, vector.post_cancel_add.expected);
 }
 
@@ -285,7 +299,9 @@ where
             let observed = Rc::clone(&policy.observed);
 
             let mut calc_client = Client::<User, _>::new(transport, channel_options());
+
             policy.attach(&mut calc_client);
+
             let calc = calc_client.connect().expect("calculator client connects");
 
             let login_client = Client::<Member, _>::new(transport, channel_options());
@@ -314,6 +330,7 @@ where
                 .expect("send Whoami")
                 .await
                 .expect("Whoami succeeds");
+
             assert_eq!(whoami, vector.login.valid_user);
             match login.state() {
                 ClientState::Active(active) => {
@@ -334,11 +351,13 @@ where
                     })
                     .expect("send Position");
             }
+
             tracking
                 .send(&Event {
                     text: vector.tracking.event_text.as_str().into(),
                 })
                 .expect("send Event");
+
             let echoed = tracking
                 .send(&Echo {
                     value: vector.tracking.echo_value,
@@ -346,6 +365,7 @@ where
                 .expect("send Echo")
                 .await
                 .expect("Echo succeeds");
+
             assert_eq!(echoed, vector.tracking.echo_value);
 
             // 9. Multiplexed Vault security enforcement
@@ -355,6 +375,7 @@ where
                 Ok(fut) => fut.await,
                 Err(err) => Err(err),
             };
+
             if secure {
                 assert_eq!(secret, Ok(vector.vault.expected_secret.clone()));
             } else {
@@ -377,10 +398,13 @@ where
             let observed = Rc::clone(&policy.observed);
 
             let mut calc_client = Client::<User, _>::new(transport, channel_options());
+
             policy.attach(&mut calc_client);
+
             let calc = calc_client.connect().expect("calculator client connects");
 
             let started = start();
+
             run_calculator_workload(&calc, &observed, vector).await;
             calc.close(ErrorCode::ClosedChannel);
 
@@ -390,12 +414,14 @@ where
             let (tx, rx) = oneshot::channel();
             let tx = std::cell::RefCell::new(Some(tx));
             let mut calc_client = Client::<User, _>::new(transport, channel_options());
+
             ConfirmationPolicy::approve_all().attach(&mut calc_client);
             calc_client.subscribe_failure(move |failure| {
                 if let Some(sender) = tx.borrow_mut().take() {
                     let _ = sender.send((failure.reason(), failure.version_refusal().is_some()));
                 }
             });
+
             let _calc = calc_client.connect().expect("calculator client connects");
 
             let started = start();
@@ -403,6 +429,7 @@ where
                 .await
                 .expect("version refusal timed out")
                 .expect("version refusal channel");
+
             assert_eq!(reason, ErrorCode::VersionMismatch);
             assert!(has_version_refusal, "expected version refusal detail");
 
@@ -426,11 +453,13 @@ where
             let (tx, rx) = oneshot::channel();
             let tx = std::cell::RefCell::new(Some(tx));
             let login_client = Client::<Member, _>::new(transport, channel_options());
+
             login_client.subscribe_failure(move |failure| {
                 if let Some(sender) = tx.borrow_mut().take() {
                     let _ = sender.send((failure.reason(), failure.refusal().copied()));
                 }
             });
+
             let _login = login_client
                 .open(&Credentials {
                     user: user.into(),
@@ -444,6 +473,7 @@ where
                 .await
                 .expect("login denial timed out")
                 .expect("login denial channel");
+
             assert_eq!(reason, ErrorCode::Denial);
             assert_eq!(refusal, Some(expected));
 
@@ -451,7 +481,9 @@ where
         }
         Suite::UntrustedKey => {
             let mut calc_client = Client::<User, _>::new(transport, channel_options());
+
             ConfirmationPolicy::approve_all().attach(&mut calc_client);
+
             let calc = calc_client.connect().expect("calculator client connects");
 
             let started = start();
@@ -462,6 +494,7 @@ where
             )
             .await
             .expect("untrusted handshake timed out");
+
             match result {
                 Err(Error::ChannelEnd(ErrorCode::Insecure | ErrorCode::ConnectionLoss)) => {}
                 other => {
@@ -522,12 +555,14 @@ fn parse_args(raw: &[String]) -> ParsedArgs {
                 }
                 "--tls" => {
                     let next = raw.get(i + 1).expect("--tls requires a directory");
+
                     tls_dir = Some(PathBuf::from(next));
                     i += 2;
                     continue;
                 }
                 "--suite" => {
                     let next = raw.get(i + 1).expect("--suite requires a value");
+
                     suite = Suite::parse(next);
                     i += 2;
                     continue;
@@ -535,6 +570,7 @@ fn parse_args(raw: &[String]) -> ParsedArgs {
                 _ => {}
             }
         }
+
         positional.push(raw[i].clone());
         i += 1;
     }
@@ -575,7 +611,9 @@ fn main() {
                 } else {
                     TcpTestProvider::bind(secure, true).await.expect("bind TCP")
                 };
+
                 announce(&provider.local_addr().port().to_string());
+
                 loop {
                     let _ = provider.serve_one().await;
                 }
@@ -583,11 +621,14 @@ fn main() {
         }
         ["provider", "tcp-v2" | "tcp-v2-strict"] => {
             let with_migration = args[1] == "tcp-v2";
+
             LocalRuntime::run_until_eof(async move {
                 let provider = TcpTestProvider::bind_v2(with_migration)
                     .await
                     .expect("bind TCP v2");
+
                 announce(&provider.local_addr().port().to_string());
+
                 loop {
                     let _ = provider.serve_one().await;
                 }
@@ -595,11 +636,14 @@ fn main() {
         }
         ["relay", "tcp", upstream_port] => {
             let upstream_port: u16 = upstream_port.parse().expect("upstream port");
+
             LocalRuntime::run_until_eof(async move {
                 let relay = TcpTestRelay::bind(upstream_port, secure, true)
                     .await
                     .expect("bind TCP relay");
+
                 announce(&relay.local_addr().port().to_string());
+
                 loop {
                     let _ = relay.serve_one().await;
                 }
@@ -607,6 +651,7 @@ fn main() {
         }
         ["provider", "http", mode] => {
             let mode = parse_http_mode(mode);
+
             LocalRuntime::run_until_eof(async move {
                 HttpTestProvider::serve_mode(mode, secure, true, Some("*".to_owned()), |addr| {
                     announce(&format!("http://{addr}/duplex"));
@@ -620,6 +665,7 @@ fn main() {
                 let mut provider = WebSocketTestProvider::bind(secure, true, OriginPolicy::Any)
                     .await
                     .expect("bind WS");
+
                 announce(&format!("ws://{}/duplex", provider.local_addr()));
                 provider.serve().await;
             });
@@ -628,6 +674,7 @@ fn main() {
             let vector = load_vector();
             let program = (*program).to_owned();
             let rest: Vec<String> = rest.iter().map(|s| (*s).to_owned()).collect();
+
             LocalRuntime::run(async move {
                 let prepared =
                     ProcessTestClient::prepare(&program, &rest).expect("prepare stdio process");
@@ -644,6 +691,7 @@ fn main() {
                     .stop(Duration::from_secs(5))
                     .await
                     .expect("stop child");
+
                 assert!(
                     exit.status.is_some_and(|status| status.success()),
                     "child exited cleanly: {exit:?}"
@@ -653,6 +701,7 @@ fn main() {
         ["client", "tcp", port] => {
             let port: u16 = port.parse().expect("port");
             let vector = load_vector();
+
             LocalRuntime::run(async move {
                 let prepared = if let Some(dir) = &tls_dir {
                     TcpTestClient::prepare_tls(port, dir)
@@ -678,6 +727,7 @@ fn main() {
             let mode = parse_http_mode(mode);
             let url = (*url).to_owned();
             let vector = load_vector();
+
             LocalRuntime::run(async move {
                 match mode {
                     HttpMode::LongPoll => {
@@ -723,6 +773,7 @@ fn main() {
         ["client", "ws", url] => {
             let url = (*url).to_owned();
             let vector = load_vector();
+
             LocalRuntime::run(async move {
                 let prepared = WebSocketTestClient::prepare(&url, secure, true, untrusted)
                     .await

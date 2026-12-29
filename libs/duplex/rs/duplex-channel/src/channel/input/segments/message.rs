@@ -2,6 +2,7 @@ use duplex_core::Peer;
 use duplex_core::definition::FrameKind;
 use duplex_transport::Driver;
 use duplex_transport::frame::{MessageSegment, Rejection};
+use typecast_binary::BinaryReader;
 
 use super::SegmentInput;
 use super::target::FrameTarget;
@@ -62,6 +63,99 @@ impl<'a, P: Peer, D: Driver> SegmentInput<'a, P, D> {
             .store
             .streams()
             .push_inbound_stream_event(id, event, count_item)
+        {
+            return;
+        }
+
+        if let Some(rejection) = rejection {
+            RejectionSender::new(self.exchange, self.close_on_overload)
+                .reject_inbound(id, rejection);
+        }
+    }
+
+    pub(in crate::channel) fn receive_message_items(
+        &self,
+        session: &Session,
+        exchange_id: u32,
+        count: u16,
+        body: &Body,
+    ) {
+        let segment = MessageSegment::MessageItem;
+        let validates = self.validates_input();
+        let Some(FrameTarget {
+            id,
+            type_id,
+            requirements,
+            mut item_count,
+        }) = self.find_input_target(exchange_id)
+        else {
+            return;
+        };
+
+        if !validates && !session.has_codec() {
+            let mut reader = BinaryReader::new(body.bytes());
+            let mut events = (0..count).map(|_| {
+                let len = reader.read_length().expect("validated packed item length");
+                let start = reader.position();
+                let _ = reader.take(len).expect("validated packed item body");
+
+                Event::Item(body.slice(start..start + len))
+            });
+
+            self.exchange
+                .store
+                .streams()
+                .push_inbound_stream_items(id, &mut events, false);
+
+            return;
+        }
+
+        let mut reader = BinaryReader::new(body.bytes());
+        let mut remaining = count;
+        let mut rejection = None;
+        let mut events = std::iter::from_fn(|| {
+            if remaining == 0 || rejection.is_some() {
+                return None;
+            }
+
+            remaining -= 1;
+
+            let len = reader.read_length().expect("validated packed item length");
+            let start = reader.position();
+            let _ = reader.take(len).expect("validated packed item body");
+            let item = body.slice(start..start + len);
+            let payload = session
+                .read_segment(segment, type_id, item)
+                .and_then(|mut decoded| {
+                    if validates {
+                        decoded.validate(requirements.validation(segment), requirements.limit)?;
+                        Self::validate_count(requirements, segment, item_count)?;
+                    }
+
+                    Ok(decoded)
+                });
+
+            match payload {
+                Ok(decoded) => {
+                    if validates {
+                        item_count += 1;
+                    }
+
+                    Some(Event::Item(decoded))
+                }
+                Err(error) => {
+                    rejection = Some(Rejection::from_error(&error));
+
+                    Some(Event::Error(error))
+                }
+            }
+        });
+
+        if !self
+            .exchange
+            .store
+            .streams()
+            .push_inbound_stream_items(id, &mut events, validates)
         {
             return;
         }

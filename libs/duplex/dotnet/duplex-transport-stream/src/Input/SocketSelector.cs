@@ -197,7 +197,8 @@ internal sealed class SocketSelector
         var snapshot = new List<BatchReader>(capacity);
         var pollSockets = new List<Socket>(capacity + 1);
         var socketMap = new Dictionary<Socket, BatchReader>(capacity);
-        var closingReaders = new List<(BatchReader Reader, FailureCategory? Failure, bool IsEof)>();
+        var readersToFinish =
+            new List<(BatchReader Reader, FailureCategory? Failure, bool IsEof)>();
         var snapshotVersion = -1;
 
         try
@@ -252,7 +253,7 @@ internal sealed class SocketSelector
                     var reader = snapshot[index];
                     if (reader.TryDrainTail(out var failure, out var isEof))
                     {
-                        closingReaders.Add((reader, failure, isEof));
+                        readersToFinish.Add((reader, failure, isEof));
                         continue;
                     }
                     if (!reader.CanPollSocket())
@@ -260,9 +261,9 @@ internal sealed class SocketSelector
                     pollSockets.Add(reader.Socket!);
                 }
 
-                if (closingReaders.Count > 0)
+                if (readersToFinish.Count > 0)
                 {
-                    FinishReaders(closingReaders);
+                    FinishReaders(readersToFinish);
                     continue;
                 }
 
@@ -277,10 +278,10 @@ internal sealed class SocketSelector
                     {
                         var reader = snapshot[index];
                         if (reader.IsClosed || IsDisposed(reader.Socket!))
-                            closingReaders.Add((reader, null, false));
+                            readersToFinish.Add((reader, null, false));
                     }
-                    if (closingReaders.Count > 0)
-                        FinishReaders(closingReaders);
+                    if (readersToFinish.Count > 0)
+                        FinishReaders(readersToFinish);
                     DrainWakeup();
                     continue;
                 }
@@ -303,11 +304,11 @@ internal sealed class SocketSelector
                             out var isEof
                         )
                     )
-                        closingReaders.Add((reader, failure, isEof));
+                        readersToFinish.Add((reader, failure, isEof));
                 }
 
-                if (closingReaders.Count > 0)
-                    FinishReaders(closingReaders);
+                if (readersToFinish.Count > 0)
+                    FinishReaders(readersToFinish);
             }
         }
         finally
@@ -324,18 +325,18 @@ internal sealed class SocketSelector
     }
 
     private void FinishReaders(
-        List<(BatchReader Reader, FailureCategory? Failure, bool IsEof)> closingReaders
+        List<(BatchReader Reader, FailureCategory? Failure, bool IsEof)> readersToFinish
     )
     {
         lock (syncRoot)
         {
-            foreach (var item in closingReaders)
+            foreach (var item in readersToFinish)
                 readers.Remove(item.Reader);
             Volatile.Write(ref readersVersion, readersVersion + 1);
         }
-        foreach (var item in closingReaders)
+        foreach (var item in readersToFinish)
             item.Reader.FinishInline(item.Failure, item.IsEof);
-        closingReaders.Clear();
+        readersToFinish.Clear();
     }
 
     private void DrainWakeup()

@@ -39,7 +39,7 @@ impl<'a> MigrationBuilder<'a> {
             .collect()
     }
 
-    pub(super) fn select_side(&self, is_newer: bool) -> &Side<'a> {
+    pub(in crate::migration) fn select_side(&self, is_newer: bool) -> &Side<'a> {
         if is_newer {
             &self.newer_side
         } else {

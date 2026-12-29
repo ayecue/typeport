@@ -5,7 +5,7 @@ using Typeport.Duplex.Integration;
 namespace Typeport.Duplex.Internal.Diagnostics.Events;
 
 /// <summary>Counts the sessions of one channel, even while the log excludes their events.</summary>
-internal sealed class EventRoute : IRouteEvents
+internal sealed class EventRoute : IRouteEventSink
 {
     private readonly EventLog log;
     private readonly uint channel;

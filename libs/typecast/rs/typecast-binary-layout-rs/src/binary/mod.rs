@@ -2,6 +2,7 @@ mod enumeration;
 mod fields;
 pub(crate) mod ref_ident;
 mod reference;
+pub(crate) mod tags;
 mod union;
 
 pub use fields::{FieldAccess, FieldsCodec};
@@ -127,7 +128,7 @@ impl<'a> BinaryCodec<'a> {
     }
 
     fn generate_bindings(fields: &FieldsPlan<'_>) -> TokenStream2 {
-        RustDeclarationBuilder::generate_bindings(fields.fields().map(|field| field.field))
+        RustDeclarationBuilder::generate_bindings(fields.direct_fields.iter().copied())
     }
 
     fn generate_validated_decode(

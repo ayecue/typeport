@@ -3,7 +3,7 @@ import type { MetricsReader, TransportMetrics } from '@typeport/duplex-metrics-t
 import type { LogReader } from '@typeport/duplex-event-log';
 import type { Transport } from '@typeport/duplex-transport';
 
-import type { TransportCounters } from '../../batch/counters.js';
+import type { TransportCounterSnapshot } from '../../batch/counters.js';
 import type { DetachedTransportSample } from '../../batch/transport-sample.js';
 import type { Registration } from '../registration.js';
 import type { SampledEntry } from './entry.js';
@@ -14,7 +14,7 @@ export class TransportEntry implements SampledEntry<DetachedTransportSample> {
   readonly #log: LogReader | undefined;
   readonly #transport: WeakRef<Transport> | undefined;
   readonly #maxEvents: number;
-  #previous: TransportCounters | undefined;
+  #previous: TransportCounterSnapshot | undefined;
   #lastSampleTimeMs: number | undefined;
   #isFinalSampling = false;
   #hasFinalSample = false;
@@ -92,7 +92,7 @@ export class TransportEntry implements SampledEntry<DetachedTransportSample> {
     return this.#log?.isEnded ?? true;
   }
 
-  static #copyCounters(metrics: TransportMetrics): TransportCounters {
+  static #copyCounters(metrics: TransportMetrics): TransportCounterSnapshot {
     return {
       recordsReceived: metrics.recordsReceived,
       bytesReceived: metrics.bytesReceived,
