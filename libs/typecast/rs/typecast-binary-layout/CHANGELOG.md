@@ -1,10 +1,10 @@
 # typecast-binary-layout
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Patch changes
 
-- Clarify how `plan_fields` orders a subset of fields and assigns each field a position across minor-version blocks.
+- `BinaryLayout::at_revision` accepts revision 1. Field plans pack flags and small bounded integers together. The number of variants or members available at the selected minor determines the tag width.
 
 ## 0.6.1 · 2026-12-23
 

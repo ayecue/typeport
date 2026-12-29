@@ -1,6 +1,6 @@
 # typecast-binary-layout-rs
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Minor changes
 
@@ -9,6 +9,8 @@
 - Use `RsGenerator::generate_binary_codec` to emit a standalone codec for wire types defined in another Rust module. `RustBinaryCodecModule` assembles the module from `StandaloneBinaryCodec` items.
 
 - Schema parsing tracks source positions incrementally. Validation and Rust code generation reuse analysis of shared and recursive types.
+
+- Generated Rust codecs use revision 1 layouts. Tag widths for unions and enumerations follow the selected minor version.
 
 ## 0.6.1 · 2026-12-23
 

@@ -1,10 +1,10 @@
 # typecast-binary-layout-cs
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Patch changes
 
-- Version alignment with the Typeport 1.0 release.
+- Generated C# codecs use revision 1 layouts. Tag widths for unions and enumerations follow the selected minor version.
 
 ## 0.6.1 · 2026-12-23
 

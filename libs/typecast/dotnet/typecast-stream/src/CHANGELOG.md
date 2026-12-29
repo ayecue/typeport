@@ -1,10 +1,12 @@
 # typecast-stream
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Minor changes
 
 - `ChunkAssembler.Add` accepts `ReadOnlySpan<byte>` and grows its buffer as chunks arrive. Use `RecordStream.UnreadBytes` to detect partial input at EOF and `IRecordQuota` to limit processing. The reader releases excess buffers above 256 KiB when the unread data fits the initial buffer.
+
+- `RecordStream` processes unread records before input supplied by a callback. If the callback throws, the caller receives its exception before any later framing error.
 
 ## 0.6.1 · 2026-12-23
 

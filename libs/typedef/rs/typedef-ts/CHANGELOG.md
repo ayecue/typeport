@@ -1,10 +1,12 @@
 # typedef-ts
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Minor changes
 
 - Generated TypeScript uses private import names and qualifies shadowed globals. Field metadata uses numeric `ValueKind` members.
+
+- A migration can delegate individual fields to manual conversion hooks while converting the remaining fields automatically.
 
 ## 0.6.1 · 2026-12-23
 

@@ -1,6 +1,6 @@
 # duplex-channel
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Minor changes
 
@@ -19,3 +19,5 @@
 - If an exchange ends while an iterator or codec runs, the writer discards the uncommitted item and reports the error. A request can receive a reply as soon as its first frame commits.
 
 - Stream completion and failure values must be `'static`. A rejection missing the violation required by `Invalid` becomes `HandlerFailure`.
+
+- Use `send_all` on request and response writers to send a sequence. Duplex can pack several items into one frame while enforcing credit per item.

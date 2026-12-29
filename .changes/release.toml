@@ -1,6 +1,6 @@
 # Versions at the last release; a project's changes count from the release that set its version or consumed a change file naming it.
 
-date = "2026-12-25"
+date = "2026-12-29"
 
 [versions]
 "rs/typeport-cli" = "1.0.0"
@@ -36,7 +36,6 @@ date = "2026-12-25"
 "rs/duplex-strategy" = "1.0.0"
 "rs/duplex-strategy-batch" = "1.0.0"
 "rs/duplex-strategy-snapshot" = "1.0.0"
-"rs/duplex-test-support" = "1.0.0"
 "rs/duplex-tokio" = "1.0.0"
 "rs/duplex-transport" = "1.0.0"
 "rs/duplex-transport-http" = "1.0.0"
@@ -206,4 +205,4 @@ date = "2026-12-25"
 "dotnet/Typeport.Typedef.Core" = "1.0.0"
 "rs/reman-typeport" = "1.0.0"
 "rs/reman-es-typeport" = "1.0.0"
-"duplex/core" = "1.0"
+"duplex/core" = "2.0"

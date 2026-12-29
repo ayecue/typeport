@@ -1,7 +1,7 @@
 # duplex-provider-strategy-batch
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Minor changes
 
-- Configure ordered sends and prompt flushes for provider messages with `ProviderBatchPolicy`. The transport plans batches and accounts for bytes across all routes.
+- Configure ordered sends and prompt flushes for provider messages with `ProviderBatchPolicy`. The ordered strategy plans batches. The transport accounts for bytes across all routes.

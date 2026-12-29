@@ -1,10 +1,10 @@
 # typeport-generator-core
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Patch changes
 
-- Version alignment with the Typeport 1.0 release.
+- Set `migrations` to `"automatic"` for conversions based on schema history, `"manual"` for conversion hooks or `"types"` for older bindings alone. Use `migration_pairs` to select the majors to convert between.
 
 ## 0.6.1 · 2026-12-23
 

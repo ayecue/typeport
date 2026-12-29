@@ -1,14 +1,22 @@
 # Typeport.Tools
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Minor changes
+
+- Typeport 1.0 uses Duplex core 2.0. Upgrade both peers and regenerate their bindings. `MessageItems` and `ResponseItems` can carry several stream items for one exchange. Each item consumes one credit.
 
 - Generate C# bindings in the `.Client` and `.Provider` namespaces. Generated code checks `GeneratedCode_1_0Attribute` and the matching role attribute. Providers use `HandleHandshake` for asynchronous decisions and `HealthCheck.ApplyOverrides` for protocol settings.
 
 - Use the same version and package variant throughout. MSBuild reports `TPD001` for a version mismatch and `TPD002` for mixing source and assembly variants of the same library.
 
 - MSBuild detects duplicate output paths. The tools package contains the CLI and build targets. Reference the runtime packages separately.
+
+- Binary codecs use encoding revision 1. For a locked revision 0 schema, run `typeport commit <folder>` and answer the migration questions to create a new major. Keep the revision 0 decoder for stored data.
+
+- Generated C# preserves the declared types of `u8`, `i8`, `u16` and `i16` literals. JSON readers now compile when these fields have defaults. Tag values box as `byte`, `sbyte`, `ushort` and `short`, respectively.
+
+- MSBuild applies `Migrations` per schema or protocol. A project can mix items that omit `Migrations` with items that specify a migration mode.
 
 ## 0.6.1 · 2026-12-23
 

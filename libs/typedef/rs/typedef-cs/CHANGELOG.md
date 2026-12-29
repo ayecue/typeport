@@ -1,10 +1,16 @@
 # typedef-cs
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Minor changes
 
 - Validate C# name collisions and direct imports when generating schema types for Duplex bindings.
+
+- A migration can delegate individual fields to manual conversion hooks while converting the remaining fields automatically.
+
+- Generated C# preserves the declared types of `u8`, `i8`, `u16` and `i16` literals. JSON readers now compile when these fields have defaults. Tag values box as `byte`, `sbyte`, `ushort` and `short`, respectively.
+
+- Generated constructors keep mutable nested collection defaults separate for each instance.
 
 ## 0.6.1 · 2026-12-23
 

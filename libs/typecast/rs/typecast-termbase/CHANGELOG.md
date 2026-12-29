@@ -1,10 +1,10 @@
 # typecast-termbase
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Patch changes
 
-- Version alignment with the Typeport 1.0 release.
+- The reader parses short integer tokens directly. The writer copies runs of unescaped text together.
 
 ## 0.6.1 · 2026-12-23
 

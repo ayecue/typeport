@@ -1,6 +1,6 @@
 # reman-es-typeport
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Patch changes
 

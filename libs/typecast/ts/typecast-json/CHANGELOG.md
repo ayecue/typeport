@@ -1,10 +1,10 @@
 # typecast-json
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Patch changes
 
-- Version alignment with the Typeport 1.0 release.
+- Custom codecs can retain a reader for a nested value with its original error path. The writer formats common 32-bit floats with fewer conversion steps.
 
 ## 0.6.1 · 2026-12-23
 

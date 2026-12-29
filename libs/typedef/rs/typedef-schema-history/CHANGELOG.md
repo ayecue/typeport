@@ -1,10 +1,10 @@
 # typedef-schema-history
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Patch changes
 
-- Version alignment with the Typeport 1.0 release.
+- New major versions record binary encoding revision 1. The history reader indexes declaration metadata by path.
 
 ## 0.6.1 · 2026-12-23
 

@@ -1,6 +1,6 @@
 # typeport-generator-rs
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Major changes
 
@@ -9,6 +9,10 @@
 - Rust bindings check `GENERATED_CODE_1_0` on `duplex-core`, `duplex-transport`, `duplex-channel` and the selected role. Set `core`, `transport`, `channel`, `client` or `provider` to use a renamed or re-exported crate.
 
 - Use `RsGenerator::generate_binary_codec` to emit a standalone codec for wire types defined in another Rust module. `RustBinaryCodecModule` assembles the module from `StandaloneBinaryCodec` items.
+
+- Set `migrations` to `"automatic"` for conversions based on schema history, `"manual"` for conversion hooks or `"types"` for older bindings alone. Use `migration_pairs` to select the majors to convert between.
+
+- Binary schema generation rejects encoding revisions other than 1. Schema migration modules embed both versions of the types without codecs.
 
 ## 0.6.1 · 2026-12-23
 

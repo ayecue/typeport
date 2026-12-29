@@ -1,6 +1,6 @@
 # duplex-transport
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Minor changes
 
@@ -17,3 +17,5 @@
 - Synchronous stream segments use private codec buffers and avoid a permit allocation. Frames up to 32 bytes also avoid a temporary view. If a delivery strategy throws, previously accepted frames still flush in order.
 
 - Ordered writes share a byte budget with delivery strategies. Frames accepted during selection precede any ordered write made by the callback. A full destination makes the sender wait or rejects the send with `Overload`.
+
+- Pass a factory through `TransportOptions.orderedStrategy` to choose the ordered strategy for each transport. The default is `BatchStrategy`. The transport owns the frames and enforces ordering and capacity.

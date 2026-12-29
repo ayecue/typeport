@@ -1,10 +1,10 @@
 # typecast-json
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Patch changes
 
-- Version alignment with the Typeport 1.0 release.
+- The reader parses numbers from spans and reads unescaped string slices without creating intermediate strings.
 
 ## 0.6.1 · 2026-12-23
 

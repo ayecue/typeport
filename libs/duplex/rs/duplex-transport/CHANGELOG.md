@@ -1,6 +1,6 @@
 # duplex-transport
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Minor changes
 
@@ -15,3 +15,5 @@
 - Set `REPORTS_WRITE_FAILURES` only if the driver reports failed writes through `WeakTransport::fail_write(sequence, FailureCategory::Write)`. A panic in `submit` ends the transport before unwinding resumes. The record is never retried.
 
 - Ordered writes share a byte budget with delivery strategies. Frames accepted during selection precede any ordered write made by the callback. A full destination makes the sender wait or rejects the send with `Overload`.
+
+- Pass a factory through `TransportOptions::with_ordered_strategy` to choose the ordered strategy for each transport. The default is `BatchStrategy`. The transport owns the frames and enforces ordering and capacity.

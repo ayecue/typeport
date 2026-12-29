@@ -1,6 +1,6 @@
 # duplex-channel
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Minor changes
 
@@ -11,3 +11,5 @@
 - Use `sendPrompt` for prompt delivery and `context.respondWith` to wait for capacity before constructing a result. The channel rechecks the exchange after capacity and codec callbacks. Response writes waiting for credit no longer keep scheduling timeout checks.
 
 - A handler’s `ChannelError.createInvalid` preserves its violation. An `Invalid` rejection missing the required violation becomes `HandlerFailure`.
+
+- Use `sendAll` on request and response writers to send a sequence. Duplex can pack several items into one frame while enforcing credit per item.

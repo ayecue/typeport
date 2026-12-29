@@ -1,10 +1,12 @@
 # typecast-stream
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Minor changes
 
 - Use `RecordStream::unread_bytes()` at EOF to distinguish a complete stream from a truncated record.
+
+- `ChunkAssembler` grows as chunks arrive. A short header alone no longer reserves space for a large record.
 
 ## 0.6.1 · 2026-12-23
 

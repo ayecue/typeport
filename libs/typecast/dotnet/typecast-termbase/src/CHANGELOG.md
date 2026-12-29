@@ -1,10 +1,10 @@
 # typecast-termbase
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Patch changes
 
-- Version alignment with the Typeport 1.0 release.
+- The writer formats numbers directly into the output buffer to reduce temporary string allocations.
 
 ## 0.6.1 · 2026-12-23
 

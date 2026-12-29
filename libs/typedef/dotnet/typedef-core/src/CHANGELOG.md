@@ -1,10 +1,10 @@
 # typedef-core
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Patch changes
 
-- Version alignment with the Typeport 1.0 release.
+- Generated migrations report conversion failures through `MigrationException`. Use `Tag.Find` to look up a tag by name.
 
 ## 0.6.1 · 2026-12-23
 

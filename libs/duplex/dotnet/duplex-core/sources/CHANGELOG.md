@@ -1,8 +1,10 @@
 # Typeport.Duplex.Core.Sources
 
-## 1.0.0 · 2026-12-25
+## 1.0.0 · 2026-12-29
 
 ### Major changes
+
+- Typeport 1.0 uses Duplex core 2.0. Upgrade both peers and regenerate their bindings. `MessageItems` and `ResponseItems` can carry several stream items for one exchange. Each item consumes one credit.
 
 - Regenerate Duplex bindings. Core supplies protocol descriptors and wire values. Install `Typeport.Duplex.Client` or `Typeport.Duplex.Provider` for channels, `Typeport.Duplex.Channel` for the shared exchange API and `Typeport.Duplex.Transport` for drivers, scheduling and framing.
 
