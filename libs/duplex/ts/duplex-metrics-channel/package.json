@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-metrics-channel",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional per-channel counters and snapshots for Duplex",
   "license": "MIT",
   "repository": {

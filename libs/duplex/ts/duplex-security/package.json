@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-security",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Noise transport encryption, Ed25519 identities and signed batches for Typeport Duplex",
   "license": "MIT",
   "repository": {

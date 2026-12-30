@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-transport-worker",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Message ports, worker startup and child processes that the Duplex client and provider worker drivers share",
   "license": "MIT",
   "repository": {

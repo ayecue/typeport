@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-metrics-transport",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional transport counters and occupancy snapshots for Duplex",
   "license": "MIT",
   "repository": {

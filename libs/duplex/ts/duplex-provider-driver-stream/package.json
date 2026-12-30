@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-provider-driver-stream",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Listen for TCP connections and adopt Node streams for Duplex providers",
   "license": "MIT",
   "repository": {

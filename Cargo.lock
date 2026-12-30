@@ -542,7 +542,7 @@ checksum = "fd8e701084c37e7ef62d3f9e453b618130cbc0ef3573847785952a3ac3f746bf"
 
 [[package]]
 name = "duplex-channel"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-client",
  "duplex-client-driver-worker",
@@ -590,7 +590,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-client"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-channel",
  "duplex-client-strategy",
@@ -607,7 +607,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-client-driver-http"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "bytes",
  "duplex-channel",
@@ -642,7 +642,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-client-driver-stream"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-channel",
  "duplex-client",
@@ -655,7 +655,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-client-driver-websocket"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-channel",
  "duplex-client",
@@ -685,7 +685,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-client-driver-worker"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-core",
  "duplex-local-messaging",
@@ -696,7 +696,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-client-strategy"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-core",
  "duplex-strategy",
@@ -704,7 +704,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-client-strategy-batch"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-client-strategy",
  "duplex-core",
@@ -713,7 +713,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-client-strategy-snapshot"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-client-strategy",
  "duplex-strategy",
@@ -722,7 +722,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "typecast-core",
  "typedef-core",
@@ -731,7 +731,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-cs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-protocol",
  "duplex-test-support",
@@ -744,7 +744,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-event-log"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-core",
  "duplex-transport",
@@ -753,7 +753,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-local-messaging"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-core",
  "thiserror",
@@ -761,7 +761,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-metrics-channel"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-channel",
  "duplex-core",
@@ -770,7 +770,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-metrics-transport"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-core",
  "duplex-transport",
@@ -778,7 +778,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-opentelemetry"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-channel",
  "duplex-client",
@@ -799,7 +799,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-protocol"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-test-support",
  "serde_json",
@@ -811,7 +811,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-provider"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-channel",
  "duplex-core",
@@ -829,7 +829,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-provider-driver-http"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "bytes",
  "duplex-channel",
@@ -851,7 +851,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-provider-driver-stream"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-channel",
  "duplex-client",
@@ -879,7 +879,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-provider-driver-websocket"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-channel",
  "duplex-core",
@@ -897,7 +897,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-provider-driver-worker"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-core",
  "duplex-local-messaging",
@@ -908,7 +908,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-provider-strategy"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-core",
  "duplex-strategy",
@@ -916,7 +916,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-provider-strategy-batch"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-core",
  "duplex-provider-strategy",
@@ -925,7 +925,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-provider-strategy-snapshot"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-provider-strategy",
  "duplex-strategy",
@@ -934,7 +934,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-provider-tokio"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-tokio",
  "tokio",
@@ -942,7 +942,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-relay"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-core",
  "duplex-local-messaging",
@@ -953,7 +953,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-rs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-protocol",
  "proc-macro2",
@@ -970,7 +970,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-scheduler"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "tokio",
  "wasm-bindgen",
@@ -979,11 +979,11 @@ dependencies = [
 
 [[package]]
 name = "duplex-strategy"
-version = "1.0.0"
+version = "1.0.1"
 
 [[package]]
 name = "duplex-strategy-batch"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-strategy",
  "rustc-hash",
@@ -991,7 +991,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-strategy-snapshot"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-strategy",
  "rustc-hash",
@@ -999,7 +999,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-test-support"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-channel",
  "duplex-client",
@@ -1033,7 +1033,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-tokio"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "fastrand",
  "thiserror",
@@ -1042,7 +1042,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-transport"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chacha20poly1305",
  "duplex-core",
@@ -1068,7 +1068,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-transport-http"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64",
  "getrandom 0.4.3",
@@ -1081,7 +1081,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-transport-stream"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-core",
  "duplex-scheduler",
@@ -1096,7 +1096,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-transport-websocket"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-channel",
  "duplex-client",
@@ -1120,7 +1120,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-transport-worker"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-channel",
  "duplex-client",
@@ -1159,7 +1159,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-ts"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-protocol",
  "duplex-test-support",
@@ -2916,7 +2916,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-binary"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "simdutf8",
  "thiserror",
@@ -2927,7 +2927,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-binary-cs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "typecast-binary-layout",
  "typecast-binary-layout-cs",
@@ -2939,7 +2939,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-binary-layout"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "typedef-schema",
  "typedef-test-support",
@@ -2947,7 +2947,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-binary-layout-cs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "typecast-binary-layout",
  "typecast-cs",
@@ -2958,7 +2958,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-binary-layout-rs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2972,7 +2972,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-binary-layout-ts"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "oxc_allocator",
  "oxc_ast",
@@ -2986,7 +2986,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-binary-rs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3001,7 +3001,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-binary-ts"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "typecast-binary-layout",
  "typecast-binary-layout-ts",
@@ -3013,7 +3013,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "thiserror",
  "typedef-core",
@@ -3021,7 +3021,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-cs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "typedef-cs",
  "typedef-schema",
@@ -3030,7 +3030,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-json"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64",
  "itoa",
@@ -3046,7 +3046,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-json-cs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "typecast-cs",
  "typedef-cs",
@@ -3058,7 +3058,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-json-rs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3073,7 +3073,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-json-ts"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "oxc_ast",
  "oxc_span",
@@ -3087,7 +3087,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-module-rs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3106,7 +3106,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-rs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3117,7 +3117,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-stream"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "typecast-binary",
  "typecast-core",
@@ -3126,7 +3126,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-termbase"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "itoa",
  "memchr",
@@ -3143,7 +3143,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-termbase-cs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "typecast-termbase-layout",
  "typedef-cs",
@@ -3155,7 +3155,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-termbase-greyscript"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "typecast-termbase-layout",
  "typedef-schema",
@@ -3164,7 +3164,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-termbase-layout"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "typedef-schema",
  "typedef-test-support",
@@ -3172,7 +3172,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-termbase-rs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3189,7 +3189,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-test-support"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "typecast-binary",
  "typecast-core",
@@ -3200,7 +3200,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-ts"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "oxc_allocator",
  "oxc_ast",
@@ -3211,7 +3211,7 @@ dependencies = [
 
 [[package]]
 name = "typedef-commands"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "clap",
  "toml",
@@ -3221,7 +3221,7 @@ dependencies = [
 
 [[package]]
 name = "typedef-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "thiserror",
  "typedef-test-support",
@@ -3229,7 +3229,7 @@ dependencies = [
 
 [[package]]
 name = "typedef-cs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "typedef-schema",
  "typedef-test-support",
@@ -3239,7 +3239,7 @@ dependencies = [
 
 [[package]]
 name = "typedef-rs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3252,7 +3252,7 @@ dependencies = [
 
 [[package]]
 name = "typedef-schema"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "path-slash",
  "thiserror",
@@ -3263,7 +3263,7 @@ dependencies = [
 
 [[package]]
 name = "typedef-schema-definition"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "logos",
  "regex-automata",
@@ -3272,7 +3272,7 @@ dependencies = [
 
 [[package]]
 name = "typedef-schema-history"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde_json",
  "thiserror",
@@ -3281,7 +3281,7 @@ dependencies = [
 
 [[package]]
 name = "typedef-test-support"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64",
  "typedef-core",
@@ -3290,7 +3290,7 @@ dependencies = [
 
 [[package]]
 name = "typedef-ts"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "oxc_allocator",
  "oxc_ast",
@@ -3310,7 +3310,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "typeport-bench-duplex"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "criterion",
  "duplex-channel",
@@ -3336,7 +3336,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-bench-generator"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "criterion",
  "typeport-generator-core",
@@ -3348,7 +3348,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-bench-typecast"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "criterion",
  "typecast-binary",
@@ -3362,7 +3362,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-bench-typedef"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "criterion",
  "typedef-schema",
@@ -3370,7 +3370,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-cli"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "clap",
  "duplex-protocol",
@@ -3385,7 +3385,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-example-custom-language"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde",
  "typeport-cli",
@@ -3394,7 +3394,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-generator-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-protocol",
  "serde",
@@ -3405,7 +3405,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-generator-cs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-cs",
  "duplex-protocol",
@@ -3425,7 +3425,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-generator-greyscript"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde",
  "typecast-termbase-greyscript",
@@ -3437,7 +3437,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-generator-rs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-protocol",
  "duplex-rs",
@@ -3454,7 +3454,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-generator-ts"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-protocol",
  "duplex-ts",
@@ -3473,7 +3473,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-tests-duplex"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "duplex-channel",
  "duplex-client",
@@ -3488,7 +3488,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-tests-generator"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "typecast-binary",
  "typecast-core",
@@ -3504,7 +3504,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-tests-typecast"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -3519,7 +3519,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-tests-typedef"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde",
  "serde_json",

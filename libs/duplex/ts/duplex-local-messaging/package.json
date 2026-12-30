@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-local-messaging",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Batch receipts and disconnect messages for local Duplex ports",
   "license": "MIT",
   "repository": {
