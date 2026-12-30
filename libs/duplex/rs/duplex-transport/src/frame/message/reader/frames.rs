@@ -5,7 +5,7 @@ use typecast_binary::{BinaryReader, CONTINUATION};
 use super::raw::RawFrame;
 use crate::definition::FrameKind;
 use crate::error::Error;
-use crate::frame::{Frame, LAST_FRAME};
+use crate::frame::{CORE_MAJOR, Frame, LAST_FRAME};
 
 pub(in crate::frame::message) const KIND: u8 = !LAST_FRAME;
 
@@ -14,6 +14,7 @@ pub struct FrameReader<'a> {
     position: usize,
     end: usize,
     last_length: usize,
+    core: u8,
 }
 
 impl<'a> FrameReader<'a> {
@@ -23,7 +24,16 @@ impl<'a> FrameReader<'a> {
             position: frames.start,
             end: frames.end,
             last_length: 0,
+            core: CORE_MAJOR,
         }
+    }
+
+    /// The core major in the batch header selects the layout of `Open`.
+    #[must_use]
+    pub fn with_core(mut self, core: u8) -> Self {
+        self.core = core;
+
+        self
     }
 
     pub fn read_raw(&mut self) -> Result<Option<RawFrame>, Error> {
@@ -79,8 +89,13 @@ impl<'a> FrameReader<'a> {
             if let Ok(kind) = FrameKind::try_from(u32::from(raw.kind)) {
                 let payload = &self.batch[raw.payload.clone()];
 
-                return Frame::read(kind, &mut BinaryReader::new(payload), raw.payload.start)
-                    .map(Some);
+                return Frame::read(
+                    self.core,
+                    kind,
+                    &mut BinaryReader::new(payload),
+                    raw.payload.start,
+                )
+                .map(Some);
             }
         }
 

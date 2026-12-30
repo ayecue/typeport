@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using Typeport.Duplex.Internal.Channel;
+using Typeport.Duplex.Internal.Protocol;
 
 namespace Typeport.Duplex.Integration;
 
@@ -143,6 +144,12 @@ public sealed class HandshakeInput
         if (Message.Kind == FrameKind.Ack)
             policy.Lifecycle.CloseConnection(reason, Message.Connection);
         else if (Message.Kind == FrameKind.Refuse && reason == Message.Reason)
+            policy.Lifecycle.Close(reason, false);
+        else if (
+            Message.Kind == FrameKind.Listen
+            && Message.Core.Major != SupportedCore.Version.Major
+            && reason == ErrorCode.VersionMismatch
+        )
             policy.Lifecycle.Close(reason, false);
         else
             return false;

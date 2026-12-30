@@ -1,5 +1,9 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use duplex_channel::ChannelOptions;
-use duplex_core::{ErrorCode, Role};
+use duplex_client::{VersionConflict, VersionSubject};
+use duplex_core::{ErrorCode, Role, Version};
 use duplex_test_support::Memory;
 use duplex_test_support::binary::{FixtureFile, Hex};
 use duplex_test_support::fixtures::calculator_client::User;
@@ -99,6 +103,60 @@ fn should_match_secure_transport_fixtures() {
     for (name, batch) in SECURE_FIXTURES.iter().zip(&delivered_batches) {
         FixtureFile::check(name, &Hex::format(batch));
     }
+}
+
+#[test]
+fn should_report_an_older_provider_core_when_the_handshake_fails() {
+    let (initiator, _responder, queue) = Memory::create_secure_transports(
+        SecurityFixture::create_identified_security(
+            SecurityRole::Initiator,
+            CLIENT_IDENTITY,
+            PROVIDER_IDENTITY,
+        )
+        .with_batch_signatures()
+        .with_entropy(SecurityFixture::fill_zeros),
+        Security::new(SecurityRole::Responder),
+    );
+    let user =
+        duplex_client::Client::<User, _>::new(&initiator, ChannelOptions::without_health_checks())
+            .connect()
+            .unwrap();
+    let refusal = Rc::new(RefCell::new(None));
+
+    user.subscribe_failure({
+        let refusal = refusal.clone();
+
+        move |failure| {
+            assert_eq!(failure.reason(), ErrorCode::VersionMismatch);
+            *refusal.borrow_mut() = failure.version_refusal().cloned();
+        }
+    });
+    queue.take();
+    queue.post(
+        Role::Client,
+        Hex::parse(&FixtureFile::get("core1SecureSecond")),
+    );
+    queue.step();
+
+    let refusal = refusal.take().expect("the client reports the older core");
+
+    assert_eq!(refusal.subject, VersionSubject::Core);
+    assert_eq!(refusal.conflict, VersionConflict::OlderProvider);
+    assert_eq!(refusal.provider, Version { major: 1, minor: 0 });
+    assert!(refusal.is_provider_update());
+    assert_eq!(initiator.end_reason(), Some(ErrorCode::VersionMismatch));
+    assert_eq!(queue.take(), Vec::<Vec<u8>>::new());
+}
+
+#[test]
+fn should_close_as_insecure_on_a_malformed_handshake() {
+    let (initiator, _responder, queue) = SecurityFixture::create_authenticated_transports();
+
+    queue.take();
+    queue.post(Role::Client, vec![0; 8]);
+    queue.step();
+
+    assert_eq!(initiator.end_reason(), Some(ErrorCode::Insecure));
 }
 
 #[test]

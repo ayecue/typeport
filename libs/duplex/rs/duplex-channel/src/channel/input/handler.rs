@@ -7,7 +7,7 @@ use duplex_transport::frame::Control;
 use crate::endpoint::DeferredInput;
 
 pub(in crate::channel) struct InputHandler<'a> {
-    pub(in crate::channel) apply_control: &'a dyn Fn(Control, Option<ConnectionId>),
+    pub(in crate::channel) apply_control: &'a dyn Fn(Control, Option<ConnectionId>, u8),
     pub(in crate::channel) defer: &'a dyn Fn(DeferredInput),
     pub(in crate::channel) record_activity: &'a dyn Fn(),
     pub(in crate::channel) close: &'a dyn Fn(ErrorCode),

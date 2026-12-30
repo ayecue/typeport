@@ -83,7 +83,7 @@ impl BinaryCodec<'_> {
         let ordinal_expr = if enumeration.is_positional() {
             quote!(u32::from(*self))
         } else {
-            let ordinal_arms: MatchBranchTable = members
+            let ordinal_branches: MatchBranchTable = members
                 .iter()
                 .map(|plan| {
                     let ident = plan.member.name.to_pascal_ident();
@@ -95,7 +95,7 @@ impl BinaryCodec<'_> {
 
             quote! {
                 match self {
-                    #ordinal_arms
+                    #ordinal_branches
                 }
             }
         };
@@ -115,7 +115,7 @@ impl BinaryCodec<'_> {
                 Self::try_from(value).map_err(|value| #error::Decode(#decode_failure::UnknownMember { value, name: #name }))
             }
         } else {
-            let arms = members.iter().map(|plan| {
+            let branches = members.iter().map(|plan| {
                 let ordinal = plan.ordinal.to_literal();
                 let ident = plan.member.name.to_pascal_ident();
 
@@ -124,7 +124,7 @@ impl BinaryCodec<'_> {
 
             quote! {
                 #std_ok(match #tag_read {
-                    #(#arms)*
+                    #(#branches)*
                     value => return #std_err(#error::Decode(#decode_failure::UnknownMember { value, name: #name })),
                 })
             }

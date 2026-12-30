@@ -37,7 +37,10 @@ internal sealed class ChannelEndpoint : IEndpoint
         if (IsClosed)
             lifecycle.FinishClose();
         else if (failure != null)
+        {
+            ReportCoreMismatch(failure.Value);
             lifecycle.Close(failure.Value, false);
+        }
         else
             lifecycle.Start();
     }
@@ -49,5 +52,15 @@ internal sealed class ChannelEndpoint : IEndpoint
 
     public void HandleDisconnect() => lifecycle.Close(ErrorCode.ConnectionLoss, false);
 
-    public void Close(ErrorCode reason) => lifecycle.Close(reason, true);
+    public void Close(ErrorCode reason)
+    {
+        ReportCoreMismatch(reason);
+        lifecycle.Close(reason, true);
+    }
+
+    private void ReportCoreMismatch(ErrorCode reason)
+    {
+        if (reason == ErrorCode.VersionMismatch && !IsClosed && route.PeerCore is { } peerCore)
+            lifecycle.ReportCoreMismatch(peerCore);
+    }
 }

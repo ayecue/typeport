@@ -235,7 +235,7 @@ export class TransportReceiver {
         this.#writer.submitHandshake(outcome.reply);
         break;
       case ReceiveOutcomeKind.Failure:
-        this.#end(ErrorCode.Insecure, FailureCategory.Security);
+        this.#end(this.#security.failureReason, FailureCategory.Security);
 
         return false;
       case ReceiveOutcomeKind.NoOutput:

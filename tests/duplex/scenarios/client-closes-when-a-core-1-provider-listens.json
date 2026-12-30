@@ -1,0 +1,51 @@
+{
+  "$schema": "../schema/scenario.schema.json",
+  "description": "A client closes when a provider of core 1 listens, since that provider cannot read its `Open`.",
+  "peer": "client",
+  "requires": [
+    "responses"
+  ],
+  "steps": [
+    {
+      "expect": {
+        "sent": [
+          {
+            "connection": 0,
+            "frames": [
+              {
+                "Open": {
+                  "id": 0
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "send": {
+        "Add": {
+          "a": 1,
+          "b": 2
+        }
+      },
+      "as": "sum"
+    },
+    {
+      "receive": {
+        "bytes": "010100014ddf5ac50000000084"
+      }
+    },
+    {
+      "expect": {
+        "closed": "VersionMismatch",
+        "settled": {
+          "sum": {
+            "closed": "VersionMismatch"
+          }
+        },
+        "sent": []
+      }
+    }
+  ]
+}

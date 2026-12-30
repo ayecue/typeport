@@ -33,6 +33,15 @@ impl<Pr: Protocol> InitRequest<Pr> {
         }
     }
 
+    fn create_version_detail(provider_core: u8) -> Option<FailureDetail> {
+        let version_refusal = VersionRefusal::from_core(provider_core)?;
+
+        Some(FailureDetail::new(RefusalDetail::<Pr> {
+            refusal: None,
+            version: Some(version_refusal),
+        }))
+    }
+
     fn open<P: Peer<Side = ClientSide>>(&self, transition: &Transition<'_, P>) {
         transition.open(&OpenControl {
             protocol: Pr::VERSION,
@@ -61,13 +70,24 @@ impl<P: Peer<Side = ClientSide>> EndpointPolicy<P> for InitRequest<P::Protocol> 
         }
     }
 
+    fn create_core_mismatch_detail(&self, peer_core: u8) -> Option<FailureDetail> {
+        Self::create_version_detail(peer_core)
+    }
+
     fn receive(&self, transition: &Transition<'_, P>, input: Input<'_>) {
         if transition.connection().is_some() {
             return;
         }
 
         match input {
-            Input::Listen => self.open(transition),
+            // A provider with a different core major cannot decode the `Open`.
+            Input::Listen => match transition
+                .sender_core()
+                .and_then(Self::create_version_detail)
+            {
+                Some(detail) => transition.fail(ErrorCode::VersionMismatch, detail),
+                None => self.open(transition),
+            },
             Input::Ack {
                 id,
                 core,

@@ -62,6 +62,18 @@ pub mod explorer_client;
 pub mod explorer_provider;
 #[rustfmt::skip]
 #[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
+#[path = "fixtures/inventory/provider.generated.rs"]
+pub mod inventory_provider;
+#[rustfmt::skip]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
+#[path = "fixtures/inventory/v2_provider.generated.rs"]
+pub mod inventory_v2_provider;
+#[rustfmt::skip]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
+#[path = "fixtures/inventory/provider_migration.generated.rs"]
+pub mod inventory_provider_migration;
+#[rustfmt::skip]
+#[warn(clippy::pedantic, reason = "generated code passes pedantic without the workspace's allowances")]
 #[path = "fixtures/calculator/v2_provider.generated.rs"]
 pub mod calculator_v2_provider;
 #[rustfmt::skip]

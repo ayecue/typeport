@@ -198,6 +198,17 @@ export class Connection implements TransitionHost {
     this.#reportHealth();
   }
 
+  handleTransportEnd(reason: ErrorCode, peerCore: number | undefined): void {
+    const closure =
+      this.#phase instanceof InitState && reason === ErrorCode.VersionMismatch && peerCore !== undefined
+        ? this.#connectionRole.createCoreMismatchClosure?.(peerCore)
+        : undefined;
+
+    if (closure === undefined) return this.close(reason, false);
+    this.closeHandshake(closure);
+    this.#reportHealth();
+  }
+
   recordActivity(): void {
     if (!this.#active?.health.recordActivity()) return;
     this.#reportHealth();

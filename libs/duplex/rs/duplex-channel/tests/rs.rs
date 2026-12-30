@@ -74,41 +74,7 @@ fn should_generate_the_calculator_modules_for_the_rust_tests() {
 
 #[test]
 fn should_generate_the_calculator_migration_for_the_rust_tests() {
-    let [older, newer] = [1, 2].map(|major| DefinitionFixture::load_major("calculator", major));
-    let migration = ProtocolMigrationModule {
-        older: RsFixture::create_protocol_module("calculator", "calculator", older, Role::Provider),
-        newer: RsFixture::create_protocol_module(
-            "calculator_v2",
-            "calculator",
-            newer,
-            Role::Provider,
-        ),
-        source: format!(
-            "calculator {} and {}",
-            older.latest().version,
-            newer.latest().version
-        ),
-        manual: false,
-    };
-    let files = RsGenerator
-        .generate_protocol_migration(&migration, &RsOptions::default())
-        .expect("the migration generates");
-
-    // The migration also writes calculator 1's module, which the calculator test generates.
-    let [_, migration_file] = files.as_slice() else {
-        panic!("the module of calculator 1 and the migration");
-    };
-
-    assert_eq!(
-        migration_file.path,
-        Path::new("calculator_provider_migration.rs"),
-        "the migration module"
-    );
-    RsFixture::assert_fixture(
-        "calculator",
-        "calculator_provider_migration",
-        &migration_file.text,
-    );
+    RsFixture::assert_migration("calculator");
 
     let options = RsOptions {
         core: Some("runtime::shared".to_owned()),
@@ -118,7 +84,7 @@ fn should_generate_the_calculator_migration_for_the_rust_tests() {
         ..RsOptions::default()
     };
     let renamed = RsGenerator
-        .generate_protocol_migration(&migration, &options)
+        .generate_protocol_migration(&RsFixture::create_migration_module("calculator"), &options)
         .unwrap()
         .remove(1)
         .text;
@@ -131,6 +97,13 @@ fn should_generate_the_calculator_migration_for_the_rust_tests() {
     assert!(renamed.contains(".map_err(|_| ErrorCode::MalformedMessage)"));
     assert!(renamed.contains("let value = self.0.migrate_add(value)?;"));
     assert!(!renamed.contains("duplex_"));
+}
+
+#[test]
+fn should_generate_the_inventory_migration_for_the_rust_tests() {
+    RsFixture::assert_protocol("inventory", "inventory", 1, Role::Provider);
+    RsFixture::assert_protocol("inventory_v2", "inventory", 2, Role::Provider);
+    RsFixture::assert_migration("inventory");
 }
 
 #[test]

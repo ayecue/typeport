@@ -189,7 +189,7 @@ impl JsonCodec<'_> {
                     .find(|candidate| candidate.field.name == *source)
                     .expect("a fill source is a field of the same struct");
                 let source_local = Self::to_local(source_property);
-                let cases = values
+                let mut cases: Vec<String> = values
                     .iter()
                     .map(|(from, to)| {
                         let from = self
@@ -203,12 +203,17 @@ impl JsonCodec<'_> {
                             map_literal(to)
                         )
                     })
-                    .collect::<Vec<_>>()
-                    .join(", ");
+                    .collect();
 
-                format!(
-                    "{source_local} switch {{ {cases}, _ => throw new global::System.InvalidOperationException(\"the fill map is not exhaustive\") }}"
-                )
+                // A `bool` map has both values, so C# would report a default branch as unreachable (CS8510).
+                if self.schema.resolve_shape(&source_property.field.ty) != TypeShape::Bool {
+                    cases.push(
+                        "_ => throw new global::System.InvalidOperationException(\"the fill map is not exhaustive\")"
+                            .to_owned(),
+                    );
+                }
+
+                format!("{source_local} switch {{ {} }}", cases.join(", "))
             }
         };
 

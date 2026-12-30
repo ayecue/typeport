@@ -63,6 +63,11 @@ impl<D: Driver> EndpointTransport<D> {
         })
     }
 
+    /// Core major in the unauthenticated batch header of the failed secure handshake, if it differs from the local one.
+    pub fn peer_core(&self) -> Option<u8> {
+        self.state().peer_core()
+    }
+
     pub fn is_active(&self) -> bool {
         self.endpoint.id.get().is_some() && self.state().is_active()
     }

@@ -194,6 +194,8 @@ After the handshake:
 - When required, append an Ed25519 signature of `duplex batch` plus the batch.
 - On handshake, decryption, or verification failure, close all channels as `Insecure` and send nothing more.
 
+Peers with different core majors cannot complete a secure handshake. If a handshake message fails and its batch header has another core major, close all channels as `VersionMismatch` instead. That header is not authenticated, so it selects only the reason and never lets a connection continue.
+
 Protocols may require encryption, authenticated identities, or signed batches. Channels needing unavailable security close as `Insecure` before sending application data.
 
 ## Versions and connections
@@ -204,6 +206,8 @@ A client sends its core and protocol versions and protocol fingerprint in `Open`
 
 - Refuse incompatible majors or fingerprints as `VersionMismatch`, and unsupported minors as `UnsupportedVersion`.
 - A refused client reports the provider's version and majors from the `Refuse` frame, and which side is older, so its user knows whether to update the provider or the client.
+- Read an `Open` in the layout of the core major in its batch header. Core 1 encodes the fingerprint after the two versions; core 2 encodes it before them. `Listen` and `Refuse` have the same layout in both.
+- A client without a connection closes as `VersionMismatch` when a `Listen` has another core major, because that provider may be unable to read its `Open`. Only the provider's core major is then known, so the client reports minor 0 and no protocol majors.
 - `Ack` selects the client's major and the older minor, includes its fingerprint, and reports deprecation.
 - Clients reject an `Ack` they cannot speak as `VersionMismatch`.
 - Providers migrate older-major traffic up on receipt and down on send.

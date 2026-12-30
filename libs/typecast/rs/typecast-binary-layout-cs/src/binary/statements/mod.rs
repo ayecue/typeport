@@ -832,7 +832,7 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
             locals.extend(block_locals);
         }
 
-        // Blocks group fields by minor, but the constructor takes them in declaration order.
+        // Blocks are grouped by minor version; constructor arguments are in declaration order.
         locals.sort_by(|(left, _), (right, _)| left.cmp(right));
 
         locals
@@ -877,7 +877,7 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
                     .expect("a fill source is a field of the same struct");
                 let source_property = Property::new(schema, source_field, owner);
                 let source_local = Self::create_field_local(&source_property);
-                let cases = values
+                let mut cases: Vec<String> = values
                     .iter()
                     .map(|(from, to)| {
                         let from = schema
@@ -890,12 +890,17 @@ impl<'p, 'd> BinaryStatementBuilder<'p, 'd> {
                             map_literal(to)
                         )
                     })
-                    .collect::<Vec<_>>()
-                    .join(", ");
+                    .collect();
 
-                format!(
-                    "{source_local} switch {{ {cases}, _ => throw new global::System.InvalidOperationException(\"the fill map is not exhaustive\") }}"
-                )
+                // A `bool` map has both values, so C# would report a default branch as unreachable (CS8510).
+                if schema.resolve_shape(&source_field.field.ty) != TypeShape::Bool {
+                    cases.push(
+                        "_ => throw new global::System.InvalidOperationException(\"the fill map is not exhaustive\")"
+                            .to_owned(),
+                    );
+                }
+
+                format!("{source_local} switch {{ {} }}", cases.join(", "))
             }
         }
     }

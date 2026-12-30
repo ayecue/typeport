@@ -70,6 +70,7 @@ impl Frame {
     }
 
     pub(in crate::frame) fn read(
+        core: u8,
         kind: FrameKind,
         payload: &mut BinaryReader<'_>,
         start: usize,
@@ -181,7 +182,9 @@ impl Frame {
             | FrameKind::Refuse
             | FrameKind::Ping
             | FrameKind::Pong
-            | FrameKind::Close => Self::Control(Box::new(Control::read(kind, payload)?)),
+            | FrameKind::Close => {
+                Self::Control(Box::new(Control::read_for_core(core, kind, payload)?))
+            }
         })
     }
 }

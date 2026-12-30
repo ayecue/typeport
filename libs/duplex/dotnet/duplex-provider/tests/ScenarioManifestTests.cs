@@ -28,10 +28,10 @@ public class ScenarioManifestTests
     [Fact]
     public void should_support_every_scenario()
     {
-        Assert.Equal(46, ClientScenarioCatalog.Names.Length);
-        Assert.Equal(59, ProviderScenarios.Names.Length);
+        Assert.Equal(47, ClientScenarioCatalog.Names.Length);
+        Assert.Equal(60, ProviderScenarios.Names.Length);
         Assert.Equal(6, SecurityScenarios.Names.Length);
-        Assert.Equal(99, ScenarioManifest.Unsecured.Count());
+        Assert.Equal(101, ScenarioManifest.Unsecured.Count());
         Assert.Empty(ScenarioExclusions.Names);
     }
 

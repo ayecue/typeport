@@ -7,6 +7,7 @@ internal static class ClientScenarioCatalog
         "client-asks-for-more-of-a-stream",
         "client-cancels-a-dropped-stream",
         "client-closes-on-an-ack-it-cant-speak",
+        "client-closes-when-a-core-1-provider-listens",
         "client-closes-when-refused",
         "client-closes-when-the-provider-closes",
         "client-closes",

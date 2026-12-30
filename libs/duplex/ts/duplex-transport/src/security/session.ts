@@ -1,5 +1,5 @@
 import { FailureCategory } from '../monitoring/events.js';
-import { ErrorCode, SecurityLevel } from '@typeport/duplex-core';
+import { CORE, ErrorCode, SecurityLevel } from '@typeport/duplex-core';
 import type { RecordCapacity } from '../driver/contract.js';
 
 import { ReceiveOutcomeKind, type ReceiveOutcome, type RecordSecurity, type SecurityFactory } from './contract.js';
@@ -9,6 +9,7 @@ const SECURITY_LEVEL_ORDER: readonly (SecurityLevel | undefined)[] = [
   SecurityLevel.Encrypted,
   SecurityLevel.Authenticated
 ];
+const NO_SLICES = 0;
 const DEFAULT_FAILURE: ReceiveOutcome = { kind: ReceiveOutcomeKind.Failure };
 
 export enum HandshakeStartKind {
@@ -30,6 +31,7 @@ export class TransportSecurity {
   readonly #signsBatches: boolean;
   readonly #batchOverhead: number;
   #hasFailed: boolean;
+  #peerCore: number | undefined;
 
   private constructor(
     factory: SecurityFactory | undefined,
@@ -65,6 +67,15 @@ export class TransportSecurity {
 
   get hasFailed(): boolean {
     return this.#hasFailed;
+  }
+
+  /** Not authenticated: use it only to report the failure. */
+  get peerCore(): number | undefined {
+    return this.#peerCore;
+  }
+
+  get failureReason(): ErrorCode {
+    return this.#peerCore === undefined ? ErrorCode.Insecure : ErrorCode.VersionMismatch;
   }
 
   get hasSecureSession(): boolean {
@@ -153,7 +164,7 @@ export class TransportSecurity {
       const outcome = this.#session.unseal(bytes);
 
       if (TransportSecurity.#isValidOutcome(outcome)) {
-        if (outcome.kind === ReceiveOutcomeKind.Failure) this.#hasFailed = true;
+        if (outcome.kind === ReceiveOutcomeKind.Failure) this.#recordFailure(bytes);
 
         return outcome;
       }
@@ -161,9 +172,16 @@ export class TransportSecurity {
       // Fail closed below.
     }
 
-    this.#hasFailed = true;
+    this.#recordFailure(bytes);
 
     return DEFAULT_FAILURE;
+  }
+
+  #recordFailure([core, slices]: Uint8Array): void {
+    this.#hasFailed = true;
+    // Core major 0 is not a valid version.
+    if (slices !== NO_SLICES || core === 0 || core === CORE.major) return;
+    this.#peerCore = core;
   }
 
   static #isRecordSecurity(value: unknown): value is RecordSecurity {

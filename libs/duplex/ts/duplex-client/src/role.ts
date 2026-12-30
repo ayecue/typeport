@@ -13,6 +13,7 @@ import {
 import { HandshakeRequest } from './handshake/request.js';
 import { ClientInit } from './connection/init.js';
 import { ClientActivation } from './connection/activation.js';
+import { HandshakeFailure, type ConnectionFailure } from './connection/failure.js';
 
 export class ClientRole implements ConnectionRole {
   readonly role = Role.Client;
@@ -46,10 +47,17 @@ export class ClientRole implements ConnectionRole {
 
   handleInput(input: HandshakeInput): void {
     switch (input.kind) {
-      case FrameKind.Listen:
-        this.#init.postOpen(input.scope);
+      case FrameKind.Listen: {
+        const { coreMajor } = input.control;
+        const failure = coreMajor === undefined ? undefined : this.createCoreMismatchClosure(coreMajor);
+
+        // A provider with a different core major cannot decode the `Open`.
+        if (failure === undefined) this.#init.postOpen(input.scope);
+        else input.scope.close(failure);
 
         return;
+      }
+
       case FrameKind.Ack:
         if (input.control.id === this.#init.id) this.#activation.handleAck(input.control, input.scope);
 
@@ -61,6 +69,10 @@ export class ClientRole implements ConnectionRole {
       default:
         return;
     }
+  }
+
+  createCoreMismatchClosure(peerCore: number): ConnectionFailure | undefined {
+    return HandshakeFailure.createCoreMismatch(peerCore);
   }
 
   deferControl(): void {}

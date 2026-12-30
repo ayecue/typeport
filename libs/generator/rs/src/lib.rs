@@ -136,6 +136,8 @@ impl RsGenerator {
         module: &ProtocolModule<'_>,
         options: &RsOptions,
     ) -> Result<TokenStream, GenerationError> {
+        module.verify_encoding_revision()?;
+
         let imports = options.create_imports(&module.imports)?;
         let generator = Self::create_generator(module, &imports, options)?;
 

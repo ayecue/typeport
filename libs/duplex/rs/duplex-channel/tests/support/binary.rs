@@ -141,22 +141,13 @@ impl BinaryCheck {
                     label: "a".to_owned(),
                 }),
             ),
-            (
-                "openedPlace",
-                BinaryCodec::encode_bytes(&Self::create_opened_place()),
-            ),
-            (
-                "movedPlace",
-                BinaryCodec::encode_bytes(&Self::create_moved_place()),
-            ),
-            (
-                "selectedItems",
-                BinaryCodec::encode_bytes(&Self::create_selected_items()),
-            ),
+            ("open", BinaryCodec::encode_bytes(&Self::create_open())),
+            ("move", BinaryCodec::encode_bytes(&Self::create_move())),
+            ("select", BinaryCodec::encode_bytes(&Self::create_select())),
         ]
     }
 
-    pub fn create_opened_place() -> Open {
+    pub fn create_open() -> Open {
         Open {
             place: Place {
                 folder: "home".to_owned(),
@@ -165,14 +156,14 @@ impl BinaryCheck {
         }
     }
 
-    pub fn create_moved_place() -> Move<'static> {
+    pub fn create_move() -> Move<'static> {
         Move {
-            place: Self::create_opened_place().place,
+            place: Self::create_open().place,
             reason: "sort".into(),
         }
     }
 
-    pub fn create_selected_items() -> Select<'static> {
+    pub fn create_select() -> Select<'static> {
         Select {
             selection: Selection {
                 names: vec!["a".to_owned(), "b".to_owned()],

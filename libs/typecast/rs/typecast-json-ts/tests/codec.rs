@@ -81,6 +81,7 @@ fn should_emit_fill_entries_for_constant_copy_and_map_forms() {
         r#"property: "owner", codec: JsonValue.string, mandatory: true, fill: { copy: "client" }, addedMinor: 1"#,
         r#"property: "priority", codec: JsonValue.u8, mandatory: true, fill: { map: "level", values: [[Level.Low, 1], [Level.High, 2]] }, addedMinor: 1"#,
         r#"property: "retries", codec: JsonValue.u8, mandatory: true, fill: { constant: 3 }, addedMinor: 1"#,
+        r#"property: "effort", codec: JsonValue.u8, mandatory: true, fill: { map: "isUrgent", values: [[true, 8], [false, 5]] }, addedMinor: 1"#,
     ] {
         assert!(members.contains(entry), "missing {entry} in {members}");
     }

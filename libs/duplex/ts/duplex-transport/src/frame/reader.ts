@@ -1,11 +1,20 @@
 import { BinaryReader, BinaryWriter, CONTINUATION } from '@typeport/typecast-binary';
-import { AckCodec, CloseCodec, OpenCodec, RefuseCodec, ViolationCodec } from '../codec/definition.generated.js';
-import { ErrorCode, type Violation, type VersionNumber } from '@typeport/duplex-core';
+import {
+  AckCodec,
+  CloseCodec,
+  OpenCodec,
+  RefuseCodec,
+  VersionCodec,
+  ViolationCodec
+} from '../codec/definition.generated.js';
+import { CORE, ErrorCode, type Violation, type VersionNumber } from '@typeport/duplex-core';
 import { FrameKind, type Version } from '@typeport/duplex-core/wire';
 
 import type { Control } from './control.js';
 import { DECLARED_FAILURE } from './encoder.js';
 import { FRAME_KIND_MASK, LAST_FRAME, MessageKey } from './key.js';
+
+const CORE_1 = 1;
 
 export const ERR_FRAME_TRUNCATION = 'a truncated frame';
 
@@ -50,6 +59,8 @@ export class FrameReader {
   readonly #end: number;
   coreMinor = BinaryReader.NEWEST_MINOR;
   protocolMinor = BinaryReader.NEWEST_MINOR;
+  /** From the batch header. Selects the layout of `Open` and is part of the `Listen` control. */
+  batchCore = CORE.major;
   lastFrameLength = 0;
 
   constructor(batch: Uint8Array, start: number, end: number) {
@@ -108,7 +119,7 @@ export class FrameReader {
       reader.end = end;
       reader.minor = FrameReader.isControl(kind) ? this.coreMinor : this.protocolMinor;
 
-      const frame = FrameReader.#readFrame(kind, reader);
+      const frame = FrameReader.#readFrame(kind, reader, this.batchCore);
 
       if (frame !== undefined) return frame;
       reader.offset = end;
@@ -119,7 +130,7 @@ export class FrameReader {
     this.#reader.offset = this.#reader.end;
   }
 
-  static #readFrame(kind: number, reader: BinaryReader): Frame | undefined {
+  static #readFrame(kind: number, reader: BinaryReader, batchCore: number): Frame | undefined {
     switch (kind) {
       case FrameKind.Message: {
         const key = reader.readU32();
@@ -192,11 +203,13 @@ export class FrameReader {
       }
 
       case FrameKind.Listen:
+        return batchCore === CORE.major ? { kind } : { kind, coreMajor: batchCore };
       case FrameKind.Ping:
       case FrameKind.Pong:
         return { kind };
       case FrameKind.Open: {
-        const { id, core, protocol, fingerprint } = OpenCodec.read(reader);
+        const { id, core, protocol, fingerprint } =
+          batchCore === CORE_1 ? FrameReader.#readCore1Open(reader) : OpenCodec.read(reader);
 
         return {
           kind,
@@ -243,6 +256,15 @@ export class FrameReader {
       default:
         return undefined;
     }
+  }
+
+  /** Core 1 encodes the fingerprint after the versions. */
+  static #readCore1Open(reader: BinaryReader): { id: number; core: Version; protocol: Version; fingerprint: number } {
+    const id = reader.readFixed32();
+    const core = VersionCodec.read(reader);
+    const protocol = VersionCodec.read(reader);
+
+    return { id, core, protocol, fingerprint: reader.readFixed32() };
   }
 
   static isControl(kind: number): boolean {

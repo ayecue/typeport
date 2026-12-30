@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using Typeport.Duplex.Internal.Frames;
 using Typeport.Typecast.Binary.Errors;
 using BinaryReader = Typeport.Typecast.Binary.Read.BinaryReader;
 using BinaryWriter = Typeport.Typecast.Binary.Write.BinaryWriter;
@@ -8,6 +9,8 @@ namespace Typeport.Duplex.Integration;
 
 public ref struct FrameReader
 {
+    private const byte Core1 = 1;
+
     private readonly BinaryReader reader;
     private readonly int end;
 
@@ -17,12 +20,16 @@ public ref struct FrameReader
         this.end = end;
         CoreMinor = BinaryWriter.NewestMinor;
         ProtocolMinor = BinaryWriter.NewestMinor;
+        BatchCore = BatchWriter.CoreMajor;
         LastFrameLength = 0;
     }
 
     public ushort CoreMinor { get; set; }
 
     public ushort ProtocolMinor { get; set; }
+
+    /// <summary>From the batch header. Selects the layout of <c>Open</c> and is part of the <c>Listen</c> control.</summary>
+    public byte BatchCore { get; set; }
 
     public int LastFrameLength { get; private set; }
 
@@ -141,12 +148,16 @@ public ref struct FrameReader
                 return new Frame(kind) { Ends = ends, Body = ReadBody(frameEnd) };
             }
             case FrameKind.Listen:
+                return new Frame(kind)
+                {
+                    Control = new Control(kind) { Core = new VersionNumber(BatchCore, 0) },
+                };
             case FrameKind.Ping:
             case FrameKind.Pong:
                 return new Frame(kind) { Control = new Control(kind) };
             case FrameKind.Open:
             {
-                var open = OpenCodec.Read(reader);
+                var open = BatchCore == Core1 ? ReadCore1Open(reader) : OpenCodec.Read(reader);
                 return new Frame(kind)
                 {
                     Control = new Control(kind)
@@ -207,6 +218,15 @@ public ref struct FrameReader
             default:
                 return null;
         }
+    }
+
+    // Core 1 encodes the fingerprint after the versions.
+    private static Open ReadCore1Open(BinaryReader reader)
+    {
+        var id = reader.ReadFixed32();
+        var core = VersionCodec.Read(reader);
+        var protocol = VersionCodec.Read(reader);
+        return new Open(id, core, protocol, reader.ReadFixed32());
     }
 
     private BinaryReader ReadBody(int frameEnd) =>

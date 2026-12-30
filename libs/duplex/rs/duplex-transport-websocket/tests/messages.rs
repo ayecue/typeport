@@ -2,7 +2,7 @@ use duplex_channel::ChannelOptions;
 use duplex_core::{ErrorCode, Protocol, Role};
 use duplex_provider::Provider;
 use duplex_test_support::fixtures::calculator_provider::{Calculation, Calculator};
-use duplex_test_support::frames::{Frame, Slice, Version};
+use duplex_test_support::frames::{CORE, Frame, Slice, Version};
 use duplex_test_support::local::LocalRuntime;
 use duplex_transport::{FailureCategory, TransportEnd, TransportOptions};
 use duplex_transport_websocket::{MessageLimits, WebSocketConnection};
@@ -28,7 +28,7 @@ fn should_reassemble_fragments_and_ignore_other_messages() {
         .unwrap();
         let transport = prepared.start().unwrap();
         let batch = Slice {
-            core: 1,
+            core: CORE,
             channel: Calculation::CHANNEL_ID,
             sender: Role::Client as u8,
             connection: 0,

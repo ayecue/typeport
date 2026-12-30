@@ -2,7 +2,11 @@ import type { ErrorCode, VersionNumber } from '@typeport/duplex-core';
 import type { FrameKind } from '@typeport/duplex-core/wire';
 
 export type Control =
-  | { kind: FrameKind.Listen }
+  | {
+      kind: FrameKind.Listen;
+      /** The core major in the batch header, if it differs from `CORE.major`. */
+      coreMajor?: number;
+    }
   | {
       kind: FrameKind.Open;
       id: number;

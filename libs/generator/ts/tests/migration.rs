@@ -1,7 +1,8 @@
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use duplex_protocol::{Definition, Status};
-use typedef_schema::{TypeMigration, Version, VersionHistory, VersionMigration};
+use typedef_schema::{Rule, RuleSet, TypeMigration, Version, VersionHistory, VersionMigration};
 use typedef_test_support::{SchemaFixture, TempRoot};
 use typeport_generator_core::{
     DefinitionGenerator, ModuleName, ProtocolMigrationModule, ProtocolModule, Role,
@@ -9,7 +10,9 @@ use typeport_generator_core::{
 };
 use typeport_generator_ts::{DUPLEX_CORE, DUPLEX_PROVIDER, TsGenerator, TsOptions};
 
-use crate::support::migration::{PROTO_OPEN_V1, PROTO_OPEN_V2, PROTO_V1, PROTO_V2};
+use crate::support::migration::{
+    PROTO_OPEN_V1, PROTO_OPEN_V2, PROTO_V1, PROTO_V2, SHELF_V1, SHELF_V2,
+};
 
 #[test]
 fn should_generate_older_schema_file_and_conversion_module_for_type_migrations() {
@@ -281,4 +284,57 @@ fn should_plan_protocol_migration_when_handshake_open_payload_evolves() {
         .expect("handshake open payload evolution now plans cleanly");
 
     assert_eq!(files.len(), 2);
+}
+
+#[test]
+fn should_call_the_manual_method_of_a_flattened_struct() {
+    let mut history = VersionHistory::<Definition>::from_sources(
+        "shelf",
+        &[
+            (Version::new(1, 0), SHELF_V1),
+            (Version::new(2, 0), SHELF_V2),
+        ],
+    )
+    .expect("the protocol parses");
+    let rules = VersionMigration {
+        up: RuleSet {
+            rules: vec![Rule::Manual {
+                path: "provider.Store.origin".to_owned(),
+            }],
+            ..RuleSet::default()
+        },
+        ..VersionMigration::default()
+    };
+
+    history
+        .apply_migrations(&BTreeMap::from([(Version::new(2, 0), rules)]))
+        .expect("the rules apply");
+
+    let files = TsGenerator
+        .generate_protocol_migration(
+            &ProtocolMigrationModule {
+                older: ProtocolModule::new(
+                    ModuleName::new("shelf").with_major(1),
+                    history.find_major(1).expect("major 1"),
+                    Role::Provider,
+                    "shelf 1.0",
+                ),
+                newer: ProtocolModule::new(
+                    ModuleName::new("shelf"),
+                    history.find_major(2).expect("major 2"),
+                    Role::Provider,
+                    "shelf 2.0",
+                ),
+                source: "shelf 1 to 2".to_owned(),
+                manual: false,
+            },
+            &TsOptions::default(),
+        )
+        .expect("the migration generates");
+    let migration = &files[1].text;
+
+    assert!(migration.contains("const originFields = this.upStoreOrigin(message);"));
+    assert!(migration.contains("shelf: originFields.shelf"));
+    assert!(migration.contains("region: originFields.region"));
+    assert!(migration.contains("abstract upStoreOrigin(message: older.Store): newer.Origin;"));
 }

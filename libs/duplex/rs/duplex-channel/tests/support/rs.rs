@@ -4,7 +4,8 @@ use duplex_protocol::{Definition, Role};
 use duplex_test_support::generation::{DefinitionFixture, OutputFolder};
 use typedef_schema::{MinorVersionTable, Schema, VersionHistory};
 use typeport_generator_core::{
-    CodecSet, DefinitionGenerator, ModuleName, OutputFile, ProtocolModule, SchemaModule,
+    CodecSet, DefinitionGenerator, ModuleName, OutputFile, ProtocolMigrationModule, ProtocolModule,
+    SchemaModule,
 };
 use typeport_generator_rs::{RsGenerator, RsOptions};
 
@@ -72,6 +73,42 @@ impl RsFixture {
         let source = format!("{folder} {}", major.latest().version);
 
         ProtocolModule::new(ModuleName::new(module), major, role, source)
+    }
+
+    pub fn create_migration_module(name: &str) -> ProtocolMigrationModule<'static> {
+        let [older, newer] = [1, 2].map(|major| DefinitionFixture::load_major(name, major));
+
+        ProtocolMigrationModule {
+            older: Self::create_protocol_module(name, name, older, Role::Provider),
+            newer: Self::create_protocol_module(&format!("{name}_v2"), name, newer, Role::Provider),
+            source: format!(
+                "{name} {} and {}",
+                older.latest().version,
+                newer.latest().version
+            ),
+            manual: false,
+        }
+    }
+
+    pub fn assert_migration(name: &str) {
+        let files = RsGenerator
+            .generate_protocol_migration(
+                &Self::create_migration_module(name),
+                &RsOptions::default(),
+            )
+            .expect("the migration generates");
+
+        let [_, migration_file] = files.as_slice() else {
+            panic!("the module of {name} 1 and the migration");
+        };
+        let module = format!("{name}_provider_migration");
+
+        assert_eq!(
+            migration_file.path,
+            Path::new(&format!("{module}.rs")),
+            "the migration module"
+        );
+        Self::assert_fixture(name, &module, &migration_file.text);
     }
 
     pub fn assert_fixture(folder: &str, module: &str, text: &str) {

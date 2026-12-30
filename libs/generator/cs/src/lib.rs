@@ -113,6 +113,8 @@ impl DefinitionGenerator for CsGenerator {
         module: &ProtocolModule<'_>,
         options: &CsOptions,
     ) -> Result<Vec<OutputFile>, GenerationError> {
+        module.verify_encoding_revision()?;
+
         let namespace = options.create_module_namespace(&module.module);
         let imports = CsNamespaceTable::new(
             module

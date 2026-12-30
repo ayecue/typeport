@@ -229,7 +229,7 @@ impl<'s> TypeMigration<'s> {
         let alignment = self.align_schema_fields(direction, from, to);
 
         for (from_eff, to_eff) in alignment.pairs {
-            if rules.is_field_manual(&format!("{to_path}.{}", to_eff.field.name)) {
+            if rules.is_field_manual(&format!("{to_path}.{}", to_eff.top_field().name)) {
                 continue;
             }
 

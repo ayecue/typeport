@@ -130,6 +130,14 @@ impl SecureSession {
         ReceiveOutcome::Failure
     }
 
+    /// Ignores core major 0, which is not a valid version.
+    pub(crate) fn find_foreign_core(envelope: &[u8]) -> Option<u8> {
+        match envelope {
+            [core, NO_SLICES, ..] if *core != 0 && *core != CORE_MAJOR => Some(*core),
+            _ => None,
+        }
+    }
+
     fn create_handshake_batch(message: &[u8]) -> Vec<u8> {
         [&[CORE_MAJOR, NO_SLICES], message].concat()
     }

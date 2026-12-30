@@ -142,9 +142,11 @@ impl<'de> BorrowDecode<'de, Binary> for Level {
 pub struct Task {
     pub client: String,
     pub level: Level,
+    pub is_urgent: bool,
     pub owner: String,
     pub priority: u8,
     pub retries: u8,
+    pub effort: u8,
 }
 
 impl Validatable for Task {
@@ -165,6 +167,10 @@ impl Metadata for Task {
             tags: &[],
         },
         FieldMetadata {
+            name: "is_urgent",
+            tags: &[],
+        },
+        FieldMetadata {
             name: "owner",
             tags: &[],
         },
@@ -174,6 +180,10 @@ impl Metadata for Task {
         },
         FieldMetadata {
             name: "retries",
+            tags: &[],
+        },
+        FieldMetadata {
+            name: "effort",
             tags: &[],
         },
     ];
@@ -187,9 +197,11 @@ impl FieldAccess for Task {
         match name {
             "client" => Some(AsValueRef::as_value_ref(&self.client)),
             "level" => Some(AsValueRef::as_value_ref(&self.level)),
+            "is_urgent" => Some(AsValueRef::as_value_ref(&self.is_urgent)),
             "owner" => Some(AsValueRef::as_value_ref(&self.owner)),
             "priority" => Some(AsValueRef::as_value_ref(&self.priority)),
             "retries" => Some(AsValueRef::as_value_ref(&self.retries)),
+            "effort" => Some(AsValueRef::as_value_ref(&self.effort)),
             _ => None,
         }
     }
@@ -207,11 +219,17 @@ impl Encode<Binary> for Task {
     }
     fn encode_append(&self, output: Append<'_>) -> Result<(), typecast_binary::Error> {
         let writer = &mut BinaryWriter::start_append(output);
+        let mut flags = [0; 1];
+        if self.is_urgent {
+            flags[0] |= 1;
+        }
+        writer.write_raw(&flags);
         writer.write_value(&self.level)?;
         writer.write_value(&self.client)?;
         if writer.minor() >= 1 {
             writer.write_value(&self.priority)?;
             writer.write_value(&self.retries)?;
+            writer.write_value(&self.effort)?;
             writer.write_value(&self.owner)?;
         }
         Ok(())
@@ -224,6 +242,8 @@ impl Decode<Binary> for Task {
         reason = "bindings preserve the schema's field names"
     )]
     fn decode(reader: &mut BinaryReader<'_>) -> Result<Self, typecast_binary::Error> {
+        let flags = [reader.read_flags(1)?];
+        let field_is_urgent: bool = flags[0] & 1 != 0;
         let fixed = reader.take(1)?;
         let field_level: Level = Level::try_from(u32::from(fixed[0]))
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
@@ -231,12 +251,15 @@ impl Decode<Binary> for Task {
                 name: "Level",
             }))?;
         let field_client: String = Decode::<Binary>::decode(reader)?;
-        let (field_owner, field_priority, field_retries) = if reader.minor() >= 1 {
-            let fixed = reader.take(2)?;
+        let (field_owner, field_priority, field_retries, field_effort) = if reader
+            .minor() >= 1
+        {
+            let fixed = reader.take(3)?;
             let field_priority: u8 = fixed[0];
             let field_retries: u8 = fixed[1];
+            let field_effort: u8 = fixed[2];
             let field_owner: String = Decode::<Binary>::decode(reader)?;
-            (field_owner, field_priority, field_retries)
+            (field_owner, field_priority, field_retries, field_effort)
         } else {
             (
                 field_client.clone(),
@@ -245,14 +268,17 @@ impl Decode<Binary> for Task {
                     Level::High => 2,
                 },
                 3,
+                if field_is_urgent { 8 } else { 5 },
             )
         };
         Ok(Self {
             client: field_client,
             level: field_level,
+            is_urgent: field_is_urgent,
             owner: field_owner,
             priority: field_priority,
             retries: field_retries,
+            effort: field_effort,
         })
     }
 }
@@ -270,9 +296,11 @@ impl ValidatedDecode<Binary> for Task {
 pub struct TaskRef<'a> {
     pub client: &'a str,
     pub level: Level,
+    pub is_urgent: bool,
     pub owner: &'a str,
     pub priority: u8,
     pub retries: u8,
+    pub effort: u8,
 }
 
 impl<'a> BorrowDecode<'a, Binary> for TaskRef<'a> {
@@ -283,6 +311,8 @@ impl<'a> BorrowDecode<'a, Binary> for TaskRef<'a> {
     fn decode_ref(
         reader: &mut BinaryReader<'a>,
     ) -> Result<Self, typecast_binary::Error> {
+        let flags = [reader.read_flags(1)?];
+        let field_is_urgent: bool = flags[0] & 1 != 0;
         let fixed = reader.take(1)?;
         let field_level: Level = Level::try_from(u32::from(fixed[0]))
             .map_err(|value| typecast_binary::Error::Decode(typecast_binary::DecodeFailure::UnknownMember {
@@ -290,12 +320,15 @@ impl<'a> BorrowDecode<'a, Binary> for TaskRef<'a> {
                 name: "Level",
             }))?;
         let field_client: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-        let (field_owner, field_priority, field_retries) = if reader.minor() >= 1 {
-            let fixed = reader.take(2)?;
+        let (field_owner, field_priority, field_retries, field_effort) = if reader
+            .minor() >= 1
+        {
+            let fixed = reader.take(3)?;
             let field_priority: u8 = fixed[0];
             let field_retries: u8 = fixed[1];
+            let field_effort: u8 = fixed[2];
             let field_owner: &'a str = BorrowDecode::<Binary>::decode_ref(reader)?;
-            (field_owner, field_priority, field_retries)
+            (field_owner, field_priority, field_retries, field_effort)
         } else {
             (
                 field_client,
@@ -304,14 +337,17 @@ impl<'a> BorrowDecode<'a, Binary> for TaskRef<'a> {
                     Level::High => 2,
                 },
                 3,
+                if field_is_urgent { 8 } else { 5 },
             )
         };
         Ok(Self {
             client: field_client,
             level: field_level,
+            is_urgent: field_is_urgent,
             owner: field_owner,
             priority: field_priority,
             retries: field_retries,
+            effort: field_effort,
         })
     }
     fn decode_ref_with_validation(
@@ -328,9 +364,11 @@ impl TaskRef<'_> {
         Task {
             client: String::from(self.client),
             level: self.level,
+            is_urgent: self.is_urgent,
             owner: String::from(self.owner),
             priority: self.priority,
             retries: self.retries,
+            effort: self.effort,
         }
     }
 }

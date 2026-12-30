@@ -40,6 +40,12 @@ export class Task {
       tags: []
     },
     {
+      name: "is_urgent",
+      property: "isUrgent",
+      type: { kind: ValueKind.Bool },
+      tags: []
+    },
+    {
       name: "owner",
       property: "owner",
       type: { kind: ValueKind.String },
@@ -56,6 +62,12 @@ export class Task {
       property: "retries",
       type: { kind: ValueKind.Number },
       tags: []
+    },
+    {
+      name: "effort",
+      property: "effort",
+      type: { kind: ValueKind.Number },
+      tags: []
     }
   ];
   protected readonly [BODY]: Task.Fields;
@@ -68,6 +80,9 @@ export class Task {
   get level(): Level {
     return this[BODY].level;
   }
+  get isUrgent(): boolean {
+    return this[BODY].isUrgent;
+  }
   get owner(): string {
     return this[BODY].owner;
   }
@@ -76,6 +91,9 @@ export class Task {
   }
   get retries(): number {
     return this[BODY].retries;
+  }
+  get effort(): number {
+    return this[BODY].effort;
   }
   static readonly jsonFields: ReadonlyArray<JsonFieldEntry> = [
     {
@@ -86,6 +104,11 @@ export class Task {
     {
       property: "level",
       codec: JsonValue.createEnumeration("Level", () => Level),
+      mandatory: true
+    },
+    {
+      property: "isUrgent",
+      codec: JsonValue.bool,
       mandatory: true
     },
     {
@@ -111,6 +134,16 @@ export class Task {
       mandatory: true,
       fill: { constant: 3 },
       addedMinor: 1
+    },
+    {
+      property: "effort",
+      codec: JsonValue.u8,
+      mandatory: true,
+      fill: {
+        map: "isUrgent",
+        values: [[true, 8], [false, 5]]
+      },
+      addedMinor: 1
     }
   ];
   static readonly jsonStruct: JsonStruct<Task> = new JsonStruct(this, "Task");
@@ -125,8 +158,10 @@ export namespace Task {
   export interface Fields {
     client: string;
     level: Level;
+    isUrgent: boolean;
     owner: string;
     priority: number;
     retries: number;
+    effort: number;
   }
 }

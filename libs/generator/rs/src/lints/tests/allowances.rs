@@ -109,6 +109,32 @@ fn should_allow_similar_field_bindings_only_in_the_function_that_binds_them() {
 }
 
 #[test]
+fn should_allow_string_and_vec_references_in_trait_methods() {
+    let allowed = allow(syn::parse_quote! {
+        trait Migration {
+            fn up_shelf(&self, shelf: &String, id: &u32) -> u32;
+            fn up_labels(&self, labels: &Vec<u32>) -> u32;
+            fn up_place(&self, value: &Place, name: &str) -> u32;
+        }
+    });
+    let allowance = quote::quote! {
+        #[allow(clippy::ptr_arg, reason = "the schema declares the type of this field")]
+    };
+
+    assert_eq!(
+        allowed,
+        quote::quote! {
+            trait Migration {
+                #allowance fn up_shelf(&self, shelf: &String, id: &u32) -> u32;
+                #allowance fn up_labels(&self, labels: &Vec<u32>) -> u32;
+                fn up_place(&self, value: &Place, name: &str) -> u32;
+            }
+        }
+        .to_string()
+    );
+}
+
+#[test]
 fn should_allow_what_the_schema_declares_on_a_struct() {
     let allowed = allow(syn::parse_quote! {
         pub struct Flags {

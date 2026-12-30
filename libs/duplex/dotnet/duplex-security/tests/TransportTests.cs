@@ -2,6 +2,7 @@ using Typeport.Duplex.Provider.Strategy.Snapshot;
 using Typeport.Duplex.Security.Tests.Support;
 using Typeport.Duplex.Strategy;
 using Typeport.Duplex.TestSupport;
+using Typeport.Duplex.TestSupport.Calculator.Client;
 using Typeport.Duplex.TestSupport.Tracking.Provider;
 using Typeport.Duplex.TestSupport.Vault.Provider;
 using static Typeport.Duplex.Security.Tests.Support.SecuritySetup;
@@ -115,6 +116,43 @@ public class TransportTests : SecureTransportSetup
 
         Assert.Equal(ErrorCode.Insecure, channel.CloseReason);
         Assert.Null(channel.Connection);
+    }
+
+    [Fact]
+    public void should_report_an_older_provider_core_when_the_handshake_fails()
+    {
+        var security = UseZeroFixtureKeys(CreateClient(true));
+        using var owner = Transport.Prepare(hub, driver, security: security);
+        var channel = new UserChannel(
+            owner.Transport,
+            new UserRouter(),
+            new ChannelOptions { WithoutHealthCheck = true }
+        );
+        owner.Start();
+        hub.RunReadyWork();
+        driver.SentBatches.Clear();
+
+        driver.Receiver.Receive(LoadFixture("core1SecureSecond"));
+        hub.RunReadyWork();
+
+        Assert.Equal(ErrorCode.VersionMismatch, channel.CloseReason);
+        Assert.Equal(VersionSubject.Core, channel.VersionRefusal!.Subject);
+        Assert.Equal(VersionConflict.OlderProvider, channel.VersionRefusal.Conflict);
+        Assert.Equal(new VersionNumber(1, 0), channel.VersionRefusal.Provider);
+        Assert.True(channel.VersionRefusal.IsProviderUpdate);
+        Assert.Empty(driver.SentBatches);
+    }
+
+    [Fact]
+    public void should_close_as_insecure_on_a_malformed_handshake()
+    {
+        using var owner = Transport.Prepare(hub, driver, security: CreateClient());
+        owner.Start();
+        hub.RunReadyWork();
+
+        driver.Receiver.Receive(new byte[8]);
+
+        Assert.Equal(ErrorCode.Insecure, owner.Transport.EndReason);
     }
 
     [Fact]

@@ -120,9 +120,7 @@ impl<P: Peer, D: Driver> ChannelEndpoint<P, D> {
         };
 
         if let Some(reason) = end_reason {
-            let effects = self.lifecycle.close(reason, false);
-
-            self.apply(effects);
+            self.handle_transport_end(reason);
 
             return;
         }

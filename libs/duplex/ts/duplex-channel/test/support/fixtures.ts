@@ -142,9 +142,9 @@ export const layouts: [string, { write(writer: BinaryWriter): void }, Layout<unk
     EntryLayout
   ],
   ['label', new LabelLayout({ text: 'test', count: 300, flag: true, label: 'a' }), LabelLayout],
-  ['openedPlace', new Open({ folder: 'home', drive: 'disk' }), Open],
-  ['movedPlace', new Move({ folder: 'home', drive: 'disk', reason: 'sort' }), Move],
-  ['selectedItems', new Select({ names: ['a', 'b'], sizes: [1, 2], label: 'two' }), Select]
+  ['open', new Open({ folder: 'home', drive: 'disk' }), Open],
+  ['move', new Move({ folder: 'home', drive: 'disk', reason: 'sort' }), Move],
+  ['select', new Select({ names: ['a', 'b'], sizes: [1, 2], label: 'two' }), Select]
 ];
 
 export const bodies: Record<string, () => string> = {
@@ -163,7 +163,8 @@ export const SECURE_FIXTURES = [
   'secureSecond',
   'secureThird',
   'secureClientBatch',
-  'secureProviderBatch'
+  'secureProviderBatch',
+  'core1SecureSecond'
 ];
 
 export class Decliner extends provider.CalculatorRouter {

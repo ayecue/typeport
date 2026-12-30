@@ -10,7 +10,7 @@ use crate::endpoint::{Input, Resume, Transition, TransitionHost};
 pub(super) enum Event<'a> {
     Start,
     Tick,
-    Input(&'a Control),
+    Input { control: &'a Control, core: u8 },
     Decision,
 }
 
@@ -79,8 +79,9 @@ impl<'a, P: Peer, D: Driver> TransitionCall<'a, P, D> {
     pub(in crate::channel::endpoint) fn receive(
         channel: &'a ChannelEndpoint<P, D>,
         control: &'a Control,
+        core: u8,
     ) {
-        let call = Self::new(channel, Event::Input(control));
+        let call = Self::new(channel, Event::Input { control, core });
 
         if call.is_valid()
             && let Some(input) = Input::from_control(control, P::Side::ROLE)
@@ -103,6 +104,13 @@ impl<P: Peer, D: Driver> TransitionHost for TransitionCall<'_, P, D> {
         self.is_valid()
             && (!matches!(self.event, Event::Decision)
                 || self.channel.lifecycle.client_request_id().is_some())
+    }
+
+    fn sender_core(&self) -> Option<u8> {
+        match self.event {
+            Event::Input { core, .. } => Some(core),
+            Event::Start | Event::Tick | Event::Decision => None,
+        }
     }
 
     fn connection(&self) -> Option<ConnectionId> {

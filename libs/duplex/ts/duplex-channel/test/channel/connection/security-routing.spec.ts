@@ -1,5 +1,6 @@
 import { startTransport } from '@typeport/duplex-test-support/harness/transport';
 import { collectTransportMetrics, getTransportMetrics } from '@typeport/duplex-metrics-transport';
+import { VersionConflict, VersionSubject } from '@typeport/duplex-client';
 import { SecurityRole } from '@typeport/duplex-security';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -10,6 +11,8 @@ import { Transport, type Receiver } from '@typeport/duplex-transport';
 import {
   CLIENT_IDENTITY,
   createIdentifiedSecurity,
+  decodeHex,
+  fixtures,
   PROVIDER_IDENTITY
 } from '@typeport/duplex-test-support/harness/security';
 import {
@@ -23,6 +26,7 @@ import {
 import { createCalculatorOpenBatch, createVaultOpenBatch, RecordingKeeperRouter } from '../../support/role-tests.js';
 import { SchedulerOperation, FailingScheduler, TurnScheduler } from '@typeport/duplex-test-support/harness/scheduler';
 import { ReentrantDriver } from '../../support/startup.js';
+import * as client from '@typeport/duplex-test-support/fixtures/calculator.client';
 import * as provider from '@typeport/duplex-test-support/fixtures/calculator.provider';
 import * as asker from '@typeport/duplex-test-support/fixtures/vault.client';
 import * as vault from '@typeport/duplex-test-support/fixtures/vault.provider';
@@ -222,5 +226,36 @@ describe('security check before routability', () => {
     expect(keeperRouter.requests).toEqual(['key']);
     clientChannel.close();
     keeper.close();
+  });
+});
+
+describe('secure handshake with another core major', () => {
+  it('should report an older provider core when the handshake fails', () => {
+    const link = new MemoryLink();
+    const transport = startTransport(link.client, {
+      security: createIdentifiedSecurity(SecurityRole.Initiator, CLIENT_IDENTITY, PROVIDER_IDENTITY, true),
+      scheduler: link.scheduler
+    });
+    const user = new client.UserChannel(transport, NO_CHECKS);
+
+    link.deliver();
+
+    const sentCount = link.deliveredBatches.length;
+
+    link.client.receiver!.receive(decodeHex(fixtures.core1SecureSecond!));
+    link.deliver();
+
+    expect(transport.endReason).toBe(ErrorCode.VersionMismatch);
+    expect(user.state).toMatchObject({
+      kind: ConnectionStateKind.Failure,
+      reason: ErrorCode.VersionMismatch,
+      versionRefusal: {
+        subject: VersionSubject.Core,
+        conflict: VersionConflict.OlderProvider,
+        provider: { major: 1, minor: 0 },
+        isProviderUpdate: true
+      }
+    });
+    expect(link.deliveredBatches).toHaveLength(sentCount);
   });
 });

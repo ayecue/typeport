@@ -55,6 +55,27 @@ impl VersionRefusal {
         })
     }
 
+    /// Without a `Refuse`, only the core major of the provider is known: the minor is 0 and `provider_majors` is empty.
+    pub(crate) fn from_core(provider_core: u8) -> Option<Self> {
+        let major = u16::from(provider_core);
+
+        if major == 0 || major == CORE.major {
+            return None;
+        }
+
+        Some(Self {
+            provider: Version { major, minor: 0 },
+            client: CORE,
+            provider_majors: Vec::new(),
+            subject: VersionSubject::Core,
+            conflict: if major < CORE.major {
+                VersionConflict::OlderProvider
+            } else {
+                VersionConflict::NewerProvider
+            },
+        })
+    }
+
     #[must_use]
     pub fn is_provider_update(&self) -> bool {
         self.conflict == VersionConflict::OlderProvider

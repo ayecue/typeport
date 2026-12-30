@@ -1,7 +1,8 @@
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use duplex_protocol::{Definition, Status};
-use typedef_schema::{TypeMigration, Version, VersionHistory, VersionMigration};
+use typedef_schema::{Rule, RuleSet, TypeMigration, Version, VersionHistory, VersionMigration};
 use typedef_test_support::{SchemaFixture, TempRoot};
 use typeport_generator_core::{
     DefinitionGenerator, GenerationError, ModuleName, ProtocolMigrationModule, ProtocolModule,
@@ -10,7 +11,7 @@ use typeport_generator_core::{
 use typeport_generator_cs::{CsGenerator, CsOptions};
 
 use crate::support::Support;
-use crate::support::protocol::SERVICE;
+use crate::support::protocol::{SERVICE, SHELF_V1, SHELF_V2};
 
 #[test]
 fn should_generate_protocol_files_for_both_roles_with_role_and_name_placeholders() {
@@ -181,11 +182,11 @@ fn should_generate_schema_migration_files_for_cs() {
     let older = SchemaFixture::parse("struct Item { id: u16, label: string }");
     let newer = SchemaFixture::parse("struct Item { id: u32, label?: string, tag: string }");
     let rules = VersionMigration {
-        up: typedef_schema::RuleSet {
-            rules: vec![typedef_schema::Rule::Manual {
+        up: RuleSet {
+            rules: vec![Rule::Manual {
                 path: "Item.tag".to_owned(),
             }],
-            ..typedef_schema::RuleSet::default()
+            ..RuleSet::default()
         },
         ..VersionMigration::default()
     };
@@ -308,5 +309,60 @@ fn should_generate_schema_migration_files_for_cs() {
         provider_files[1]
             .text
             .contains("public virtual OlderMajor.Ping MigratePing(NewerMajor.Ping message)")
+    );
+}
+
+#[test]
+fn should_call_the_manual_method_of_a_flattened_struct() {
+    let mut history = VersionHistory::<Definition>::from_sources(
+        "shelf",
+        &[
+            (Version::new(1, 0), SHELF_V1),
+            (Version::new(2, 0), SHELF_V2),
+        ],
+    )
+    .expect("the protocol parses");
+    let rules = VersionMigration {
+        up: RuleSet {
+            rules: vec![Rule::Manual {
+                path: "provider.Store.origin".to_owned(),
+            }],
+            ..RuleSet::default()
+        },
+        ..VersionMigration::default()
+    };
+
+    history
+        .apply_migrations(&BTreeMap::from([(Version::new(2, 0), rules)]))
+        .expect("the rules apply");
+
+    let files = CsGenerator
+        .generate_protocol_migration(
+            &ProtocolMigrationModule {
+                older: ProtocolModule::new(
+                    ModuleName::new("shelf").with_major(1),
+                    history.find_major(1).expect("major 1"),
+                    Role::Provider,
+                    "shelf 1.0",
+                ),
+                newer: ProtocolModule::new(
+                    ModuleName::new("shelf"),
+                    history.find_major(2).expect("major 2"),
+                    Role::Provider,
+                    "shelf 2.0",
+                ),
+                source: "shelf 1 to 2".to_owned(),
+                manual: false,
+            },
+            &CsOptions::default(),
+        )
+        .expect("the migration generates");
+    let migration = &files[1].text;
+
+    assert!(migration.contains("shelf: (UpStoreOrigin(message) is { } originFields"));
+    assert!(migration.contains("region: originFields.Region"));
+    assert!(
+        migration
+            .contains("public abstract NewerMajor.Origin UpStoreOrigin(OlderMajor.Store message);")
     );
 }

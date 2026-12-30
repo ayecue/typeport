@@ -3,6 +3,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using Typeport.Duplex.Integration;
+using Typeport.Duplex.Internal.Frames;
 using Typeport.Duplex.Internal.Network;
 
 namespace Typeport.Duplex;
@@ -217,6 +218,9 @@ public sealed class Transport : IObservedTransport, IGaugeSource<TransportOccupa
 
     public ErrorCode? EndReason => session.EndReason;
 
+    /// <summary>Not authenticated: use it only to report the failure.</summary>
+    internal byte? PeerCore { get; private set; }
+
     /// <summary>
     /// Raised on the hub after the last channel closes and tracked output completes, or when the
     /// transport ends. Untracked drivers may still have to write accepted output.
@@ -282,7 +286,13 @@ public sealed class Transport : IObservedTransport, IGaugeSource<TransportOccupa
         }
         if (!accepted)
         {
-            End(ErrorCode.Insecure, FailureCategory.Security);
+            // Core major 0 is not a valid version.
+            if (batch is [not (0 or BatchWriter.CoreMajor), 0, ..])
+                PeerCore = batch[0];
+            End(
+                PeerCore == null ? ErrorCode.Insecure : ErrorCode.VersionMismatch,
+                FailureCategory.Security
+            );
             return;
         }
         if (EndReason == null && reply != null)

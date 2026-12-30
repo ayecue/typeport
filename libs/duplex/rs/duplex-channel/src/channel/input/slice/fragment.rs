@@ -58,7 +58,7 @@ impl<P: Peer, D: Driver> SliceInput<'_, P, D> {
         let mut active = false;
         let mark = connection.and_then(|_| self.input.fragments.take_mark());
 
-        for frame in FrameReader::new(bytes, 0..bytes.len()) {
+        for frame in FrameReader::new(bytes, 0..bytes.len()).with_core(core) {
             if self.transport.reason().is_some() {
                 break;
             }
@@ -75,7 +75,7 @@ impl<P: Peer, D: Driver> SliceInput<'_, P, D> {
             }
 
             if !matches!(frame, Frame::Fragment { .. }) {
-                self.route(connection, frame, &batch, &mut active, mark);
+                self.route(connection, core, frame, &batch, &mut active, mark);
             }
         }
 

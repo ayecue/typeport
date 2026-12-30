@@ -1,13 +1,13 @@
 use duplex_core::{Protocol, Role};
 use duplex_test_support::fixtures::calculator_provider::Calculation;
-use duplex_test_support::frames::{Frame, Slice, Version};
+use duplex_test_support::frames::{CORE, Frame, Slice, Version};
 
 pub struct CalculatorFixture;
 
 impl CalculatorFixture {
     pub fn open_request() -> Vec<u8> {
         Slice {
-            core: 1,
+            core: CORE,
             channel: Calculation::CHANNEL_ID,
             sender: Role::Client as u8,
             connection: 0,

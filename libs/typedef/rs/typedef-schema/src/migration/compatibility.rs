@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use super::{
-    ConversionKind, Direction, EffectiveField, EffectiveFieldAlignment, NumericConversion,
-    PayloadConversion, TypeMigration,
+    ConversionKind, Direction, EffectiveField, EffectiveFieldAlignment, FieldPartition,
+    ManualStruct, NumericConversion, PayloadConversion, TypeMigration,
 };
 use crate::model::{
     Field, Member, Payload, Renamable, Schema, TypeDeclaration, TypeKind, TypeRef, TypeShape,
@@ -399,6 +399,48 @@ impl<'s> TypeMigration<'s> {
         }
     }
 
+    /// `to` must not be expanded: a rule path refers to a flattened field, not to its properties.
+    #[must_use]
+    pub fn partition_target_fields<'f>(
+        &self,
+        direction: Direction,
+        to_path: &str,
+        to: &[&'f Field],
+    ) -> FieldPartition<'f>
+    where
+        's: 'f,
+    {
+        let target = self.resolve_target(direction);
+        let rules = self.rules.find_rule_set(direction);
+        let mut target_partition = FieldPartition::default();
+
+        for &field in to {
+            let declaration = match &field.ty {
+                TypeRef::Declaration(name) if field.flatten => target
+                    .find_declaration(name)
+                    .filter(|declaration| matches!(declaration.kind, TypeKind::Struct { .. })),
+                _ => None,
+            };
+            let Some(declaration) = declaration else {
+                target_partition.fields.push(field);
+                continue;
+            };
+            let properties = target.resolve_struct_properties(declaration);
+
+            if rules.is_field_manual(&format!("{to_path}.{}", field.name)) {
+                target_partition.manual_structs.push(ManualStruct {
+                    field,
+                    declaration,
+                    properties,
+                });
+            } else {
+                target_partition.fields.extend(properties);
+            }
+        }
+
+        target_partition
+    }
+
     /// Each field list with the path of its struct or variant.
     #[must_use]
     pub fn is_convertible_fields(
@@ -475,13 +517,25 @@ impl<'s> TypeMigration<'s> {
         let expanded_from_refs: Vec<&Field> = from_expanded.iter().collect();
         let expanded_to_refs: Vec<&Field> = to_expanded.iter().collect();
         let alignment = Self::pair_fields(direction, &expanded_from_refs, &expanded_to_refs);
+        let manual_structs = self
+            .partition_target_fields(direction, to_path, to)
+            .manual_structs;
+        let is_manual = |field: &Field| {
+            manual_structs
+                .iter()
+                .flat_map(|manual_struct| &manual_struct.properties)
+                .any(|property| property.name == field.name)
+        };
 
         alignment
             .target_only
             .iter()
-            .all(|f| check_target_only(f, &expanded_from_refs))
+            .all(|f| is_manual(f) || check_target_only(f, &expanded_from_refs))
             && alignment.source_only.iter().all(|f| check_source_only(f))
-            && alignment.pairs.iter().all(|(f, t)| check_pair(f, t))
+            && alignment
+                .pairs
+                .iter()
+                .all(|(f, t)| is_manual(t) || check_pair(f, t))
     }
 
     fn collect_expanded_fields(schema: &Schema, fields: &[&Field], out: &mut Vec<Field>) {

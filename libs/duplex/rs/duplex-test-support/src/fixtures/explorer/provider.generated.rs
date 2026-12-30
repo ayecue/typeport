@@ -286,7 +286,7 @@ const _: () = assert!(
     "`Explorer` builds on the core 2.0, which this duplex-core doesn't support"
 );
 
-/// Flattens structs that hold text and lists into messages. Minor 1 adds a field to one of the structs.
+/// Messages with flattened structs of string and list fields. Minor 1 adds `Place.drive`.
 #[derive(Debug, Clone, Copy)]
 pub struct Explorer;
 

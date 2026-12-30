@@ -38,6 +38,7 @@ internal static class ProviderScenarios
         "provider-receives-the-stream-of-a-message",
         "provider-refuses-a-second-client",
         "provider-refuses-another-version",
+        "provider-refuses-a-core-1-client",
         "provider-refuses-other-majors",
         "provider-rejects-a-cancelled-message-it-still-responds-to",
         "provider-rejects-a-field-past-its-requirement",

@@ -175,6 +175,15 @@ fn should_write_fill_assignments_with_source_presence_checks_for_copy_and_map_on
         fieldRetries = (byte)(3);
         hasfieldRetries = true;
     }",
+        r#"if (!hasfieldEffort)
+    {
+        if (!hasfieldIsUrgent)
+        {
+            throw reader.FailMissingField(scope.Offset, "isUrgent");
+        }
+        fieldEffort = fieldIsUrgent switch { true => (byte)(8), false => (byte)(5) };
+        hasfieldEffort = true;
+    }"#,
     ] {
         assert!(text.contains(block), "missing {block} in {text}");
     }

@@ -4,7 +4,7 @@ using Typeport.Duplex.Integration;
 
 namespace Typeport.Duplex.Internal.Client;
 
-internal sealed class ClientConnector : IEndpointHandler
+internal sealed class ClientConnector : IEndpointHandler, ICoreMismatchHandler
 {
     private readonly ProtocolDefinition protocol;
     private readonly AckVerification verification;
@@ -51,7 +51,7 @@ internal sealed class ClientConnector : IEndpointHandler
         switch (message.Kind)
         {
             case FrameKind.Listen:
-                current.Send();
+                HandleListen(input, current);
                 break;
             case FrameKind.Ack when message.Id == current.Id:
                 HandleAck(input);
@@ -61,6 +61,9 @@ internal sealed class ClientConnector : IEndpointHandler
                 break;
         }
     }
+
+    public void HandleCoreMismatch(byte peerCore) =>
+        VersionRefusal = VersionRefusal.CreateForCore(peerCore);
 
     public void HandleCheck() => retry?.Check();
 
@@ -77,6 +80,18 @@ internal sealed class ClientConnector : IEndpointHandler
     {
         retry = null;
         activation.Publish(OnAck);
+    }
+
+    private void HandleListen(HandshakeInput input, HandshakeRetry current)
+    {
+        HandleCoreMismatch((byte)input.Message.Core.Major);
+        if (VersionRefusal == null)
+        {
+            current.Send();
+            return;
+        }
+        // A provider with a different core major cannot decode the Open.
+        input.TryClose(ErrorCode.VersionMismatch);
     }
 
     private void HandleAck(HandshakeInput input)

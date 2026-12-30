@@ -1,11 +1,6 @@
-use std::path::Path;
-
 use duplex_protocol::Role;
 use duplex_test_support::generation::DefinitionFixture;
-use typeport_generator_core::{
-    DefinitionGenerator, ModuleName, ProtocolMigrationModule, ProtocolModule,
-};
-use typeport_generator_ts::TsGenerator;
+use typeport_generator_core::ModuleName;
 
 use crate::support::ts::TsFixture;
 
@@ -32,48 +27,21 @@ fn should_generate_the_calculator_modules_for_the_ts_tests() {
 
 #[test]
 fn should_generate_the_calculator_2_and_its_migration_for_the_ts_tests() {
-    let (older, newer) = (
-        DefinitionFixture::load_major("calculator", 1),
-        DefinitionFixture::load_major("calculator", 2),
-    );
-    let options = TsFixture::create_options();
-    let newer_module = ModuleName::new("calculator").with_major(2);
-    let migration = ProtocolMigrationModule {
-        older: ProtocolModule::new(
-            ModuleName::new("calculator"),
-            older,
-            Role::Provider,
-            format!("calculator {}", older.latest().version),
-        ),
-        newer: ProtocolModule::new(
-            newer_module.clone(),
-            newer,
-            Role::Provider,
-            format!("calculator {}", newer.latest().version),
-        ),
-        source: format!(
-            "calculator {} and {}",
-            older.latest().version,
-            newer.latest().version
-        ),
-        manual: false,
-    };
+    TsFixture::assert_migration("calculator");
+}
 
+#[test]
+fn should_generate_the_inventory_and_its_migration_for_the_ts_tests() {
     TsFixture::assert_files(
         "src/fixtures",
-        &TsFixture::generate_protocol(newer_module, newer, Role::Provider, &options),
+        &TsFixture::generate_protocol(
+            ModuleName::new("inventory"),
+            DefinitionFixture::load_major("inventory", 1),
+            Role::Provider,
+            &TsFixture::create_options(),
+        ),
     );
-
-    // The migration also writes calculator 1's provider module, which the calculator test generates in parallel.
-    let migration_files = TsGenerator
-        .generate_protocol_migration(&migration, &options)
-        .expect("the migration generates")
-        .into_iter()
-        .filter(|file| file.path != Path::new("calculator.provider.generated.ts"))
-        .collect::<Vec<_>>();
-
-    assert_eq!(migration_files.len(), 1, "the migration module");
-    TsFixture::assert_files("src/fixtures", &migration_files);
+    TsFixture::assert_migration("inventory");
 }
 
 #[test]

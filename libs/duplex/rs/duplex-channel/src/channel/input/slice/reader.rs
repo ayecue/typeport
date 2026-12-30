@@ -39,7 +39,7 @@ impl<'a, P: Peer, D: Driver> SliceInput<'a, P, D> {
     pub(in crate::channel) fn read_slice(&self, inbound: Inbound<'_>) {
         let matches_core_major = inbound.core == CORE_MAJOR;
         let mut active = false;
-        let mut frames = FrameReader::new(inbound.batch, inbound.frames);
+        let mut frames = FrameReader::new(inbound.batch, inbound.frames).with_core(inbound.core);
         let batch = BodyBuffer::Batch(Rc::clone(inbound.batch));
 
         while let Some(frame) = frames.next() {
@@ -84,7 +84,14 @@ impl<'a, P: Peer, D: Driver> SliceInput<'a, P, D> {
                 continue;
             }
 
-            self.route(inbound.connection, frame, &batch, &mut active, None);
+            self.route(
+                inbound.connection,
+                inbound.core,
+                frame,
+                &batch,
+                &mut active,
+                None,
+            );
         }
     }
 

@@ -32,6 +32,11 @@ public sealed partial class EndpointRoute
 
     public EndpointDispatch Dispatch { get; }
     public string DriverName => transport.Profile.Name;
+
+    /// <summary>
+    /// Core major in the unauthenticated batch header of the failed secure handshake, if it differs from the local one.
+    /// </summary>
+    public byte? PeerCore => transport.PeerCore;
     public uint StreamWindow => transport.Profile.StreamWindow;
 
     public byte[] GetRandomBytes()

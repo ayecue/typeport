@@ -210,7 +210,7 @@ fn should_generate_fields_initializers_and_owned_initializers_per_form() {
 }
 
 #[test]
-fn should_own_the_text_of_flattened_fields_in_messages() {
+fn should_generate_owned_fields_for_flattened_structs() {
     let schema = SchemaFixture::parse(
         "struct Place { folder: string, name: string }
          struct Open { flatten place: Place }

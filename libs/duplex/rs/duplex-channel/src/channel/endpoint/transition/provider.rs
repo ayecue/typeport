@@ -10,7 +10,10 @@ use crate::endpoint::{
 impl<P: Peer, D: Driver> TransitionCall<'_, P, D> {
     fn open_id(&self) -> Option<u32> {
         match self.event {
-            Event::Input(&Control::Open { id, .. }) if self.is_valid() => Some(id),
+            Event::Input {
+                control: &Control::Open { id, .. },
+                ..
+            } if self.is_valid() => Some(id),
             _ => None,
         }
     }

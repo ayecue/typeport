@@ -427,9 +427,10 @@ impl<'p, 'd> MigrationPlan<'p, 'd> {
 
                         roots.extend(alignment.pairs.into_iter().filter_map(
                             |(from_field, to_field)| {
-                                if rules
-                                    .is_field_manual(&format!("{to_path}.{}", to_field.field.name))
-                                {
+                                if rules.is_field_manual(&format!(
+                                    "{to_path}.{}",
+                                    to_field.top_field().name
+                                )) {
                                     return None;
                                 }
 

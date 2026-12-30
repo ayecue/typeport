@@ -92,6 +92,9 @@ internal sealed class ChannelLifecycle : ISessionView, IGaugeSource<ChannelOccup
 
     public void Detach() => policy.Events.Detach();
 
+    public void ReportCoreMismatch(byte peerCore) =>
+        (policy.Events as ICoreMismatchHandler)?.HandleCoreMismatch(peerCore);
+
     public void FinishClose() => finalClose.Send(null);
 
     public void Start()

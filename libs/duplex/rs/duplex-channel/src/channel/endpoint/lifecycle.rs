@@ -82,7 +82,7 @@ impl<P: Peer, D: Driver> ChannelEndpoint<P, D> {
             }
         });
         let on_deferred_input = |input: DeferredInput| {
-            TransitionCall::receive(self, &input.into_control());
+            TransitionCall::receive(self, input.control(), input.core());
         };
 
         ConnectionEffectHandler::new(
@@ -97,12 +97,32 @@ impl<P: Peer, D: Driver> ChannelEndpoint<P, D> {
         .apply(effects, teardown);
     }
 
-    pub(super) fn apply_control(&self, control: Control, connection: Option<ConnectionId>) {
+    pub(super) fn handle_transport_end(&self, reason: ErrorCode) {
+        let detail = self
+            .transport
+            .upgrade()
+            .filter(|_| reason == ErrorCode::VersionMismatch && !self.lifecycle.has_active())
+            .and_then(|transport| transport.peer_core())
+            .and_then(|core| self.policy.create_core_mismatch_detail(core));
+        let effects = match detail {
+            Some(detail) => self.lifecycle.fail_open(reason, None, detail.0),
+            None => self.lifecycle.close(reason, false),
+        };
+
+        self.apply(effects);
+    }
+
+    pub(super) fn apply_control(
+        &self,
+        control: Control,
+        connection: Option<ConnectionId>,
+        core: u8,
+    ) {
         if matches!(
             control,
             Control::Open { .. } | Control::Listen | Control::Ack { .. } | Control::Refuse { .. }
         ) {
-            TransitionCall::receive(self, &control);
+            TransitionCall::receive(self, &control, core);
 
             return;
         }

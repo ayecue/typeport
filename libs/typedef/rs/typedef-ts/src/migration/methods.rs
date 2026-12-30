@@ -49,10 +49,10 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
 
         match (&conversion.from.kind, &conversion.to.kind) {
             (TypeKind::Struct { .. }, TypeKind::Struct { .. }) => {
-                let target_properties = target.resolve_struct_properties(conversion.to);
+                let target_fields = target.resolve_struct_fields(conversion.to);
 
                 for field in
-                    self.collect_manual_fields(direction, &conversion.to.name, &target_properties)
+                    self.collect_manual_fields(direction, &conversion.to.name, &target_fields)
                 {
                     let hook = Self::to_field_method_name(
                         direction,
@@ -81,13 +81,12 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
                     let Payload::Fields(to_fields) = &pair.payload else {
                         continue;
                     };
-                    let target_properties = target.flatten_fields(to_fields);
+                    let target_fields: Vec<&Field> = to_fields.iter().collect();
                     let to_path = format!("{}.{}", conversion.to.name, pair.name);
                     let hook_path = format!("{}.{}", conversion.newer().name, pair.name);
                     let from_variant_class = format!("{from_class_name}.{}", variant.name);
 
-                    for field in self.collect_manual_fields(direction, &to_path, &target_properties)
-                    {
+                    for field in self.collect_manual_fields(direction, &to_path, &target_fields) {
                         let hook = Self::to_field_method_name(direction, &hook_path, &field.name);
                         let shape = target.resolve_shape(&field.ty);
                         let return_type = target_types.map_field_type(field, &shape);
@@ -372,23 +371,36 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
         );
         let body = match (&conversion.from.kind, &conversion.to.kind) {
             (TypeKind::Struct { .. }, TypeKind::Struct { .. }) => {
-                let target_properties = target.resolve_struct_properties(conversion.to);
-                let properties = self.convert_properties_with_hook_path(
+                let hook_path = &conversion.newer().name;
+                let target_partition = self.migration.partition_target_fields(
+                    direction,
+                    &conversion.to.name,
+                    &target.resolve_struct_fields(conversion.to),
+                );
+                let mut properties = self.convert_properties_with_hook_path(
                     direction,
                     &source.resolve_struct_properties(conversion.from),
-                    (
-                        &conversion.to.name,
-                        &conversion.newer().name,
-                        &target_properties,
-                    ),
+                    (&conversion.to.name, hook_path, &target_partition.fields),
                     VALUE,
                 );
 
-                vec![ts.create_return(Some(self.construct(
+                properties
+                    .extend(self.read_manual_struct_properties(&target_partition.manual_structs));
+
+                let mut body = self.bind_manual_structs(
+                    direction,
+                    hook_path,
+                    &target_partition.manual_structs,
+                    VALUE,
+                );
+
+                body.push(ts.create_return(Some(self.construct(
                     &to_class_name,
-                    !target_properties.is_empty(),
+                    !target_partition.is_empty(),
                     properties,
-                )))]
+                ))));
+
+                body
             }
             (TypeKind::Union(from_variants), TypeKind::Union(to_variants)) => {
                 let mut body: Vec<Statement<'a>> = from_variants
@@ -440,11 +452,11 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
         )
     }
 
-    fn generate_variant_case(
+    fn generate_variant_case<'v>(
         &self,
         conversion: &TypeConversion<'_>,
         from: &Variant,
-        to: &Variant,
+        to: &'v Variant,
         from_class_name: &str,
         to_class_name: &str,
     ) -> Statement<'a> {
@@ -467,6 +479,14 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
             )
             .expect("an automatic union conversion has a valid payload conversion");
 
+        let partition_target_fields = |to_fields: &'v [Field]| {
+            self.migration.partition_target_fields(
+                direction,
+                &to_path,
+                &to_fields.iter().collect::<Vec<_>>(),
+            )
+        };
+        let mut body = Vec::new();
         let value = match payload_conversion {
             PayloadConversion::UnitToUnit | PayloadConversion::FieldsToUnit => {
                 self.construct(&to_variant, false, Vec::new())
@@ -493,29 +513,47 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
                 else {
                     unreachable!();
                 };
-                let target_properties = target.flatten_fields(to_fields);
-                let properties = self.convert_properties_with_hook_path(
+                let target_partition = partition_target_fields(to_fields);
+                let mut properties = self.convert_properties_with_hook_path(
                     direction,
                     &source.flatten_fields(from_fields),
-                    (&to_path, &hook_path, &target_properties),
+                    (&to_path, &hook_path, &target_partition.fields),
                     VALUE,
                 );
 
-                self.construct(&to_variant, !target_properties.is_empty(), properties)
+                properties
+                    .extend(self.read_manual_struct_properties(&target_partition.manual_structs));
+                body = self.bind_manual_structs(
+                    direction,
+                    &hook_path,
+                    &target_partition.manual_structs,
+                    VALUE,
+                );
+
+                self.construct(&to_variant, !target_partition.is_empty(), properties)
             }
             PayloadConversion::UnitToFields => {
                 let Payload::Fields(to_fields) = &to.payload else {
                     unreachable!();
                 };
-                let target_properties = target.flatten_fields(to_fields);
-                let properties = self.convert_properties_with_hook_path(
+                let target_partition = partition_target_fields(to_fields);
+                let mut properties = self.convert_properties_with_hook_path(
                     direction,
                     &[],
-                    (&to_path, &hook_path, &target_properties),
+                    (&to_path, &hook_path, &target_partition.fields),
                     VALUE,
                 );
 
-                self.construct(&to_variant, !target_properties.is_empty(), properties)
+                properties
+                    .extend(self.read_manual_struct_properties(&target_partition.manual_structs));
+                body = self.bind_manual_structs(
+                    direction,
+                    &hook_path,
+                    &target_partition.manual_structs,
+                    VALUE,
+                );
+
+                self.construct(&to_variant, !target_partition.is_empty(), properties)
             }
             PayloadConversion::ValueToFields { field_name } => {
                 let (Payload::Value(from_value), Payload::Fields(to_fields)) =
@@ -523,11 +561,12 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
                 else {
                     unreachable!();
                 };
-                let target_properties = target.flatten_fields(to_fields);
+                let target_partition = partition_target_fields(to_fields);
                 let rules = self.migration.rules().find_rule_set(direction);
                 let from_shape = source.resolve_shape(from_value);
                 let path = format!("{VALUE}.{VALUE}");
-                let properties: Vec<(String, _)> = target_properties
+                let mut properties: Vec<(String, _)> = target_partition
+                    .fields
                     .iter()
                     .filter_map(|field| {
                         let prop_name = field.name.to_property_name();
@@ -576,7 +615,16 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
                     })
                     .collect();
 
-                self.construct(&to_variant, !target_properties.is_empty(), properties)
+                properties
+                    .extend(self.read_manual_struct_properties(&target_partition.manual_structs));
+                body = self.bind_manual_structs(
+                    direction,
+                    &hook_path,
+                    &target_partition.manual_structs,
+                    VALUE,
+                );
+
+                self.construct(&to_variant, !target_partition.is_empty(), properties)
             }
             PayloadConversion::FieldsToValue { field_name } => {
                 let (Payload::Fields(from_fields), Payload::Value(to_value)) =
@@ -625,13 +673,15 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
             }
         };
 
+        body.push(ts.create_return(Some(value)));
+
         ts.create_if(
             ts.create_binary(
                 ts.create_id(VALUE),
                 BinaryOperator::Instanceof,
                 ts.create_path(&from_variant),
             ),
-            vec![ts.create_return(Some(value))],
+            body,
             None,
         )
     }
