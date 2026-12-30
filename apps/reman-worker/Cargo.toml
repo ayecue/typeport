@@ -49,11 +49,11 @@ typedef-schema-definition = { path = "../../libs/typedef/rs/typedef-schema-defin
 typedef-schema-history = { path = "../../libs/typedef/rs/typedef-schema-history" }
 
 reman-es-core = "1.3.0"
-reman-protocol-client = "1.3.0"
-reman-schema = "1.3.0"
-reman-worker = "1.3.0"
-reman-worker-manager = "1.3.0"
-reman-worker-test-support = "1.3.0"
+reman-protocol-client = "2.1.0"
+reman-schema = "2.0.0"
+reman-worker = "2.0.1"
+reman-worker-manager = "2.1.0"
+reman-worker-test-support = "2.0.1"
 
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
