@@ -1,7 +1,7 @@
 [package]
 name = "duplex-metrics-channel"
 description = "Per-channel Duplex session and exchange metrics"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

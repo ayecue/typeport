@@ -1,7 +1,7 @@
 [package]
 name = "duplex-provider-driver-websocket"
 description = "Accept or adopt WebSocket connections for Duplex providers"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

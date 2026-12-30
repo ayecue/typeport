@@ -4,9 +4,9 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Typeport.Tools" Version="$(TypeportVersion)" />
-    <PackageReference Include="Typeport.Typecast.Binary" Version="$(TypeportVersion)" />
-    <PackageReference Include="Typeport.Typecast.Json" Version="$(TypeportVersion)" />
+    <PackageReference Include="Typeport.Tools" Version="*" />
+    <PackageReference Include="Typeport.Typecast.Binary" Version="*" />
+    <PackageReference Include="Typeport.Typecast.Json" Version="*" />
     <TypeportSchema Include="schemas/gauge;schemas/ruler" Codecs="binary;json" />
     <TypeportSchema Include="schemas/migration" Namespace="Sample.Migrations" />
     <TypeportSchema Include="schemas/conversion" Migrations="types" Namespace="Sample.Conversion" />

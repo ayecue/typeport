@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>Length-prefixed records and stream I/O shared by the Typeport Duplex byte stream drivers.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

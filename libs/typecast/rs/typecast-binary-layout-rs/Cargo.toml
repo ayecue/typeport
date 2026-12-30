@@ -1,7 +1,7 @@
 [package]
 name = "typecast-binary-layout-rs"
 description = "Rust code generation shared by typecast's binary-layout codecs (binary, termbase) for typedef declarations, generic over their reader, writer and flag units"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

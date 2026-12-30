@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>HTTP sessions for Typeport Duplex providers, with an ASP.NET Core adapter on .NET 10.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

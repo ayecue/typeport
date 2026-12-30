@@ -1,4 +1,3 @@
 [project]
 kind = "app"
-latest = true
-assets = ["target/release-assets/*"]
+assets = ["target/release-assets/cli/*"]

@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>Metrics collection for Typeport Duplex channels and their connections.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

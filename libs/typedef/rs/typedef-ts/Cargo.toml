@@ -1,7 +1,7 @@
 [package]
 name = "typedef-ts"
 description = "TypeScript declarations of typedef types: classes, enums and constants with defaults, field interfaces and tag tables, to which codecs such as typecast's binary codec add their members"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

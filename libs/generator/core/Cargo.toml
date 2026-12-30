@@ -1,7 +1,7 @@
 [package]
 name = "typeport-generator-core"
 description = "The language-independent part of typeport's code generation: the language traits, typeport.toml targets, loading schema and protocol folders, and writing only changed files"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

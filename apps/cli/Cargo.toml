@@ -1,7 +1,7 @@
 [package]
 name = "typeport-cli"
 description = "The `typeport` command, which records the versions of schema and protocol models in their `.history` folders and generates code from them; other binaries compose it with their own languages"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

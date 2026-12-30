@@ -5,6 +5,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="$(TypeportLibraries)" Version="$(TypeportVersion)" />
+    <PackageReference Include="$(TypeportLibraries)" Version="*" />
   </ItemGroup>
 </Project>

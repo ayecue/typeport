@@ -1,7 +1,7 @@
 [package]
 name = "duplex-scheduler"
 description = "Monotonic clocks, asynchronous sleeps, deferred callbacks, and timers for Tokio, browsers, and manual test runtimes"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

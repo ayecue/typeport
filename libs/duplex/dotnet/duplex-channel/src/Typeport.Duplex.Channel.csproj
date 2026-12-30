@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>Sessions, messages, requests and streams shared by Typeport Duplex clients and providers.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

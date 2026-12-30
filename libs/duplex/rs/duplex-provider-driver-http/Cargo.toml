@@ -1,7 +1,7 @@
 [package]
 name = "duplex-provider-driver-http"
 description = "Duplex HTTP provider for Tokio with long polling, server-sent events, and streaming binary responses"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

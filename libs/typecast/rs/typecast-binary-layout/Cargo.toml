@@ -1,7 +1,7 @@
 [package]
 name = "typecast-binary-layout"
 description = "Binary layout of typedef types for the code generators: flag bits in units of a codec's flag width, field blocks by minor version, variant and member numbers"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

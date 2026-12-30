@@ -1,7 +1,7 @@
 [package]
 name = "typecast-json"
 description = "JSON encoding of typedef values: camelCase fields, reads that report the path, line and column of a failure"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

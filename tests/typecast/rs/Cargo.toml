@@ -1,6 +1,5 @@
 [package]
 name = "typeport-tests-typecast"
-version.workspace = true
 edition.workspace = true
 publish = false
 

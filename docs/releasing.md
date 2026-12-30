@@ -1,14 +1,16 @@
 # Releases
 
-The [reman configuration](../reman.toml) versions the Rust, npm and NuGet packages together. [Release metadata](../.changes/release.toml) records package versions.
+Each Rust, npm and NuGet package has its own version. A release contains the changed packages and the packages that depend on them. [Release metadata](../.changes/release.toml) records package versions.
+
+The [reman configuration](../reman.toml) defines two groups with a shared version: the CLI packages, and Duplex Core, Client and Provider for .NET. Each `.Sources` package names its library in `uses`, so a change to the library releases both.
 
 ## Prepare and publish
 
 1. Review the [change files](../.changes/README.md) in `.changes/pending/` and run `scripts/install-workers.sh`.
 2. Run `reman release prepare`, then `reman check`. Inspect versions, changelogs and archived entries.
-3. Run `make lint test`. Commit the release changes as `Release <version>`. Run `make test-packages` from the clean commit.
+3. Run `make lint test`. Commit the release changes separately. Run `make test-packages` from the clean commit.
 4. Merge through a pull request after **Release check** passes. Approve deployment to the `release` environment.
-5. Verify the packages and the `v<version>` tag. The [release workflow](../.github/workflows/release.yml) uploads the CLI binaries, reman workers, `reman-catalog.json` and `SHA256SUMS` to GitHub.
+5. Verify the packages and tags. The [release workflow](../.github/workflows/release.yml) uploads the CLI binaries to the GitHub release `v<version>`. It uploads the reman workers and `reman-catalog.json` to `reman-typeport/v<version>`, the latest release on GitHub. Each release contains `SHA256SUMS`.
 
 If another release lands first, rebase, remove the obsolete release commit and prepare again. Rerun a failed workflow to publish missing artifacts. A manual run on `main` defaults to `dry-run`.
 

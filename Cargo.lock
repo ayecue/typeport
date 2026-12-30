@@ -999,7 +999,7 @@ dependencies = [
 
 [[package]]
 name = "duplex-test-support"
-version = "1.0.1"
+version = "0.0.0"
 dependencies = [
  "duplex-channel",
  "duplex-client",
@@ -3189,7 +3189,7 @@ dependencies = [
 
 [[package]]
 name = "typecast-test-support"
-version = "1.0.1"
+version = "0.0.0"
 dependencies = [
  "typecast-binary",
  "typecast-core",
@@ -3281,7 +3281,7 @@ dependencies = [
 
 [[package]]
 name = "typedef-test-support"
-version = "1.0.1"
+version = "0.0.0"
 dependencies = [
  "base64",
  "typedef-core",
@@ -3310,7 +3310,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "typeport-bench-duplex"
-version = "1.0.1"
+version = "0.0.0"
 dependencies = [
  "criterion",
  "duplex-channel",
@@ -3336,7 +3336,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-bench-generator"
-version = "1.0.1"
+version = "0.0.0"
 dependencies = [
  "criterion",
  "typeport-generator-core",
@@ -3348,7 +3348,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-bench-typecast"
-version = "1.0.1"
+version = "0.0.0"
 dependencies = [
  "criterion",
  "typecast-binary",
@@ -3362,7 +3362,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-bench-typedef"
-version = "1.0.1"
+version = "0.0.0"
 dependencies = [
  "criterion",
  "typedef-schema",
@@ -3385,7 +3385,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-example-custom-language"
-version = "1.0.1"
+version = "0.0.0"
 dependencies = [
  "serde",
  "typeport-cli",
@@ -3473,7 +3473,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-tests-duplex"
-version = "1.0.1"
+version = "0.0.0"
 dependencies = [
  "duplex-channel",
  "duplex-client",
@@ -3488,7 +3488,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-tests-generator"
-version = "1.0.1"
+version = "0.0.0"
 dependencies = [
  "typecast-binary",
  "typecast-core",
@@ -3504,7 +3504,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-tests-typecast"
-version = "1.0.1"
+version = "0.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3519,7 +3519,7 @@ dependencies = [
 
 [[package]]
 name = "typeport-tests-typedef"
-version = "1.0.1"
+version = "0.0.0"
 dependencies = [
  "serde",
  "serde_json",

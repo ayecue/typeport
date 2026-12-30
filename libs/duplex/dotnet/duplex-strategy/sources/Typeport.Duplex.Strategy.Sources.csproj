@@ -1,3 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../../pack/Sources.props" />
+
+  <PropertyGroup>
+    <Version>1.0.1</Version>
+  </PropertyGroup>
 </Project>

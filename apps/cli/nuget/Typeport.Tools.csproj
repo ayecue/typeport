@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
     <PackageId>Typeport.Tools</PackageId>
+    <Version>1.0.1</Version>
     <Description>The typeport command and MSBuild targets that generate C# from typeport schema and protocol folders before compiling.</Description>
     <PackageTags>typeport;codegen;msbuild</PackageTags>
     <DevelopmentDependency>true</DevelopmentDependency>

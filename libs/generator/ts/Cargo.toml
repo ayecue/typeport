@@ -1,7 +1,7 @@
 [package]
 name = "typeport-generator-ts"
 description = "The TypeScript language of typeport's code generation: schema modules with their codecs, protocol bindings and migrations"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

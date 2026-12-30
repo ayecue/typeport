@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Typeport.Typecast.Binary" Version="$(TypeportVersion)" />
-    <PackageReference Include="Typeport.Typecast.Json" Version="$(TypeportVersion)" />
+    <PackageReference Include="Typeport.Typecast.Binary" Version="*" />
+    <PackageReference Include="Typeport.Typecast.Json" Version="*" />
   </ItemGroup>
 </Project>

@@ -1,7 +1,7 @@
 [package]
 name = "typeport-generator-cs"
 description = "Typeport generator for C# schemas, codecs, and client and provider protocol bindings"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>Protocol descriptors, versions, error codes and wire values for Typeport Duplex.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
