@@ -1,7 +1,7 @@
 [package]
 name = "reman-typeport"
 description = "The reman worker of the duplex and schema ecosystems"
-version = "1.0.1"
+version = "1.0.2"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

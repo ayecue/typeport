@@ -745,7 +745,7 @@ dependencies = [
 
 [[package]]
 name = "reman-es-typeport"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "anyhow",
  "reman-es-core",
@@ -815,7 +815,7 @@ dependencies = [
 
 [[package]]
 name = "reman-typeport"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "anyhow",
  "reman-es-typeport",

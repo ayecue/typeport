@@ -1,5 +1,13 @@
 # reman-es-typeport
 
+## 1.0.2 · 2026-12-30
+
+### Patch changes
+
+- The `reman-typeport` worker requires reman 2.0.
+
+  Its protocol `reman-ecosystem` is now at 2.0, so reman 1 can't run it. Update reman to 2.0, then run `reman workers update`.
+
 ## 1.0.1 · 2026-12-30
 
 ### Patch changes
