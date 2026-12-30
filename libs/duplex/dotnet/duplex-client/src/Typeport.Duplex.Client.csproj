@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>Client channels, connection setup and acknowledgment verification for Typeport Duplex.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

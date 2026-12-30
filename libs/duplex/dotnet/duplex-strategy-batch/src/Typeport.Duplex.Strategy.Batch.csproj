@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>Ordered batch planning and fragment scheduling for Typeport Duplex transports.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

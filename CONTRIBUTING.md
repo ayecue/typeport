@@ -1,9 +1,9 @@
 # Contributing
 
-Use Rust stable, nightly rustfmt, cargo-nextest, Node 26, pnpm, .NET SDK 10 and [reman](https://github.com/ayecue/reman) 1.3. Run these commands from the repository root:
+Use Rust stable, nightly rustfmt, cargo-nextest, Node 26, pnpm, .NET SDK 10 and [reman](https://github.com/ayecue/reman) 2.0. Run these commands from the repository root:
 
 ```sh
-cargo install reman-cli --version 1.3.0 --locked
+cargo install reman-cli --version 2.0.1 --locked
 make install
 scripts/install-workers.sh
 ```

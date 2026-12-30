@@ -1,7 +1,7 @@
 [package]
 name = "duplex-strategy"
 description = "Delivery contracts for Typeport Duplex"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

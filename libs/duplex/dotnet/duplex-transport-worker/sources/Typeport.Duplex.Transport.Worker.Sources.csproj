@@ -5,6 +5,10 @@
 
   <Import Project="../../pack/Sources.props" />
 
+  <PropertyGroup>
+    <Version>1.0.1</Version>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="$(Typeport)libs/duplex/dotnet/duplex-transport/sources/Typeport.Duplex.Transport.Sources.csproj" />
   </ItemGroup>

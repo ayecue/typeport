@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>Typeport Duplex provider over managed worker ports or child process pipes.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

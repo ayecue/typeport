@@ -1,7 +1,7 @@
 [package]
 name = "typecast-termbase-layout"
 description = "Termbase layout of typedef types for the code generators: each struct and variant as its number text, its texts and its unit lists, with variant and member numbers"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

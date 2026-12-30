@@ -3,7 +3,7 @@ import { appendFileSync, cpSync, mkdirSync, readdirSync, readFileSync, writeFile
 import { dirname, join } from 'node:path';
 import { before, test } from 'node:test';
 
-import { buildCli, copyProtocol, copySchemas, createWorkspace, repository, run, version } from './support.mjs';
+import { buildCli, copyProtocol, copySchemas, createWorkspace, repository, run } from './support.mjs';
 
 const { folder, feed } = createWorkspace('cargo');
 const cargo = (...args) => run(folder, 'cargo', ...args);
@@ -15,9 +15,9 @@ function unpackCrates() {
   for (const archive of readdirSync(feed).filter((file) => file.endsWith('.crate'))) {
     run(folder, 'tar', '-xzf', join(feed, archive), '-C', crates);
   }
-  return readdirSync(crates).map((name) => {
-    assert(name.endsWith(`-${version}`), name);
-    return [name.slice(0, -version.length - 1), `crates/${name}`];
+  return readdirSync(crates).map((folderName) => {
+    const [, name] = folderName.match(/^(.+)-\d+\.\d+\.\d+/);
+    return [name, `crates/${folderName}`];
   });
 }
 

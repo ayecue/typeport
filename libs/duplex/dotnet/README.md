@@ -156,11 +156,11 @@ Read `Tags` on `ProtocolDefinition`, `MessageType`, `StructType`, `UnionType`, `
 
 ## Including the core in a Unity plugin
 
-To compile Duplex into the plugin assembly, use [source packages](../../../docs/releasing.md#source-packages) at one version. For a TCP client:
+To compile Duplex into the plugin assembly, use [source packages](../../../docs/releasing.md#source-packages). For a TCP client:
 
 ```xml
-<PackageReference Include="Typeport.Duplex.Client.Sources" Version="$(TypeportVersion)" />
-<PackageReference Include="Typeport.Duplex.Client.Driver.Stream.Sources" Version="$(TypeportVersion)" />
+<PackageReference Include="Typeport.Duplex.Client.Sources" Version="1.0.1" />
+<PackageReference Include="Typeport.Duplex.Client.Driver.Stream.Sources" Version="1.0.1" />
 ```
 
 For encryption add `Typeport.Duplex.Security.Sources` and ship `BouncyCastle.Cryptography.dll`. When compiling directly from a checkout exclude `Desktop`, `bin` and `obj` from the source trees.

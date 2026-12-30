@@ -3,9 +3,7 @@
     <Typeport>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)'))</Typeport>
   </PropertyGroup>
 
-  <!-- All packages use the same version, written by `reman release prepare`. -->
   <PropertyGroup>
-    <Version>1.0.1</Version>
     <Authors>ayecue</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/ayecue/typeport</RepositoryUrl>

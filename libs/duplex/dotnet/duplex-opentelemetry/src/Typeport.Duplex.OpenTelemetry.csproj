@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>OpenTelemetry metrics and request tracing for Typeport Duplex.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

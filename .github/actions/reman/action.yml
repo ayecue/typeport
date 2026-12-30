@@ -7,9 +7,9 @@ runs:
     - name: Install reman
       shell: bash
       env:
-        REMAN_VERSION: 1.3.0
+        REMAN_VERSION: 2.0.1
         # The SHA-256 of the release's SHA256SUMS, which lists the SHA-256 of each binary.
-        REMAN_SHA256SUMS: c9811c548b0037c2bb9a2e000f03182a8b913d6b8ed1042c5a57325644075285
+        REMAN_SHA256SUMS: 252c88e013aabc1b5e3456fb8081c557eeeab3a06beb61663a0277812fedcbdb
       run: |
         binary="reman-$(rustc --print host-tuple)$([ "$RUNNER_OS" = Windows ] && echo .exe || true)"
         release_url="https://github.com/ayecue/reman/releases/download/v$REMAN_VERSION"

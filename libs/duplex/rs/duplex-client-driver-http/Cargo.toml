@@ -1,7 +1,7 @@
 [package]
 name = "duplex-client-driver-http"
 description = "Duplex HTTP client for Tokio and WebAssembly Fetch"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

@@ -1,6 +1,5 @@
 [package]
 name = "typeport-tests-typedef"
-version.workspace = true
 edition.workspace = true
 publish = false
 

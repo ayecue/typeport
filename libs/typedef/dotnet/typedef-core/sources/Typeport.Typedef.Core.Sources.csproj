@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <PackageId>Typeport.Typedef.Core.Sources</PackageId>
+    <Version>1.0.1</Version>
     <Description>The C# sources of Typeport.Typedef.Core, compiled into the project that references the package</Description>
     <EnableDefaultItems>false</EnableDefaultItems>
     <IncludeBuildOutput>false</IncludeBuildOutput>

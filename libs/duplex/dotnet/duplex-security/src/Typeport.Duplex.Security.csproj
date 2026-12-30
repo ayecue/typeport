@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>Noise authentication and encryption for Typeport Duplex transports.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

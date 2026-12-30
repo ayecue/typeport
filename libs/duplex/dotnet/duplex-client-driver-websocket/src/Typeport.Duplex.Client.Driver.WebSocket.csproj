@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>WebSocket connections for Typeport Duplex client channels.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

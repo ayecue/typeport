@@ -1,2 +1,3 @@
 [project]
 kind = "library"
+uses = ["dotnet/Typeport.Duplex.Client.Driver.Stream"]

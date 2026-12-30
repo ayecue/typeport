@@ -3,6 +3,7 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <RootNamespace>Typeport.Duplex.Provider.Strategy</RootNamespace>
+    <Version>1.0.1</Version>
     <Description>Outgoing messages and connection-scoped delivery of a Typeport Duplex provider</Description>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>

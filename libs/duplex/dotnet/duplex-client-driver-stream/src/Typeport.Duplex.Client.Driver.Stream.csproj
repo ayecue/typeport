@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>Typeport Duplex client over TCP, standard I/O or an existing byte stream.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

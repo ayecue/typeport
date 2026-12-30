@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>Keyed snapshots with bounded storage, replacement and expiry for Typeport Duplex.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

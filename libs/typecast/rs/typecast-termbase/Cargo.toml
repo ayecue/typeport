@@ -1,7 +1,7 @@
 [package]
 name = "typecast-termbase"
 description = "Text encoding of typedef values for channels that carry only printable text: decimal numbers separated by commas, concatenated strings, unit lists in 15-bit characters"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

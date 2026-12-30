@@ -5,7 +5,6 @@ import { join, resolve } from 'node:path';
 import { after } from 'node:test';
 
 export const repository = resolve(import.meta.dirname, '../..');
-export const version = readFileSync(join(repository, 'Cargo.toml'), 'utf8').match(/^version = "([^"]+)"/m)[1];
 const packages = process.env.TYPEPORT_PACKAGES;
 const platforms = JSON.parse(readFileSync(join(repository, 'apps/cli/npm/platforms.json')));
 const linux = process.platform === 'linux';

@@ -3,41 +3,20 @@
     <TargetFramework>netstandard2.1</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Typeport.Tools" Version="$(TypeportVersion)" PrivateAssets="all" />
-    <PackageReference Include="Typeport.Duplex.Client.Sources" Version="$(TypeportVersion)" />
-    <PackageReference Include="Typeport.Duplex.Provider.Sources" Version="$(TypeportVersion)" />
-    <PackageReference
-      Include="Typeport.Duplex.Client.Driver.Stream.Sources"
-      Version="$(TypeportVersion)"
-    />
-    <PackageReference
-      Include="Typeport.Duplex.Provider.Driver.Stream.Sources"
-      Version="$(TypeportVersion)"
-    />
-    <PackageReference Include="Typeport.Duplex.Security.Sources" Version="$(TypeportVersion)" />
-    <PackageReference
-      Include="Typeport.Duplex.Metrics.Transport.Sources"
-      Version="$(TypeportVersion)"
-    />
-    <PackageReference
-      Include="Typeport.Duplex.Metrics.Channel.Sources"
-      Version="$(TypeportVersion)"
-    />
-    <PackageReference Include="Typeport.Duplex.EventLog.Sources" Version="$(TypeportVersion)" />
-    <PackageReference
-      Include="Typeport.Duplex.OpenTelemetry.Sources"
-      Version="$(TypeportVersion)"
-    />
-    <PackageReference
-      Include="Typeport.Duplex.Client.Strategy.Snapshot.Sources"
-      Version="$(TypeportVersion)"
-    />
-    <PackageReference
-      Include="Typeport.Duplex.Provider.Strategy.Snapshot.Sources"
-      Version="$(TypeportVersion)"
-    />
-    <PackageReference Include="Typeport.Typecast.Json.Sources" Version="$(TypeportVersion)" />
-    <PackageReference Include="Typeport.Typecast.Termbase.Sources" Version="$(TypeportVersion)" />
+    <PackageReference Include="Typeport.Tools" Version="*" PrivateAssets="all" />
+    <PackageReference Include="Typeport.Duplex.Client.Sources" Version="*" />
+    <PackageReference Include="Typeport.Duplex.Provider.Sources" Version="*" />
+    <PackageReference Include="Typeport.Duplex.Client.Driver.Stream.Sources" Version="*" />
+    <PackageReference Include="Typeport.Duplex.Provider.Driver.Stream.Sources" Version="*" />
+    <PackageReference Include="Typeport.Duplex.Security.Sources" Version="*" />
+    <PackageReference Include="Typeport.Duplex.Metrics.Transport.Sources" Version="*" />
+    <PackageReference Include="Typeport.Duplex.Metrics.Channel.Sources" Version="*" />
+    <PackageReference Include="Typeport.Duplex.EventLog.Sources" Version="*" />
+    <PackageReference Include="Typeport.Duplex.OpenTelemetry.Sources" Version="*" />
+    <PackageReference Include="Typeport.Duplex.Client.Strategy.Snapshot.Sources" Version="*" />
+    <PackageReference Include="Typeport.Duplex.Provider.Strategy.Snapshot.Sources" Version="*" />
+    <PackageReference Include="Typeport.Typecast.Json.Sources" Version="*" />
+    <PackageReference Include="Typeport.Typecast.Termbase.Sources" Version="*" />
     <Compile Include="../Sample/RoundTrip.cs" />
     <TypeportSchema
       Include="schemas/gauge;schemas/ruler"

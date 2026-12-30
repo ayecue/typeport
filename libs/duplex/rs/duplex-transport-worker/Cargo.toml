@@ -1,7 +1,7 @@
 [package]
 name = "duplex-transport-worker"
 description = "Worker transports shared by the Duplex client and provider drivers: same-thread pairs, native ports and postMessage ports with worker startup"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

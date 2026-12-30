@@ -4,21 +4,21 @@ import { join } from 'node:path';
 import { before, test } from 'node:test';
 
 import { listLibrariesWithoutSources } from '../../scripts/source-packages.mjs';
-import { copyProtocol, copySchemas, createWorkspace, repository, run, version } from './support.mjs';
+import { copyProtocol, copySchemas, createWorkspace, repository, run } from './support.mjs';
 
 const { folder, feed } = createWorkspace('nuget');
 const sample = join(folder, 'Sample');
 const plugin = join(folder, 'Plugin');
 const generated = join(sample, 'obj/Debug/net10.0/typeport');
 const packages = readdirSync(feed).filter((file) => file.endsWith('.nupkg'));
-const ids = packages.map((file) => file.slice(0, -`.${version}.nupkg`.length));
+const versions = new Map(packages.map((file) => file.match(/^(.+?)\.(\d+\.\d+\.\d+.*)\.nupkg$/).slice(1)));
+const ids = [...versions.keys()];
 
 before(() => {
   Object.assign(process.env, {
     DOTNET_CLI_UI_LANGUAGE: 'en',
     NUGET_PACKAGES: join(folder, 'cache'),
-    TYPEPORT_FEED: feed,
-    TypeportVersion: version
+    TYPEPORT_FEED: feed
   });
   copySchemas(sample);
   for (const name of ['migration', 'conversion']) {
@@ -38,7 +38,6 @@ test('should pack a README and a source variant for each library', () => {
   assert(ids.includes('Typeport.Duplex.OpenTelemetry'));
   assert.deepEqual(listLibrariesWithoutSources(ids), []);
   for (const file of packages) {
-    assert(file.endsWith(`.${version}.nupkg`), file);
     assert.match(run(feed, 'unzip', '-p', file, '*.nuspec'), /<readme>README.md<\/readme>/, file);
     assert.match(run(feed, 'unzip', '-Z1', file), /^README\.md$/m, file);
   }
@@ -93,10 +92,10 @@ for (const [role, peer] of [
     const { targets, libraries } = JSON.parse(readFileSync(join(project, 'obj/project.assets.json')));
     const desktop = targets['net10.0'];
     const portable = targets['netstandard2.1'] ?? targets['.NETStandard,Version=v2.1'];
-    assert(`Typeport.Duplex.${role}/${version}` in desktop);
-    assert(`Typeport.Duplex.${role}.Sources/${version}` in portable);
-    assert(`Typeport.Duplex.OpenTelemetry/${version}` in desktop);
-    assert(`Typeport.Duplex.OpenTelemetry.Sources/${version}` in portable);
+    for (const id of [`Typeport.Duplex.${role}`, 'Typeport.Duplex.OpenTelemetry']) {
+      assert(`${id}/${versions.get(id)}` in desktop);
+      assert(`${id}.Sources/${versions.get(`${id}.Sources`)}` in portable);
+    }
     assert(!Object.keys(libraries).some((name) => name.startsWith(`Typeport.Duplex.${peer}`)));
     const usesAspNet = (target) =>
       Object.values(target).some((pkg) => pkg.frameworkReferences?.includes('Microsoft.AspNetCore.App'));

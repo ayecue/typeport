@@ -1,7 +1,7 @@
 [package]
 name = "typecast-module-rs"
 description = "The Rust module of one schema major: typedef declarations with the selected typecast codecs, as `typeport generate rs` writes it"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>Transport scheduling, framing, routing and flow control for Typeport Duplex.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

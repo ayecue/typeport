@@ -1,7 +1,7 @@
 [package]
 name = "typedef-core"
 description = "Runtime of code generated from typedef types: tag tables, byte and fixed-width values, and the validation of bounds, lengths and patterns"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

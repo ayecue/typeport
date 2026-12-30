@@ -1,7 +1,7 @@
 [package]
 name = "duplex-event-log"
 description = "Bounded local event log for Duplex transports and their routes"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

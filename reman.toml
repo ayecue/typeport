@@ -1,6 +1,6 @@
 # scripts/install-workers.sh points `typeport` at the worker built from this checkout.
 [catalogs]
-reman = "https://github.com/ayecue/reman/releases/download/v1.3.0/reman-catalog.json"
+reman = "https://github.com/ayecue/reman/releases/download/v2.0.1/reman-catalog.json"
 typeport = "https://github.com/ayecue/typeport/releases/latest/download/reman-catalog.json"
 
 [repository]
@@ -22,8 +22,13 @@ language = "typescript"
 [[workspace]]
 language = "dotnet"
 
-[version-groups.typeport]
-projects = ["rs/*", "ts/@typeport/*", "dotnet/Typeport.*"]
+# These packages contain the same binary.
+[version-groups.cli]
+projects = ["rs/typeport-cli", "ts/@typeport/cli*", "dotnet/Typeport.Tools"]
+
+# The build check TPD001 requires equal versions of these packages.
+[version-groups.duplex-dotnet]
+projects = ["dotnet/Typeport.Duplex.{Core,Client,Provider}", "dotnet/Typeport.Duplex.{Core,Client,Provider}.Sources"]
 
 [languages.rust]
 publish = true

@@ -1,7 +1,7 @@
 [package]
 name = "duplex-transport"
 description = "Duplex framing, transport drivers, scheduling and bounded output"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

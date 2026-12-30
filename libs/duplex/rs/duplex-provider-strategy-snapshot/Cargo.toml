@@ -1,7 +1,7 @@
 [package]
 name = "duplex-provider-strategy-snapshot"
 description = "Keyed snapshot submissions for Duplex providers"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

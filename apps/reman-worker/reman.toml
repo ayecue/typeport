@@ -3,4 +3,7 @@ language = "rust"
 
 [project]
 kind = "app"
-release = false
+tag = "reman-typeport/v{version}"
+# reman reads the catalog from `releases/latest/download/`.
+latest = true
+assets = ["target/release-assets/worker/*"]

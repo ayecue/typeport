@@ -6,7 +6,7 @@ use crate::support::repository::DefinitionRepository;
 fn should_serve_the_ecosystems_schema_and_duplex() {
     let repository = DefinitionRepository::start();
 
-    assert_eq!(repository.worker.list_protocols(), ["reman-ecosystem 1.0"]);
+    assert_eq!(repository.worker.list_protocols(), ["reman-ecosystem 2.0"]);
     assert_eq!(
         repository.worker.list_names(),
         [(

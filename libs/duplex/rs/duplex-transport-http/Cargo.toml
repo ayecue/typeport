@@ -1,7 +1,7 @@
 [package]
 name = "duplex-transport-http"
 description = "Shared Duplex HTTP headers, sequences, records, and event streams"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

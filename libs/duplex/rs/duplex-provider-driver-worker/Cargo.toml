@@ -1,7 +1,7 @@
 [package]
 name = "duplex-provider-driver-worker"
 description = "Attach Duplex providers to a same-thread pair, a native port or a postMessage port"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

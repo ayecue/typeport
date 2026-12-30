@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>Managed ports for exchanging Typeport Duplex records between hubs. On .NET 10, also supports child process pipes.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

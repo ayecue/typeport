@@ -2,6 +2,7 @@
   <!-- netstandard2.1 for Unity's Mono runtime; Unity projects compile these sources directly. -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
+    <Version>1.0.1</Version>
     <RootNamespace>Typeport.Typecast.Binary</RootNamespace>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>

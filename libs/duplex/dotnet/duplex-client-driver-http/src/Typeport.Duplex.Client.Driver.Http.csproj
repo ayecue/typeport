@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.1</Version>
     <Description>Typeport Duplex client over HTTP long polling, server-sent events or binary streaming.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
