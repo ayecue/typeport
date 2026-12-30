@@ -1,6 +1,8 @@
 use duplex_protocol::{Definition, Role};
 use serde::de::DeserializeOwned;
-use typedef_schema::{AdditionTable, MinorVersionTable, Schema, TypeMigration};
+use typedef_schema::{
+    AdditionTable, CURRENT_ENCODING_REVISION, MinorVersionTable, Schema, TypeMigration,
+};
 
 use crate::{CodecSet, FolderName, GenerationError, OutputFile, Support};
 
@@ -126,6 +128,22 @@ impl<'a> ProtocolModule<'a> {
             role,
             imports: SchemaModule::list_imports(versions.latest().definition.schema()),
         }
+    }
+
+    /// Typeport 0.6 locked versions with binary encoding revision 0, which the generators don't support.
+    pub fn verify_encoding_revision(&self) -> Result<(), GenerationError> {
+        let latest = self.versions.latest();
+        let revision = latest.encoding_revision;
+
+        if revision == CURRENT_ENCODING_REVISION {
+            return Ok(());
+        }
+
+        Err(GenerationError::Definition(format!(
+            "{} {}: binary encoding revision {revision} is not supported; only revision {CURRENT_ENCODING_REVISION} is available",
+            self.module.name.as_str(),
+            latest.version
+        )))
     }
 
     /// What the generated-code header names: the source and the role, such as `login 1.0 for the client

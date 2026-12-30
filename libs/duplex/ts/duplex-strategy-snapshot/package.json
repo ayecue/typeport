@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-strategy-snapshot",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Keyed snapshot delivery for Typeport Duplex",
   "license": "MIT",
   "repository": {

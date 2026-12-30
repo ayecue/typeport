@@ -163,21 +163,31 @@ fn should_bound_a_paused_stream_by_its_buffers_and_window() {
     };
 
     assert_eq!(first_numbers, (1..=10).collect::<Vec<_>>());
-    std::thread::sleep(Duration::from_millis(300));
 
-    let pause_report = read_count_report();
     let window = duplex_transport::DEFAULT_STREAM_WINDOW;
     let send_limit = u32::try_from(RECEIVE_COUNT + CALLER_BUFFER + COUNT_BUFFER)
         .expect("a small count")
         + window
         + 2;
+    let pause_deadline = Instant::now() + Duration::from_secs(10);
+    let mut pause_report = read_count_report();
 
-    std::thread::sleep(Duration::from_millis(100));
-    assert_eq!(
-        read_count_report(),
-        pause_report,
-        "the worker waits while the caller pauses"
-    );
+    loop {
+        std::thread::sleep(Duration::from_millis(100));
+
+        let report = read_count_report();
+
+        if report == pause_report && report.last_item >= window {
+            break;
+        }
+
+        assert!(
+            Instant::now() < pause_deadline,
+            "the worker waits while the caller pauses: {report:?}"
+        );
+        pause_report = report;
+    }
+
     assert!(
         pause_report.last_item <= send_limit,
         "{pause_report:?} past {send_limit}"

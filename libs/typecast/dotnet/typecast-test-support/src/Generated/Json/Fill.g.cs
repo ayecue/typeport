@@ -28,36 +28,44 @@ public sealed class Task
     public static readonly global::Typeport.Typedef.Core.Tags.StructType StructType = new global::Typeport.Typedef.Core.Tags.StructType(
         "Task",
         global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(),
-        new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("client", typeof(string), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Client), new global::Typeport.Typedef.Core.Tags.FieldType("level", typeof(Level), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Level), new global::Typeport.Typedef.Core.Tags.FieldType("owner", typeof(string), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Owner), new global::Typeport.Typedef.Core.Tags.FieldType("priority", typeof(byte), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Priority), new global::Typeport.Typedef.Core.Tags.FieldType("retries", typeof(byte), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Retries) },
-        values => new Task((string)values[0]!, (Level)values[1]!, (string)values[2]!, (byte)values[3]!, (byte)values[4]!));
+        new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("client", typeof(string), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Client), new global::Typeport.Typedef.Core.Tags.FieldType("level", typeof(Level), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Level), new global::Typeport.Typedef.Core.Tags.FieldType("is_urgent", typeof(bool), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).IsUrgent), new global::Typeport.Typedef.Core.Tags.FieldType("owner", typeof(string), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Owner), new global::Typeport.Typedef.Core.Tags.FieldType("priority", typeof(byte), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Priority), new global::Typeport.Typedef.Core.Tags.FieldType("retries", typeof(byte), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Retries), new global::Typeport.Typedef.Core.Tags.FieldType("effort", typeof(byte), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Effort) },
+        values => new Task((string)values[0]!, (Level)values[1]!, (bool)values[2]!, (string)values[3]!, (byte)values[4]!, (byte)values[5]!, (byte)values[6]!));
 
-    public Task(string client, Level level, string owner, byte priority, byte retries)
+    public Task(string client, Level level, bool isUrgent, string owner, byte priority, byte retries, byte effort)
     {
         Client = client;
         Level = level;
+        IsUrgent = isUrgent;
         Owner = owner;
         Priority = priority;
         Retries = retries;
+        Effort = effort;
     }
 
     public string Client { get; }
 
     public Level Level { get; }
 
+    public bool IsUrgent { get; }
+
     public string Owner { get; }
 
     public byte Priority { get; }
 
     public byte Retries { get; }
+
+    public byte Effort { get; }
 }
 
 public static class TaskCodec
 {
     private static readonly global::Typeport.Typecast.Json.Values.IJsonCodec<string> JsonClientCodec = global::Typeport.Typecast.Json.Values.JsonValue.String;
     private static readonly global::Typeport.Typecast.Json.Values.IJsonCodec<Level> JsonLevelCodec = LevelCodec.Json;
+    private static readonly global::Typeport.Typecast.Json.Values.IJsonCodec<bool> JsonIsUrgentCodec = global::Typeport.Typecast.Json.Values.JsonValue.Bool;
     private static readonly global::Typeport.Typecast.Json.Values.IJsonCodec<string> JsonOwnerCodec = global::Typeport.Typecast.Json.Values.JsonValue.String;
     private static readonly global::Typeport.Typecast.Json.Values.IJsonCodec<byte> JsonPriorityCodec = global::Typeport.Typecast.Json.Values.JsonValue.U8;
     private static readonly global::Typeport.Typecast.Json.Values.IJsonCodec<byte> JsonRetriesCodec = global::Typeport.Typecast.Json.Values.JsonValue.U8;
+    private static readonly global::Typeport.Typecast.Json.Values.IJsonCodec<byte> JsonEffortCodec = global::Typeport.Typecast.Json.Values.JsonValue.U8;
 
     public static void Write(global::Typeport.Typecast.Json.Write.JsonWriter writer, Task value)
     {
@@ -66,6 +74,8 @@ public static class TaskCodec
         JsonClientCodec.Write(writer, value.Client);
         writer.WriteKey("level");
         JsonLevelCodec.Write(writer, value.Level);
+        writer.WriteKey("isUrgent");
+        JsonIsUrgentCodec.Write(writer, value.IsUrgent);
         if (writer.Minor >= 1)
         {
             writer.WriteKey("owner");
@@ -81,6 +91,11 @@ public static class TaskCodec
             writer.WriteKey("retries");
             JsonRetriesCodec.Write(writer, value.Retries);
         }
+        if (writer.Minor >= 1)
+        {
+            writer.WriteKey("effort");
+            JsonEffortCodec.Write(writer, value.Effort);
+        }
         writer.EndObject();
     }
 
@@ -91,12 +106,16 @@ public static class TaskCodec
         var hasfieldClient = false;
         Level fieldLevel = default!;
         var hasfieldLevel = false;
+        bool fieldIsUrgent = default!;
+        var hasfieldIsUrgent = false;
         string fieldOwner = default!;
         var hasfieldOwner = false;
         byte fieldPriority = default!;
         var hasfieldPriority = false;
         byte fieldRetries = default!;
         var hasfieldRetries = false;
+        byte fieldEffort = default!;
+        var hasfieldEffort = false;
         while (reader.ReadNextKey(ref scope, out var key))
         {
             switch (key)
@@ -111,6 +130,12 @@ public static class TaskCodec
                 {
                     fieldLevel = JsonLevelCodec.Read(reader);
                     hasfieldLevel = true;
+                    break;
+                }
+                case "isUrgent":
+                {
+                    fieldIsUrgent = JsonIsUrgentCodec.Read(reader);
+                    hasfieldIsUrgent = true;
                     break;
                 }
                 case "owner":
@@ -129,6 +154,12 @@ public static class TaskCodec
                 {
                     fieldRetries = JsonRetriesCodec.Read(reader);
                     hasfieldRetries = true;
+                    break;
+                }
+                case "effort":
+                {
+                    fieldEffort = JsonEffortCodec.Read(reader);
+                    hasfieldEffort = true;
                     break;
                 }
                 default:
@@ -165,6 +196,15 @@ public static class TaskCodec
             fieldRetries = (byte)(3);
             hasfieldRetries = true;
         }
+        if (!hasfieldEffort)
+        {
+            if (!hasfieldIsUrgent)
+            {
+                throw reader.FailMissingField(scope.Offset, "isUrgent");
+            }
+            fieldEffort = fieldIsUrgent switch { true => (byte)(8), false => (byte)(5) };
+            hasfieldEffort = true;
+        }
         if (!hasfieldClient)
         {
             throw reader.FailMissingField(scope.Offset, "client");
@@ -172,6 +212,10 @@ public static class TaskCodec
         if (!hasfieldLevel)
         {
             throw reader.FailMissingField(scope.Offset, "level");
+        }
+        if (!hasfieldIsUrgent)
+        {
+            throw reader.FailMissingField(scope.Offset, "isUrgent");
         }
         if (!hasfieldOwner)
         {
@@ -185,6 +229,10 @@ public static class TaskCodec
         {
             throw reader.FailMissingField(scope.Offset, "retries");
         }
-        return new Task(fieldClient, fieldLevel, fieldOwner, fieldPriority, fieldRetries);
+        if (!hasfieldEffort)
+        {
+            throw reader.FailMissingField(scope.Offset, "effort");
+        }
+        return new Task(fieldClient, fieldLevel, fieldIsUrgent, fieldOwner, fieldPriority, fieldRetries, fieldEffort);
     }
 }

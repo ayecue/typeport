@@ -8,6 +8,7 @@ use super::{ClientHost, ProviderHost};
 /// `Transition` decides which operations a policy can call.
 pub(crate) trait TransitionHost: ClientHost + ProviderHost {
     fn is_current(&self) -> bool;
+    fn sender_core(&self) -> Option<u8>;
     fn connection(&self) -> Option<ConnectionId>;
 }
 
@@ -69,6 +70,11 @@ impl<'a, P: Peer> Transition<'a, P> {
     /// Whether the attempt is unchanged and this callback has not performed an operation yet.
     pub fn is_current(&self) -> bool {
         self.host.is_current()
+    }
+
+    /// From the batch header of the input. `None` if the callback has no input.
+    pub fn sender_core(&self) -> Option<u8> {
+        self.host.sender_core()
     }
 
     /// The connection of the active session.

@@ -168,6 +168,6 @@ public abstract class CalculationMigration1 : global::Typeport.Duplex.Migration
 
     public virtual OlderMajor.Step DownStep(NewerMajor.Step value)
     {
-        return new OlderMajor.Step(name: value.Name, result: (value.Result is { } item ? (OlderMajor.Quotient?)(DownQuotient(item)) : null), duration: value.Duration);
+        return new OlderMajor.Step(name: value.Name, result: (value.Result is { } resultItem ? (OlderMajor.Quotient?)(DownQuotient(resultItem)) : null), duration: value.Duration);
     }
 }

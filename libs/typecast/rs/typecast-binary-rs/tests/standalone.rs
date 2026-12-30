@@ -74,9 +74,12 @@ fn should_preserve_minor_fills_and_guards_in_standalone_binary_codecs() {
         .generate_binary_codec(&module, "crate::fill_types", &RsOptions::default())
         .expect("standalone fill codec generates");
 
+    // The formatter wraps long guards.
+    let unspaced_codec: String = codec.text.split_whitespace().collect();
+
     assert!(!pure.text.contains("typecast_binary"));
-    assert!(codec.text.contains("if writer.minor() >= 1 {"));
-    assert!(codec.text.contains("if reader.minor() >= 1 {"));
+    assert!(unspaced_codec.contains("ifwriter.minor()>=1{"));
+    assert!(unspaced_codec.contains("ifreader.minor()>=1{"));
     assert!(codec.text.contains("crate::fill_types::Level::Low => 1,"));
     assert!(codec.text.contains("pub struct LevelCodec;"));
 }

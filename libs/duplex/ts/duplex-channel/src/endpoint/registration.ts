@@ -178,7 +178,7 @@ export class ChannelEndpoint<P extends Protocol, L extends PeerOf<P>>
     const endReason = this.#access.startupFailure;
 
     if (this.#exchanges.hasPendingPeerClose && this.transportEndReason !== undefined) return;
-    if (endReason !== undefined) return this.connection.close(endReason, false);
+    if (endReason !== undefined) return this.connection.handleTransportEnd(endReason, this.#access.peerCore);
 
     try {
       this.#startHealthChecks();
@@ -259,7 +259,7 @@ export class ChannelEndpoint<P extends Protocol, L extends PeerOf<P>>
 
   close(reason: ErrorCode): void {
     if (this.transportEndReason === undefined) return this.connection.close(reason);
-    this.connection.close(reason, false);
+    this.connection.handleTransportEnd(reason, this.#access.peerCore);
     this.#controls.clearClose();
     this.#access.detach();
   }

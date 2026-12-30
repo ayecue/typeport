@@ -1,7 +1,7 @@
-use oxc_ast::ast::{BinaryOperator, Expression};
+use oxc_ast::ast::{BinaryOperator, Expression, Statement};
 use typedef_schema::{
-    Direction, Field, FillSource, Literal, NumberKind, NumericConversion, PresenceConversion,
-    PresenceKind, TypeMigration, TypeShape,
+    Direction, Field, FillSource, Literal, ManualStruct, Name, NumberKind, NumericConversion,
+    PresenceConversion, PresenceKind, TypeMigration, TypeShape,
 };
 
 use super::{
@@ -291,6 +291,88 @@ impl<'a> TsMigrationBuilder<'_, 'a> {
         });
 
         pairs.chain(target_only).collect()
+    }
+
+    /// Stores each method result in a constant, so that reading several properties calls the method once.
+    #[must_use]
+    pub fn bind_manual_structs(
+        &self,
+        direction: Direction,
+        hook_path: &str,
+        manual_structs: &[ManualStruct<'_>],
+        source: &str,
+    ) -> Vec<Statement<'a>> {
+        let ts = self.ts;
+
+        manual_structs
+            .iter()
+            .map(|manual_struct| {
+                let hook =
+                    Self::to_field_method_name(direction, hook_path, &manual_struct.field.name);
+
+                ts.create_const(
+                    &Self::to_variable_name(manual_struct.field),
+                    None,
+                    ts.create_method_call(ts.create_this(), &hook, vec![ts.create_id(source)]),
+                )
+            })
+            .collect()
+    }
+
+    #[must_use]
+    pub fn read_manual_struct_properties(
+        &self,
+        manual_structs: &[ManualStruct<'_>],
+    ) -> Vec<(String, Expression<'a>)> {
+        manual_structs
+            .iter()
+            .flat_map(|manual_struct| {
+                let variable = Self::to_variable_name(manual_struct.field);
+
+                manual_struct.properties.iter().map(move |property| {
+                    let name = property.name.to_property_name();
+                    let path = format!("{variable}.{name}");
+
+                    (name, self.ts.create_path(&path))
+                })
+            })
+            .collect()
+    }
+
+    fn to_variable_name(field: &Field) -> String {
+        format!("{}Fields", Name::from_snake(&field.name).to_camel())
+    }
+
+    /// The constructor of a TypeScript message doesn't apply schema defaults.
+    #[must_use]
+    pub fn generate_default_properties(
+        &self,
+        direction: Direction,
+        from: &[&Field],
+        (to_path, to): (&str, &[&Field]),
+    ) -> Vec<(String, Expression<'a>)> {
+        let rules = self.migration.rules().find_rule_set(direction);
+        let target = self.migration.resolve_target(direction);
+
+        TypeMigration::pair_fields(direction, from, to)
+            .target_only
+            .iter()
+            .filter(|field| {
+                let path = format!("{to_path}.{}", field.name);
+
+                !rules.is_field_manual(&path) && rules.find_fill(&path).is_none()
+            })
+            .filter_map(|field| {
+                let default = target.resolve_default(field)?;
+                let shape = target.resolve_shape(field.ty.non_null());
+
+                Some((
+                    field.name.to_property_name(),
+                    self.resolve_target_types(direction)
+                        .map_value(&default, &shape),
+                ))
+            })
+            .collect()
     }
 
     pub(crate) fn convert_property(

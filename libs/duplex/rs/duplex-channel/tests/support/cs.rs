@@ -4,7 +4,8 @@ use duplex_protocol::{Definition, Role};
 use duplex_test_support::generation::{DefinitionFixture, OutputFolder};
 use typedef_schema::{MinorVersionTable, Schema, VersionHistory};
 use typeport_generator_core::{
-    CodecSet, DefinitionGenerator, ModuleName, OutputFile, ProtocolModule, SchemaModule,
+    CodecSet, DefinitionGenerator, ModuleName, OutputFile, ProtocolMigrationModule, ProtocolModule,
+    SchemaModule,
 };
 use typeport_generator_cs::{CsGenerator, CsOptions};
 
@@ -34,6 +35,48 @@ impl CsFixture {
                 &Self::generate_protocol(name, major, role),
             );
         }
+    }
+
+    pub fn assert_migration(name: &str) {
+        let [older, newer] = [1, 2].map(|major| DefinitionFixture::load_major(name, major));
+        let options = Self::create_options();
+        let create_module = |module: ModuleName, major: MinorVersionTable<'static, Definition>| {
+            ProtocolModule::new(
+                module,
+                major,
+                Role::Provider,
+                format!("{name} {}", major.latest().version),
+            )
+        };
+        let migration = ProtocolMigrationModule {
+            older: create_module(ModuleName::new(name), older),
+            newer: create_module(ModuleName::new(name).with_major(2), newer),
+            source: format!(
+                "{name} {} and {}",
+                older.latest().version,
+                newer.latest().version
+            ),
+            manual: false,
+        };
+
+        for file in CsGenerator
+            .generate_protocol(&migration.newer, &options)
+            .expect("major 2 generates")
+        {
+            Self::assert_file(Self::TEST_SUPPORT, &file);
+        }
+
+        // `assert_roles` covers the provider module of major 1.
+        let older_file = format!("{}.Provider.g.cs", ModuleName::new(name).name.to_pascal());
+        let migration_files = CsGenerator
+            .generate_protocol_migration(&migration, &options)
+            .expect("the migration generates")
+            .into_iter()
+            .filter(|file| file.path != Path::new(&older_file))
+            .collect::<Vec<_>>();
+
+        assert_eq!(migration_files.len(), 1, "the migration module");
+        Self::assert_file(Self::TEST_SUPPORT, &migration_files[0]);
     }
 
     fn generate_protocol(

@@ -1,6 +1,6 @@
 use typedef_schema::{
-    Direction, Field, FillSource, Literal, NumberKind, NumericConversion, PresenceConversion,
-    PresenceKind, Schema, TypeMigration, TypeShape, Value,
+    Direction, Field, FillSource, Literal, ManualStruct, Name, NumberKind, NumericConversion,
+    PresenceConversion, PresenceKind, Schema, TypeMigration, TypeShape, Value,
 };
 
 use super::{CsMigrationBuilder, MIGRATION_EXCEPTION, OPTIONAL_TYPE};
@@ -52,16 +52,16 @@ impl CsMigrationBuilder<'_> {
                 )
             }
             (TypeShape::Nullable(from_inner), TypeShape::Nullable(to_inner)) => {
-                let inner_expr = self.convert(direction, from_inner, to_inner, "item");
+                let inner_expr = self.convert(direction, from_inner, to_inner, "present");
                 let target_type = self.format_shape(target_alias, to);
 
-                format!("({value} is {{ }} item ? ({target_type})({inner_expr}) : null)")
+                format!("({value} is {{ }} present ? ({target_type})({inner_expr}) : null)")
             }
             (TypeShape::Nullable(from_inner), to_shape) => {
-                let inner_expr = self.convert(direction, from_inner, to_shape, "item");
+                let inner_expr = self.convert(direction, from_inner, to_shape, "present");
 
                 format!(
-                    "({value} is {{ }} item ? {inner_expr} : throw new {MIGRATION_EXCEPTION}(\"missing required value\"))"
+                    "({value} is {{ }} present ? {inner_expr} : throw new {MIGRATION_EXCEPTION}(\"missing required value\"))"
                 )
             }
             (from_shape, TypeShape::Nullable(to_inner)) => {
@@ -225,6 +225,85 @@ impl CsMigrationBuilder<'_> {
         args
     }
 
+    /// The first argument of each struct calls the migration method and binds the result to a variable for its other
+    /// arguments.
+    #[must_use]
+    pub fn format_manual_struct_args(
+        direction: Direction,
+        hook_path: &str,
+        manual_structs: &[ManualStruct<'_>],
+        source_var: &str,
+    ) -> Vec<String> {
+        manual_structs
+            .iter()
+            .flat_map(|manual_struct| {
+                let owner = manual_struct.declaration.name.to_pascal_name();
+                let hook = Self::to_field_method_name(direction, hook_path, &manual_struct.field.name);
+                let variable = Self::to_variable_name(manual_struct.field, "Fields");
+
+                manual_struct
+                    .properties
+                    .iter()
+                    .enumerate()
+                    .map(move |(index, property)| {
+                        let value = if index == 0 {
+                            let message = format!("`{hook}` returned null").to_string_literal();
+
+                            format!(
+                                "({hook}({source_var}) is {{ }} {variable} ? {variable} : throw new {MIGRATION_EXCEPTION}({message}))"
+                            )
+                        } else {
+                            variable.clone()
+                        };
+
+                        format!(
+                            "{}: {value}.{}",
+                            property.to_parameter_name(),
+                            property.to_property_name(&owner)
+                        )
+                    })
+            })
+            .collect()
+    }
+
+    fn to_variable_name(field: &Field, suffix: &str) -> String {
+        format!("{}{suffix}", Name::from_snake(&field.name).to_camel())
+    }
+
+    #[must_use]
+    pub fn format_default_args(
+        &self,
+        direction: Direction,
+        from: &[&Field],
+        (to_path, to): (&str, &[&Field]),
+    ) -> Vec<String> {
+        let rules = self.migration.rules().find_rule_set(direction);
+        let target = self.migration.resolve_target(direction);
+        let target_alias = self.resolve_target_alias(direction);
+
+        TypeMigration::pair_fields(direction, from, to)
+            .target_only
+            .iter()
+            .filter(|field| {
+                let path = format!("{to_path}.{}", field.name);
+
+                !rules.is_field_manual(&path) && rules.find_fill(&path).is_none()
+            })
+            .map(|field| {
+                let value = target.resolve_default(field).map_or_else(
+                    || "default".to_owned(),
+                    |default| {
+                        let shape = target.resolve_shape(field.ty.non_null());
+
+                        self.format_value(target_alias, &default, &shape)
+                    },
+                );
+
+                format!("{}: {value}", field.to_parameter_name())
+            })
+            .collect()
+    }
+
     pub(crate) fn convert_field(
         &self,
         direction: Direction,
@@ -248,11 +327,13 @@ impl CsMigrationBuilder<'_> {
         let to_nullable_type = format!("{to_inner_type}?");
         let to_opt_nullable_type = format!("{OPTIONAL_TYPE}<{to_nullable_type}>");
 
+        // Pattern variables are scoped to the constructor call, so their names must be unique per target field.
+        let variable = Self::to_variable_name(to, "Item");
         let convert_nullable = |expr: &str| {
             if needs {
-                let inner = self.convert(direction, &from_inner, &to_inner, "item");
+                let inner = self.convert(direction, &from_inner, &to_inner, &variable);
 
-                format!("({expr} is {{ }} item ? ({to_nullable_type})({inner}) : null)")
+                format!("({expr} is {{ }} {variable} ? ({to_nullable_type})({inner}) : null)")
             } else {
                 expr.to_owned()
             }
@@ -264,10 +345,10 @@ impl CsMigrationBuilder<'_> {
                 PresenceKind::Optional | PresenceKind::Nullable => convert_nullable(&access),
                 PresenceKind::OptionalNullable => {
                     if needs {
-                        let inner = self.convert(direction, &from_inner, &to_inner, "item");
+                        let inner = self.convert(direction, &from_inner, &to_inner, &variable);
 
                         format!(
-                            "({access}.HasValue ? new {to_opt_nullable_type}({access}.Value is {{ }} item ? ({to_nullable_type})({inner}) : null) : default)"
+                            "({access}.HasValue ? new {to_opt_nullable_type}({access}.Value is {{ }} {variable} ? ({to_nullable_type})({inner}) : null) : default)"
                         )
                     } else {
                         access
@@ -287,10 +368,10 @@ impl CsMigrationBuilder<'_> {
                     format!("new {to_opt_nullable_type}(({to_nullable_type})({inner}))")
                 }
                 (PresenceKind::Optional, PresenceKind::OptionalNullable) => {
-                    let inner = self.convert(direction, &from_inner, &to_inner, "item");
+                    let inner = self.convert(direction, &from_inner, &to_inner, &variable);
 
                     format!(
-                        "({access} is {{ }} item ? new {to_opt_nullable_type}(({to_nullable_type})({inner})) : default)"
+                        "({access} is {{ }} {variable} ? new {to_opt_nullable_type}(({to_nullable_type})({inner})) : default)"
                     )
                 }
                 (PresenceKind::Nullable, PresenceKind::OptionalNullable) => {
@@ -301,14 +382,14 @@ impl CsMigrationBuilder<'_> {
                 _ => unreachable!("widen only covers these presence transitions"),
             },
             PresenceConversion::FlattenOptionalNullable => {
-                let inner = self.convert(direction, &from_inner, &to_inner, "item");
+                let inner = self.convert(direction, &from_inner, &to_inner, &variable);
 
                 format!(
-                    "({access}.HasValue && {access}.Value is {{ }} item ? ({to_nullable_type})({inner}) : null)"
+                    "({access}.HasValue && {access}.Value is {{ }} {variable} ? ({to_nullable_type})({inner}) : null)"
                 )
             }
             PresenceConversion::NarrowToRequired => {
-                let inner = self.convert(direction, &from_inner, &to_inner, "item");
+                let inner = self.convert(direction, &from_inner, &to_inner, &variable);
                 let fallback = match target_schema.resolve_default(to) {
                     Some(default) => self.format_value(target_alias, &default, &to_inner),
                     None => format!(
@@ -319,10 +400,10 @@ impl CsMigrationBuilder<'_> {
 
                 if from_presence == PresenceKind::OptionalNullable {
                     format!(
-                        "({access}.HasValue && {access}.Value is {{ }} item ? {inner} : {fallback})"
+                        "({access}.HasValue && {access}.Value is {{ }} {variable} ? {inner} : {fallback})"
                     )
                 } else {
-                    format!("({access} is {{ }} item ? {inner} : {fallback})")
+                    format!("({access} is {{ }} {variable} ? {inner} : {fallback})")
                 }
             }
         }
@@ -439,7 +520,7 @@ impl CsMigrationBuilder<'_> {
                 let source_field = find_source(name);
                 let access = format!("{source_var}.{}", source_field.to_property_name(from_owner));
                 let source_shape = source_schema.resolve_shape(&source_field.ty);
-                let arms: Vec<String> = values
+                let mut branches: Vec<String> = values
                     .iter()
                     .map(|(from_literal, to_literal)| {
                         let pattern = source_schema
@@ -453,13 +534,16 @@ impl CsMigrationBuilder<'_> {
                         )
                     })
                     .collect();
-                let err_msg = format!("`{name}` has a value that maps to no `{}`", field.name)
-                    .to_string_literal();
 
-                format!(
-                    "({access} switch {{ {}, _ => throw new {MIGRATION_EXCEPTION}({err_msg}) }})",
-                    arms.join(", ")
-                )
+                // C# reports a default branch as unreachable (CS8510) if both `bool` values have a branch.
+                if source_shape != TypeShape::Bool || values.len() != 2 {
+                    let err_msg = format!("`{name}` has a value that maps to no `{}`", field.name)
+                        .to_string_literal();
+
+                    branches.push(format!("_ => throw new {MIGRATION_EXCEPTION}({err_msg})"));
+                }
+
+                format!("({access} switch {{ {} }})", branches.join(", "))
             }
         }
     }

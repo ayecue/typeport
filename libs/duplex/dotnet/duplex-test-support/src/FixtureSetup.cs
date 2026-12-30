@@ -39,6 +39,7 @@ internal static class FixtureSetup
         "secureThird",
         "secureClientBatch",
         "secureProviderBatch",
+        "core1SecureSecond",
     ];
 
     internal static readonly Dictionary<string, string> Fixtures = JsonNode
@@ -173,17 +174,17 @@ internal static class FixtureSetup
             (value, writer) => LabelLayoutCodec.Write(writer, value),
             LabelLayoutCodec.Read
         ),
-        ["openedPlace"] = Create(
+        ["open"] = Create(
             new ExplorerProvider.Open("home", "disk"),
             (value, writer) => ExplorerProvider.OpenCodec.Write(writer, value),
             ExplorerProvider.OpenCodec.Read
         ),
-        ["movedPlace"] = Create(
+        ["move"] = Create(
             new ExplorerProvider.Move(folder: "home", drive: "disk", reason: "sort"),
             (value, writer) => ExplorerProvider.MoveCodec.Write(writer, value),
             ExplorerProvider.MoveCodec.Read
         ),
-        ["selectedItems"] = Create(
+        ["select"] = Create(
             new ExplorerProvider.Select(["a", "b"], [1, 2], "two"),
             (value, writer) => ExplorerProvider.SelectCodec.Write(writer, value),
             ExplorerProvider.SelectCodec.Read

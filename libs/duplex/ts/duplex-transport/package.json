@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-transport",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Duplex transport lifecycle, framing, scheduling and driver contracts",
   "license": "MIT",
   "repository": {

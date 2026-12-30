@@ -25,7 +25,7 @@ impl CsMigrationBuilder<'_> {
 
         match (&conversion.from.kind, &conversion.to.kind) {
             (TypeKind::Struct { .. }, TypeKind::Struct { .. }) => {
-                let target_fields = target.resolve_struct_properties(conversion.to);
+                let target_fields = target.resolve_struct_fields(conversion.to);
 
                 for field in
                     self.collect_manual_fields(direction, &conversion.to.name, &target_fields)
@@ -50,7 +50,7 @@ impl CsMigrationBuilder<'_> {
                     let Payload::Fields(to_fields) = &pair.payload else {
                         continue;
                     };
-                    let target_fields = target.flatten_fields(to_fields);
+                    let target_fields: Vec<&Field> = to_fields.iter().collect();
                     let to_path = format!("{}.{}", conversion.to.name, pair.name);
                     let hook_path = format!("{}.{}", conversion.newer().name, pair.name);
                     let from_variant_type =
@@ -119,19 +119,31 @@ impl CsMigrationBuilder<'_> {
                     let from_owner = conversion.from.name.to_pascal_name();
                     let to_owner = conversion.to.name.to_pascal_name();
                     let from_fields = source.resolve_struct_properties(conversion.from);
-                    let to_fields = target.resolve_struct_properties(conversion.to);
-                    let args = self.format_constructor_args(
+                    let hook_path = &conversion.newer().name;
+                    let target_partition = self.migration.partition_target_fields(
+                        direction,
+                        &conversion.to.name,
+                        &target.resolve_struct_fields(conversion.to),
+                    );
+                    let mut args = Self::format_manual_struct_args(
+                        direction,
+                        hook_path,
+                        &target_partition.manual_structs,
+                        "value",
+                    );
+
+                    args.extend(self.format_constructor_args(
                         direction,
                         &from_owner,
                         &from_fields,
                         (
                             &conversion.to.name,
-                            &conversion.newer().name,
+                            hook_path,
                             &to_owner,
-                            &to_fields,
+                            &target_partition.fields,
                         ),
                         "value",
-                    );
+                    ));
 
                     code.write_line(format!("return new {to_type}({});", args.join(", ")));
                 }
@@ -147,11 +159,11 @@ impl CsMigrationBuilder<'_> {
                                     to_variants,
                                 )
                                 .expect("an automatic conversion pairs every variant");
-                            let arm = self.format_variant_arm(
+                            let branch = self.format_variant_branch(
                                 conversion, variant, pair, &from_type, &to_type,
                             );
 
-                            code.write_line(format!("{arm},"));
+                            code.write_line(format!("{branch},"));
                         }
 
                         let msg =
@@ -175,11 +187,11 @@ impl CsMigrationBuilder<'_> {
         );
     }
 
-    fn format_variant_arm(
+    fn format_variant_branch<'v>(
         &self,
         conversion: &TypeConversion<'_>,
         from: &Variant,
-        to: &Variant,
+        to: &'v Variant,
         from_type: &str,
         to_type: &str,
     ) -> String {
@@ -203,6 +215,14 @@ impl CsMigrationBuilder<'_> {
                 (&conversion.to.name, to),
             )
             .expect("an automatic union conversion has a valid payload conversion");
+
+        let partition_target_fields = |to_fields: &'v [Field]| {
+            self.migration.partition_target_fields(
+                direction,
+                &to_path,
+                &to_fields.iter().collect::<Vec<_>>(),
+            )
+        };
 
         match payload_conversion {
             PayloadConversion::UnitToUnit | PayloadConversion::FieldsToUnit => {
@@ -229,7 +249,15 @@ impl CsMigrationBuilder<'_> {
                 else {
                     unreachable!();
                 };
-                let args = self.format_constructor_args(
+                let target_partition = partition_target_fields(to_fields);
+                let mut args = Self::format_manual_struct_args(
+                    direction,
+                    &hook_path,
+                    &target_partition.manual_structs,
+                    "variant",
+                );
+
+                args.extend(self.format_constructor_args(
                     direction,
                     &from_variant_name,
                     &source.flatten_fields(from_fields),
@@ -237,10 +265,10 @@ impl CsMigrationBuilder<'_> {
                         &to_path,
                         &hook_path,
                         &to_variant_name,
-                        &target.flatten_fields(to_fields),
+                        &target_partition.fields,
                     ),
                     "variant",
-                );
+                ));
 
                 format!(
                     "{from_variant} variant => new {to_variant}({})",
@@ -251,7 +279,15 @@ impl CsMigrationBuilder<'_> {
                 let Payload::Fields(to_fields) = &to.payload else {
                     unreachable!();
                 };
-                let args = self.format_constructor_args(
+                let target_partition = partition_target_fields(to_fields);
+                let mut args = Self::format_manual_struct_args(
+                    direction,
+                    &hook_path,
+                    &target_partition.manual_structs,
+                    "variant",
+                );
+
+                args.extend(self.format_constructor_args(
                     direction,
                     &from_variant_name,
                     &[],
@@ -259,10 +295,10 @@ impl CsMigrationBuilder<'_> {
                         &to_path,
                         &hook_path,
                         &to_variant_name,
-                        &target.flatten_fields(to_fields),
+                        &target_partition.fields,
                     ),
                     "variant",
-                );
+                ));
 
                 format!(
                     "{from_variant} variant => new {to_variant}({})",
@@ -275,12 +311,17 @@ impl CsMigrationBuilder<'_> {
                 else {
                     unreachable!();
                 };
-                let target_fields = target.flatten_fields(to_fields);
+                let target_partition = partition_target_fields(to_fields);
                 let rules = self.migration.rules().find_rule_set(direction);
                 let from_shape = source.resolve_shape(from_value);
-                let mut args = Vec::new();
+                let mut args = Self::format_manual_struct_args(
+                    direction,
+                    &hook_path,
+                    &target_partition.manual_structs,
+                    "variant",
+                );
 
-                for field in target_fields {
+                for field in target_partition.fields {
                     let param = field.to_parameter_name();
 
                     if field.name == field_name {

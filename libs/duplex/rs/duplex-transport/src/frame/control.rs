@@ -2,10 +2,11 @@ use duplex_core::ConnectionId;
 use typecast_binary::{BinaryReader, BinaryWriter};
 use typedef_core::Fixed32;
 
-use crate::codec::{AckCodec, CloseCodec, OpenCodec, RefuseCodec};
+use crate::codec::{AckCodec, CloseCodec, OpenCodec, RefuseCodec, VersionCodec};
 use crate::definition::{Ack, Close, ErrorCode, FrameKind, Open, Refuse, Version};
 use crate::error::{DecodeFailure, Error};
 
+const CORE_1: u8 = 1;
 const ERR_NO_CONTROL: DecodeFailure = DecodeFailure::MessageAsControl;
 const ERR_NO_CONNECTION: DecodeFailure = DecodeFailure::EmptyConnection;
 
@@ -144,6 +145,29 @@ impl Control {
                 | FrameKind::Pong
                 | FrameKind::Close
         )
+    }
+
+    pub(in crate::frame) fn read_for_core(
+        core: u8,
+        kind: FrameKind,
+        reader: &mut BinaryReader<'_>,
+    ) -> Result<Self, Error> {
+        if core == CORE_1 && kind == FrameKind::Open {
+            Self::read_core_1_open(reader)
+        } else {
+            Self::read(kind, reader)
+        }
+    }
+
+    /// Core 1 encodes the fingerprint after the versions.
+    fn read_core_1_open(reader: &mut BinaryReader<'_>) -> Result<Self, Error> {
+        Ok(Self::Open {
+            id: u32::from_le_bytes(reader.read_array()?),
+            core: VersionCodec::decode(reader)?,
+            protocol: VersionCodec::decode(reader)?,
+            fingerprint: u32::from_le_bytes(reader.read_array()?),
+            payload: reader.take_all().to_vec(),
+        })
     }
 
     pub fn read(kind: FrameKind, reader: &mut BinaryReader<'_>) -> Result<Self, Error> {

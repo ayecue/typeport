@@ -9,7 +9,7 @@ use syn::{
 /// Allows the pedantic Clippy lints that a schema's own numbers and names can raise, on the generated item that
 /// raises them: a number close to a constant such as `1.5708`, variants named after their enum or sharing a word, a
 /// struct of many `bool` fields, fields named after their struct, similar field bindings,
-/// a nullable optional field, and a function over the line limit.
+/// a nullable optional field, a `&String` or `&Vec` parameter, and a function over the line limit.
 #[derive(Default)]
 pub(crate) struct AllowanceSet {
     has_approximate_constant: bool,
@@ -224,6 +224,26 @@ impl AllowanceSet {
         matches!(ty, Type::Path(path) if path.qself.is_none() && path.path.is_ident("bool"))
     }
 
+    fn has_string_or_vec_reference(sig: &syn::Signature) -> bool {
+        sig.inputs.iter().any(|input| {
+            let syn::FnArg::Typed(parameter) = input else {
+                return false;
+            };
+            let Type::Reference(reference) = &*parameter.ty else {
+                return false;
+            };
+
+            matches!(
+                &*reference.elem,
+                Type::Path(path) if path
+                    .path
+                    .segments
+                    .last()
+                    .is_some_and(|segment| segment.ident == "String" || segment.ident == "Vec")
+            )
+        })
+    }
+
     fn extract_option_type(ty: &Type) -> Option<&Type> {
         let Type::Path(path) = ty else {
             return None;
@@ -375,6 +395,13 @@ impl VisitMut for AllowanceSet {
         self.visit_body(&mut attrs, |this| {
             visit_mut::visit_trait_item_fn_mut(this, item);
         });
+        if Self::has_string_or_vec_reference(&item.sig) {
+            attrs.push(Self::create_allowance(
+                "ptr_arg",
+                "the schema declares the type of this field",
+            ));
+        }
+
         if let Some(block) = &mut item.default {
             Self::allow_long_function(&mut attrs, &syn::Visibility::Inherited, &item.sig, block);
         }

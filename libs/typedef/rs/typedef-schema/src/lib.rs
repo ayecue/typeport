@@ -15,10 +15,10 @@ pub use error::DefinitionError;
 pub use library::SchemaLibrary;
 pub use migration::{
     ConversionKind, ConversionMode, Direction, EffectiveField, EffectiveFieldAlignment,
-    FieldAlignment, FillResolution, FillSource, MigrationQuestion, MigrationResponseTable,
-    MigrationSurvey, NumericConversion, PayloadConversion, PresenceConversion, PresenceKind,
-    Rename, ResponseSection, Rewrite, Rule, RuleSet, SurveyError, TypeConversion, TypeMigration,
-    VersionMigration,
+    FieldAlignment, FieldPartition, FillResolution, FillSource, ManualStruct, MigrationQuestion,
+    MigrationResponseTable, MigrationSurvey, NumericConversion, PayloadConversion,
+    PresenceConversion, PresenceKind, Rename, ResponseSection, Rewrite, Rule, RuleSet, SurveyError,
+    TypeConversion, TypeMigration, VersionMigration,
 };
 pub use model::{
     Constant, DocumentationRef, ExtensionPlace, Field, FieldId, Import, ImportRequirement,

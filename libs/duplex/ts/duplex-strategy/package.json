@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-strategy",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Delivery contracts for Typeport Duplex",
   "license": "MIT",
   "repository": {

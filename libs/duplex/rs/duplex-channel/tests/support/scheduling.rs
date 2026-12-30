@@ -11,6 +11,7 @@ use duplex_strategy_snapshot::{DeliveryPolicy, SnapshotOptions, SnapshotStrategy
 use duplex_test_support::ManualScheduler;
 use duplex_test_support::fixtures::tracking_provider::{Status, Tracker, Tracking};
 use duplex_test_support::frames::{AliasTable, Frame, Slice, Version};
+use duplex_transport::frame::CORE_MAJOR;
 use duplex_transport::{CompletionMode, Driver, RecordCapacity, Submission, Transport};
 use typecast_stream::OutboundRecord;
 
@@ -208,7 +209,7 @@ impl DeliveryDriver {
     pub fn open<P: Protocol>(transport: &Transport<Self>) {
         transport.downgrade().receive(
             Slice {
-                core: 1,
+                core: CORE_MAJOR,
                 channel: P::CHANNEL_ID,
                 sender: Role::Client as u8,
                 connection: 0,

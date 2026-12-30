@@ -13,6 +13,7 @@ impl<P: Peer, D: Driver> SliceInput<'_, P, D> {
     pub(in crate::channel::input::slice) fn route(
         &self,
         connection: Option<ConnectionId>,
+        core: u8,
         frame: Frame,
         batch: &BodyBuffer,
         active: &mut bool,
@@ -20,7 +21,7 @@ impl<P: Peer, D: Driver> SliceInput<'_, P, D> {
     ) {
         if let Frame::Control(control) = frame {
             *active = false;
-            self.handle_control(*control, connection);
+            self.handle_control(*control, connection, core);
 
             return;
         }

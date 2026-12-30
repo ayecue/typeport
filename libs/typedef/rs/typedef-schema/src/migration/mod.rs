@@ -7,8 +7,8 @@ pub(crate) mod renames;
 mod survey;
 
 pub use conversion::{
-    EffectiveField, EffectiveFieldAlignment, FieldAlignment, NumericConversion, PayloadConversion,
-    PresenceConversion, PresenceKind, TypeConversion,
+    EffectiveField, EffectiveFieldAlignment, FieldAlignment, FieldPartition, ManualStruct,
+    NumericConversion, PayloadConversion, PresenceConversion, PresenceKind, TypeConversion,
 };
 pub use pairs::TypeMigration;
 pub use survey::{

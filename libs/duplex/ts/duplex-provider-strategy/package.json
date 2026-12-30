@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-provider-strategy",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Typeport Duplex provider outgoing catalogs and session-scoped delivery senders",
   "license": "MIT",
   "repository": {

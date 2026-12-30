@@ -114,10 +114,17 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
         let to_path = Self::create_message_path(!is_from_newer, message.to);
         let mut extra_hooks: Vec<ClassElement<'a>> = Vec::new();
         let mut methods = vec![if message.automatic {
-            let target_fields = MigrationPlan::collect_fields(message.to);
-            let to_rule_path = MigrationPlan::to_path(message.to);
-            let hook_path = migration.newer_message.message.name.as_str();
+            let source_schema = self.plan.types.resolve_source(message.direction);
             let target_schema = self.plan.types.resolve_target(message.direction);
+            let source_fields = source_schema.flatten_fields(&message.from.message.fields);
+            let to_rule_path = MigrationPlan::to_path(message.to);
+            let target_fields = MigrationPlan::collect_fields(message.to);
+            let target_partition = self.plan.types.partition_target_fields(
+                message.direction,
+                &to_rule_path,
+                &target_fields,
+            );
+            let hook_path = migration.newer_message.message.name.as_str();
             let target_types = self.generate_types(!is_from_newer);
             for field in
                 conversions.collect_manual_fields(message.direction, &to_rule_path, &target_fields)
@@ -140,12 +147,35 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
                     target_types.map_field_type(field, &shape),
                 ));
             }
-            let properties = conversions.convert_properties_with_hook_path(
+            let mut properties = conversions.convert_properties_with_hook_path(
                 message.direction,
-                &MigrationPlan::collect_fields(message.from),
-                (&to_rule_path, hook_path, &target_fields),
+                &source_fields,
+                (&to_rule_path, hook_path, &target_partition.fields),
                 MESSAGE,
             );
+
+            properties.extend(conversions.generate_default_properties(
+                message.direction,
+                &source_fields,
+                (&to_rule_path, &target_partition.fields),
+            ));
+            properties.extend(
+                conversions.read_manual_struct_properties(&target_partition.manual_structs),
+            );
+
+            let mut body = conversions.bind_manual_structs(
+                message.direction,
+                hook_path,
+                &target_partition.manual_structs,
+                MESSAGE,
+            );
+
+            body.push(ts.create_return(Some(conversions.construct(
+                &to_path,
+                !target_partition.is_empty(),
+                properties,
+            ))));
+
             let parameter = if message.from.message.fields.is_empty() && extra_hooks.is_empty() {
                 UNUSED_MESSAGE
             } else {
@@ -156,11 +186,7 @@ impl<'p, 't, 'a> MigrationClass<'p, 't, 'a> {
                 &name,
                 vec![Parameter::new(parameter, from_type)],
                 ts.create_type(&to_path, Vec::new()),
-                vec![ts.create_return(Some(conversions.construct(
-                    &to_path,
-                    !target_fields.is_empty(),
-                    properties,
-                )))],
+                body,
                 ClassMemberModifiers::NONE,
             )
         } else {

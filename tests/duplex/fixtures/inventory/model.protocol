@@ -1,0 +1,71 @@
+use core 2.0;
+
+/// Major 2 moves string and list fields into and out of flattened structs.
+protocol Inventory = "inventory" {
+    provider Warehouse {
+        message Store { flatten place: Place }
+        message Move {
+            shelf: string,
+            labels: list<string>,
+            sizes: list<u64>,
+            flatten detail: Detail,
+        }
+        message Count {
+            id: u32,
+            title: string = "all",
+            note?: string,
+            flatten filter: Filter,
+        }
+        message Ship { shipment: Shipment, change: Change }
+    }
+
+    client Clerk {
+        message Report {
+            shelf: string,
+            labels: list<string>,
+            sizes: list<u64>,
+            id: u32,
+        }
+        message Return { parcel: Parcel }
+    }
+}
+
+struct Place {
+    shelf: string,
+    labels: list<string>,
+    sizes: list<u64>,
+}
+
+struct Detail {
+    reason: string,
+}
+
+struct Filter {
+    owners: list<string> = ["any"],
+    tag?: string,
+}
+
+/// Major 1 has no `region`, so the `up` migration of `origin` is manual.
+struct Origin {
+    shelf: string,
+    region: string,
+}
+
+struct Shipment {
+    flatten origin: Origin,
+    id: u32,
+    weights?: list<u64>,
+    prices?: list<u64?>,
+    is_fragile: bool,
+    handling: string,
+}
+
+struct Parcel {
+    shelf: string,
+    id: u32,
+}
+
+union Change {
+    Moved { flatten origin: Origin, id: u32 },
+    Removed,
+}

@@ -94,16 +94,23 @@ impl<'a> Input<'a> {
 }
 
 /// A policy may defer an input without changing its correlation ID.
-pub struct DeferredInput(Control);
+pub struct DeferredInput {
+    control: Control,
+    core: u8,
+}
 
 impl DeferredInput {
-    pub(crate) fn from_control(control: Control, role: Role) -> Option<Self> {
+    pub(crate) fn from_control(control: Control, core: u8, role: Role) -> Option<Self> {
         Input::from_control(&control, role)?;
 
-        Some(Self(control))
+        Some(Self { control, core })
     }
 
-    pub(crate) fn into_control(self) -> Control {
-        self.0
+    pub(crate) fn control(&self) -> &Control {
+        &self.control
+    }
+
+    pub(crate) fn core(&self) -> u8 {
+        self.core
     }
 }

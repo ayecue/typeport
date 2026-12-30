@@ -24,6 +24,8 @@ pub(crate) struct TransportSecurity {
     pending_handshake: RefCell<Option<OutboundRecord>>,
     level: Cell<SecurityLevel>,
     signs_batches: Cell<bool>,
+    /// Not authenticated: use it only to report the failure.
+    peer_core: Cell<Option<u8>>,
 }
 
 impl TransportSecurity {
@@ -74,6 +76,10 @@ impl TransportSecurity {
     #[cfg(feature = "security")]
     pub(crate) fn take_pending_handshake(&self) -> Option<OutboundRecord> {
         self.pending_handshake.take()
+    }
+
+    pub(crate) fn peer_core(&self) -> Option<u8> {
+        self.peer_core.get()
     }
 
     pub(crate) fn matches(&self, level: SecurityLevel, requires_signature: bool) -> bool {
@@ -145,7 +151,12 @@ impl TransportSecurity {
             ReceiveOutcome::Batch(batch) => InboundSecurity::Batch(batch.into()),
             ReceiveOutcome::Reply(reply) => InboundSecurity::Handshake(Some(reply)),
             ReceiveOutcome::NoOutput => InboundSecurity::Handshake(None),
-            ReceiveOutcome::Failure => InboundSecurity::Failure,
+            ReceiveOutcome::Failure => {
+                self.peer_core
+                    .set(SecureSession::find_foreign_core(batch.as_slice()));
+
+                InboundSecurity::Failure
+            }
         }
     }
 

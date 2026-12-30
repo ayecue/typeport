@@ -1,4 +1,4 @@
-use proc_macro2::TokenStream;
+use proc_macro2::{TokenStream, TokenTree};
 use quote::quote;
 use syn::Ident;
 use typedef_schema::{
@@ -7,6 +7,7 @@ use typedef_schema::{
 };
 
 use super::RustMigrationBuilder;
+use super::cow_placement::CowPlacement;
 use crate::runtime::{
     STD_COW, STD_ERR, STD_NONE, STD_RESULT, STD_SOME, TYPEDEF_FIXED32, TYPEDEF_FIXED64,
 };
@@ -22,12 +23,29 @@ impl<'s> RustMigrationBuilder<'s> {
         value: &TokenStream,
         cow_lists: bool,
     ) -> TokenStream {
+        self.convert_value(
+            direction,
+            from,
+            to,
+            value,
+            CowPlacement::create_uniform(cow_lists),
+        )
+    }
+
+    fn convert_value(
+        &self,
+        direction: Direction,
+        from: &TypeShape<'_>,
+        to: &TypeShape<'_>,
+        value: &TokenStream,
+        cow_placement: CowPlacement,
+    ) -> TokenStream {
         let [std_result, std_cow, std_some, std_none, std_err] = self
             .runtime
             .items([STD_RESULT, STD_COW, STD_SOME, STD_NONE, STD_ERR]);
 
         if !Self::needs_conversion(from, to) {
-            return value.clone();
+            return self.convert_ownership(to, value, cow_placement);
         }
 
         match (from, to) {
@@ -37,7 +55,7 @@ impl<'s> RustMigrationBuilder<'s> {
             (TypeShape::List(from, _), TypeShape::List(to, _)) => {
                 let error = self.generate_error_type();
                 let item = self.convert_to_result(direction, from, to, &quote!(item));
-                let items = if cow_lists {
+                let items = if cow_placement.from {
                     quote!(#value.into_owned().into_iter())
                 } else {
                     quote!(#value.into_iter())
@@ -48,7 +66,7 @@ impl<'s> RustMigrationBuilder<'s> {
                         .collect::<#std_result<_, #error>>()?
                 };
 
-                if cow_lists {
+                if cow_placement.to {
                     quote!(#std_cow::Owned(#list))
                 } else {
                     list
@@ -78,11 +96,11 @@ impl<'s> RustMigrationBuilder<'s> {
                 }
             }
             (TypeShape::Nullable(from), TypeShape::Nullable(to)) => {
-                self.convert_optional(direction, from, to, value, cow_lists)
+                self.convert_optional(direction, from, to, value, cow_placement)
             }
             (TypeShape::Nullable(from), to) => {
                 let error = self.generate_error_type();
-                let inner = self.convert(direction, from, to, &quote!(item), cow_lists);
+                let inner = self.convert_value(direction, from, to, &quote!(item), cow_placement);
 
                 quote! {
                     match #value {
@@ -92,7 +110,7 @@ impl<'s> RustMigrationBuilder<'s> {
                 }
             }
             (from, TypeShape::Nullable(to)) => {
-                let inner = self.convert(direction, from, to, value, cow_lists);
+                let inner = self.convert_value(direction, from, to, value, cow_placement);
 
                 quote!(#std_some(#inner))
             }
@@ -101,6 +119,52 @@ impl<'s> RustMigrationBuilder<'s> {
 
                 quote!(self.#method(#value)?)
             }
+        }
+    }
+
+    fn convert_ownership(
+        &self,
+        shape: &TypeShape<'_>,
+        value: &TokenStream,
+        cow_placement: CowPlacement,
+    ) -> TokenStream {
+        match shape {
+            TypeShape::String(..) | TypeShape::List(..)
+                if cow_placement.from != cow_placement.to =>
+            {
+                if cow_placement.to {
+                    let std_cow = self.runtime.item(STD_COW);
+
+                    quote!(#std_cow::Owned(#value))
+                } else {
+                    quote!(#value.into_owned())
+                }
+            }
+            TypeShape::Nullable(inner) => {
+                self.convert_optional_ownership(inner, value, cow_placement)
+            }
+            _ => value.clone(),
+        }
+    }
+
+    fn convert_optional_ownership(
+        &self,
+        shape: &TypeShape<'_>,
+        value: &TokenStream,
+        cow_placement: CowPlacement,
+    ) -> TokenStream {
+        if cow_placement.from == cow_placement.to
+            || !matches!(shape, TypeShape::String(..) | TypeShape::List(..))
+        {
+            return value.clone();
+        }
+
+        let std_cow = self.runtime.item(STD_COW);
+
+        if cow_placement.to {
+            quote!(#value.map(#std_cow::Owned))
+        } else {
+            quote!(#value.map(#std_cow::into_owned))
         }
     }
 
@@ -196,7 +260,30 @@ impl<'s> RustMigrationBuilder<'s> {
             };
         }
 
-        let value = self.convert(direction, from, to, value, false);
+        self.wrap_in_result(self.convert(direction, from, to, value, false))
+    }
+
+    fn generate_field_initializer(ident: &Ident, value: &TokenStream) -> TokenStream {
+        if *ident == value.to_string() {
+            quote! { #ident, }
+        } else {
+            quote! { #ident: #value, }
+        }
+    }
+
+    /// Removes a trailing `?` instead of adding `Ok`, as Clippy's `needless_question_mark` requires.
+    fn wrap_in_result(&self, value: TokenStream) -> TokenStream {
+        let mut tokens: Vec<_> = value.into_iter().collect();
+
+        if matches!(tokens.last(), Some(TokenTree::Punct(mark)) if mark.as_char() == '?') {
+            tokens.pop();
+
+            return tokens.into_iter().collect();
+        }
+
+        let std_result = self.runtime.item(STD_RESULT);
+        let error = self.generate_error_type();
+        let value: TokenStream = tokens.into_iter().collect();
 
         quote!(#std_result::<_, #error>::Ok(#value))
     }
@@ -244,14 +331,19 @@ impl<'s> RustMigrationBuilder<'s> {
             return self.convert_flattened_fields(
                 direction,
                 from,
-                (to_path, to),
+                (
+                    to_path,
+                    to,
+                    &self.collect_manual_fields(direction, to_path, to),
+                ),
                 &alignment,
                 access,
-                cow_lists,
+                CowPlacement::create_uniform(cow_lists),
             );
         }
 
         let std_none = self.runtime.item(STD_NONE);
+        let cow_placement = CowPlacement::create_uniform(cow_lists);
         let target = migration.resolve_target(direction);
         let rules = migration.rules().find_rule_set(direction);
         let direct = TypeMigration::pair_fields(direction, from, to);
@@ -263,13 +355,10 @@ impl<'s> RustMigrationBuilder<'s> {
                 return quote! { #ident, };
             }
 
-            let conversion = self.convert_field(direction, from_field, to_field, access, cow_lists);
+            let conversion =
+                self.convert_field(direction, from_field, to_field, access, cow_placement);
 
-            if ident == conversion.to_string() {
-                quote! { #ident, }
-            } else {
-                quote! { #ident: #conversion, }
-            }
+            Self::generate_field_initializer(&ident, &conversion)
         });
         let target_only_fields = direct.target_only.iter().map(|field| {
             let ident = field.name.to_snake_ident();
@@ -279,7 +368,9 @@ impl<'s> RustMigrationBuilder<'s> {
             }
 
             let value = match rules.find_fill(&format!("{to_path}.{}", field.name)) {
-                Some(fill) => self.generate_fill(direction, fill, field, from, access, cow_lists),
+                Some(fill) => {
+                    self.generate_fill(direction, fill, field, from, access, cow_placement)
+                }
                 None => match target.resolve_default(field) {
                     Some(default) => self.resolve_target_types(direction).map_field_value(
                         &default,
@@ -300,10 +391,10 @@ impl<'s> RustMigrationBuilder<'s> {
         &self,
         direction: Direction,
         from: &[&'s Field],
-        (to_path, to): (&str, &[&'s Field]),
+        (to_path, to, manual_fields): (&str, &[&'s Field], &[&'s Field]),
         alignment: &typedef_schema::EffectiveFieldAlignment<'s>,
         access: &dyn Fn(&Ident) -> TokenStream,
-        cow_lists: bool,
+        cow_placement: CowPlacement,
     ) -> TokenStream {
         let migration = self.migration();
         let target = migration.resolve_target(direction);
@@ -332,6 +423,10 @@ impl<'s> RustMigrationBuilder<'s> {
                 quote!(#root #(.#rest)* .#leaf)
             }
         };
+        let resolve_cow_placement = |ef: &EffectiveField<'s>| CowPlacement {
+            from: cow_placement.from && ef.flatten_path.is_empty(),
+            ..cow_placement
+        };
         let access_by_name = |ident: &Ident| -> TokenStream {
             let name = ident.to_string();
 
@@ -345,10 +440,19 @@ impl<'s> RustMigrationBuilder<'s> {
             }
         };
 
+        let mut fills = TokenStream::new();
         let mut tokens = TokenStream::new();
 
         for &top_field in to {
             let ident = top_field.name.to_snake_ident();
+
+            if manual_fields
+                .iter()
+                .any(|field| std::ptr::eq(*field, top_field))
+            {
+                tokens.extend(quote! { #ident, });
+                continue;
+            }
 
             if top_field.flatten
                 && let TypeRef::Declaration(struct_name) = top_field.ty.non_null()
@@ -361,18 +465,16 @@ impl<'s> RustMigrationBuilder<'s> {
                 let inner_tokens = self.convert_flattened_fields(
                     direction,
                     from,
-                    (to_path, &inner_fields),
+                    (to_path, &inner_fields, manual_fields),
                     alignment,
                     access,
-                    cow_lists,
+                    CowPlacement {
+                        to: false,
+                        ..cow_placement
+                    },
                 );
 
                 tokens.extend(quote! { #ident: #inner_type { #inner_tokens }, });
-                continue;
-            }
-
-            if rules.is_field_manual(&format!("{to_path}.{}", top_field.name)) {
-                tokens.extend(quote! { #ident, });
                 continue;
             }
 
@@ -386,35 +488,39 @@ impl<'s> RustMigrationBuilder<'s> {
                     ef.field,
                     top_field,
                     &|_| access_effective(ef),
-                    cow_lists,
+                    resolve_cow_placement(ef),
                 );
 
-                tokens.extend(quote! { #ident: #expr, });
+                tokens.extend(Self::generate_field_initializer(&ident, &expr));
+            } else if let Some(fill) = rules.find_fill(&format!("{to_path}.{}", top_field.name)) {
+                let fill_cow_placement = Self::find_fill_source(fill)
+                    .and_then(|name| from_expanded.iter().find(|ef| ef.field.name == name))
+                    .map_or(cow_placement, resolve_cow_placement);
+                let value = self.generate_fill(
+                    direction,
+                    fill,
+                    top_field,
+                    &expanded_from_fields,
+                    &access_by_name,
+                    fill_cow_placement,
+                );
+
+                fills.extend(Self::generate_field_initializer(&ident, &value));
             } else {
-                let value = match rules.find_fill(&format!("{to_path}.{}", top_field.name)) {
-                    Some(fill) => self.generate_fill(
-                        direction,
-                        fill,
-                        top_field,
-                        &expanded_from_fields,
-                        &access_by_name,
-                        cow_lists,
+                let value = match target.resolve_default(top_field) {
+                    Some(default) => target_types.map_field_value(
+                        &default,
+                        &target.resolve_shape(&top_field.ty),
+                        cow_placement.to,
                     ),
-                    None => match target.resolve_default(top_field) {
-                        Some(default) => target_types.map_field_value(
-                            &default,
-                            &target.resolve_shape(&top_field.ty),
-                            cow_lists,
-                        ),
-                        None => quote!(#std_none),
-                    },
+                    None => quote!(#std_none),
                 };
 
                 tokens.extend(quote! { #ident: #value, });
             }
         }
 
-        tokens
+        quote! { #fills #tokens }
     }
 
     /// Includes paired fields and source fields read by copy or map fills.
@@ -438,14 +544,9 @@ impl<'s> RustMigrationBuilder<'s> {
         let fill_sources: Vec<&str> = alignment
             .target_only
             .iter()
-            .filter_map(
-                |field| match rules.find_fill(&format!("{to_path}.{}", field.name))? {
-                    FillSource::Constant(_) => None,
-                    FillSource::Copy(name) | FillSource::Map { field: name, .. } => {
-                        Some(name.as_str())
-                    }
-                },
-            )
+            .filter_map(|field| {
+                Self::find_fill_source(rules.find_fill(&format!("{to_path}.{}", field.name))?)
+            })
             .collect();
 
         from.iter()
@@ -460,17 +561,22 @@ impl<'s> RustMigrationBuilder<'s> {
             .collect()
     }
 
+    fn find_fill_source(fill: &FillSource) -> Option<&str> {
+        match fill {
+            FillSource::Constant(_) => None,
+            FillSource::Copy(name) | FillSource::Map { field: name, .. } => Some(name),
+        }
+    }
+
     pub(crate) fn convert_field(
         &self,
         direction: Direction,
         from: &Field,
         to: &Field,
         access: &dyn Fn(&Ident) -> TokenStream,
-        cow_lists: bool,
+        cow_placement: CowPlacement,
     ) -> TokenStream {
-        let [std_some, std_none, std_err, std_result] = self
-            .runtime
-            .items([STD_SOME, STD_NONE, STD_ERR, STD_RESULT]);
+        let [std_some, std_none, std_err] = self.runtime.items([STD_SOME, STD_NONE, STD_ERR]);
         let migration = self.migration();
         let (source, target) = (
             migration.resolve_source(direction),
@@ -485,51 +591,82 @@ impl<'s> RustMigrationBuilder<'s> {
         match PresenceConversion::classify(from_presence, to_presence) {
             PresenceConversion::Same => match from_presence {
                 PresenceKind::Required => {
-                    self.convert(direction, &from_inner, &to_inner, &value, cow_lists)
+                    self.convert_value(direction, &from_inner, &to_inner, &value, cow_placement)
                 }
                 PresenceKind::Optional | PresenceKind::Nullable => {
-                    self.convert_optional(direction, &from_inner, &to_inner, &value, cow_lists)
+                    self.convert_optional(direction, &from_inner, &to_inner, &value, cow_placement)
                 }
                 PresenceKind::OptionalNullable => {
                     if Self::needs_conversion(&from_inner, &to_inner) {
-                        let error = self.generate_error_type();
-                        let inner = self.convert_optional(
+                        let inner = self.wrap_in_result(self.convert_optional(
                             direction,
                             &from_inner,
                             &to_inner,
                             &quote!(inner),
-                            cow_lists,
+                            cow_placement,
+                        ));
+
+                        quote!(#value.map(|inner| #inner).transpose()?)
+                    } else {
+                        let inner = self.convert_optional_ownership(
+                            &to_inner,
+                            &quote!(inner),
+                            cow_placement,
                         );
 
-                        quote!(#value.map(|inner| #std_result::<_, #error>::Ok(#inner)).transpose()?)
-                    } else {
-                        value
+                        if inner.to_string() == "inner" {
+                            value
+                        } else {
+                            quote!(#value.map(|inner| #inner))
+                        }
                     }
                 }
             },
             PresenceConversion::SwapOptionalNullable => {
-                self.convert_optional(direction, &from_inner, &to_inner, &value, cow_lists)
+                self.convert_optional(direction, &from_inner, &to_inner, &value, cow_placement)
             }
             PresenceConversion::Widen => match (from_presence, to_presence) {
                 (PresenceKind::Required, PresenceKind::Optional | PresenceKind::Nullable) => {
-                    let inner = self.convert(direction, &from_inner, &to_inner, &value, cow_lists);
+                    let inner = self.convert_value(
+                        direction,
+                        &from_inner,
+                        &to_inner,
+                        &value,
+                        cow_placement,
+                    );
 
                     quote!(#std_some(#inner))
                 }
                 (PresenceKind::Required, PresenceKind::OptionalNullable) => {
-                    let inner = self.convert(direction, &from_inner, &to_inner, &value, cow_lists);
+                    let inner = self.convert_value(
+                        direction,
+                        &from_inner,
+                        &to_inner,
+                        &value,
+                        cow_placement,
+                    );
 
                     quote!(#std_some(#std_some(#inner)))
                 }
                 (PresenceKind::Optional, PresenceKind::OptionalNullable) => {
-                    let converted =
-                        self.convert_optional(direction, &from_inner, &to_inner, &value, cow_lists);
+                    let converted = self.convert_optional(
+                        direction,
+                        &from_inner,
+                        &to_inner,
+                        &value,
+                        cow_placement,
+                    );
 
                     quote!(#converted.map(#std_some))
                 }
                 (PresenceKind::Nullable, PresenceKind::OptionalNullable) => {
-                    let converted =
-                        self.convert_optional(direction, &from_inner, &to_inner, &value, cow_lists);
+                    let converted = self.convert_optional(
+                        direction,
+                        &from_inner,
+                        &to_inner,
+                        &value,
+                        cow_placement,
+                    );
 
                     quote!(#std_some(#converted))
                 }
@@ -538,7 +675,7 @@ impl<'s> RustMigrationBuilder<'s> {
             PresenceConversion::FlattenOptionalNullable => {
                 let flattened = quote!(#value.flatten());
 
-                self.convert_optional(direction, &from_inner, &to_inner, &flattened, cow_lists)
+                self.convert_optional(direction, &from_inner, &to_inner, &flattened, cow_placement)
             }
             PresenceConversion::NarrowToRequired => {
                 let source_opt = if from_presence == PresenceKind::OptionalNullable {
@@ -546,12 +683,19 @@ impl<'s> RustMigrationBuilder<'s> {
                 } else {
                     value
                 };
-                let converted =
-                    self.convert(direction, &from_inner, &to_inner, &quote!(item), cow_lists);
+                let converted = self.convert_value(
+                    direction,
+                    &from_inner,
+                    &to_inner,
+                    &quote!(item),
+                    cow_placement,
+                );
                 let fallback = match target.resolve_default(to) {
-                    Some(default) => self
-                        .resolve_target_types(direction)
-                        .map_field_value(&default, &to_inner, cow_lists),
+                    Some(default) => self.resolve_target_types(direction).map_field_value(
+                        &default,
+                        &to_inner,
+                        cow_placement.to,
+                    ),
                     None => {
                         let error = self.generate_error_type();
                         let description = format!("missing required field `{}`", to.name);
@@ -577,7 +721,7 @@ impl<'s> RustMigrationBuilder<'s> {
         field: &Field,
         from: &[&Field],
         access: &dyn Fn(&Ident) -> TokenStream,
-        cow_lists: bool,
+        cow_placement: CowPlacement,
     ) -> TokenStream {
         let [std_some, std_err] = self.runtime.items([STD_SOME, STD_ERR]);
         let migration = self.migration();
@@ -591,7 +735,7 @@ impl<'s> RustMigrationBuilder<'s> {
             let value = target
                 .resolve_value(literal, &field.ty)
                 .expect("a fill literal is a value of the field's type");
-            let value = target_types.map_field_value(&value, &shape, cow_lists);
+            let value = target_types.map_field_value(&value, &shape, cow_placement.to);
 
             if field.optional {
                 quote!(#std_some(#value))
@@ -624,7 +768,7 @@ impl<'s> RustMigrationBuilder<'s> {
                     }
                 };
 
-                self.convert_field(direction, source_field, field, &copy, cow_lists)
+                self.convert_field(direction, source_field, field, &copy, cow_placement)
             }
             FillSource::Map {
                 field: name,
@@ -673,19 +817,20 @@ impl<'s> RustMigrationBuilder<'s> {
         from: &TypeShape<'_>,
         to: &TypeShape<'_>,
         value: &TokenStream,
-        cow_lists: bool,
+        cow_placement: CowPlacement,
     ) -> TokenStream {
-        let std_result = self.runtime.item(STD_RESULT);
-
         if !Self::needs_conversion(from, to) {
-            return value.clone();
+            return self.convert_optional_ownership(to, value, cow_placement);
         }
 
-        let item = if cow_lists && from.declared_name().is_none() {
-            let error = self.generate_error_type();
-            let item = self.convert(direction, from, to, &quote!(item), true);
-
-            quote!(#std_result::<_, #error>::Ok(#item))
+        let item = if cow_placement != CowPlacement::NONE && from.declared_name().is_none() {
+            self.wrap_in_result(self.convert_value(
+                direction,
+                from,
+                to,
+                &quote!(item),
+                cow_placement,
+            ))
         } else {
             self.convert_to_result(direction, from, to, &quote!(item))
         };

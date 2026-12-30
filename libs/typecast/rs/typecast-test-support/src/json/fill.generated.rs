@@ -144,9 +144,11 @@ impl ValidatedDecode<Json> for Level {
 pub struct Task {
     pub client: String,
     pub level: Level,
+    pub is_urgent: bool,
     pub owner: String,
     pub priority: u8,
     pub retries: u8,
+    pub effort: u8,
 }
 
 impl Validatable for Task {
@@ -167,6 +169,10 @@ impl Metadata for Task {
             tags: &[],
         },
         FieldMetadata {
+            name: "is_urgent",
+            tags: &[],
+        },
+        FieldMetadata {
             name: "owner",
             tags: &[],
         },
@@ -176,6 +182,10 @@ impl Metadata for Task {
         },
         FieldMetadata {
             name: "retries",
+            tags: &[],
+        },
+        FieldMetadata {
+            name: "effort",
             tags: &[],
         },
     ];
@@ -189,9 +199,11 @@ impl FieldAccess for Task {
         match name {
             "client" => Some(AsValueRef::as_value_ref(&self.client)),
             "level" => Some(AsValueRef::as_value_ref(&self.level)),
+            "is_urgent" => Some(AsValueRef::as_value_ref(&self.is_urgent)),
             "owner" => Some(AsValueRef::as_value_ref(&self.owner)),
             "priority" => Some(AsValueRef::as_value_ref(&self.priority)),
             "retries" => Some(AsValueRef::as_value_ref(&self.retries)),
+            "effort" => Some(AsValueRef::as_value_ref(&self.effort)),
             _ => None,
         }
     }
@@ -208,9 +220,11 @@ impl AsValueRef for Task {
 pub struct TaskJsonFieldTable {
     client: Option<String>,
     level: Option<Level>,
+    is_urgent: Option<bool>,
     owner: Option<String>,
     priority: Option<u8>,
     retries: Option<u8>,
+    effort: Option<u8>,
 }
 
 impl TaskJsonFieldTable {
@@ -226,6 +240,9 @@ impl TaskJsonFieldTable {
             "level" => {
                 reader.read_field(&mut self.level, &Validation::Any)?;
             }
+            "isUrgent" => {
+                reader.read_field(&mut self.is_urgent, &Validation::Any)?;
+            }
             "owner" => {
                 reader.read_field(&mut self.owner, &Validation::Any)?;
             }
@@ -234,6 +251,9 @@ impl TaskJsonFieldTable {
             }
             "retries" => {
                 reader.read_field(&mut self.retries, &Validation::Any)?;
+            }
+            "effort" => {
+                reader.read_field(&mut self.effort, &Validation::Any)?;
             }
             _ => return Ok(false),
         }
@@ -251,6 +271,8 @@ impl JsonStruct for Task {
         Encode::<Json>::encode(&self.client, writer)?;
         writer.write_key("level");
         Encode::<Json>::encode(&self.level, writer)?;
+        writer.write_key("isUrgent");
+        Encode::<Json>::encode(&self.is_urgent, writer)?;
         if writer.minor() >= 1 {
             writer.write_key("owner");
             Encode::<Json>::encode(&self.owner, writer)?;
@@ -263,6 +285,10 @@ impl JsonStruct for Task {
             writer.write_key("retries");
             Encode::<Json>::encode(&self.retries, writer)?;
         }
+        if writer.minor() >= 1 {
+            writer.write_key("effort");
+            Encode::<Json>::encode(&self.effort, writer)?;
+        }
         Ok(())
     }
     fn decode_field(
@@ -272,6 +298,7 @@ impl JsonStruct for Task {
     ) -> Result<bool, typecast_json::Error> {
         fields.decode_field(key, reader)
     }
+    #[allow(clippy::too_many_lines, reason = "one part per item of the schema")]
     fn finish_fields(
         fields: TaskJsonFieldTable,
         reader: &JsonReader<'_>,
@@ -318,6 +345,28 @@ impl JsonStruct for Task {
                 }
             },
             retries: fields.retries.unwrap_or(3),
+            effort: match fields.effort {
+                Some(value) => value,
+                None => {
+                    match fields.is_urgent.as_ref() {
+                        Some(source) => {
+                            match source {
+                                true => 8,
+                                false => 5,
+                            }
+                        }
+                        None => {
+                            return Err(
+                                reader
+                                    .fail_at(
+                                        object,
+                                        typecast_json::DecodeFailure::MissingField("isUrgent"),
+                                    ),
+                            );
+                        }
+                    }
+                }
+            },
             client: match fields.client {
                 Some(value) => value,
                 None => {
@@ -338,6 +387,18 @@ impl JsonStruct for Task {
                             .fail_at(
                                 object,
                                 typecast_json::DecodeFailure::MissingField("level"),
+                            ),
+                    );
+                }
+            },
+            is_urgent: match fields.is_urgent {
+                Some(value) => value,
+                None => {
+                    return Err(
+                        reader
+                            .fail_at(
+                                object,
+                                typecast_json::DecodeFailure::MissingField("isUrgent"),
                             ),
                     );
                 }

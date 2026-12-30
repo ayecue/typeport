@@ -109,28 +109,31 @@ fn should_write_a_flattened_struct_where_its_field_is() {
 
 #[test]
 fn should_read_flattened_text_and_lists_as_owned_and_borrowed_values() {
-    let opened = BinaryCheck::create_opened_place();
-    let moved = BinaryCheck::create_moved_place();
-    let selected = BinaryCheck::create_selected_items();
+    let open_message = BinaryCheck::create_open();
+    let move_message = BinaryCheck::create_move();
+    let select_message = BinaryCheck::create_select();
 
-    BinaryCheck::verify_round_trip(&opened);
-    BinaryCheck::verify_round_trip(&moved);
-    BinaryCheck::verify_round_trip(&selected);
+    BinaryCheck::verify_round_trip(&open_message);
+    BinaryCheck::verify_round_trip(&move_message);
+    BinaryCheck::verify_round_trip(&select_message);
 
-    let bytes = BinaryCodec::encode_bytes(&opened);
-    let opened_reference = OpenRef::decode_ref(&mut BinaryReader::new(&bytes));
+    let bytes = BinaryCodec::encode_bytes(&open_message);
+    let open_reference = OpenRef::decode_ref(&mut BinaryReader::new(&bytes));
 
-    assert_eq!(opened_reference.map(OpenRef::into_owned), Ok(opened));
+    assert_eq!(open_reference.map(OpenRef::into_owned), Ok(open_message));
 
-    let bytes = BinaryCodec::encode_bytes(&moved);
-    let moved_reference = MoveRef::decode_ref(&mut BinaryReader::new(&bytes));
+    let bytes = BinaryCodec::encode_bytes(&move_message);
+    let move_reference = MoveRef::decode_ref(&mut BinaryReader::new(&bytes));
 
-    assert_eq!(moved_reference.map(MoveRef::into_owned), Ok(moved));
+    assert_eq!(move_reference.map(MoveRef::into_owned), Ok(move_message));
 
-    let bytes = BinaryCodec::encode_bytes(&selected);
-    let selected_reference = SelectRef::decode_ref(&mut BinaryReader::new(&bytes));
+    let bytes = BinaryCodec::encode_bytes(&select_message);
+    let select_reference = SelectRef::decode_ref(&mut BinaryReader::new(&bytes));
 
-    assert_eq!(selected_reference.map(SelectRef::into_owned), Ok(selected));
+    assert_eq!(
+        select_reference.map(SelectRef::into_owned),
+        Ok(select_message)
+    );
 }
 
 #[test]
@@ -312,6 +315,7 @@ fn should_cover_every_shared_fixture() {
         FAILURE_BATCH,
         OPEN_BATCH,
         MALFORMED_TEXT_BODY,
+        "core1SecureSecond",
     ]);
     covered_fixtures.extend(SECURE_FIXTURES);
     covered_fixtures.sort_unstable();

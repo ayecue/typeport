@@ -167,6 +167,40 @@ pub struct EffectiveField<'f> {
     pub flatten_path: Vec<&'f Field>,
 }
 
+impl<'f> EffectiveField<'f> {
+    /// The field that a rule path refers to: the outermost flattened field, or the field itself if not flattened.
+    #[must_use]
+    pub fn top_field(&self) -> &'f Field {
+        self.flatten_path.first().copied().unwrap_or(self.field)
+    }
+}
+
+/// A flattened field with a `manual field` rule. One migration method returns all its properties.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ManualStruct<'f> {
+    pub field: &'f Field,
+    pub declaration: &'f TypeDeclaration,
+    pub properties: Vec<&'f Field>,
+}
+
+/// Target fields with flattened structs expanded. Fields with a `manual field` rule are in `manual_structs`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FieldPartition<'f> {
+    pub fields: Vec<&'f Field>,
+    pub manual_structs: Vec<ManualStruct<'f>>,
+}
+
+impl FieldPartition<'_> {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.fields.is_empty()
+            && self
+                .manual_structs
+                .iter()
+                .all(|manual_struct| manual_struct.properties.is_empty())
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FieldAlignment<'f> {
     pub pairs: Vec<(&'f Field, &'f Field)>,

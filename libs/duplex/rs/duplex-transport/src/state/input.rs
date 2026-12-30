@@ -58,7 +58,13 @@ impl<D: Driver> TransportState<D> {
                 return;
             }
             InboundSecurity::Failure => {
-                self.finish(ErrorCode::Insecure, Some(FailureCategory::Security));
+                let reason = if self.security.peer_core().is_some() {
+                    ErrorCode::VersionMismatch
+                } else {
+                    ErrorCode::Insecure
+                };
+
+                self.finish(reason, Some(FailureCategory::Security));
 
                 return;
             }

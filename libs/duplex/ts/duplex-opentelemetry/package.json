@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-opentelemetry",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional OpenTelemetry metrics, request spans and span events for Duplex",
   "license": "MIT",
   "repository": {

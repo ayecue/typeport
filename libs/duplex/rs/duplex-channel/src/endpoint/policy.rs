@@ -1,6 +1,6 @@
 use duplex_core::Peer;
 
-use super::{DeferredInput, Input, Transition};
+use super::{DeferredInput, FailureDetail, Input, Transition};
 
 /// What the endpoint does after its active session ends without a local close.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,6 +37,10 @@ pub trait EndpointPolicy<P: Peer>: 'static {
     fn check(&self, _transition: &Transition<'_, P>, _threshold: usize) {}
     /// A one-shot completion or writer capacity is available. Recheck the transition after callbacks.
     fn resume(&self, _transition: &Transition<'_, P>) {}
+    fn create_core_mismatch_detail(&self, _peer_core: u8) -> Option<FailureDetail> {
+        None
+    }
+
     /// The attempt or session was invalidated and its capacity request cleared before this call.
     fn retire(&self) {}
     /// The endpoint closed permanently. Release deferred input.

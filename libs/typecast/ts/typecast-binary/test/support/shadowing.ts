@@ -20,4 +20,12 @@ export function convert<T>(value: { write(writer: BinaryWriter): void }, read: (
 }
 
 export const ruler = new Ruler({ length: 3, marks: 7 });
-export const task = new Task({ client: 'client', level: Level.High, owner: 'owner', priority: 1, retries: 2 });
+export const task = new Task({
+  client: 'client',
+  level: Level.High,
+  isUrgent: true,
+  owner: 'owner',
+  priority: 1,
+  retries: 2,
+  effort: 3
+});

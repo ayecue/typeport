@@ -50,6 +50,12 @@ export class Task {
       tags: []
     },
     {
+      name: "is_urgent",
+      property: "isUrgent",
+      type: { kind: ValueKind.Bool },
+      tags: []
+    },
+    {
       name: "owner",
       property: "owner",
       type: { kind: ValueKind.String },
@@ -66,6 +72,12 @@ export class Task {
       property: "retries",
       type: { kind: ValueKind.Number },
       tags: []
+    },
+    {
+      name: "effort",
+      property: "effort",
+      type: { kind: ValueKind.Number },
+      tags: []
     }
   ];
   protected readonly [BODY]: Task.Fields;
@@ -78,6 +90,9 @@ export class Task {
   get level(): Level {
     return this[BODY].level;
   }
+  get isUrgent(): boolean {
+    return this[BODY].isUrgent;
+  }
   get owner(): string {
     return this[BODY].owner;
   }
@@ -87,39 +102,51 @@ export class Task {
   get retries(): number {
     return this[BODY].retries;
   }
+  get effort(): number {
+    return this[BODY].effort;
+  }
   write(writer: BinaryWriter): void {
     const body = this[BODY];
+    writer.writeByte(body.isUrgent ? 1 : 0);
     writer.reserve(1);
     Level.write(writer, body.level);
     writer.writeString(body.client);
     if (writer.minor >= 1) {
-      writer.reserve(2);
+      writer.reserve(3);
       writer.writeU8(body.priority);
       writer.writeU8(body.retries);
+      writer.writeU8(body.effort);
       writer.writeString(body.owner);
     }
   }
   static read(reader: BinaryReader): Task {
+    const flags0 = reader.readFlags(1);
+    const fieldIsUrgent = (flags0 & 1) !== 0;
     reader.ensureUnread(1);
     const fieldLevel = Level.read(reader);
     const fieldClient = reader.readString();
     let fieldOwner: string = fieldClient;
     let fieldPriority: number = fieldLevel === Level.Low ? 1 : 2;
     let fieldRetries: number = 3;
+    let fieldEffort: number = fieldIsUrgent === true ? 8 : 5;
     if (reader.minor >= 1) {
-      reader.ensureUnread(2);
-      const value0 = reader.readU8();
-      fieldPriority = value0;
+      reader.ensureUnread(3);
       const value1 = reader.readU8();
-      fieldRetries = value1;
-      const value2 = reader.readString();
-      fieldOwner = value2;
+      fieldPriority = value1;
+      const value2 = reader.readU8();
+      fieldRetries = value2;
+      const value3 = reader.readU8();
+      fieldEffort = value3;
+      const value4 = reader.readString();
+      fieldOwner = value4;
     }
     return new Task({
+      isUrgent: fieldIsUrgent,
       level: fieldLevel,
       client: fieldClient,
       priority: fieldPriority,
       retries: fieldRetries,
+      effort: fieldEffort,
       owner: fieldOwner
     });
   }
@@ -128,8 +155,10 @@ export namespace Task {
   export interface Fields {
     client: string;
     level: Level;
+    isUrgent: boolean;
     owner: string;
     priority: number;
     retries: number;
+    effort: number;
   }
 }

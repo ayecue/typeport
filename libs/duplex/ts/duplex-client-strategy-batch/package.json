@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-client-strategy-batch",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Typeport Duplex client ordered and prompt message policy",
   "license": "MIT",
   "repository": {

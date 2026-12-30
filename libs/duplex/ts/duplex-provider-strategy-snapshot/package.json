@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-provider-strategy-snapshot",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Typed snapshot bindings and submissions for Typeport Duplex providers",
   "license": "MIT",
   "repository": {

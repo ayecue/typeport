@@ -50,6 +50,8 @@ export class SliceReceiver implements FrameSource {
     const initialSession = this.#connection.session;
     const frameReader = new FrameReader(batch, start, end);
 
+    frameReader.batchCore = core;
+
     // The assembler copies fragments immediately. For other frames, a queued reader
     // or a custom payload codec can retain a slice, so the batch can't be reused.
     let fragmentsOnly = true;

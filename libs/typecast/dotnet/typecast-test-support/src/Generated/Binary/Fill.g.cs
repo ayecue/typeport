@@ -41,60 +41,72 @@ public sealed class Task
     public static readonly global::Typeport.Typedef.Core.Tags.StructType StructType = new global::Typeport.Typedef.Core.Tags.StructType(
         "Task",
         global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(),
-        new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("client", typeof(string), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Client), new global::Typeport.Typedef.Core.Tags.FieldType("level", typeof(Level), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Level), new global::Typeport.Typedef.Core.Tags.FieldType("owner", typeof(string), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Owner), new global::Typeport.Typedef.Core.Tags.FieldType("priority", typeof(byte), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Priority), new global::Typeport.Typedef.Core.Tags.FieldType("retries", typeof(byte), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Retries) },
-        values => new Task((string)values[0]!, (Level)values[1]!, (string)values[2]!, (byte)values[3]!, (byte)values[4]!));
+        new global::Typeport.Typedef.Core.Tags.FieldType[] { new global::Typeport.Typedef.Core.Tags.FieldType("client", typeof(string), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Client), new global::Typeport.Typedef.Core.Tags.FieldType("level", typeof(Level), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Level), new global::Typeport.Typedef.Core.Tags.FieldType("is_urgent", typeof(bool), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).IsUrgent), new global::Typeport.Typedef.Core.Tags.FieldType("owner", typeof(string), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Owner), new global::Typeport.Typedef.Core.Tags.FieldType("priority", typeof(byte), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Priority), new global::Typeport.Typedef.Core.Tags.FieldType("retries", typeof(byte), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Retries), new global::Typeport.Typedef.Core.Tags.FieldType("effort", typeof(byte), global::System.Array.Empty<global::Typeport.Typedef.Core.Tags.Tag>(), instance => ((Task)instance).Effort) },
+        values => new Task((string)values[0]!, (Level)values[1]!, (bool)values[2]!, (string)values[3]!, (byte)values[4]!, (byte)values[5]!, (byte)values[6]!));
 
-    public Task(string client, Level level, string owner, byte priority, byte retries)
+    public Task(string client, Level level, bool isUrgent, string owner, byte priority, byte retries, byte effort)
     {
         Client = client;
         Level = level;
+        IsUrgent = isUrgent;
         Owner = owner;
         Priority = priority;
         Retries = retries;
+        Effort = effort;
     }
 
     public string Client { get; }
 
     public Level Level { get; }
 
+    public bool IsUrgent { get; }
+
     public string Owner { get; }
 
     public byte Priority { get; }
 
     public byte Retries { get; }
+
+    public byte Effort { get; }
 }
 
 public static class TaskCodec
 {
     public static void Write(global::Typeport.Typecast.Binary.Write.BinaryWriter writer, Task value)
     {
+        writer.WriteByte((byte)((value.IsUrgent ? 1 : 0)));
         writer.Reserve(1);
         LevelCodec.Write(writer, value.Level);
         writer.WriteString(value.Client);
         if (writer.Minor >= 1)
         {
-            writer.Reserve(2);
+            writer.Reserve(3);
             writer.WriteU8(value.Priority);
             writer.WriteU8(value.Retries);
+            writer.WriteU8(value.Effort);
             writer.WriteString(value.Owner);
         }
     }
 
     public static Task Read(global::Typeport.Typecast.Binary.Read.BinaryReader reader)
     {
+        var flags0 = reader.ReadFlags(1);
+        bool fieldIsUrgent = (flags0 & 1) != 0;
         reader.EnsureUnread(1);
         Level fieldLevel = LevelCodec.Read(reader);
         string fieldClient = reader.ReadString();
         string fieldOwner = fieldClient;
         byte fieldPriority = fieldLevel switch { Level.Low => (byte)(1), Level.High => (byte)(2), _ => throw new global::System.InvalidOperationException("the fill map is not exhaustive") };
         byte fieldRetries = (byte)(3);
+        byte fieldEffort = fieldIsUrgent switch { true => (byte)(8), false => (byte)(5) };
         if (reader.Minor >= 1)
         {
-            reader.EnsureUnread(2);
+            reader.EnsureUnread(3);
             fieldPriority = reader.ReadU8();
             fieldRetries = reader.ReadU8();
+            fieldEffort = reader.ReadU8();
             fieldOwner = reader.ReadString();
         }
-        return new Task(fieldClient, fieldLevel, fieldOwner, fieldPriority, fieldRetries);
+        return new Task(fieldClient, fieldLevel, fieldIsUrgent, fieldOwner, fieldPriority, fieldRetries, fieldEffort);
     }
 }

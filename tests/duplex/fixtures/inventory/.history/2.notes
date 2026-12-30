@@ -1,0 +1,56 @@
+# 2.0 (open)
+
+- field provider.Store.shelf
+- field provider.Store.labels
+- field provider.Store.sizes
+- field provider.Move.place
+- field provider.Move.reason
+- field client.Report.place
+- field Shipment.shelf
+- field Parcel.place
+- field Change.Moved.shelf
++ field provider.Store.place
++ field provider.Move.shelf
++ field provider.Move.labels
++ field provider.Move.sizes
++ field provider.Move.detail
++ field provider.Count.title
++ field provider.Count.note
++ field provider.Count.filter
++ field client.Report.shelf
++ field client.Report.labels
++ field client.Report.sizes
+~ field client.Report.id
+~ field Place.sizes
++ struct Detail
++ field Detail.reason
++ struct Filter
++ field Filter.owners
++ field Filter.tag
++ struct Origin
++ field Origin.shelf
++ field Origin.region
++ field Shipment.origin
+~ field Shipment.weights
+~ field Shipment.prices
++ field Shipment.handling
++ field Parcel.shelf
++ field Change.Moved.origin
+
+migration
+up
+  drop Shipment.shelf
+  manual Shipment.origin
+  fill Shipment.handling map is_fragile true="careful",false="normal"
+  drop Parcel.place
+  manual Parcel.shelf
+  drop Change.Moved.shelf
+  manual Change.Moved.origin
+down
+  drop Shipment.origin
+  drop Shipment.handling
+  manual Shipment.shelf
+  drop Parcel.shelf
+  manual Parcel.place
+  drop Change.Moved.origin
+  manual Change.Moved.shelf

@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-transport-http",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Headers, sequences, binary records and server-sent events shared by the duplex HTTP client and provider drivers",
   "license": "MIT",
   "repository": {

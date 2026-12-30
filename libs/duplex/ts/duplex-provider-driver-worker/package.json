@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-provider-driver-worker",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Attach Duplex providers to message ports, workers and child processes",
   "license": "MIT",
   "repository": {

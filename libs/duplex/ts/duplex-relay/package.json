@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-relay",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Forward one Duplex route over a MessagePort with tracked batch receipts",
   "license": "MIT",
   "repository": {

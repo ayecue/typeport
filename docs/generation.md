@@ -91,6 +91,8 @@ Typeport 1.0 can generate binary codecs only for revision 1. If your last locked
 
 When a schema migration includes a revision 0 major, TypeScript and C# reject `binary` because they generate the older module with the same codecs. To generate conversions separately, use a target without `binary`, for example `--codec json --migrations`. Rust's `--migrations` output embeds the old and new types without codecs. In all three languages, `--migration-mode types` generates separate modules with the requested codecs, so revision 0 still rules out `binary`.
 
+Protocol modules always use the binary codec. If a protocol's older major uses revision 0, generate the newer major without `--migrations`; the error names the protocol version and its revision.
+
 #### TypeScript
 
 | Option       | Default           | Meaning                                                  |

@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-provider-driver-websocket",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Listen for WebSocket upgrades or adopt accepted sockets for Duplex providers on Node",
   "license": "MIT",
   "repository": {

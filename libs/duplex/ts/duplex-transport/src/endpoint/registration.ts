@@ -68,7 +68,16 @@ export class EndpointRegistration {
   }
 
   get startupFailure(): ErrorCode | undefined {
-    return this.#secure && !this.#context.security.hasFailed ? this.endReason : ErrorCode.Insecure;
+    const { hasFailed, failureReason } = this.#context.security;
+
+    if (!this.#secure) return ErrorCode.Insecure;
+
+    return hasFailed ? failureReason : this.endReason;
+  }
+
+  /** Core major in the unauthenticated batch header of the failed secure handshake, if it differs from the local one. */
+  get peerCore(): number | undefined {
+    return this.#context.security.peerCore;
   }
 
   createRandomBytes(): Uint8Array {

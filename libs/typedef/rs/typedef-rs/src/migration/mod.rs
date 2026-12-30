@@ -1,4 +1,5 @@
 mod conversion;
+mod cow_placement;
 mod methods;
 
 use proc_macro2::TokenStream;

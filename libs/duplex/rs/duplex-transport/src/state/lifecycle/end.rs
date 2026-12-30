@@ -14,6 +14,10 @@ impl<D: Driver> TransportState<D> {
         self.end_details.get()
     }
 
+    pub(crate) fn peer_core(&self) -> Option<u8> {
+        self.security.peer_core()
+    }
+
     pub(crate) fn end(&self, reason: ErrorCode) {
         self.finish(reason, None);
     }

@@ -4,7 +4,8 @@ use duplex_protocol::{Definition, Role};
 use duplex_test_support::generation::{DefinitionFixture, OutputFolder};
 use typedef_schema::{MinorVersionTable, Schema, SchemaLibrary, Version, VersionHistory};
 use typeport_generator_core::{
-    CodecSet, DefinitionGenerator, ModuleName, OutputFile, ProtocolModule, SchemaModule,
+    CodecSet, DefinitionGenerator, ModuleName, OutputFile, ProtocolMigrationModule, ProtocolModule,
+    SchemaModule,
 };
 use typeport_generator_ts::{TsGenerator, TsOptions};
 
@@ -60,6 +61,47 @@ impl TsFixture {
                 ),
             );
         }
+    }
+
+    pub fn assert_migration(name: &str) {
+        let [older, newer] = [1, 2].map(|major| DefinitionFixture::load_major(name, major));
+        let options = Self::create_options();
+        let newer_module = ModuleName::new(name).with_major(2);
+        let create_module = |module: ModuleName, major: MinorVersionTable<'static, Definition>| {
+            ProtocolModule::new(
+                module,
+                major,
+                Role::Provider,
+                format!("{name} {}", major.latest().version),
+            )
+        };
+        let migration = ProtocolMigrationModule {
+            older: create_module(ModuleName::new(name), older),
+            newer: create_module(newer_module.clone(), newer),
+            source: format!(
+                "{name} {} and {}",
+                older.latest().version,
+                newer.latest().version
+            ),
+            manual: false,
+        };
+
+        Self::assert_files(
+            "src/fixtures",
+            &Self::generate_protocol(newer_module, newer, Role::Provider, &options),
+        );
+
+        // `assert_protocol_modules` writes the provider module of major 1 in a parallel test.
+        let older_file = format!("{name}.provider.generated.ts");
+        let migration_files = TsGenerator
+            .generate_protocol_migration(&migration, &options)
+            .expect("the migration generates")
+            .into_iter()
+            .filter(|file| file.path != Path::new(&older_file))
+            .collect::<Vec<_>>();
+
+        assert_eq!(migration_files.len(), 1, "the migration module");
+        Self::assert_files("src/fixtures", &migration_files);
     }
 
     pub fn generate_schema(folder: &Path, module: &str) -> OutputFile {

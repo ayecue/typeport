@@ -47,6 +47,8 @@ impl TsGenerator {
 
     /// Converts `duplex_ts::Module` assertions into errors.
     fn verify_protocol(module: &ProtocolModule<'_>) -> Result<(), GenerationError> {
+        module.verify_encoding_revision()?;
+
         let latest = module.versions.latest();
         let reject = |reason: String| {
             GenerationError::Definition(format!(

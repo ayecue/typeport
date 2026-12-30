@@ -87,7 +87,7 @@ impl<'a> FieldsCodec<'a> {
         FieldAccess::Place(quote!(#expr.#leaf))
     }
 
-    /// A message has its own text and lists as `Cow`, but the struct of a local `flatten` owns them.
+    /// A flattened struct owns its strings and lists, even if the message has `Form::Reference`.
     fn field_form(&self, field: &FieldPlan<'_>) -> Form {
         if self.form == Form::Reference && !field.flatten_path.is_empty() {
             Form::Value
@@ -459,7 +459,7 @@ impl<'a> FieldsCodec<'a> {
                         #ty::try_from(#ordinal).map_err(|value| #error::Decode(#decode_failure::UnknownMember { value, name: #name }))?
                     }
                 } else {
-                    let arms = enumeration.members.iter().map(|member| {
+                    let branches = enumeration.members.iter().map(|member| {
                         let ord = member.ordinal.to_literal();
                         let ident = member.member.name.to_pascal_ident();
 
@@ -468,7 +468,7 @@ impl<'a> FieldsCodec<'a> {
 
                     quote! {
                         match #ordinal {
-                            #(#arms)*
+                            #(#branches)*
                             value => return #std_err(#error::Decode(#decode_failure::UnknownMember { value, name: #name })),
                         }
                     }

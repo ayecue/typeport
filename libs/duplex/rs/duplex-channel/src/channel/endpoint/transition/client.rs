@@ -1,6 +1,6 @@
 use duplex_core::{CORE, ErrorCode, Peer};
 use duplex_transport::Driver;
-use duplex_transport::frame::Control;
+use duplex_transport::frame::{CORE_MAJOR, Control};
 
 use super::{Event, TransitionCall};
 use crate::channel::session::Session;
@@ -17,7 +17,12 @@ impl<P: Peer, D: Driver> ClientHost for TransitionCall<'_, P, D> {
         if self.is_handshake_in_flight()
             && matches!(
                 self.event,
-                Event::Start | Event::Tick | Event::Input(Control::Listen)
+                Event::Start
+                    | Event::Tick
+                    | Event::Input {
+                        control: Control::Listen,
+                        ..
+                    }
             )
         {
             self.used.set(true);
@@ -36,13 +41,17 @@ impl<P: Peer, D: Driver> ClientHost for TransitionCall<'_, P, D> {
     }
 
     fn install(&self, proposal: SessionProposal) {
-        let Event::Input(&Control::Ack {
-            id,
-            connection,
-            core,
-            protocol,
+        let Event::Input {
+            control:
+                &Control::Ack {
+                    id,
+                    connection,
+                    core,
+                    protocol,
+                    ..
+                },
             ..
-        }) = self.event
+        } = self.event
         else {
             return;
         };
@@ -72,11 +81,19 @@ impl<P: Peer, D: Driver> ClientHost for TransitionCall<'_, P, D> {
         }
 
         let connection = match self.event {
-            Event::Input(&Control::Ack { id, connection, .. }) if id == self.channel.initial_id => {
-                Some(connection)
-            }
-            Event::Input(&Control::Refuse { id, .. }) if id == self.channel.initial_id => None,
+            Event::Input {
+                control: &Control::Ack { id, connection, .. },
+                ..
+            } if id == self.channel.initial_id => Some(connection),
+            Event::Input {
+                control: &Control::Refuse { id, .. },
+                ..
+            } if id == self.channel.initial_id => None,
             Event::Tick => None,
+            Event::Input {
+                control: Control::Listen,
+                core,
+            } if core != CORE_MAJOR => None,
             _ => return,
         };
 

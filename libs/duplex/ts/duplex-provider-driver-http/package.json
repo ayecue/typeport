@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-provider-driver-http",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Duplex HTTP provider for Node with long polling, server-sent events and streamed binary responses",
   "license": "MIT",
   "repository": {

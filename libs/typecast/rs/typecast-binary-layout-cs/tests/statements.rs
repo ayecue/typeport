@@ -562,13 +562,13 @@ fn should_return_locals_in_declaration_order_when_a_later_minor_adds_an_inner_fi
                 Version::new(1, 0),
                 "struct Base { first: string }
                  struct Derived extends Base { label: string }
-                 struct Whole { flatten base: Base, label: string }",
+                 struct Flattened { flatten base: Base, label: string }",
             ),
             (
                 Version::new(1, 1),
                 "struct Base { first: string, added: string = \"x\" }
                  struct Derived extends Base { label: string }
-                 struct Whole { flatten base: Base, label: string }",
+                 struct Flattened { flatten base: Base, label: string }",
             ),
         ],
     )
@@ -577,7 +577,7 @@ fn should_return_locals_in_declaration_order_when_a_later_minor_adds_an_inner_fi
     let layout = BinaryLayout::new(&latest.definition, &latest.additions);
     let builder = BinaryStatementBuilder::new(&ByteCodec, &layout);
 
-    for name in ["Derived", "Whole"] {
+    for name in ["Derived", "Flattened"] {
         let fields = Support::struct_fields(&layout, name);
         let owner = builder.create_owner(name.to_owned(), fields);
         let locals = builder.read_fields(&mut CsCode::default(), fields, &owner);

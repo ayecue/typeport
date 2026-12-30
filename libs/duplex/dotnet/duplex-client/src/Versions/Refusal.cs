@@ -55,6 +55,26 @@ public sealed class VersionRefusal
         return new VersionRefusal(provider, client, majors, VersionSubject.Protocol, conflict);
     }
 
+    /// <summary>
+    /// Without a <c>Refuse</c>, only the core major of the provider is known: the minor is 0 and
+    /// <see cref="ProviderMajors"/> is empty.
+    /// </summary>
+    internal static VersionRefusal? CreateForCore(byte major)
+    {
+        var provider = new VersionNumber(major, 0);
+        var core = EndpointRegistration.CoreVersion;
+        if (major == 0 || provider.Major == core.Major)
+            return null;
+        var conflict = FindConflict(ErrorCode.VersionMismatch, provider, core, false);
+        return new VersionRefusal(
+            provider,
+            core,
+            System.Array.Empty<ushort>(),
+            VersionSubject.Core,
+            conflict
+        );
+    }
+
     private static VersionConflict FindConflict(
         ErrorCode reason,
         VersionNumber provider,

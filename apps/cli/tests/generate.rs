@@ -127,6 +127,48 @@ fn should_support_help_version_and_report_missing_config() {
     );
 }
 
+#[cfg(all(feature = "ts", feature = "cs", feature = "rs"))]
+#[test]
+fn should_report_an_unsupported_encoding_revision() {
+    let project = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("typeport-cli/revision");
+    let protocol = Fixture::find("tests/duplex/fixtures/beacon");
+    let protocol = protocol.to_str().unwrap();
+
+    let _ = std::fs::remove_dir_all(&project);
+
+    std::fs::create_dir_all(&project).unwrap();
+    for language in ["ts", "cs", "rs"] {
+        let generate = |flags: &[&str]| {
+            let command = ["generate", language, protocol, "--role", "provider"];
+
+            Typeport::run_in(&project, &[&command, flags].concat())
+        };
+
+        for flags in [
+            &["--major", "1"][..],
+            &["--migrations"],
+            &["--migrations", "--migration-mode", "types"],
+        ] {
+            let output = generate(flags);
+
+            assert_eq!(output.status.code(), Some(1), "{language} {flags:?}");
+            assert_eq!(
+                Typeport::read_errors(&output).trim_end(),
+                "beacon 1.0: binary encoding revision 0 is not supported; only revision 1 is available",
+                "{language} {flags:?}"
+            );
+        }
+
+        let newest = generate(&[]);
+
+        assert!(
+            newest.status.success(),
+            "{language}: {}",
+            Typeport::read_errors(&newest)
+        );
+    }
+}
+
 #[cfg(feature = "cs")]
 #[test]
 fn should_generate_both_roles_together_and_check_before_writing() {

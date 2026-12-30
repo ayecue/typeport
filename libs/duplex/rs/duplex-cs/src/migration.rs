@@ -109,19 +109,42 @@ impl<'a> MigrationModule<'a> {
 
         code.write_line("");
         if message.automatic {
-            let from_fields = MigrationPlan::collect_fields(message.from);
-            let to_fields = MigrationPlan::collect_fields(message.to);
+            let source_schema = plan.types.resolve_source(message.direction);
+            let target_schema = plan.types.resolve_target(message.direction);
+            let from_fields = source_schema.flatten_fields(&message.from.message.fields);
             let to_rule_path = MigrationPlan::to_path(message.to);
+            let to_fields = MigrationPlan::collect_fields(message.to);
+            let target_partition =
+                plan.types
+                    .partition_target_fields(message.direction, &to_rule_path, &to_fields);
             let hook_path = migration.newer_message.message.name.as_str();
             let from_owner = message.from.message.name.to_pascal_name();
             let to_owner = message.to.message.name.to_pascal_name();
-            let args = conversions.format_constructor_args(
+            let mut args = CsMigrationBuilder::format_manual_struct_args(
+                message.direction,
+                hook_path,
+                &target_partition.manual_structs,
+                "message",
+            );
+
+            args.extend(conversions.format_constructor_args(
                 message.direction,
                 &from_owner,
                 &from_fields,
-                (&to_rule_path, hook_path, &to_owner, &to_fields),
+                (
+                    &to_rule_path,
+                    hook_path,
+                    &to_owner,
+                    &target_partition.fields,
+                ),
                 "message",
-            );
+            ));
+
+            args.extend(conversions.format_default_args(
+                message.direction,
+                &from_fields,
+                (&to_rule_path, &target_partition.fields),
+            ));
 
             code.write_block(
                 format!("public virtual {to_type} {method_name}({from_type} message)"),
@@ -129,8 +152,6 @@ impl<'a> MigrationModule<'a> {
                     code.write_line(format!("return new {to_type}({});", args.join(", ")));
                 },
             );
-
-            let target_schema = plan.types.resolve_target(message.direction);
 
             for field in
                 conversions.collect_manual_fields(message.direction, &to_rule_path, &to_fields)

@@ -1,6 +1,6 @@
 {
   "name": "@typeport/duplex-event-log",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional bounded event log for Duplex transports and channels",
   "license": "MIT",
   "repository": {

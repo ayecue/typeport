@@ -12,10 +12,11 @@ impl<P: Peer, D: Driver> SliceInput<'_, P, D> {
         &self,
         control: Control,
         connection: Option<ConnectionId>,
+        core: u8,
     ) {
         if self.input.controls.is_closing() || self.input.controls.is_retiring() {
             if self.exchange.lifecycle.close_reason().is_none()
-                && let Some(input) = DeferredInput::from_control(control, P::Side::ROLE)
+                && let Some(input) = DeferredInput::from_control(control, core, P::Side::ROLE)
             {
                 (self.callbacks.defer)(input);
             }
@@ -69,6 +70,6 @@ impl<P: Peer, D: Driver> SliceInput<'_, P, D> {
             return;
         }
 
-        (self.callbacks.apply_control)(control, connection);
+        (self.callbacks.apply_control)(control, connection, core);
     }
 }

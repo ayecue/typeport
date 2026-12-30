@@ -12,7 +12,7 @@ members = [
 ]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 license = "MIT"
 rust-version = "1.93"
@@ -22,87 +22,87 @@ repository = "https://github.com/ayecue/typeport"
 include = ["/src/**/*", "/CHANGELOG.md", "/LICENSE"]
 
 [workspace.dependencies]
-duplex-channel = { version = "=1.0.0", path = "libs/duplex/rs/duplex-channel" }
-duplex-transport = { version = "=1.0.0", path = "libs/duplex/rs/duplex-transport" }
-duplex-relay = { version = "=1.0.0", path = "libs/duplex/rs/duplex-relay" }
-duplex-local-messaging = { version = "=1.0.0", path = "libs/duplex/rs/duplex-local-messaging" }
-duplex-client-driver-worker = { version = "1.0.0", path = "libs/duplex/rs/duplex-client-driver-worker" }
-duplex-provider-driver-worker = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider-driver-worker" }
-duplex-transport-worker = { version = "1.0.0", path = "libs/duplex/rs/duplex-transport-worker" }
-duplex-provider-driver-http = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider-driver-http" }
-duplex-transport-http = { version = "1.0.0", path = "libs/duplex/rs/duplex-transport-http" }
-duplex-client-strategy = { version = "1.0.0", path = "libs/duplex/rs/duplex-client-strategy" }
-duplex-client-strategy-batch = { version = "1.0.0", path = "libs/duplex/rs/duplex-client-strategy-batch" }
-duplex-client-strategy-snapshot = { version = "1.0.0", path = "libs/duplex/rs/duplex-client-strategy-snapshot" }
-duplex-provider-strategy = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider-strategy" }
-duplex-provider-strategy-batch = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider-strategy-batch" }
-duplex-provider-strategy-snapshot = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider-strategy-snapshot" }
-duplex-client-driver-http = { version = "1.0.0", path = "libs/duplex/rs/duplex-client-driver-http" }
-duplex-client-driver-stream = { version = "1.0.0", path = "libs/duplex/rs/duplex-client-driver-stream" }
-duplex-client-driver-websocket = { version = "1.0.0", path = "libs/duplex/rs/duplex-client-driver-websocket" }
-duplex-provider-tokio = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider-tokio" }
-duplex-provider-driver-websocket = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider-driver-websocket" }
-duplex-transport-websocket = { version = "1.0.0", path = "libs/duplex/rs/duplex-transport-websocket" }
-duplex-transport-stream = { version = "1.0.0", path = "libs/duplex/rs/duplex-transport-stream" }
+duplex-channel = { version = "=1.0.1", path = "libs/duplex/rs/duplex-channel" }
+duplex-transport = { version = "=1.0.1", path = "libs/duplex/rs/duplex-transport" }
+duplex-relay = { version = "=1.0.1", path = "libs/duplex/rs/duplex-relay" }
+duplex-local-messaging = { version = "=1.0.1", path = "libs/duplex/rs/duplex-local-messaging" }
+duplex-client-driver-worker = { version = "1.0.1", path = "libs/duplex/rs/duplex-client-driver-worker" }
+duplex-provider-driver-worker = { version = "1.0.1", path = "libs/duplex/rs/duplex-provider-driver-worker" }
+duplex-transport-worker = { version = "1.0.1", path = "libs/duplex/rs/duplex-transport-worker" }
+duplex-provider-driver-http = { version = "1.0.1", path = "libs/duplex/rs/duplex-provider-driver-http" }
+duplex-transport-http = { version = "1.0.1", path = "libs/duplex/rs/duplex-transport-http" }
+duplex-client-strategy = { version = "1.0.1", path = "libs/duplex/rs/duplex-client-strategy" }
+duplex-client-strategy-batch = { version = "1.0.1", path = "libs/duplex/rs/duplex-client-strategy-batch" }
+duplex-client-strategy-snapshot = { version = "1.0.1", path = "libs/duplex/rs/duplex-client-strategy-snapshot" }
+duplex-provider-strategy = { version = "1.0.1", path = "libs/duplex/rs/duplex-provider-strategy" }
+duplex-provider-strategy-batch = { version = "1.0.1", path = "libs/duplex/rs/duplex-provider-strategy-batch" }
+duplex-provider-strategy-snapshot = { version = "1.0.1", path = "libs/duplex/rs/duplex-provider-strategy-snapshot" }
+duplex-client-driver-http = { version = "1.0.1", path = "libs/duplex/rs/duplex-client-driver-http" }
+duplex-client-driver-stream = { version = "1.0.1", path = "libs/duplex/rs/duplex-client-driver-stream" }
+duplex-client-driver-websocket = { version = "1.0.1", path = "libs/duplex/rs/duplex-client-driver-websocket" }
+duplex-provider-tokio = { version = "1.0.1", path = "libs/duplex/rs/duplex-provider-tokio" }
+duplex-provider-driver-websocket = { version = "1.0.1", path = "libs/duplex/rs/duplex-provider-driver-websocket" }
+duplex-transport-websocket = { version = "1.0.1", path = "libs/duplex/rs/duplex-transport-websocket" }
+duplex-transport-stream = { version = "1.0.1", path = "libs/duplex/rs/duplex-transport-stream" }
 # Path dependencies carry the workspace version, which `cargo package` writes into the packages. Crates name
 # typeport-generator-* in their dev-dependencies by path alone: a versioned dev-dependency on a crate that depends on
 # them would make a cycle that `cargo package --workspace` can't order.
-duplex-client = { version = "1.0.0", path = "libs/duplex/rs/duplex-client" }
-duplex-core = { version = "1.0.0", path = "libs/duplex/rs/duplex-core" }
-duplex-cs = { version = "1.0.0", path = "libs/duplex/rs/duplex-cs" }
-duplex-event-log = { version = "1.0.0", path = "libs/duplex/rs/duplex-event-log" }
-duplex-metrics-channel = { version = "1.0.0", path = "libs/duplex/rs/duplex-metrics-channel" }
-duplex-metrics-transport = { version = "1.0.0", path = "libs/duplex/rs/duplex-metrics-transport" }
-duplex-protocol = { version = "1.0.0", path = "libs/duplex/rs/duplex-protocol" }
-duplex-provider = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider" }
-duplex-provider-driver-stream = { version = "1.0.0", path = "libs/duplex/rs/duplex-provider-driver-stream" }
-duplex-rs = { version = "1.0.0", path = "libs/duplex/rs/duplex-rs" }
-duplex-scheduler = { version = "1.0.0", path = "libs/duplex/rs/duplex-scheduler" }
-duplex-strategy = { version = "1.0.0", path = "libs/duplex/rs/duplex-strategy" }
-duplex-strategy-batch = { version = "1.0.0", path = "libs/duplex/rs/duplex-strategy-batch" }
-duplex-strategy-snapshot = { version = "1.0.0", path = "libs/duplex/rs/duplex-strategy-snapshot" }
+duplex-client = { version = "1.0.1", path = "libs/duplex/rs/duplex-client" }
+duplex-core = { version = "1.0.1", path = "libs/duplex/rs/duplex-core" }
+duplex-cs = { version = "1.0.1", path = "libs/duplex/rs/duplex-cs" }
+duplex-event-log = { version = "1.0.1", path = "libs/duplex/rs/duplex-event-log" }
+duplex-metrics-channel = { version = "1.0.1", path = "libs/duplex/rs/duplex-metrics-channel" }
+duplex-metrics-transport = { version = "1.0.1", path = "libs/duplex/rs/duplex-metrics-transport" }
+duplex-protocol = { version = "1.0.1", path = "libs/duplex/rs/duplex-protocol" }
+duplex-provider = { version = "1.0.1", path = "libs/duplex/rs/duplex-provider" }
+duplex-provider-driver-stream = { version = "1.0.1", path = "libs/duplex/rs/duplex-provider-driver-stream" }
+duplex-rs = { version = "1.0.1", path = "libs/duplex/rs/duplex-rs" }
+duplex-scheduler = { version = "1.0.1", path = "libs/duplex/rs/duplex-scheduler" }
+duplex-strategy = { version = "1.0.1", path = "libs/duplex/rs/duplex-strategy" }
+duplex-strategy-batch = { version = "1.0.1", path = "libs/duplex/rs/duplex-strategy-batch" }
+duplex-strategy-snapshot = { version = "1.0.1", path = "libs/duplex/rs/duplex-strategy-snapshot" }
 duplex-test-support = { path = "libs/duplex/rs/duplex-test-support" }
-duplex-tokio = { version = "1.0.0", path = "libs/duplex/rs/duplex-tokio" }
-duplex-ts = { version = "1.0.0", path = "libs/duplex/rs/duplex-ts" }
-typecast-binary = { version = "1.0.0", path = "libs/typecast/rs/typecast-binary" }
-typecast-binary-cs = { version = "1.0.0", path = "libs/typecast/rs/typecast-binary-cs" }
-typecast-binary-layout = { version = "1.0.0", path = "libs/typecast/rs/typecast-binary-layout" }
-typecast-binary-layout-cs = { version = "1.0.0", path = "libs/typecast/rs/typecast-binary-layout-cs" }
-typecast-binary-layout-rs = { version = "1.0.0", path = "libs/typecast/rs/typecast-binary-layout-rs" }
-typecast-binary-layout-ts = { version = "1.0.0", path = "libs/typecast/rs/typecast-binary-layout-ts" }
-typecast-binary-rs = { version = "1.0.0", path = "libs/typecast/rs/typecast-binary-rs" }
-typecast-binary-ts = { version = "1.0.0", path = "libs/typecast/rs/typecast-binary-ts" }
-typecast-core = { version = "1.0.0", path = "libs/typecast/rs/typecast-core" }
-typecast-cs = { version = "1.0.0", path = "libs/typecast/rs/typecast-cs" }
-typecast-json = { version = "1.0.0", path = "libs/typecast/rs/typecast-json" }
-typecast-json-cs = { version = "1.0.0", path = "libs/typecast/rs/typecast-json-cs" }
-typecast-json-rs = { version = "1.0.0", path = "libs/typecast/rs/typecast-json-rs" }
-typecast-json-ts = { version = "1.0.0", path = "libs/typecast/rs/typecast-json-ts" }
-typecast-module-rs = { version = "1.0.0", path = "libs/typecast/rs/typecast-module-rs" }
-typecast-rs = { version = "1.0.0", path = "libs/typecast/rs/typecast-rs" }
-typecast-stream = { version = "1.0.0", path = "libs/typecast/rs/typecast-stream" }
-typecast-termbase = { version = "1.0.0", path = "libs/typecast/rs/typecast-termbase" }
-typecast-termbase-cs = { version = "1.0.0", path = "libs/typecast/rs/typecast-termbase-cs" }
-typecast-termbase-greyscript = { version = "1.0.0", path = "libs/typecast/rs/typecast-termbase-greyscript" }
-typecast-termbase-layout = { version = "1.0.0", path = "libs/typecast/rs/typecast-termbase-layout" }
-typecast-termbase-rs = { version = "1.0.0", path = "libs/typecast/rs/typecast-termbase-rs" }
+duplex-tokio = { version = "1.0.1", path = "libs/duplex/rs/duplex-tokio" }
+duplex-ts = { version = "1.0.1", path = "libs/duplex/rs/duplex-ts" }
+typecast-binary = { version = "1.0.1", path = "libs/typecast/rs/typecast-binary" }
+typecast-binary-cs = { version = "1.0.1", path = "libs/typecast/rs/typecast-binary-cs" }
+typecast-binary-layout = { version = "1.0.1", path = "libs/typecast/rs/typecast-binary-layout" }
+typecast-binary-layout-cs = { version = "1.0.1", path = "libs/typecast/rs/typecast-binary-layout-cs" }
+typecast-binary-layout-rs = { version = "1.0.1", path = "libs/typecast/rs/typecast-binary-layout-rs" }
+typecast-binary-layout-ts = { version = "1.0.1", path = "libs/typecast/rs/typecast-binary-layout-ts" }
+typecast-binary-rs = { version = "1.0.1", path = "libs/typecast/rs/typecast-binary-rs" }
+typecast-binary-ts = { version = "1.0.1", path = "libs/typecast/rs/typecast-binary-ts" }
+typecast-core = { version = "1.0.1", path = "libs/typecast/rs/typecast-core" }
+typecast-cs = { version = "1.0.1", path = "libs/typecast/rs/typecast-cs" }
+typecast-json = { version = "1.0.1", path = "libs/typecast/rs/typecast-json" }
+typecast-json-cs = { version = "1.0.1", path = "libs/typecast/rs/typecast-json-cs" }
+typecast-json-rs = { version = "1.0.1", path = "libs/typecast/rs/typecast-json-rs" }
+typecast-json-ts = { version = "1.0.1", path = "libs/typecast/rs/typecast-json-ts" }
+typecast-module-rs = { version = "1.0.1", path = "libs/typecast/rs/typecast-module-rs" }
+typecast-rs = { version = "1.0.1", path = "libs/typecast/rs/typecast-rs" }
+typecast-stream = { version = "1.0.1", path = "libs/typecast/rs/typecast-stream" }
+typecast-termbase = { version = "1.0.1", path = "libs/typecast/rs/typecast-termbase" }
+typecast-termbase-cs = { version = "1.0.1", path = "libs/typecast/rs/typecast-termbase-cs" }
+typecast-termbase-greyscript = { version = "1.0.1", path = "libs/typecast/rs/typecast-termbase-greyscript" }
+typecast-termbase-layout = { version = "1.0.1", path = "libs/typecast/rs/typecast-termbase-layout" }
+typecast-termbase-rs = { version = "1.0.1", path = "libs/typecast/rs/typecast-termbase-rs" }
 typecast-test-support = { path = "libs/typecast/rs/typecast-test-support" }
-typecast-ts = { version = "1.0.0", path = "libs/typecast/rs/typecast-ts" }
-typedef-commands = { version = "1.0.0", path = "libs/typedef/rs/typedef-commands" }
-typedef-core = { version = "1.0.0", path = "libs/typedef/rs/typedef-core" }
-typedef-cs = { version = "1.0.0", path = "libs/typedef/rs/typedef-cs" }
-typedef-rs = { version = "1.0.0", path = "libs/typedef/rs/typedef-rs" }
-typedef-schema = { version = "1.0.0", path = "libs/typedef/rs/typedef-schema" }
-typedef-schema-definition = { version = "1.0.0", path = "libs/typedef/rs/typedef-schema-definition" }
-typedef-schema-history = { version = "1.0.0", path = "libs/typedef/rs/typedef-schema-history" }
+typecast-ts = { version = "1.0.1", path = "libs/typecast/rs/typecast-ts" }
+typedef-commands = { version = "1.0.1", path = "libs/typedef/rs/typedef-commands" }
+typedef-core = { version = "1.0.1", path = "libs/typedef/rs/typedef-core" }
+typedef-cs = { version = "1.0.1", path = "libs/typedef/rs/typedef-cs" }
+typedef-rs = { version = "1.0.1", path = "libs/typedef/rs/typedef-rs" }
+typedef-schema = { version = "1.0.1", path = "libs/typedef/rs/typedef-schema" }
+typedef-schema-definition = { version = "1.0.1", path = "libs/typedef/rs/typedef-schema-definition" }
+typedef-schema-history = { version = "1.0.1", path = "libs/typedef/rs/typedef-schema-history" }
 typedef-test-support = { path = "libs/typedef/rs/typedef-test-support" }
-typedef-ts = { version = "1.0.0", path = "libs/typedef/rs/typedef-ts" }
-typeport-cli = { version = "1.0.0", path = "apps/cli", default-features = false }
-typeport-generator-core = { version = "1.0.0", path = "libs/generator/core" }
-typeport-generator-cs = { version = "1.0.0", path = "libs/generator/cs" }
-typeport-generator-greyscript = { version = "1.0.0", path = "libs/generator/greyscript" }
-typeport-generator-rs = { version = "1.0.0", path = "libs/generator/rs" }
-typeport-generator-ts = { version = "1.0.0", path = "libs/generator/ts" }
+typedef-ts = { version = "1.0.1", path = "libs/typedef/rs/typedef-ts" }
+typeport-cli = { version = "1.0.1", path = "apps/cli", default-features = false }
+typeport-generator-core = { version = "1.0.1", path = "libs/generator/core" }
+typeport-generator-cs = { version = "1.0.1", path = "libs/generator/cs" }
+typeport-generator-greyscript = { version = "1.0.1", path = "libs/generator/greyscript" }
+typeport-generator-rs = { version = "1.0.1", path = "libs/generator/rs" }
+typeport-generator-ts = { version = "1.0.1", path = "libs/generator/ts" }
 
 base64 = "0.22"
 bytes = "1"

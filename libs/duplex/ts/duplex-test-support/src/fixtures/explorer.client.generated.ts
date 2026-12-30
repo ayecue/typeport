@@ -367,7 +367,7 @@ export namespace Select {
     label: string;
   }
 }
-/** Flattens structs that hold text and lists into messages. Minor 1 adds a field to one of the structs. */
+/** Messages with flattened structs of string and list fields. Minor 1 adds `Place.drive`. */
 export const Explorer = {
   channel: "explorer",
   channelId: 2409952458,

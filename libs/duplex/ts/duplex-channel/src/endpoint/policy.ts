@@ -1,6 +1,6 @@
 import { FrameKind } from '@typeport/duplex-core/wire';
 import { type ErrorCode, Role } from '@typeport/duplex-core';
-import type { ConnectionInit } from '../connection/state.js';
+import type { ConnectionClosure, ConnectionInit } from '../connection/state.js';
 import type { HandshakeState } from '@typeport/duplex-transport';
 import type { HandshakeControl, HandshakeInput } from './transition/control.js';
 import type { HandshakeScope, SessionDefinition, SessionScope } from './transition/scope.js';
@@ -16,6 +16,7 @@ export interface ConnectionRole {
   deferControl(control: HandshakeControl): void;
   takeDeferredControl(): HandshakeControl | undefined;
   handleHealthCheck(scope: HandshakeScope): void;
+  createCoreMismatchClosure?(peerCore: number): ConnectionClosure | undefined;
   handleSessionEnd(scope: SessionScope, reason: ErrorCode, notifyRemote: boolean): void;
   resumeOutput(): void;
   /** Runs before the next phase is current. The session is present if that phase is active. */

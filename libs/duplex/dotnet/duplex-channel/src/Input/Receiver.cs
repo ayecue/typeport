@@ -39,6 +39,7 @@ internal sealed class SliceReceiver
     )
     {
         var generation = sessions.Generation;
+        reader.BatchCore = core;
         try
         {
             while (

@@ -1,0 +1,10 @@
+use core 2.0;
+
+/// Major 1 was locked by Typeport 0.6.1, which used encoding revision 0.
+protocol Beacon = "beacon" {
+    provider Tower {
+        message Ping { id: u32 }
+    }
+
+    client Ship {}
+}

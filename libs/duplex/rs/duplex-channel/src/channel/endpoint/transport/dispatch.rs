@@ -4,7 +4,7 @@ use duplex_core::Peer;
 use duplex_core::definition::ErrorCode;
 use duplex_transport::Driver;
 use duplex_transport::endpoint::{DispatchDecision, Endpoint, Inbound};
-use duplex_transport::frame::Control;
+use duplex_transport::frame::{CORE_MAJOR, Control};
 
 use crate::channel::dispatch::{NotificationDispatch, RequestDispatch, SettlementDispatch};
 use crate::channel::endpoint::ChannelEndpoint;
@@ -29,7 +29,9 @@ impl<P: Peer, D: Driver> Endpoint for ChannelEndpoint<P, D> {
 
         let callbacks = InputHandler {
             defer: &|input| self.policy.defer(input),
-            apply_control: &|control, connection| self.apply_control(control, connection),
+            apply_control: &|control, connection, core| {
+                self.apply_control(control, connection, core);
+            },
             record_activity: &|| self.record_activity(),
             close: &|code| self.close(code),
             schedule_deadline: &|at| self.schedule_deadline(at),
@@ -128,6 +130,7 @@ impl<P: Peer, D: Driver> Endpoint for ChannelEndpoint<P, D> {
                             reason: close.reason,
                         },
                         Some(close.connection),
+                        CORE_MAJOR,
                     );
                 }
             }
@@ -145,9 +148,7 @@ impl<P: Peer, D: Driver> Endpoint for ChannelEndpoint<P, D> {
             return;
         }
 
-        let effects = self.lifecycle.close(reason, false);
-
-        self.apply(effects);
+        self.handle_transport_end(reason);
     }
 
     fn close(&self, reason: ErrorCode) {
